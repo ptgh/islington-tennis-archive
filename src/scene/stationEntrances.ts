@@ -12,13 +12,15 @@ export function addStationCanopy(f:GeoFeature,api:{roof:THREE.Material;metal:THR
 
 export function createStationSignMaterials(){
  const signs=new Map<string,THREE.MeshStandardMaterial>();
- for(const entry of stationEntrances){
+ // Street roundels identify the network; the separate fascia names the station.
+ // https://content.tfl.gov.uk/tfl-interchange-signs-standard.pdf
+ for(const text of [...stationEntrances.map(entry=>entry.name),'UNDERGROUND','OVERGROUND']){
   let map:THREE.CanvasTexture|undefined;
   if(typeof document!=='undefined'){
    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=192;const ctx=canvas.getContext('2d');
-   if(ctx){ctx.fillStyle='#233e62';ctx.fillRect(0,0,1024,192);ctx.fillStyle='#f4efdf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 82px sans-serif';ctx.fillText(entry.name.toUpperCase(),512,100,970);map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;}
+   if(ctx){ctx.fillStyle='#233e62';ctx.fillRect(0,0,1024,192);ctx.fillStyle='#f4efdf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 82px sans-serif';ctx.fillText(text.toUpperCase(),512,100,970);map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;}
   }
-  signs.set(entry.name,new THREE.MeshStandardMaterial({color:map?'#ffffff':'#233e62',...(map?{map,emissiveMap:map}:{}),roughness:.8,emissive:'#e8dfc5',emissiveIntensity:0}));
+  signs.set(text,new THREE.MeshStandardMaterial({color:map?'#ffffff':'#233e62',...(map?{map,emissiveMap:map}:{}),roughness:.8,emissive:'#e8dfc5',emissiveIntensity:0}));
  }
  return signs;
 }
@@ -56,7 +58,7 @@ export function addStationEntrance(f:GeoFeature,api:{stone:THREE.Material;dark:T
   }
  }else{
   const ring=new THREE.RingGeometry(.073,.108,32);ring.rotateY(entry.facing);ring.translate(px+nx*.064,.59,pz+nz*.064);collect(entry.network==='overground'?orange:red,ring);
-  piece(signs.get(entry.name)!,0,.59,.066,.265,.05,.012);
+  const bar=new THREE.PlaneGeometry(.265,.05);bar.rotateY(entry.facing);bar.translate(px+nx*.072,.59,pz+nz*.072);collect(signs.get(entry.network.toUpperCase())!,bar);
  }
  return true;
 }

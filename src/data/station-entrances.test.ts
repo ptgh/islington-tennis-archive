@@ -26,6 +26,12 @@ test('station street arrivals match source hosts and outward facade signs; cells
    assert.ok(name);const p=name.geometry.getAttribute('position'),n=name.geometry.getAttribute('normal');
    for(let j=0;j<p.count;j++){assert.ok(Math.abs(p.getY(j)-.39)<.06);assert.ok(Math.abs(n.getX(j)-Math.sin(entry.facing))<1e-5&&Math.abs(n.getZ(j)-Math.cos(entry.facing))<1e-5);}
    assert.ok(Array.from(p.array).every(Number.isFinite));assert.equal(JSON.stringify(data),before);
+   if(entry.network!=='rail'){
+    const bar=tile.root.children.find(o=>o instanceof THREE.Mesh&&o.material===materials.stationSigns.get(entry.network.toUpperCase())) as THREE.Mesh;
+    assert.ok(bar,'street entrance needs its network bar separate from the station name');
+    const normal=bar.geometry.getAttribute('normal'),position=bar.geometry.getAttribute('position');
+    for(let j=0;j<normal.count;j++){assert.ok(Math.abs(normal.getX(j)-Math.sin(entry.facing))<1e-5&&Math.abs(normal.getZ(j)-Math.cos(entry.facing))<1e-5,'network lettering must face out from the host wall');assert.ok(position.getY(j)>.56&&position.getY(j)<.62);}
+   }
    if('canopy' in entry){
     const canopy=data.buildings.find(f=>Number(f.id)===entry.canopy)!;
     assert.equal(canopy.tags?.building,'roof');
@@ -36,7 +42,7 @@ test('station street arrivals match source hosts and outward facade signs; cells
    let disposed=false;name.geometry.addEventListener('dispose',()=>disposed=true);tile.dispose();assert.ok(disposed);assert.equal(sharedReleased,0);
   }catch(error){tile.dispose();throw error;}
  }}finally{materials.dispose();}
- assert.equal(sharedReleased,stationEntrances.length);assert.deepEqual(stationArrival('Unverified station',51,-.1,18),{lat:51,lng:-.1,zoom:18});
+ assert.equal(sharedReleased,materials.stationSigns.size);assert.deepEqual(stationArrival('Unverified station',51,-.1,18),{lat:51,lng:-.1,zoom:18});
 });
 
 test('roof detail clearance respects concave outlines, courtyard holes and cell budgets',()=>{
