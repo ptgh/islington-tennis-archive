@@ -178,7 +178,15 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    if(data.buildings.some(other=>other!==f&&buildingHeight(other.tags,other.points)>height+.05&&containsPoint(site.x,site.z,other.points)&&!other.holes?.some(h=>containsPoint(site.x,site.z,h))))continue
    const c=Math.cos(site.angle),s=Math.sin(site.angle),y=height+.02
    const piece=(m:THREE.Material,x:number,h:number,z:number,w:number,d:number,tall:number)=>part(m,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle)
-   for(const z of [-.14,.14]){piece(stone,-.10,.055,z,.19,.19,.10);piece(metal,-.10,.112,z,.21,.21,.015);for(const x of [-.155,-.10,-.045])piece(trim,x,.122,z,.012,.17,.006)}
+   // A stable mix of round cowls and louvred housings breaks up repeated roofs.
+   // Both are illustrative and stay inside the existing clearance disc.
+   for(const z of [-.14,.14]){
+    if(Math.abs(id)%3===0){
+     const stem=new THREE.CylinderGeometry(.075,.075,.10,10),cap=new THREE.ConeGeometry(.115,.045,10);
+     stem.translate(-.10,.055,z);cap.translate(-.10,.14,z);
+     for(const [g,m] of [[stem,metal],[cap,trim]] as const){g.rotateY(site.angle);g.translate(site.x,y,site.z);collect(m,g)}
+    }else{piece(stone,-.10,.055,z,.19,.19,.10);piece(metal,-.10,.112,z,.21,.21,.015);for(const x of [-.155,-.10,-.045])piece(trim,x,.122,z,.012,.17,.006)}
+   }
    piece(trim,.18,.025,0,.25,.40,.04);piece(glass,.18,.050,0,.21,.35,.018);piece(trim,.18,.063,0,.012,.35,.008)
    if(site.nest&&nests<2){
     const x=site.x-c*.24-s*.23,z=site.z+s*.24-c*.23,g=new THREE.TorusGeometry(.052,.009,4,10);g.rotateX(Math.PI/2);g.translate(x,y+.016,z);collect(trunk,g)
