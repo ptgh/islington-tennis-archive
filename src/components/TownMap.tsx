@@ -469,6 +469,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if(runtimeRef.current.selectedServiceId==='sweet-spot-stringer'&&runtimeRef.current.followVan&&!journey){const delta=world.vanPosition.clone().sub(previousVan);camera.position.add(delta);controls.target.add(delta);}
       previousVan.copy(world.vanPosition)
       if (destroyed || !onScreen || runtimeRef.current.suspended) return
+      // Resize and data updates can request a frame outside the animation loop.
+      if (document.hidden) { needsFrame = true; return }
       if (quality.setPreset(runtimeRef.current.viewSettings.preset)) applyResolution()
       applyViewFocus(lens.uniforms, runtimeRef.current.viewSettings.sharp)
       weatherWorld.setKind(runtimeRef.current.weather)
