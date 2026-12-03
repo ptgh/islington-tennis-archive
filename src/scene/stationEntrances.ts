@@ -10,6 +10,10 @@ export function addStationCanopy(f:GeoFeature,api:{roof:THREE.Material;metal:THR
  return true;
 }
 
+function entranceWidth(entry:(typeof stationEntrances)[number]){
+ return 'width' in entry?entry.width:entry.name==='Farringdon'?.84:entry.name==='Angel'?.52:.5;
+}
+
 export function createStationSignMaterials(){
  const signs=new Map<string,THREE.MeshStandardMaterial>();
  // Street roundels identify the network; the separate fascia names the station.
@@ -17,8 +21,10 @@ export function createStationSignMaterials(){
  for(const text of [...stationEntrances.map(entry=>entry.name),'UNDERGROUND','OVERGROUND']){
   let map:THREE.CanvasTexture|undefined;
   if(typeof document!=='undefined'){
-   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=192;const ctx=canvas.getContext('2d');
-   if(ctx){ctx.fillStyle='#233e62';ctx.fillRect(0,0,1024,192);ctx.fillStyle='#f4efdf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 82px sans-serif';ctx.fillText(text.toUpperCase(),512,100,970);map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;}
+   const entry=stationEntrances.find(entry=>entry.name===text),aspect=entry?(entranceWidth(entry)+.08)/.115:.265/.05;
+   // Match the drawn fascia without stretching letters or raising its pixel budget.
+   const h=Math.floor(Math.sqrt(1024*192/aspect)),canvas=document.createElement('canvas');canvas.width=Math.floor(h*aspect);canvas.height=h;const w=canvas.width,ctx=canvas.getContext('2d');
+   if(ctx){ctx.fillStyle='#233e62';ctx.fillRect(0,0,w,h);ctx.fillStyle='#f4efdf';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`600 ${Math.round(h*.56)}px sans-serif`;ctx.fillText(text.toUpperCase(),w/2,h*.52,w*.94);map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;}
   }
   signs.set(text,new THREE.MeshStandardMaterial({color:map?'#ffffff':'#233e62',...(map?{map,emissiveMap:map}:{}),roughness:.8,emissive:'#e8dfc5',emissiveIntensity:0}));
  }
@@ -35,7 +41,7 @@ export function addStationEntrance(f:GeoFeature,api:{stone:THREE.Material;dark:T
  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(length*length))),px=a[0]+dx*t,pz=a[1]+dz*t,angle=-Math.atan2(dz,dx),nx=Math.sin(entry.facing),nz=Math.cos(entry.facing);
  const {part,collect,stone,dark,trim,red,orange,signs}=api;
  const piece=(m:THREE.Material,u:number,y:number,out:number,w:number,h:number,d:number)=>part(m,px+dx/length*u+nx*out,y,pz+dz/length*u+nz*out,w,h,d,angle);
- const width='width' in entry?entry.width:entry.name==='Farringdon'?.84:entry.name==='Angel'?.52:.5;
+ const width=entranceWidth(entry);
  piece(stone,0,.024,.065,width+.08,.025,.18);
  piece(dark,0,.16,.027,width,.29,.018);
  for(const side of [-1,1])piece(trim,side*(width/2+.018),.17,.037,.035,.32,.055);
