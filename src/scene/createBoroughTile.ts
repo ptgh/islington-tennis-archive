@@ -68,7 +68,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const {stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle}=materials
  const batches=new Map<THREE.Material,THREE.BufferGeometry[]>(),instances=new Map<THREE.Material,THREE.Matrix4[]>(),caps=new Map<THREE.Material,THREE.Matrix4[]>(),fine=new Map<THREE.Material,THREE.Matrix4[]>()
  const transform=new THREE.Object3D()
- function part(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,target=instances){transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,angle,0);transform.updateMatrix();const list=target.get(m)??[];list.push(transform.matrix.clone());target.set(m,list)}
+ function part(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,target=instances,pitch=0){transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,angle,pitch);transform.updateMatrix();const list=target.get(m)??[];list.push(transform.matrix.clone());target.set(m,list)}
  function collect(m:THREE.Material,g:THREE.BufferGeometry){const plain=g.index?g.toNonIndexed():g;if(plain!==g)g.dispose();const list=batches.get(m)??[];list.push(plain);batches.set(m,list)}
  function polygon(f:GeoFeature,m:THREE.Material,y:number,height=0,roof?:ReturnType<typeof roofBounds>){
   if(f.points.length<4)return
@@ -177,7 +177,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    // Do not put equipment on the lower roof of an overlapping mapped building.
    if(data.buildings.some(other=>other!==f&&buildingHeight(other.tags,other.points)>height+.05&&containsPoint(site.x,site.z,other.points)&&!other.holes?.some(h=>containsPoint(site.x,site.z,h))))continue
    const c=Math.cos(site.angle),s=Math.sin(site.angle),y=height+.02
-   const piece=(m:THREE.Material,x:number,h:number,z:number,w:number,d:number,tall:number)=>part(m,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle)
+   const piece=(m:THREE.Material,x:number,h:number,z:number,w:number,d:number,tall:number,pitch=0)=>part(m,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle,instances,pitch)
    // A stable mix of round cowls and louvred housings breaks up repeated roofs.
    // Both are illustrative and stay inside the existing clearance disc.
    for(const z of [-.14,.14]){
@@ -187,7 +187,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      for(const [g,m] of [[stem,metal],[cap,trim]] as const){g.rotateY(site.angle);g.translate(site.x,y,site.z);collect(m,g)}
     }else{piece(stone,-.10,.055,z,.19,.19,.10);piece(metal,-.10,.112,z,.21,.21,.015);for(const x of [-.155,-.10,-.045])piece(trim,x,.122,z,.012,.17,.006)}
    }
-   piece(trim,.18,.025,0,.25,.40,.04);piece(glass,.18,.050,0,.21,.35,.018);piece(trim,.18,.063,0,.012,.35,.008)
+   // Raised rooflights reuse the box instances and keep the same roof clearance.
+   piece(trim,.18,.025,0,.25,.40,.04)
+   const pitch=Math.atan2(.04,.105),paneWidth=Math.hypot(.105,.04)
+   for(const side of [-1,1])piece(glass,.18+side*.0525,.07,0,paneWidth,.35,.012,-side*pitch)
+   piece(trim,.18,.096,0,.014,.35,.012)
    if(site.nest&&nests<2){
     const x=site.x-c*.24-s*.23,z=site.z+s*.24-c*.23,g=new THREE.TorusGeometry(.052,.009,4,10);g.rotateX(Math.PI/2);g.translate(x,y+.016,z);collect(trunk,g)
     part(metal,x,y+.043,z,.045,.026,.067,site.angle);part(stone,x+s*.025,y+.064,z+c*.025,.026,.025,.025,site.angle);nests++
