@@ -6,7 +6,7 @@ import { courtApproaches, walkingDirections } from '../data/courtApproaches';
 import { Icon } from './Icon';
 import './CourtApproach.css';
 
-export function CourtDetail({venue,onBack,onVisit,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false}:{initialBooking?:boolean;onMappedHighbury?:()=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
+export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false}:{initialBooking?:boolean;onMappedHighbury?:()=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   const [booking,setBooking]=useState(initialBooking);
   useEffect(()=>{setBooking(initialBooking);},[venue.id,initialBooking]);
@@ -22,6 +22,7 @@ export function CourtDetail({venue,onBack,onVisit,coaching,onCoaching,onPlay,onM
       <p className="detail-area">{venue.area}</p>
       {venue.id==='spa-fields'&&<p className="detail-map-context">The map uses the published venue location; a separate tennis court footprint is not recorded here.</p>}
       <button className="court-illustration court-visit-button" onClick={onVisit} aria-label={(venue.access==='public'||venue.id==='barbican')?`Watch a miniature rally at ${venue.name}`:`Explore the miniature at ${venue.name}`}><div className="drawn-court" aria-hidden="true"><div className="singles"><div className="service-box"/></div><div className="court-net"/></div><span className="watch-label"><Icon name="play" size={14}/>{(venue.access==='public'||venue.id==='barbican')?'Watch a rally':'Explore the miniature'}</span></button>
+      <button className="court-mini-play mini-tennis-launch" onClick={onMiniTennis}><Icon name="ball" size={18}/><span>Play mini tennis<small>Tap the court. Take the next point.</small></span><Icon name="arrow" size={16}/></button>
       {onMappedHighbury&&<button className="mapped-highbury-open" onClick={onMappedHighbury}><Icon name="pin" size={16}/> Focus court groups on map <Icon name="arrow" size={15}/></button>}
       {venue.id==='islington-tennis-centre'&&<CentreProgramme/>}
       {coaching.filter(provider=>!provider.registeredCoach).map(provider=><button key={provider.id} className="coaching-link" onClick={()=>onCoaching(provider.id)}><Icon name="ball" size={16}/> {provider.name} <Icon name="arrow" size={15}/></button>)}

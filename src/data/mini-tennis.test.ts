@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const {serverForPoint,matchWinner,targetIsIn,PACES}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {serverForPoint,matchWinner,targetIsIn,PACES,comfortableTarget,canQueueReturn}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 test('mini tennis keeps tie-break service order and requires a two-point lead',()=>{
  assert.deepEqual(Array.from({length:9},(_,n)=>serverForPoint(0,n)),[0,1,1,0,0,1,1,0,0]);
@@ -22,4 +22,20 @@ test('mini tennis pace levels progress without changing court dimensions or scor
  assert.deepEqual(Object.keys(PACES),['relaxed','club','quick']);
  assert.ok(PACES.relaxed.speed<PACES.club.speed&&PACES.club.speed<PACES.quick.speed);
  assert.ok(PACES.relaxed.botSpeed<PACES.club.botSpeed&&PACES.club.botSpeed<PACES.quick.botSpeed);
+});
+
+test('relaxed returns stay inside the lines while other paces retain the timing challenge',()=>{
+ for(const y of [-6.4,-4.6,0,4.6,6.4])assert.ok(targetIsIn({y:comfortableTarget(y,'relaxed'),serve:false},1));
+ assert.equal(comfortableTarget(6.4,'club'),6.4);
+ assert.equal(comfortableTarget(-6.4,'quick'),-6.4);
+});
+test('only a slightly early incoming return can queue a swing',()=>{
+ const ball={by:1,hit:false,t:1,wS:1.15};
+ assert.ok(canQueueReturn('rally',ball));
+ assert.equal(canQueueReturn('rally',{...ball,wS:1.3}),false);
+ assert.equal(canQueueReturn('rally',{...ball,by:0}),false);
+ assert.equal(canQueueReturn('rally',{...ball,hit:true}),false);
+ assert.equal(canQueueReturn('rally',{...ball,t:1.2}),false);
+ assert.equal(canQueueReturn('point-end',ball),false);
+ assert.equal(canQueueReturn('rally',null),false);
 });

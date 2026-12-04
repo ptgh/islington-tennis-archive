@@ -11,3 +11,8 @@ export function matchWinner([you, rival]) {
 export function targetIsIn(target, side, courtWidth = 4.6) {
   return Math.abs(target.y) <= courtWidth && (!target.serve || Math.sign(target.y) === -side);
 }
+// The relaxed pace keeps a valid return inside the sidelines, leaving timing as placement.
+export function comfortableTarget(y, pace) { return pace === 'relaxed' ? Math.max(-3.95,Math.min(3.95,y)) : y; }
+export function canQueueReturn(phase, ball) {
+  return phase === 'rally' && !!ball && ball.by === 1 && !ball.hit && ball.t < ball.wS && ball.wS - ball.t <= .2;
+}

@@ -23,3 +23,15 @@ Original prompt: I love this tennis game. can you use the repo etc. to reporodeu
 - No remaining gameplay TODOs for this pass. Test on a physical iPhone for device-specific sound/fullscreen behaviour; automated Chrome and WebKit are not hardware Safari tests.
 - Investigate the separate cold landscape map-loading timeout noted above without changing the game's isolated lifecycle. Rotation after portrait loading passed.
 - Publication is verified separately after the normal commit/push; see the task response and `/tmp/islington-game-qa/` for deployment confirmation, public-file comparison and live interaction evidence.
+
+## Court-first refinement, 4 December 2026
+Request: simplify clunky controls, make play discoverable from Watch a rally and court selection, favour tapping the court, and nest the artwork into the map instead of a large window.
+- Replaced the modal with a transparent, bounded map card owned by App's shared card state. Kept optional enlargement and returned focus to the visit launcher.
+- Added Play mini tennis to the venue detail and watched-rally bar; tapping an already watched mapped court also opens play. Existing Watch and Practice remain available.
+- Preserved the pixel court, with transparent empty background and tighter canvas framing. Controls and score are compact; settings/credits live under Options.
+- One tap now serves automatically; Relaxed returns stay inside the lines and a slightly early incoming tap queues one swing. Added focused rules checks. Verification in progress.
+- Final interaction checks passed in Chrome (1280×800, 390×844, 390×600) and WebKit phone: Watch → Play, direct venue Play, single-tap serve, Options/rules, enlargement, close/reopen and switching to another map card. A second tap on the actual watched 3D court opened the game.
+- Gameplay: repeated buffered taps produced exactly one return; 12-return challenge, 7–0 match, rematch, local best, keyboard, pause and settings all passed without console errors.
+- Rotation, night and 1.5× pinch checks passed. Tight/expanded layouts hide conflicting map controls. Visible-map redraws remain possible on resize; activity and trains pause, and an idle-frame check stayed at 881 after one second (no continuous map redraw).
+- Removed the mobile browser tap highlight so the transparent canvas does not briefly flash a grey rectangle. Reviewed the resulting phone screenshot.
+- `npm run build` passed with the existing size warning; all 267 serial tests passed. No new dependencies or backend/data changes. Physical iPhone remains a follow-up; publication evidence is recorded separately after this commit.
