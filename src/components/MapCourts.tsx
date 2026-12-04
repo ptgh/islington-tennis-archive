@@ -29,7 +29,7 @@ export function MapCourts({ open, onOpenChange, groups, onWatch, onPlay }: { ope
     {open && <section id={id} className="map-courts__panel" aria-labelledby={`${id}-title`}>
       <div className="map-courts__header">
         <div className="map-courts__heading"><h2 id={`${id}-title`}>Watch a rally</h2><CloseButton label="Close rallies" onClick={close}/></div>
-        <button className="map-courts__play" onClick={onPlay}><Icon name="ball" size={20}/><span><strong>Play mini tennis</strong><small>A tie-break or a rally challenge</small></span><Icon name="arrow" size={16}/></button>
+        <button className="map-courts__play" onClick={onPlay}><Icon name="ball" size={20}/><span><strong>Play mini tennis</strong><small>A little clay-court tie-break</small></span><Icon name="arrow" size={16}/></button>
         <label className="map-courts__search"><Icon name="search" size={17}/><input type="search" aria-label="Search rally venues" placeholder="Search venues" value={query} onChange={event => setQuery(event.target.value)}/></label>
       </div>
       <div className="map-courts__results">

@@ -18,7 +18,7 @@ export function MiniTennis({onClose,venueName}:{onClose:()=>void;venueName?:stri
     const closeFromGame=(event:MessageEvent)=>{
       if(event.origin===window.location.origin&&event.source===frame.current?.contentWindow&&event.data?.type==='islington-tennis:close-game')onClose();
     };
-    const outside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node))onClose();};
+    const outside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node)&&!(event.target instanceof Element&&event.target.closest('.mini-tennis-footer')))onClose();};
     const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onClose();}};
     window.addEventListener('message',closeFromGame);
     document.addEventListener('pointerdown',outside);
@@ -26,7 +26,7 @@ export function MiniTennis({onClose,venueName}:{onClose:()=>void;venueName?:stri
     const element=root.current;
     return()=>{
       window.removeEventListener('message',closeFromGame);document.removeEventListener('pointerdown',outside);element?.removeEventListener('keydown',escape);
-      const target=returnFocus instanceof HTMLElement&&returnFocus!==document.body&&returnFocus.isConnected&&!returnFocus.closest('[inert]')?returnFocus:document.querySelector<HTMLButtonElement>('.visit-bar .mini-tennis-launch,.map-courts__trigger');
+      const target=returnFocus instanceof HTMLElement&&returnFocus!==document.body&&returnFocus.isConnected&&!returnFocus.closest('[inert]')?returnFocus:document.querySelector<HTMLButtonElement>('.visit-bar .mini-tennis-launch,.mini-tennis-footer,.map-courts__trigger');
       target?.focus({preventScroll:true});
     };
   },[onClose]);

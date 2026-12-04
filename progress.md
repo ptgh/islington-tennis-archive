@@ -35,3 +35,12 @@ Request: simplify clunky controls, make play discoverable from Watch a rally and
 - Rotation, night and 1.5× pinch checks passed. Tight/expanded layouts hide conflicting map controls. Visible-map redraws remain possible on resize; activity and trains pause, and an idle-frame check stayed at 881 after one second (no continuous map redraw).
 - Removed the mobile browser tap highlight so the transparent canvas does not briefly flash a grey rectangle. Reviewed the resulting phone screenshot.
 - `npm run build` passed with the existing size warning; all 267 serial tests passed. No new dependencies or backend/data changes. Physical iPhone remains a follow-up; publication evidence is recorded separately after this commit.
+
+## Mouse placement and quiet controls, 4 December 2026
+Request: remove instruction popups, long bars and game options; keep tie-break, the court artwork and left score; aim with the mouse and add Mini tennis beside Rallies.
+- Removed mode/pace/rules UI and long instruction bars. Retained small pause, replay and sound icons, brief point results and visible MIT credits.
+- Added pointer landing positions for short/deep/angled shots, clamped legal serves, and a single buffered return throughout the incoming flight. Player movement stays automatic.
+- Added a shared-state footer launcher beside Rallies, with a bounded phone row. Verification in progress.
+- Mouse-placement checks passed for three distinct spots and nine short/deep/wide flight combinations; six service edge combinations stayed legal. Repeated incoming clicks made exactly one return with the selected spot preserved. Full 7–0 tie-break, replay, pause, sound and best-rally persistence passed without page errors.
+- Chrome desktop/phone and WebKit phone passed footer launch/toggle, no popups/bars, serve, pause, enlarge, venue launch and close. Fixed pointer-down outside dismissal reopening the footer toggle. Phone rotation, 1.5x pinch and night passed; hide map pins during play to keep them clear of the score.
+- Final build passed with the existing bundle-size warning; all 267 serial tests passed. The supplied game client produced airborne rally state with no errors, and screenshots were reviewed. No new dependencies, backend, account, booking, geography or persistence-key changes. Physical iPhone remains untested.

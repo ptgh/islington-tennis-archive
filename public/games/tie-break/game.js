@@ -1,13 +1,13 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { serverForPoint, matchWinner, targetIsIn, PACES, comfortableTarget, canQueueReturn } from './rules.js';
+import { serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 const NET_Y = 5.2, NET_Z = 1.03, FENCE_X = -13.4, FENCE_Y = -8.8, FENCE_Z = 3.2;
 const GRAVITY = 14, BALL_R = .22, BOUNCE_UP = .7, BOUNCE_ALONG = .55;
 const BASE_X = 10.6, REACH_X = 1.3, REACH_Y = .45;
 const SLOW_T = 1.25, FAST_T = .72, SLOW_WINDOW = .7, FAST_WINDOW = .42, PACE_RALLY = 14;
-const SWEEP_Y = 6.4, SHOT_X = 7.2, SERVE_X = 4.4, SERVE_SWEEP = 3.7;
-const TOSS_VZ = 7.2, TOSS_FROM = .34, TOSS_TO = .96;
+const SHOT_X = 7.2, SERVE_X = 4.4;
+const TOSS_VZ = 7.2;
 const BOT_REACH = .8, PLAYER_SPEED = 16;
 
 const TEAM = [
@@ -130,9 +130,9 @@ const pristinePix = new Uint32Array(W * H);
 
 /* ---------- game state ---------- */
 const G = {
-  mode: 'match', pace: 'relaxed', paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
+  aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
-  ball: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [], lockout: 0,
+  ball: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
   who: [
     { x: BASE_X, y: 0, swing: -1, serving: false, moved: 0, dir: Math.PI },
     { x: -BASE_X, y: 0, swing: -1, serving: false, moved: 0, dir: 0, stretch: 0, react: 0, tx: -BASE_X, ty: 0 },
@@ -145,9 +145,8 @@ const nodes = {
   status: document.getElementById('status'),
 };
 function renderHud() {
-  document.getElementById('rally-count').textContent = G.mode === 'challenge' ? `${G.returns} returns` : `Rally ${G.rally}`;
+  document.getElementById('rally-count').textContent = `Rally ${G.rally}`;
   document.getElementById('best').textContent = `Best rally ${G.best}`;
-  document.getElementById('scoreboard').hidden = G.mode === 'challenge';
   for (let t = 0; t < 2; t++) {
     nodes.s[t].textContent = G.score[t];
     nodes.d[t].classList.toggle('on', G.server === t && G.phase !== 'over');
@@ -159,13 +158,13 @@ function setStatus(text) {
   nodes.status.textContent = text;
 }
 const totalPoints = () => G.score[0] + G.score[1];
-const pace = () => G.mode === 'challenge' ? clamp(G.rally / 26, 0, .7) : clamp(G.rally / PACE_RALLY, 0, 1);
-const botSpeed = () => G.mode === 'challenge' ? 24 : PACES[G.pace].botSpeed;
+const pace = () => clamp(G.rally / PACE_RALLY, 0, 1);
+const botSpeed = () => 4.2;
 
 /* ---------- points ---------- */
 function startPoint() {
   const n = totalPoints();
-  G.server = G.mode === 'challenge' ? 1 : serverForPoint(G.first, n);
+  G.server = serverForPoint(G.first, n);
   G.side = n % 2 ? -1 : 1;
   G.faults = 0;
   G.rally = 0; G.returns = 0;
@@ -178,7 +177,7 @@ function readyServe() {
   rcv.x = -sign * BASE_X; rcv.y = -G.side * 3; rcv.swing = -1; rcv.serving = false;
   rcv.tx = rcv.x; rcv.ty = rcv.y;
   G.ball = { x: srv.x - sign * .45, y: srv.y - sign * .42, z: 1.15, vx: 0, vy: 0, vz: 0, held: true, by: G.server };
-  G.phase = 'serve-wait'; G.autoServe = G.queuedHit = false;
+  G.phase = 'serve-wait'; G.autoServe = G.queuedHit = false; G.shotTarget = null;
   G.timer = 0;
   if (G.server === 0) setStatus(G.faults ? 'second serve · tap to toss' : 'tap to toss');
   else setStatus(G.faults ? 'rival: second serve' : 'rival to serve');
@@ -230,7 +229,6 @@ function planBot() {
 function botReturn() {
   const bot = G.who[1], b = G.ball, gap = Math.hypot(bot.tx - bot.x, bot.ty - bot.y);
   b.hit = true;
-  if (G.mode === 'challenge') return strike(1, 7.3, Math.sin(G.returns * 1.8) * 2.7, lerp(1.4, 1, pace()), 'rally');
   if (gap > BOT_REACH) { b.passed = G.time; return; }
   const s = clamp(bot.stretch, 0, 1), miss = .02 + .26 * s * s * s + pace() * .03;
   const T = lerp(SLOW_T, FAST_T, pace());
@@ -244,43 +242,35 @@ function botReturn() {
   if (s < .55) strike(1, lerp(6.5, 8.2, Math.random()), side * (2.8 + Math.random() * 1.5), Math.max(FAST_T - .06, T - .06), 'rally');
   else strike(1, lerp(6.5, 8.2, Math.random()), (Math.random() - .5) * 3.6, T + .15, 'rally');
 }
-// where a shot hit right now would land; null when the player cannot hit
+// The pointer marks an actual landing spot, independent of swing timing.
+function selectedTarget(serve = false) {
+  return pointerTarget(G.aimPoint ?? { x: -SHOT_X, y: -G.side * 2.3 }, serve, G.side);
+}
 function aim() {
-  const b = G.ball;
-  if (G.phase === 'toss' && G.server === 0) {
-    if (b.t < TOSS_FROM || b.t > TOSS_TO) return null;
-    const c = -G.side * 2.3;
-    return { x: -SERVE_X, y: lerp(c - SERVE_SWEEP, c + SERVE_SWEEP, (b.t - TOSS_FROM) / (TOSS_TO - TOSS_FROM)), serve: true };
-  }
-  if (G.phase === 'rally' && b.by === 1 && !b.hit && b.t >= b.wS && b.t <= b.wE) {
-    return { x: -SHOT_X, y: comfortableTarget(lerp(-SWEEP_Y, SWEEP_Y, (b.t - b.wS) / (b.wE - b.wS)), G.pace), serve: false };
-  }
+  if (G.phase === 'serve-wait' || G.phase === 'toss') return G.server === 0 ? selectedTarget(true) : null;
+  if (G.phase === 'rally') return G.queuedHit ? G.shotTarget : selectedTarget();
   return null;
 }
 function isIn(target) { return targetIsIn(target, G.side, COURT_Y); }
+function returnShot(target) {
+  // Short placements need more arc to clear the net; deep shots travel faster.
+  strike(0, target.x, target.y, lerp(SLOW_T, FAST_T, pace()) + (11 + target.x) * .035, 'rally');
+}
 function tap() {
-  if (rulesDialog.open || !optionsPanel.hidden) return;
   if (G.paused) { setPaused(false); return; }
   ensureAudio();
   if (G.phase === 'over') { if (G.timer > .5) resetMatch(); return; }
   if (G.phase === 'point-end') { if (G.timer > .4) startPoint(); return; }
-  if (G.lockout > 0) return;
   if (G.phase === 'serve-wait' && G.server === 0) { G.autoServe = true; return toss(); }
-  const me = G.who[0], target = aim();
-  if (target) {
-    me.serving = target.serve;
-    return strike(0, target.x, target.y, target.serve ? .76 : lerp(SLOW_T, FAST_T, pace()), target.serve ? 'serve' : 'rally');
+  const b = G.ball;
+  if (G.phase === 'rally' && b.by === 1 && !b.hit && !G.queuedHit) {
+    G.shotTarget = selectedTarget();
+    if (b.t >= b.wS && b.t <= b.wE) return returnShot(G.shotTarget);
+    if (canQueueReturn(G.phase, b)) G.queuedHit = true;
   }
-  if (canQueueReturn(G.phase, G.ball)) { G.queuedHit = true; return; }
-  if (G.phase === 'toss' || G.phase === 'rally') { me.swing = 0; G.lockout = .18; }
 }
 function pointEnd(winner, text) {
   if (G.phase === 'point-end' || G.phase === 'over') return;
-  if (G.mode === 'challenge') {
-    G.phase = 'over'; G.timer = 0; G.clap = G.returns >= 10 ? 2.4 : 0;
-    setStatus(`${G.returns} returns · ${G.returns >= 10 ? 'ten-ball challenge complete!' : 'try for 10 in a row'} · tap to try again`);
-    sound('point', G.returns >= 10 ? 1 : .4); renderHud(); return;
-  }
   G.score[winner]++;
   const [a, b] = G.score;
   G.timer = 0;
@@ -289,7 +279,7 @@ function pointEnd(winner, text) {
   if (matchWinner([a, b]) !== null) {
     G.phase = 'over';
     G.clap = 2.4;
-    setStatus((winner === 0 ? 'you win ' : 'rival wins ') + a + '–' + b + ' · longest rally ' + G.longest + ' · tap to play again');
+    setStatus(winner === 0 ? 'You win' : 'Rival wins');
   } else {
     G.phase = 'point-end';
     setStatus(text);
@@ -308,7 +298,7 @@ function resetMatch() {
   G.score = [0, 0];
   G.first = 1 - G.first;
   G.longest = 0;
-  G.returns = 0; G.lockout = 0; G.dust = []; G.spark = G.clap = 0;
+  G.returns = 0; G.dust = []; G.spark = G.clap = 0;
   bakedPix.set(pristinePix);
   startPoint();
 }
@@ -381,7 +371,6 @@ function moveTo(p, tx, ty, speed, dt) {
 }
 function update(dt) {
   G.time += dt;
-  G.lockout = Math.max(0, G.lockout - dt);
   G.clap = Math.max(0, G.clap - dt);
   G.spark = Math.max(0, G.spark - dt);
   G.timer += dt;
@@ -396,9 +385,10 @@ function update(dt) {
   } else if (G.phase === 'toss') {
     b.t += dt;
     if (G.server === 0 && G.autoServe && b.t >= .62) {
-      strike(0, -SERVE_X, -G.side * 2.3, .76, 'serve');
+      const target = selectedTarget(true);
+      strike(0, target.x, target.y, .86, 'serve');
     } else if (G.server === 1 && b.t >= .55) {
-      const fails = G.mode !== 'challenge' && Math.random() < (G.faults ? .03 : .14);
+      const fails = Math.random() < (G.faults ? .03 : .14);
       const y = fails ? -G.side * (5.2 + Math.random()) : -G.side * lerp(.9, 3.9, Math.random());
       strike(1, SERVE_X, y, .82, 'serve');
     } else if (b.z < 1.15 && b.vz < 0) {
@@ -407,7 +397,7 @@ function update(dt) {
   } else if (G.phase === 'rally' && b) {
     b.t += dt;
     if (b.by === 1 && !b.hit) {
-      if (G.queuedHit && b.t >= b.wS + .16) { const target = aim(); if (target && isIn(target)) { strike(0, target.x, target.y, lerp(SLOW_T, FAST_T, pace()), 'rally'); return; } }
+      if (G.queuedHit && b.t >= b.wS + .12) { returnShot(G.shotTarget); return; }
       if (b.t >= b.wS) { me.tx = b.x + REACH_X; me.ty = b.y + REACH_Y; }
       const left = b.wS - b.t;
       moveTo(me, me.tx, me.ty, left > .02 ? Math.min(PLAYER_SPEED, Math.hypot(me.tx - me.x, me.ty - me.y) / left) : PLAYER_SPEED, dt);
@@ -525,12 +515,17 @@ function draw() {
 }
 
 /* ---------- input ---------- */
+function pointAt(event) {
+  const rect = canvas.getBoundingClientRect();
+  G.aimPoint = unproject((event.clientX - rect.left) * W / rect.width, (event.clientY - rect.top) * H / rect.height);
+}
+canvas.addEventListener('pointermove', event => { if (!event.isPrimary) return; pointAt(event); if (G.paused || manualClock) draw(); });
+canvas.addEventListener('pointerleave', () => { G.aimPoint = null; });
 canvas.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !e.isPrimary) return;
-  e.preventDefault(); canvas.focus({ preventScroll: true }); tap(); draw();
+  e.preventDefault(); canvas.focus({ preventScroll: true }); pointAt(e); tap(); draw();
 });
 document.addEventListener('keydown', e => {
-  if (rulesDialog.open) return;
   if (e.key === 'Escape' && !document.fullscreenElement && window.parent !== window) window.parent.postMessage({ type: 'islington-tennis:close-game' }, location.origin);
   if (e.target.closest('select, input')) return;
   if (e.key.toLowerCase() === 'p' && !e.repeat) { e.preventDefault(); setPaused(!G.paused); }
@@ -586,38 +581,30 @@ function sound(kind, amount = .6) {
 const muteButton = document.getElementById('mute');
 muteButton.addEventListener('click', () => {
   muted = !muted;
-  muteButton.textContent = muted ? 'Sound off' : 'Sound on';
+  muteButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
+  muteButton.title = muted ? 'Turn sound on' : 'Turn sound off';
   if (!muted) ensureAudio(); else audio?.suspend();
   muteButton.setAttribute('aria-pressed', String(muted));
 });
 
 /* ---------- site controls and lifecycle ---------- */
-const actionButton = document.getElementById('hit'), pauseButton = document.getElementById('pause');
-const rulesDialog = document.getElementById('rules-dialog'), timing = document.getElementById('timing');
-const optionsPanel = document.getElementById('settings-panel'), optionsButton = document.getElementById('options');
-let optionsWasPaused = false;
-function closeOptions() { if (optionsPanel.hidden) return; optionsPanel.hidden = true; optionsButton.setAttribute('aria-expanded','false'); setPaused(optionsWasPaused); }
-optionsButton.addEventListener('click', () => { if (!optionsPanel.hidden) return closeOptions(); optionsWasPaused = G.paused; setPaused(true); optionsPanel.hidden = false; optionsButton.setAttribute('aria-expanded','true'); });
+const pauseButton = document.getElementById('pause');
 const bestKey = 'islington-tennis:mini-tennis-best';
 // Called during G initialisation, before the later const declarations run.
 function readBest() { try { const n = Number(localStorage.getItem('islington-tennis:mini-tennis-best')); return Number.isSafeInteger(n) && n >= 0 ? n : 0; } catch { return 0; } }
 function saveBest(n) { try { localStorage.setItem(bestKey, String(n)); } catch { /* Play remains available without storage. */ } }
 function renderControls() {
-  const target = aim(), available = !!target;
-  const text = G.paused ? 'Tap court to resume' : G.phase === 'over' ? 'Tap court to play again' : G.phase === 'serve-wait' && G.server === 0 ? 'Tap court to serve' : G.queuedHit ? 'Shot ready' : available ? 'Tap court to return' : G.phase === 'toss' ? 'Serving…' : 'Watch the ball · tap to return';
-  if (actionButton.textContent !== text) actionButton.textContent = text;
-  actionButton.dataset.ready = String(available);
-  timing.textContent = G.phase === 'over' ? `Best rally ${G.best} · Space works too` : G.paused ? 'P to resume · Escape to return to the map' : 'Space works too · time your tap to move your rival';
   nodes.status.hidden = !['point-end','over','fault-wait'].includes(G.phase);
+  canvas.setAttribute('aria-label', G.paused ? 'Mini tennis paused' : 'Mini tennis court');
 }
 let raf = 0, last = 0, accumulator = 0, manualClock = false;
 function schedule() { if (!raf && !G.paused && !document.hidden && !manualClock) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 function setPaused(value) {
-  G.paused = value; pauseButton.textContent = value ? 'Resume' : 'Pause'; pauseButton.setAttribute('aria-pressed', String(value));
+  G.paused = value; pauseButton.setAttribute('aria-label', value ? 'Resume play' : 'Pause play'); pauseButton.title = value ? 'Resume play' : 'Pause play'; pauseButton.setAttribute('aria-pressed', String(value));
   if (raf) cancelAnimationFrame(raf); raf = 0; accumulator = 0; renderControls();
   if (value) audio?.suspend(); else { if (!muted) ensureAudio(); schedule(); }
 }
-function tick(dt) { update(dt * PACES[G.pace].speed); }
+function tick(dt) { update(dt * .8); }
 function frame(now) {
   raf = 0;
   if (document.hidden || G.paused || manualClock) return;
@@ -630,20 +617,11 @@ function frame(now) {
 }
 function restart() { G.first = 1; resetMatch(); if (!document.hidden) setPaused(false); draw(); }
 function fullscreen() {
-  if (!document.fullscreenElement && !document.documentElement.requestFullscreen) { timing.textContent = 'The court already fits your screen; fullscreen is unavailable in this browser.'; return; }
   const change = document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.();
-  change?.catch(() => { timing.textContent = 'Fullscreen is unavailable here; the court already fits your screen.'; });
+  change?.catch(() => {});
 }
-actionButton.addEventListener('click', () => { tap(); draw(); });
 pauseButton.addEventListener('click', () => setPaused(!G.paused));
-document.getElementById('restart').addEventListener('click', () => { closeOptions(); restart(); });
-document.getElementById('mode').addEventListener('change', e => { G.mode = e.target.value; closeOptions(); restart(); });
-document.getElementById('pace').addEventListener('change', e => { G.pace = e.target.value; closeOptions(); restart(); });
-document.getElementById('fullscreen').addEventListener('click', fullscreen);
-let rulesWasPaused = false;
-document.getElementById('rules').addEventListener('click', () => { closeOptions(); rulesWasPaused = G.paused; setPaused(true); rulesDialog.showModal(); });
-document.getElementById('close-rules').addEventListener('click', () => rulesDialog.close());
-rulesDialog.addEventListener('close', () => { setPaused(rulesWasPaused); canvas.focus({preventScroll:true}); });
+document.getElementById('restart').addEventListener('click', restart);
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('blur', () => {
   // Sizing the embedded court keeps play in the same page; leaving the page pauses it.
@@ -656,10 +634,10 @@ document.addEventListener('fullscreenchange', fit);
 fit(); bake(); startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from rival (-) to you (+), y is across court, z is height.',
-  mode: G.mode, pace: G.pace, phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
+  mode: 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
   score: G.score, server: G.server === 0 ? 'you' : 'rival', faults: G.faults, rally: G.rally, returns: G.returns, best: G.best, status: G.status,
   ball: G.ball && Object.fromEntries(['x','y','z','t','wS','wE','by','held','landed'].map(key => [key, typeof G.ball[key] === 'number' ? +G.ball[key].toFixed(3) : G.ball[key]])),
-  target: aim(), targetIn: aim() ? isIn(aim()) : null,
+  shotTarget: G.shotTarget, target: aim(), targetIn: aim() ? isIn(aim()) : null,
   players: G.who.map(p => ({ x: +p.x.toFixed(2), y: +p.y.toFixed(2) })),
 });
 window.advanceTime = ms => {

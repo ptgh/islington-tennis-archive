@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const {serverForPoint,matchWinner,targetIsIn,PACES,comfortableTarget,canQueueReturn}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 test('mini tennis keeps tie-break service order and requires a two-point lead',()=>{
  assert.deepEqual(Array.from({length:9},(_,n)=>serverForPoint(0,n)),[0,1,1,0,0,1,1,0,0]);
@@ -18,21 +18,23 @@ test('mini tennis timing targets respect both sidelines and the diagonal service
   assert.equal(targetIsIn({y:side*4.601,serve:false},side),false);
  }
 });
-test('mini tennis pace levels progress without changing court dimensions or scoring',()=>{
- assert.deepEqual(Object.keys(PACES),['relaxed','club','quick']);
- assert.ok(PACES.relaxed.speed<PACES.club.speed&&PACES.club.speed<PACES.quick.speed);
- assert.ok(PACES.relaxed.botSpeed<PACES.club.botSpeed&&PACES.club.botSpeed<PACES.quick.botSpeed);
+test('pointer placement preserves short, deep and angled landing spots inside the court',()=>{
+ for(const point of [{x:-3,y:-3.5},{x:-9.5,y:3.5},{x:-6,y:0}])assert.deepEqual(pointerTarget(point,false,1),{...point,serve:false});
+ assert.deepEqual(pointerTarget({x:100,y:-100},false,1),{x:-2.8,y:-3.95,serve:false});
+ assert.deepEqual(pointerTarget({x:-100,y:100},false,1),{x:-9.8,y:3.95,serve:false});
+ assert.deepEqual(pointerTarget({x:NaN,y:Infinity},false,1),{x:-7.2,y:0,serve:false});
 });
-
-test('relaxed returns stay inside the lines while other paces retain the timing challenge',()=>{
- for(const y of [-6.4,-4.6,0,4.6,6.4])assert.ok(targetIsIn({y:comfortableTarget(y,'relaxed'),serve:false},1));
- assert.equal(comfortableTarget(6.4,'club'),6.4);
- assert.equal(comfortableTarget(-6.4,'quick'),-6.4);
+test('pointer serves stay in the diagonal service box on either side',()=>{
+ for(const side of [-1,1])for(const point of [{x:-3,y:4},{x:-10,y:-4},{x:20,y:0}]){
+  const target=pointerTarget(point,true,side);
+  assert.ok(target.x>=-5.2&&target.x<=-3.4);
+  assert.ok(targetIsIn(target,side));
+  assert.ok(Math.abs(target.y)>=.8&&Math.abs(target.y)<=3.8);
+ }
 });
-test('only a slightly early incoming return can queue a swing',()=>{
- const ball={by:1,hit:false,t:1,wS:1.15};
+test('incoming flight can queue a return without a narrow timing window',()=>{
+ const ball={by:1,hit:false,t:.1,wS:1.15};
  assert.ok(canQueueReturn('rally',ball));
- assert.equal(canQueueReturn('rally',{...ball,wS:1.3}),false);
  assert.equal(canQueueReturn('rally',{...ball,by:0}),false);
  assert.equal(canQueueReturn('rally',{...ball,hit:true}),false);
  assert.equal(canQueueReturn('rally',{...ball,t:1.2}),false);
