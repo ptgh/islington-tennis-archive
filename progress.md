@@ -1,0 +1,25 @@
+Original prompt: I love this tennis game. can you use the repo etc. to reporodeuce and imprave for addeded fun to the site. Reference: Pixel Plays / Tie-Break screenshots supplied on 4 December 2026.
+
+## Scope
+- Adapt only the MIT-licensed Tie-Break game and renderer from amirmushichge/pixel-plays at 0c2a70f6809478772ac0b3976496a5147e60a43e. Retain original licence and visible credits. Do not copy its separately licensed music.
+- Add a self-contained game reached from Rallies; preserve existing venue rallies and Practice sketches. Suspend the map while the modal is open.
+- Add rally challenge, three pace levels, a timing hint, local best rally, pause/restart, optional synthesised effects and responsive controls.
+- Validate the game with the develop-web-game client, meaningful rules tests and desktop/phone integration checks; publish through the normal Lovable workflow.
+
+## Progress
+- Inspected current app overlays, Rallies list, practice sketches and upstream game/renderer/licence.
+- Implementation and verification in progress. No backend, account or booking changes planned.
+- First skill-client serve burst passed: toss → timed serve → airborne rally, no console errors. Used the supplied client with only Chrome channel selected because its expected bundled browser revision is absent. Explicit index.html is required by Vite's public-file routing; the iframe now uses it.
+- Gameplay checks passed: legal serve, two faults costing one point, a 12-return challenge, best-rally persistence after reload, game-over/retry, 0–7 match loss/rematch, all pace controls, pause/resume, rules, sound and fullscreen. No browser console errors after adding the existing site favicon.
+- Improved canvas scaling to fill the available stage on low-DPR screens while retaining pixelated edges. Escape and P/F shortcuts work after button focus as well as court focus.
+- Site integration passed at 1280×800, 390×844 and 390×600: lazy loading, actual touch serves, map suspension, native modal close/reopen and focus return to Rallies. The focus test found and fixed a disconnected-launcher fallback to body.
+- Landscape rotation (844×390) needed a two-column court/control layout; implemented and verified all actions remain visible. A separate cold map load at that size timed out before opening the game; this does not involve the new game and remains a map-loading follow-up.
+- A complete 7–0 win, keyboard serve/return and blur pause passed with storage disabled. WebKit touch serve, rally, rules and pause passed. No new dependencies or music assets.
+- Final verification: `npm run build` passed (existing bundle-size warning); 265 serial tests passed; final skill-client serve burst produced valid rally state and no console errors. Latest screenshots were opened and reviewed.
+- In-site WebKit phone flow passed, including modal launch, touch serve/return, rules, pause, Escape close, map restoration and focus return. Native selects retain their authored control height in WebKit.
+- At 1.5× browser pinch zoom the modal stayed within the visual viewport and its narrow-layout controls remained reachable by scrolling.
+
+## Follow-ups and handoff
+- No remaining gameplay TODOs for this pass. Test on a physical iPhone for device-specific sound/fullscreen behaviour; automated Chrome and WebKit are not hardware Safari tests.
+- Investigate the separate cold landscape map-loading timeout noted above without changing the game's isolated lifecycle. Rotation after portrait loading passed.
+- Publication is verified separately after the normal commit/push; see the task response and `/tmp/islington-game-qa/` for deployment confirmation, public-file comparison and live interaction evidence.

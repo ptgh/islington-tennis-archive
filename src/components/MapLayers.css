@@ -35,6 +35,8 @@
 .map-courts__panel h2{margin:0;font:400 27px/1.15 var(--serif);color:var(--ink)}
 .map-courts__search{display:flex;align-items:center;gap:8px;margin-top:8px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#fffdf6}
 .map-courts__search:focus-within{border-color:#53725a}
+.map-courts__play{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;margin:12px 0 4px;padding:10px 12px;border:1px solid #d0dcc5;border-radius:12px;background:#edf1e5;color:#294e3d;text-align:left}
+.map-courts__play:hover{background:#e3ebd8}.map-courts__play span{display:grid;gap:3px;flex:1}.map-courts__play strong{font-size:13px;font-weight:600}.map-courts__play small{font-size:11px;color:#6f8164}
 .map-courts__search input{width:100%;min-width:0;min-height:44px;border:0;background:transparent;color:var(--ink);font-size:16px}
 .map-courts__results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 10px}
 .map-courts__results p{padding:0 8px;font-size:13px}

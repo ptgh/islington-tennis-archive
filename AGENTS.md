@@ -59,3 +59,5 @@
 - Every court drawn on the map opens its rally when tapped (`courtPicker`, ground point against the drawn enclosure). A tap is under 6 px and 500 ms; anything longer is the map being dragged. Double-clicking a court must not trigger the map reset.
 - Court lines on the continuous map have their own material, widened in the vertex shader to about one screen pixel (`courtLineWidth`) and hidden when a court is only a few pixels across.
 
+- Mini tennis loads the MIT-attributed Pixel Plays adaptation in `public/games/tie-break/index.html` only inside its native modal. App suspends the map while it is open; closing removes the iframe and restores focus to Rallies. Keep its separately licensed upstream music out, its best rally browser-local, and its pause/visibility handling independent of the map clock.
+

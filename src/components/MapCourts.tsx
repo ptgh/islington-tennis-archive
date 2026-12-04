@@ -5,7 +5,7 @@ import './MapLayers.css';
 import type { WatchableCourt } from '../scene/boroughGeometry';
 
 /** Every court on the map in one list. Choosing one goes straight to its rally. */
-export function MapCourts({ open, onOpenChange, groups, onWatch }: { open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; onWatch: (id: string) => void }) {
+export function MapCourts({ open, onOpenChange, groups, onWatch, onPlay }: { open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; onWatch: (id: string) => void; onPlay: () => void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
   const terms = query.trim().toLocaleLowerCase('en-GB').split(/\s+/);
@@ -29,6 +29,7 @@ export function MapCourts({ open, onOpenChange, groups, onWatch }: { open: boole
     {open && <section id={id} className="map-courts__panel" aria-labelledby={`${id}-title`}>
       <div className="map-courts__header">
         <div className="map-courts__heading"><h2 id={`${id}-title`}>Watch a rally</h2><CloseButton label="Close rallies" onClick={close}/></div>
+        <button className="map-courts__play" onClick={onPlay}><Icon name="ball" size={20}/><span><strong>Play mini tennis</strong><small>A tie-break or a rally challenge</small></span><Icon name="arrow" size={16}/></button>
         <label className="map-courts__search"><Icon name="search" size={17}/><input type="search" aria-label="Search rally venues" placeholder="Search venues" value={query} onChange={event => setQuery(event.target.value)}/></label>
       </div>
       <div className="map-courts__results">

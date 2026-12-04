@@ -1,0 +1,9 @@
+.mini-tennis{width:min(920px,calc(var(--app-visible-width,100vw) - 32px));height:min(850px,calc(var(--app-visible-height,100dvh) - 32px));max-width:none;max-height:none;padding:0;border:1px solid #d5ddce;border-radius:22px;background:#fff;color:#244b3d;box-shadow:0 20px 80px #142d3866;overflow:hidden}
+.mini-tennis[open]{display:flex;flex-direction:column}
+.mini-tennis{position:fixed;left:calc(var(--app-visible-left,0px) + var(--app-visible-width,100vw)/2);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh)/2);right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%)}
+.mini-tennis::backdrop{background:#19382c9c;backdrop-filter:blur(5px)}
+.mini-tennis__heading{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:14px 22px;border-bottom:1px solid #e5e9dd;background:#faf9f1;flex:none}
+.mini-tennis__heading h2{font:400 25px/1.1 var(--serif);margin:0}.mini-tennis__heading p{margin:3px 0 0;font-size:11px;color:#74826a}.mini-tennis__heading .close-button{flex:none}
+.mini-tennis iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:#fff}
+@media(max-width:760px){.mini-tennis{width:calc(var(--app-visible-width,100vw) - 16px);height:calc(var(--app-visible-height,100dvh) - 16px);border-radius:16px}.mini-tennis__heading{padding:10px 14px}.mini-tennis__heading h2{font-size:22px}}
+@media(max-height:500px){.mini-tennis__heading{padding:8px 14px}.mini-tennis__heading h2{font-size:20px}.mini-tennis__heading p{display:none}}
