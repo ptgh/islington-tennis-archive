@@ -486,7 +486,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       applySceneGrade(renderer,lens.uniforms,runtimeRef.current.night)
       renderer.shadowMap.needsUpdate=true
       world.updateView(camera,camera.zoom,controls.target,width)
-      const mapMessage=world.status.failed?'Some street detail could not load. The complete base map remains available.':world.status.loading?'Loading street detail…':''
+      const mapMessage=world.status.failed?'Street detail unavailable':''
       setMapStatus(previous=>previous===mapMessage?previous:mapMessage)
       composer.render()
       const runtime = runtimeRef.current
@@ -807,7 +807,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         <button className="town-pin town-pin--shop" ref={vanRef} style={{display:'none'}} aria-label="Sweet Spot Stringer van. Follow the miniature" onClick={()=>{onSelectService('sweet-spot-stringer');const e=engineRef.current;if(e)e.travel(e.world.vanPosition.clone(),55);}}><span className="town-pin__number"><Icon name="bus" size={17}/></span><span className="town-pin__label">Sweet Spot Stringer<span>Follow the miniature van</span></span></button>
         {mappedServices.map(service=><button className={`town-pin town-pin--shop${selectedServiceId===service.id?' town-pin--selected':''}`} key={service.id} ref={element=>{if(element)shopRefs.current.set(service.id,element);else shopRefs.current.delete(service.id)}} style={{display:'none'}} aria-label={`${service.name}. Show shop details`} onClick={()=>onSelectService(service.id)}><span className="town-pin__number"><Icon name="bag" size={16}/></span><span className="town-pin__label">{service.name}</span></button>)}
       </div>
-      {mapStatus&&<div className="map-stream-status" role="status">{mapStatus}{mapStatus.startsWith('Some')&&<button onClick={()=>{engineRef.current?.world.retry();engineRef.current?.frame()}}>Retry</button>}</div>}
+      {mapStatus&&<div className="map-stream-status" role="status"><span>{mapStatus}<small>Base map still available</small></span><button onClick={()=>{engineRef.current?.world.retry();engineRef.current?.frame()}}>Retry</button></div>}
       <div className="town-map__vignette" aria-hidden="true" />
     </div>
   )
