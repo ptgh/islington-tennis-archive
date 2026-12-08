@@ -23,6 +23,16 @@
 .map-stations li small{display:block;margin-top:4px;font-size:11px;line-height:1.5;color:#61735e}
 .map-stations li svg{flex-shrink:0}.map-stations__empty{padding:16px 10px;font-size:13px}
 .map-stations__journey{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--line);font-size:12px;text-decoration:none}
+/* The extra play launcher needs its own lane in narrow desktop/zoomed views. */
+@media(min-width:761px){
+ html[data-map-controls-stacked] .app .mobile-panel-toggle.map-bottom-actions{left:auto;right:84px;bottom:80px;transform:none}
+ html[data-map-controls-stacked] .app .mobile-panel-toggle.map-bottom-actions:active{transform:none}
+ html[data-map-controls-stacked=tight] .app .mobile-panel-toggle.map-bottom-actions{right:24px;bottom:23px}
+ html[data-map-controls-stacked] .map-stations__panel{left:auto;right:0;transform:none}
+ html[data-map-controls-stacked=tight] .map-stations__panel{max-height:calc(var(--app-visible-height,100dvh) - 130px)}
+ html[data-map-controls-stacked=tight] .map-stations__header p{display:none}
+ html[data-map-controls-stacked] .map-stream-status{bottom:140px}
+}
 @media(max-width:760px){
  .map-stations__panel{position:fixed;left:50%;transform:translateX(-50%)}
  .app:has(.map-stations__panel) .map-courts{visibility:hidden}
