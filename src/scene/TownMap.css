@@ -12,7 +12,7 @@
 .town-pin__number:before{content:'';position:absolute;left:12px;bottom:-6px;width:8px;height:8px;transform:rotate(45deg);background:inherit;border-right:2px solid #fffdf0;border-bottom:2px solid #fffdf0;z-index:-1}
 .town-pin:hover,.town-pin:focus-visible,.town-pin--selected{z-index:7}
 .town-pin:hover .town-pin__number,.town-pin:focus-visible .town-pin__number,.town-pin--selected .town-pin__number{background:#c1ce6c;color:#193d2b;box-shadow:0 0 0 5px #ffffe833;scale:1.12}
-.town-pin__label{position:absolute;bottom:5px;left:26px;min-width:max-content;max-width:245px;padding:7px 10px;background:#fbfaf1;border:1px solid #e7e7d4;border-radius:5px;box-shadow:0 6px 18px #1b332529;color:#234333;text-align:left;font:500 14px/1.2 Georgia,serif;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none}
+.town-pin__label{position:absolute;bottom:5px;left:26px;width:max-content;max-width:var(--pin-space,245px);overflow-wrap:anywhere;padding:7px 10px;background:#fbfaf1;border:1px solid #e7e7d4;border-radius:5px;box-shadow:0 6px 18px #1b332529;color:#234333;text-align:left;font:500 14px/1.2 Georgia,serif;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none}
 .town-pin__label>span{display:block;margin-top:4px;color:#738173;font:400 10px/1.2 Arial,sans-serif}
 .town-pin:hover .town-pin__label,.town-pin:focus-visible .town-pin__label,.town-pin--selected .town-pin__label{opacity:1;visibility:visible}
 .town-station{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;white-space:nowrap;color:#294237;z-index:2;font:500 10px/1.2 Georgia,serif;filter:drop-shadow(0 2px 3px #233e2320)}
@@ -42,12 +42,16 @@
 .town-pin{width:44px;height:44px;margin-left:-22px;margin-top:-44px}
 .town-pin__number{left:5px;bottom:5px}
 .town-pin__label{left:48px;bottom:8px}
+.town-pin[data-label-left] .town-pin__label{left:auto;right:48px}
+.town-pin[data-label-below] .town-pin__label{bottom:auto;top:22px}
 @media(max-width:720px){.town-pin__number{left:6px}}
 
 /* Screen projection must be immediate, never interpolated by global button styles. */
 .town-pin{transition:background .18s,color .18s}
 /* Next free court from Better's live feed, beside the venue number. */
 .town-pin__free{position:absolute;left:calc(100% + 2px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px;padding:3px 7px 3px 6px;border-radius:999px;background:#fffdf0;color:#1b6246;font:600 10px/1.2 'DM Sans',sans-serif;white-space:nowrap;box-shadow:0 2px 6px #14352a33;pointer-events:none}
+.town-pin[data-tight-left] .town-pin__free{left:calc(100% + 2px);right:auto}
+.town-pin[data-tight-right] .town-pin__free{left:auto;right:calc(100% + 2px)}
 .town-pin__free::before{content:'';width:6px;height:6px;border-radius:50%;background:#3aa56b;box-shadow:0 0 0 2px #3aa56b33}
 .town-map--night .town-pin__free{background:#20363a;color:#e8f1e6}
 .town-pin:hover .town-pin__free,.town-pin:focus-visible .town-pin__free,.town-pin--selected .town-pin__free{opacity:0}

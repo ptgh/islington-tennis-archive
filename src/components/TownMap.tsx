@@ -270,6 +270,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const lens=new ShaderPass(createLensFinish())
     composer.addPass(beauty);composer.addPass(occlusion);composer.addPass(output);composer.addPass(antialias);composer.addPass(lens)
     let width = host.clientWidth, height = host.clientHeight
+    let directoryRight = 0
     const stationLabelWidths=new Map<string,number>()
     let animation = 0
     let lastDraw = 0
@@ -364,14 +365,23 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const focus = (point: THREE.Vector3) => {
       camera.updateMatrixWorld()
       const mobile = width <= 760
-      const panel = host.parentElement?.querySelector('.directory-panel')
+      const panel = host.parentElement?.querySelector<HTMLElement>('.directory-panel')
       const panelBox = panel?.getBoundingClientRect()
       const bounds = host.getBoundingClientRect()
       const panelVisible = !!panelBox && !host.parentElement?.classList.contains('panel-closed') && panelBox.top < bounds.bottom - 5
-      const left = mobile ? 35 : panelBox && panelVisible ? panelBox.right - bounds.left + 60 : width * .3
-      const right = width - (mobile ? 65 : 105)
-      const top = mobile ? 140 : 130
-      const bottom = mobile && panelVisible ? Math.max(top + 50, panelBox!.top - bounds.top - 80) : height - 135
+      let left = mobile ? 35 : panelBox && panelVisible ? panelBox.right - bounds.left + 60 : width * .3
+      let right = width - (mobile ? 65 : 105)
+      let top = mobile ? 140 : 130
+      let bottom = mobile && panelVisible ? Math.max(top + 50, panelBox!.top - bounds.top - 80) : height - 135
+      if (window.matchMedia('(max-width:760px)').matches && panel?.closest('.panel-open') && panel.querySelector('.court-detail')) {
+        // The sheet slides up. Its layout position already reflects the final resting place.
+        const layers = host.parentElement?.querySelector('.layer-controls')?.getBoundingClientRect()
+        const actions = host.parentElement?.querySelector<HTMLElement>('.map-bottom-actions')
+        left = 82
+        right = width - 115
+        top = (layers?.height ? layers.bottom - bounds.top : 122) + 49
+        bottom = Math.max(top, panel.offsetTop - (actions?.offsetHeight ?? 36) - 24)
+      }
       const projected = point.clone().project(camera)
       const currentX = (projected.x * .5 + .5) * width
       const currentY = (-projected.y * .5 + .5) * height
@@ -433,6 +443,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if(changed)stationLabelWidths.clear()
       width = host.clientWidth; height = host.clientHeight
       if (!width || !height) return
+      // Cache the desktop sheet edge here to avoid reading layout during a pan.
+      const directory = host.parentElement?.querySelector<HTMLElement>('.directory-panel')
+      directoryRight = directory && window.matchMedia('(min-width:761px)').matches
+        ? directory.offsetLeft + directory.offsetWidth : 0
       const aspect = width / height
       const halfHeight = width <= 760 ? 220 : 210
       camera.left = -halfHeight * aspect
@@ -459,6 +473,18 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       element.style.display = visible ? '' : 'none'
       if (visible) {
         element.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`
+        if (element.classList.contains('town-pin')) {
+          // The label starts 26px from the anchor. Leave another 8px at the edge.
+          const inset = host.parentElement?.classList.contains('panel-open') ? directoryRight : 0
+          const left = x - inset - 34, right = width - x - 34
+          const faceLeft = right < 245 && left > right
+          element.toggleAttribute('data-label-left', faceLeft)
+          element.toggleAttribute('data-label-below', y < LABEL_CLEAR_TOP)
+          element.style.setProperty('--pin-space', `${Math.floor(THREE.MathUtils.clamp(faceLeft ? left : right, 1, 245))}px`)
+          // Short free-time chips keep their usual side until they run out of room.
+          element.toggleAttribute('data-tight-left', left < 110 && right > left)
+          element.toggleAttribute('data-tight-right', right < 110 && left > right)
+        }
         if(element===placeRef.current){element.style.setProperty('--label-x',`${x}px`);element.style.setProperty('--label-width',`${width}px`)}
         return x
       }
