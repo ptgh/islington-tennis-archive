@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as THREE from 'three'
 import { boroughGeography, boroughBounds, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
+import gardens from '../scene/borough-gardens.json' with {type:'json'}
+import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
 import { avenueTreeSites } from '../scene/boroughFurniture.ts'
 import { BOROUGH_NEIGHBOURS, boundaryStrength, washGeometry, washStrength } from '../scene/createBoroughBoundary.ts'
 import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGeometry.ts'
@@ -90,7 +92,7 @@ test('all content-addressed cells exist, totals match, and building footprints h
 test('rich cell walls retain source footprint vertices and pitched detail stays finite',()=>{
  const cell=boroughGeography.cells.find(c=>c.x>80&&c.x<120&&c.z<0&&c.z> -40)!
  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
- const materials=createBoroughMaterials(),tile=createBoroughTile(data,materials)
+ const materials=createBoroughMaterials(),tile=createBoroughTile(data,materials,undefined,cell.id)
  try{
   assert.equal(tile.root.userData.coverage.buildings,data.buildings.length)
   const wallVertices:number[][]=[]
@@ -98,9 +100,13 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   for(const f of data.buildings.slice(0,12))for(const [x,z] of f.points)assert.ok(wallVertices.some(p=>Math.abs(p[0]-x)<.00002&&Math.abs(p[1]-z)<.00002))
   assert.ok(tile.root.children.some(o=>o.name==='Borough footprint roofs'))
   const shade=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.treeShade) as THREE.InstancedMesh[]
-  const {trees,decorativePlanting,avenuePlanting}=tile.root.userData.coverage
+  const {trees,decorativePlanting,avenuePlanting,gardenPlanting}=tile.root.userData.coverage
+  const shrubs=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.finishes.shrubGeometry) as THREE.InstancedMesh[]
+  assert.ok(gardenPlanting>0)
+  assert.equal(shrubs.length,1)
+  assert.equal(shrubs[0].count,gardenPlanting*3)
   assert.equal(shade.length,1,'share one shade batch per planted cell')
-  assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting)
+  assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting+gardenPlanting)
   assert.equal(materials.treeShade.depthWrite,false)
   const matrix=new THREE.Matrix4()
   data.trees.forEach((tree,i)=>{
@@ -169,6 +175,49 @@ test('the wash covers everything outside the real boundary and nothing inside it
  assert.equal(boundaryStrength(6),1);assert.equal(boundaryStrength(25),0)
  assert.equal(washStrength(5),1);assert.equal(washStrength(12),0,'the wash has gone by the time you are looking at a place')
  assert.ok(positions.getY(0)<.014,'below every court playing surface')
+})
+
+test('illustrative gardens stay clear of mapped features, including across cell edges',()=>{
+ const sites=Object.values(gardens).flat()
+ for(const [id,group] of Object.entries(gardens)){
+  assert.ok(boroughGeography.cells.some(c=>c.id===id)&&group.length<=48,id)
+  for(const [x,z] of group){
+   assert.ok(Number.isFinite(x)&&Number.isFinite(z))
+   assert.ok(!boroughCourts.some(c=>Math.hypot(x-c.x,z-c.z)<Math.max(c.width,c.depth)+.5),id)
+  }
+ }
+ for(const {id,url,bounds:[l,t,r,b]} of boroughGeography.cells){
+  const nearby=sites.filter(([x,z])=>x>=l-1.2&&x<=r+1.2&&z>=t-1.2&&z<=b+1.2)
+  if(!nearby.length)continue
+  const data=JSON.parse(fs.readFileSync(path.join(dir,url),'utf8')) as BoroughCell
+  function check(points:number[][],radius:number,area=false){
+   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+   const left=Math.min(...xs)-radius,right=Math.max(...xs)+radius,top=Math.min(...zs)-radius,bottom=Math.max(...zs)+radius
+   for(const [x,z] of nearby){
+    if(x<left||x>right||z<top||z>bottom)continue
+    if(area)assert.ok(!containsPoint(x,z,points),id)
+    const point=new THREE.Vector3(x,0,z),line=new THREE.Line3()
+    for(let i=1;i<points.length;i++){
+     line.start.set(points[i-1][0],0,points[i-1][1])
+     line.end.set(points[i][0],0,points[i][1])
+     if(line.distanceSq()===0)continue
+     assert.ok(line.closestPointToPoint(point,true,new THREE.Vector3()).distanceTo(point)>=radius-1e-8,id)
+    }
+   }
+  }
+  for(const f of data.buildings)check(f.points,.45,true)
+  for(const f of data.water)check(f.points,.5,true)
+  for(const f of data.parks)check(f.points,.95,true)
+  for(const f of data.railways)check(f.points,.75)
+  for(const f of data.roads){
+   const {walking,width}=boroughRoadProfile(f.kind)
+   check(f.points,width/2+(walking?.55:.72))
+  }
+  for(const tree of data.trees){
+   const [x,z]=tree.points[0]
+   assert.ok(nearby.every(([u,v])=>Math.hypot(x-u,z-v)>=1.1),id)
+  }
+ }
 })
 
 test('every park walk tree stays in its park and clear of courts',()=>{
