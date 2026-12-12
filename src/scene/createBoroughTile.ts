@@ -5,11 +5,11 @@ import { createBoroughLife, createBoroughLifeAssets } from './createBoroughLife.
 import type { TrafficSpace } from './trafficSpace.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createMiniatureMaterials, cloneArchitecturalFinish, cloneWorldArchitecturalFinish, SHADOW_PROXY_LAYER } from './miniatureMaterials.ts'
-import { createFootprintRoof, setFlatRoofUVs } from './footprintRoof.ts'
+import { createFootprintGables, createFootprintRoof, setFlatRoofUVs } from './footprintRoof.ts'
 import { addLondonArchitecture } from './londonArchitecture.ts'
 import { addLondonStreetDetails, createStreetSignMaterials } from './londonStreetDetails.ts'
 import {addStationEntrance,addStationCanopy,createStationSignMaterials} from './stationEntrances.ts'
-import {roofDetailSites} from './boroughRoofDetails.ts'
+import {ridgeStackSites,roofDetailSites} from './boroughRoofDetails.ts'
 import { addBarbicanArchitecture } from './barbicanArchitecture.ts'
 import { addCaledonianClockTower } from './caledonianClockTower.ts'
 import { boroughRoadProfile, boroughStreetDecorations } from './boroughStreetEdges.ts'
@@ -48,11 +48,22 @@ export function createBoroughMaterials() {
  fineTrim.alphaHash=true
  const {material:water,animate:animateSurfaces}=createWaterFinish('#608d85',.1)
  const lifeAssets=createBoroughLifeAssets()
+ // Ambient shade stays at the trunk when the directional shadow stretches
+ // away at low sun. Reuse the cell's circle batch and fade before its edge.
+ const treeShade=new THREE.MeshBasicMaterial({color:'#182317',transparent:true,opacity:.36,depthWrite:false})
+ treeShade.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 canopyUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\ncanopyUv = uv * 2.0 - 1.0;')
+  shader.fragmentShader='varying vec2 canopyUv;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`#include <alphamap_fragment>
+   float radius2 = dot(canopyUv, canopyUv);
+   float shade = max(0.0, 1.0 - radius2);
+   diffuseColor.a *= .55 * shade * shade + .45 * exp(-32.0 * radius2);`)
+ }
+ treeShade.customProgramCacheKey=()=>'borough-tree-shade-v1'
  const box=new THREE.BoxGeometry(1,1,1),circle=new THREE.CircleGeometry(.5,12);circle.rotateX(-Math.PI/2)
  return {stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
- animateSurfaces,
+ animateSurfaces,treeShade,
  setNight(night:boolean){glass.emissiveIntensity=night?.65:0;for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0},
- dispose(){[...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water].forEach(m=>m.dispose());for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose();box.dispose();circle.dispose();finishes.dispose();lifeAssets.dispose()}}
+ dispose(){[treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water].forEach(m=>m.dispose());for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose();box.dispose();circle.dispose();finishes.dispose();lifeAssets.dispose()}}
 }
 export type BoroughMaterials=ReturnType<typeof createBoroughMaterials>
 /** Every wall/roof follows the source ring; facade/roof furniture is decorative. */
@@ -134,7 +145,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   for(const side of [-1,1])part(metal,(a[0]+b[0])/2-dz/len*side*.07,.015,(a[1]+b[1])/2+dx/len*side*.07,len,.01,.014,angle)
  }
  yield
- let detailedBuildings=0,entrances=0,roofDetails=0,nests=0
+ let detailedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64
  for(const f of data.buildings){
   if(++done%14===0)yield
   const id=Number(f.id),height=buildingHeight(f.tags,f.points),bounds=roofBounds(f.points),modern=bounds.width>2.2||['industrial','warehouse','commercial'].includes(f.tags?.building??'')
@@ -145,7 +156,20 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(addBarbicanArchitecture(f,height,{concrete,glass,roof:flatRoofs[0],dark:door,polygon,part})){detailedBuildings++;continue}
   const palette=Math.abs(id)%brick.length;polygon(f,brick[palette],.012,height)
   const pitched=!modern&&!f.holes?.length&&f.tags?.['roof:shape']!=='flat'&&bounds.width>.3
-  if(pitched){const g=createFootprintRoof(f.points,bounds,height+.012,Math.min(.3,bounds.width*.30));collect(roofs[Math.abs(id)%roofs.length],g)}else polygon(f,flatRoofs[Math.abs(id)%flatRoofs.length],height+.015,0,bounds)
+  if(pitched){
+   const eaves=height+.012,rise=Math.min(.3,bounds.width*.30)
+   collect(roofs[Math.abs(id)%roofs.length],createFootprintRoof(f.points,bounds,eaves,rise))
+   collect(brick[palette],createFootprintGables(f.points,bounds,eaves,rise))
+   // Seat each stack in the actual slope. Rotate both pots with the ridge.
+   const stacks=ridgeStackSites(f,bounds,extraStacks),c=Math.cos(bounds.angle),s=Math.sin(bounds.angle)
+   extraStacks-=Math.max(0,stacks.length-1)
+   const ridge=eaves+rise
+   for(const {x,z} of stacks){
+    part(brick[palette],x,ridge+.03,z,.13,.15,.075,bounds.angle)
+    part(trim,x,ridge+.115,z,.155,.02,.095,bounds.angle)
+    for(const side of [-1,1])part(brick[2],x+side*.038*c,ridge+.154,z-side*.038*s,.03,.058,.03,bounds.angle)
+   }
+  }else polygon(f,flatRoofs[Math.abs(id)%flatRoofs.length],height+.015,0,bounds)
   const parapet=!pitched&&modern
   const floors=Math.max(1,Math.min(7,Math.round(height/.30))),signed=f.points.slice(1).reduce((sum,b,i)=>sum+f.points[i][0]*b[1]-b[0]*f.points[i][1],0),sign=signed>0?1:-1
   for(let i=1;i<f.points.length;i++){
@@ -167,10 +191,6 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     }
     if(!modern&&col%3===0){part(door,x+nx*.025,.105,z+nz*.025,.085,.21,.021,angle);part(trim,x+nx*.04,.219,z+nz*.04,.112,.016,.039,angle)}
    }
-  }
-  if(pitched&&bounds.depth>.7){
-   const c=Math.cos(bounds.angle),s=Math.sin(bounds.angle),along=.27,rx=bounds.x+along*s,rz=bounds.z+along*c
-   if(containsPoint(rx,rz,f.points)){part(brick[palette],rx,height+.13,rz,.14,.32,.19,bounds.angle);part(trim,rx,height+.3,rz,.18,.025,.23,bounds.angle);for(const side of [-1,1])part(metal,rx+side*.043,height+.35,rz,.033,.08,.04,bounds.angle)}
   }
   if(!pitched&&roofDetails<24&&f.tags?.building!=='roof'&&f.tags?.building!=='train_station')for(const site of roofDetailSites(f)){
    if(roofDetails>=24)break
@@ -210,6 +230,9 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const size=source?.78+seed*.38:.56+(index%7)*.045
   const breadth=source?.88+seed*.22:1
   part(trunk,x,size*.38,z,.035,size*.76,.035)
+  // Above grass and the overview, below paths, water and playing surfaces.
+  const spread=size*breadth*1.18
+  part(materials.treeShade,x,-.002,z,spread,1,spread,0,caps)
   // Layered, offset lobes retain the softer established tree silhouette.
   for(let lobe=0;lobe<3;lobe++){const angle=lobe*2.399+index;transform.position.set(x+Math.cos(angle)*size*.15,size*(.78+lobe*.11),z+Math.sin(angle)*size*.15);transform.scale.set(size*.38*breadth,size*.46,size*.38*breadth);transform.rotation.set(0,index*2.399,0);transform.updateMatrix();crowns.push(transform.matrix.clone())}
  }

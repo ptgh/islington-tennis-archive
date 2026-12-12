@@ -97,6 +97,19 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   tile.root.traverse(o=>{if(o instanceof THREE.Mesh){assert.ok(Array.from(o.geometry.getAttribute('position').array).every(Number.isFinite));if(o.name==='Borough mapped walls'){const a=o.geometry.getAttribute('position');for(let i=0;i<a.count;i++)wallVertices.push([a.getX(i),a.getZ(i)])}}})
   for(const f of data.buildings.slice(0,12))for(const [x,z] of f.points)assert.ok(wallVertices.some(p=>Math.abs(p[0]-x)<.00002&&Math.abs(p[1]-z)<.00002))
   assert.ok(tile.root.children.some(o=>o.name==='Borough footprint roofs'))
+  const shade=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.treeShade) as THREE.InstancedMesh[]
+  const {trees,decorativePlanting,avenuePlanting}=tile.root.userData.coverage
+  assert.equal(shade.length,1,'share one shade batch per planted cell')
+  assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting)
+  assert.equal(materials.treeShade.depthWrite,false)
+  const matrix=new THREE.Matrix4()
+  data.trees.forEach((tree,i)=>{
+   shade[0].getMatrixAt(i,matrix)
+   const position=new THREE.Vector3().setFromMatrixPosition(matrix)
+   const [x,z]=tree.points[0]
+   assert.ok(Math.hypot(position.x-x,position.z-z)<.00002)
+   assert.ok(position.y>-.004&&position.y<0,'shade sits above grass and below water')
+  })
   assert.ok(Math.abs(buildingHeight({height:'12'})-1.2)<1e-10)
   assert.ok(Math.abs(buildingHeight({'building:levels':'4'})-1.2)<1e-10)
   assert.ok(Number.isFinite(buildingHeight({height:'unknown'})))

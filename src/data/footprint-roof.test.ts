@@ -1,6 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFootprintRoof, createFootprintGables } from '../scene/footprintRoof.ts'
+import { roofBounds, containsPoint } from '../scene/boroughGeometry.ts'
+import { ridgeStackSites } from '../scene/boroughRoofDetails.ts'
+
+test('shared chimney stacks follow a rotated residential ridge and respect both budgets',()=>{
+ const angle=.72,c=Math.cos(angle),s=Math.sin(angle)
+ const points=[[-.6,-8],[.6,-8],[.6,8],[-.6,8],[-.6,-8]].map(([x,z])=>[3+x*c+z*s,5-x*s+z*c])
+ const f={id:1,points,tags:{building:'terrace'}},bounds=roofBounds(points)
+ const sites=ridgeStackSites(f,bounds,64)
+ assert.equal(sites.length,10)
+ for(const {x,z} of sites){
+  assert.ok(Math.abs((x-3)*c-(z-5)*s)<1e-8)
+  assert.ok(containsPoint(x,z,points))
+ }
+ assert.equal(ridgeStackSites(f,bounds,2).length,3)
+ assert.equal(ridgeStackSites(f,bounds,0).length,1)
+ assert.equal(ridgeStackSites({...f,tags:{building:'office'}},bounds,64).length,1)
+})
+
+test('a narrow notch beside the ridge cannot cut through a chimney cap',()=>{
+ const points=[[-.5,-2],[.5,-2],[.5,-.2],[.04,-.2],[.04,.2],[.5,.2],[.5,2],[-.5,2],[-.5,-2]]
+ const f={id:2,points,tags:{building:'terrace'}}
+ assert.ok(containsPoint(0,0,points),'the centre alone would fit')
+ const sites=ridgeStackSites(f,roofBounds(points),64)
+ assert.equal(sites.length,2)
+ for(const site of sites)assert.ok(Math.abs(site.z)>1)
+})
 
 test('long mapped terraces retain their footprint and gain a raised continuous ridge', () => {
   const roof = createFootprintRoof([[-6,-60],[6,-60],[6,60],[-6,60],[-6,-60]], {x:0,z:0,width:12,angle:0}, 8, 3)
