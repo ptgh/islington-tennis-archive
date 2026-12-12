@@ -57,7 +57,7 @@ def polygon(ident,pts,t,holes=None):
     if holes:f['holes']=holes
     if t.get('building') and t['building']!='no' and t.get('building:part')!='yes':
         f['tags']={k:v for k,v in t.items() if k in ('building','building:levels','height','roof:shape','name')};put('buildings',f)
-    elif t.get('leisure')=='pitch' and t.get('sport')=='tennis':
+    elif t.get('leisure')=='pitch' and 'tennis' in {sport.strip() for sport in t.get('sport','').split(';')}:
         f['lit']=t.get('lit')=='yes';f['surface']=t.get('surface','');courts.append(f)
     elif t.get('natural')=='water' or t.get('water'):
         put('water',f)

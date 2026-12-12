@@ -76,7 +76,13 @@ test('one continuous extract contains the full boundary and every listed venue, 
  assert.deepEqual(boroughGeography.boundary[0],boroughGeography.boundary.at(-1))
  for(const point of [...boroughGeography.boundary,...venues.map(v=>projectPoint(v.lng,v.lat))])assert.ok(point[0]>=boroughBounds.minX&&point[0]<=boroughBounds.maxX&&point[1]>=boroughBounds.minZ&&point[1]<=boroughBounds.maxZ)
  for(const id of ['highbury-fields','islington-tennis-centre','rosemary-gardens','tufnell-park','elizabeth-garrett-anderson','coolhurst','barbican']){const venue=venues.find(v=>v.id===id)!;assert.ok(courtsNearVenue(venue.lat,venue.lng).length>0,id)}
- assert.equal(courtsNearVenue(51.525318,-.1078098).length,0,'Spa Fields does not acquire invented tennis footprints')
+ const spa=venues.find(v=>v.id==='spa-fields')!
+ const shared=courtsNearVenue(spa.lat,spa.lng)
+ assert.deepEqual(shared.map(c=>c.id),[138566168],'Spa Fields uses the mapped tennis and basketball enclosure')
+ const court=shared[0]
+ assert.ok(court.width>1.7&&court.width<1.8&&court.depth>3.2&&court.depth<3.4)
+ assert.equal(courtPicker(venues)(court.x,court.z)?.id,spa.id)
+ assert.equal(spa.courts,null,'a shared pitch is not a dedicated tennis court count')
  assert.equal(courtsNearVenue(51.5462388,-.1211113).length,2,'indoor Centre courts are not drawn outside the hall')
 })
 test('all content-addressed cells exist, totals match, and building footprints have one owner',()=>{

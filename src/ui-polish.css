@@ -3,7 +3,7 @@
 .app .directory-panel .hub-heading h1{font-size:42px!important}
 .app .directory-panel .directory-heading p{font-size:13px;line-height:1.65}
 .app .hub-intro{font-size:12px;line-height:1.65;margin-top:13px;margin-bottom:17px;color:#5f725e}
-.app .hub-navigation{position:sticky;top:10px;z-index:3;overflow-x:auto;overscroll-behavior-x:contain;box-shadow:0 2px 8px #243b2b0b}
+.app .hub-navigation{position:sticky;top:10px;z-index:3;overflow-x:auto;overscroll-behavior-x:contain;box-shadow:0 0 0 10px var(--paper),0 -14px 0 10px var(--paper)}
 .app .hub-navigation button{font-size:13px;min-height:44px;padding:9px 6px;color:#52684f;transition:background .16s,color .16s,box-shadow .16s}
 .app .hub-navigation button[aria-current=page]{background:var(--ink);color:var(--paper);box-shadow:0 1px 5px #35553a20}
 .app .court-summary{font-size:12px;line-height:1.5}.app .outside-label{font-size:11px;line-height:1.5}
@@ -28,6 +28,7 @@
 .app .directory-panel .court-planner,.app .directory-panel .play-court-filter,.app .directory-panel .coaching-search{font-size:13px}
 .app .directory-panel .court-planner summary{padding:5px 0;min-height:32px}
 .app .directory-panel .court-planner p,.app .directory-panel .court-planner small,.app .directory-panel .play-intro,.app .directory-panel .partner-entry small{font-size:12px;line-height:1.65;color:#61735d}
+.app .directory-panel .primary-button.partner-entry small{color:#e4eada}
 .app .directory-panel .court-row-time{font-family:inherit;font-size:12px;line-height:1.5}
 .app .directory-panel .court-row-tools{width:57px}
 .app .directory-panel .compare-court{font-size:12px}
@@ -72,3 +73,55 @@
 :where(input[type=radio]:checked){border-color:#244b3d}
 :where(input[type=radio]:checked)::after{transform:scale(1)}
 
+
+/* Leave room for the sticky tab strip when focusing a result. */
+.app .directory-panel{scroll-padding-top:74px}
+.app.panel-open.hub-section-courts:has(.court-detail) .town-pin--selected:not(.town-pin--camera) .town-pin__label{display:none}
+.app .directory-panel .court-heading h1{font-size:35px}
+.app .directory-panel .directory-refinements{padding:0}
+.app .directory-panel .directory-refinements[open]{padding-bottom:12px}
+.app .directory-panel .directory-refinements>summary{line-height:44px}
+.app .directory-panel .directory-refinements>summary small{display:inline;line-height:1.5;margin:0 0 0 8px}
+
+/* Venue details use the same paper, rule and type as the directory. */
+.venue-detail .detail-scroll{padding-bottom:14px}
+.venue-top,.venue-actions,.venue-play,.venue-partners,.venue-section>summary{display:flex;align-items:center;gap:8px}
+.venue-top{justify-content:space-between;margin:6px 0}
+.venue-top .back-button{min-height:44px;padding:0}
+.venue-top .access-label{margin:0;font-size:12px}
+.venue-detail h1{font-size:34px;line-height:1.06;text-wrap:balance}
+.venue-detail .detail-area{font-size:13px;color:#61735d;margin:6px 0 16px}
+.venue-actions{align-items:stretch;flex-wrap:wrap;margin-bottom:16px}
+.venue-actions>*{display:flex;align-items:center;justify-content:center;gap:8px;flex:auto;min-height:44px;padding:8px 10px;border-radius:9px;font-size:13px;text-decoration:none}
+.venue-actions a{border:1px solid var(--line)}
+.venue-actions a:hover,.venue-section>summary:hover,.venue-partners:hover{color:#477550}
+.venue-detail .court-facts{margin:0}
+.app .directory-panel .venue-detail .court-facts>div{gap:12px;padding:8px 0;font-size:13px}
+.venue-detail .court-facts dt{color:#61735d}
+.app .directory-panel .venue-detail .detail-description{margin:14px 0;font-size:13px;line-height:1.6;color:#50664e}
+.venue-play{background:#e8eedf;border-radius:10px;gap:0;margin-bottom:12px}
+.venue-play button{display:flex;align-items:center;justify-content:center;gap:7px;width:50%;min-height:46px;padding:6px;font-size:13px;font-weight:500;border-radius:9px}
+.venue-play button:hover{background:#dbe6d3}
+.venue-play::before{content:"";order:1;height:22px;border-left:1px solid #c1ceba}
+.venue-play button:last-child{order:2}
+.venue-section,.venue-partners{border-top:1px solid var(--line);font-size:13px;line-height:1.6}
+.venue-partners,.venue-section>summary{min-height:46px;width:100%;font-weight:500;cursor:pointer}
+.venue-partners svg:last-child,.venue-section>summary::after{margin-left:auto}
+.venue-section>summary{list-style:none}
+.venue-section>summary::-webkit-details-marker{display:none}
+.venue-section>summary::after{content:"+";font-size:19px;font-weight:400}
+.venue-section[open]>summary::after{content:"−"}
+.venue-section[open]{padding-bottom:12px}
+.venue-section>p,.venue-section .address-line{margin:2px 0 12px;color:#52684f}
+.venue-section>a,.venue-section .coaching-link{display:flex;align-items:center;gap:6px;min-height:42px;font-size:13px;padding:6px 0;text-align:left}
+.venue-section .centre-programme,.venue-section .court-approach{margin:6px 0 0;padding:0;background:transparent;border:0;font-size:12px}
+.venue-section .centre-programme p,.venue-section .court-approach p,.venue-section .court-approach a{font-size:12px}
+.venue-section .centre-programme input{font-size:16px}
+.venue-section .court-approach__eyebrow{margin-top:16px}
+@media(max-width:760px){
+ .app .directory-panel .court-heading h1{font-size:29px}
+ .venue-detail h1{font-size:30px}
+ .venue-top{margin:0 0 4px}
+ .venue-detail .detail-area{margin-bottom:12px}
+ .venue-actions{margin-bottom:12px}
+}

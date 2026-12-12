@@ -289,7 +289,14 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const cancelTravel=()=>{journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
     const visibleMapFrame=()=>{
       const mobile=width<=760, bounds=host.getBoundingClientRect()
-      const panel=host.parentElement?.querySelector('.directory-panel')?.getBoundingClientRect()
+      const sheet=host.parentElement?.querySelector<HTMLElement>('.directory-panel')
+      // Use the resting sheet position even during the phone slide-in.
+      if(mobile&&sheet&&host.closest('.hub-section-courts.panel-open')&&sheet.querySelector('.court-detail')&&height>=560){
+        const layers=host.parentElement?.querySelector('.layer-controls')?.getBoundingClientRect()
+        const top=layers?.height?layers.bottom-bounds.top+8:156
+        return {left:64,right:width-70,top,bottom:Math.max(top+64,sheet.offsetTop-58)}
+      }
+      const panel=sheet?.getBoundingClientRect()
       const panelVisible=!!panel&&!host.parentElement?.classList.contains('panel-closed')&&panel.top<bounds.bottom-5&&!runtimeRef.current.activeVisitId
       const left=!mobile&&panelVisible?panel!.right-bounds.left+28:24
       const places=host.parentElement?.querySelector('.places-panel')?.getBoundingClientRect()
@@ -516,7 +523,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       setMapStatus(previous=>previous===mapMessage?previous:mapMessage)
       composer.render()
       const runtime = runtimeRef.current
-      for (const venue of venues) project(world.anchors.get(venue.id)!,markerRefs.current.get(venue.id),runtime.visibleIds.includes(venue.id),3)
+      for (const venue of venues) project(world.anchors.get(venue.id)!,markerRefs.current.get(venue.id),runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
       if(runtime.locatedPlace)project(geoPosition(runtime.locatedPlace.lat,runtime.locatedPlace.lng).setY(destinationLabelHeight(runtime.locatedPlace)),placeRef.current,true,8)
       for (const place of BOROUGH_NEIGHBOURS) project(new THREE.Vector3(place.x,0,place.z),neighbourRefs.current.get(place.name),camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
       for (const site of otherCourtPins) project(new THREE.Vector3(site.x,.15,site.z),siteRefs.current.get(site.id),!!runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2),0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
@@ -778,6 +785,12 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const engine = engineRef.current
     const venue = venues.find((item) => item.id === selectedId)
     if (!engine || !venue) return
+    // Frame the court group in the open part of the map, even when its pin
+    // was already visible at the edge of the directory.
+    if (hostRef.current?.closest('.hub-section-courts.panel-open') && (hostRef.current.clientWidth>760 || hostRef.current.clientHeight>=560)) {
+      engine.visitCourt(venue.id)
+      return
+    }
     const point = engine.world.anchors.get(venue.id)??geoPosition(venue.lat, venue.lng)
     engine.focus(point)
     engine.frame()

@@ -18,9 +18,8 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
   const hasFilters=filter!=='all'||refinements.length>0;
   function clearFilters(){onFilter('all');onFacility('all');onSavedOnly(false);onPlanner({...DEFAULT_PLANNER});}
   return <>
-    <div className="directory-heading">
-      <h1 tabIndex={-1}>Find your <br/>next court.</h1>
-      <p>A local guide to your next hit.<br/>One connected map of Islington.</p>
+    <div className="directory-heading court-heading">
+      <h1 tabIndex={-1}>Find a court</h1>
     </div>
     <div className="directory-tools">
       <label className="search-box"><Icon name="search" size={19}/><input aria-label="Search courts or neighbourhoods" placeholder="Search courts or neighbourhoods" value={query} onChange={e=>onQuery(e.target.value)}/>{query && <button aria-label="Clear search" className="clear-search" onClick={()=>onQuery('')}><Icon name="close" size={15}/></button>}</label>
@@ -36,11 +35,11 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
       </details>
     </div>
     <CourtComparison venues={allVenues.filter(venue=>compareIds.includes(venue.id))} availability={availability} onClear={onClearCompare} onDetails={onSelect} onAvailability={onAvailability}/>
-    <div className="results-heading"><span>{results.length} {results.length===1?'place':'places'} to play</span><span>{hasFilters&&<button className="text-button" onClick={clearFilters}>Clear filters</button>}{compareIds.length>0?<button className="text-button" onClick={()=>document.querySelector('.court-comparison')?.scrollIntoView({block:'start'})}>View comparison ({compareIds.length})</button>:!hasFilters&&<>Explore <Icon name="arrow" size={13}/></>}</span></div>
+    <div className="results-heading"><span>{results.length} {results.length===1?'place':'places'} to play</span><span>{hasFilters&&<button className="text-button" onClick={clearFilters}>Clear filters</button>}{compareIds.length>0?<button className="text-button" onClick={()=>document.querySelector('.court-comparison')?.scrollIntoView({block:'start'})}>View comparison ({compareIds.length})</button>:null}</span></div>
     <div className="court-list" aria-label="Tennis court results" aria-live="polite">
       {results.map(venue=><div className="saved-court-row" key={venue.id}><button className="court-row" key={venue.id} data-venue-id={venue.id} onClick={()=>onSelect(venue.id)}>
         <span className={`court-icon ${venue.access!=='public'?'restricted':''}`}><Icon name="court" size={27}/></span>
-        <span className="court-row-copy"><span className="court-name">{venue.name}</span><span className="court-summary">{venue.summary}</span><span className="court-row-time">{listedTimeLabel(venue,availability)}</span>{venue.nearby&&<span className="outside-label">{venue.area}</span>}</span>
+        <span className="court-row-copy"><span className="court-name">{venue.name}</span><span className="court-summary">{venue.summary}</span>{venue.action!=='visit'&&<span className="court-row-time">{listedTimeLabel(venue,availability)}</span>}{venue.nearby&&<span className="outside-label">{venue.area}</span>}</span>
         <span className="court-row-number">{String(allVenues.indexOf(venue)+1).padStart(2,'0')}</span>
         <Icon name="arrow" size={18}/>
       </button><div className="court-row-tools"><button className="save-court" aria-pressed={favourites.includes(venue.id)} aria-label={`${favourites.includes(venue.id)?'Unsave':'Save'} ${venue.name}`} onClick={()=>onFavourite(venue.id)}>{favourites.includes(venue.id)?'★':'☆'}</button><button className="compare-court" aria-pressed={compareIds.includes(venue.id)} aria-label={`${compareIds.includes(venue.id)?'Remove':'Compare'} ${venue.name}`} disabled={compareIds.length>=3&&!compareIds.includes(venue.id)} onClick={()=>onCompare(venue.id)}>{compareIds.includes(venue.id)?'Added':'Compare'}</button></div></div>)}
