@@ -1,5 +1,7 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
+import lawnSites from './borough-lawns.json' with {type:'json'}
+import {terraceLawn} from './terraceLawn.ts'
 import * as THREE from 'three'
 import {destinationFeature} from './destinationHighlight.ts'
 import { createBoroughLife, createBoroughLifeAssets } from './createBoroughLife.ts'
@@ -253,6 +255,35 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const avenue=avenueTreeSites(data)
  avenue.forEach((site,i)=>tree(site.x,site.z,200000+i,true))
  yield
+ // Vary neighbouring lawns and clipped hedges in one grass batch.
+ const plots=cellId?(lawnSites as Record<string,number[][]>)[cellId]??[]:[]
+ const lawnTints:THREE.Color[]=[]
+ if(plots.length){
+  const houses=new Map(data.buildings.map(f=>[f.id,f]))
+  const greens=['#f0ede2','#e6ece1','#fbf4e6','#eeeffd'].map(hex=>new THREE.Color(hex).multiplyScalar(1.19))
+  const hedge=new THREE.Color('#9fb199')
+  for(const [id,edge,depth,omitHedges] of plots){
+   const house=houses.get(id),lawn=house&&terraceLawn(house,edge,depth)
+   if(!lawn)continue
+   const {x:cx,z:cz,width,nx,nz,angle,depth:run}=lawn
+   part(finishes.grass,cx,-.011,cz,width,.01,run,angle)
+   lawnTints.push(greens[id%greens.length])
+   if(id%3!==0){
+    const patio=.16+(id%5)*.025
+    part(paving,cx-nx*(run-patio)/2,-.006,cz-nz*(run-patio)/2,width-.14,.004,patio,angle)
+   }
+   if(omitHedges)continue
+   if(id%4!==0){
+    const side=width/2-.025,height=.065+(id%5)*.011
+    part(finishes.grass,cx+nz*side,height/2-.006,cz-nx*side,.05,height,run-.12,angle)
+    lawnTints.push(hedge)
+   }
+   if(id%3===0){
+    part(finishes.grass,cx+nx*(run/2-.03),.034,cz+nz*(run/2-.03),width,.08,.06,angle)
+    lawnTints.push(hedge)
+   }
+  }
+ }
  // Keep garden planting lower than mature park trees. Three simple leaf
  // masses per cluster share the wind material and a single instanced draw.
  const gardens=cellId?(gardenSites as Record<string,number[][]>)[cellId]??[]:[]
@@ -278,7 +309,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  for(const [material,parts] of batches){const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(g){const mesh=new THREE.Mesh(g,material);mesh.name=material===stopRed?'London bus stop roundels':material===bronze?'London bronze sculpture':material===weatheringSteel?'London weathering steel sculpture':(material===londonBrick||material===stationBrick)?'London landmark masonry':material===londonRoof?'London landmark roofs':material===liftRed?'Standard red lift':material===concrete?'Barbican concrete':material===trim?'Caledonian Tower stonework':brick.includes(material as THREE.MeshStandardMaterial)?'Borough mapped walls':[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial)?'Borough footprint roofs':'Borough mapped ground';mesh.castShadow=material===bronze||material===weatheringSteel||material===stationBrick||material===londonBrick||material===londonRoof||material===liftRed||material===concrete||material===trim||brick.includes(material as THREE.MeshStandardMaterial)||[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial);mesh.receiveShadow=true;root.add(mesh);owned.push(g)}}
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[],shadows=false){if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);return mesh}
  yield
- for(const [material,matrices] of instances){batch(box,material,matrices,material===trunk);yield}
+ for(const [material,matrices] of instances){
+  const mesh=batch(box,material,matrices,material===trunk)
+  if(material===finishes.grass)lawnTints.forEach((tint,i)=>mesh?.setColorAt(i,tint))
+  yield
+ }
  // Sills and glazing bars are thinner than a pixel until you are close; drawing them
  // at map scale is most of the scene's triangles for nothing you can see.
  const fineMeshes:THREE.InstancedMesh[]=[]

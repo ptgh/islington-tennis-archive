@@ -4,6 +4,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import * as THREE from 'three'
 import { boroughGeography, boroughBounds, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
+import lawns from '../scene/borough-lawns.json' with {type:'json'}
+import { terraceLawn, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
 import gardens from '../scene/borough-gardens.json' with {type:'json'}
 import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
 import { avenueTreeSites } from '../scene/boroughFurniture.ts'
@@ -102,6 +104,12 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   const shade=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.treeShade) as THREE.InstancedMesh[]
   const {trees,decorativePlanting,avenuePlanting,gardenPlanting}=tile.root.userData.coverage
   const shrubs=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.finishes.shrubGeometry) as THREE.InstancedMesh[]
+  const grass=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.finishes.grass) as THREE.InstancedMesh[]
+  assert.equal(grass.length,1,'one shared draw for terrace lawns and hedges')
+  const plots=lawns['2_-1']
+  const hedges=plots.reduce((n,[id,,,omit])=>omit?n:n+Number(id%4!==0)+Number(id%3===0),0)
+  assert.equal(grass[0].count,plots.length+hedges)
+  assert.equal(grass[0].instanceColor?.count,grass[0].count)
   assert.ok(gardenPlanting>0)
   assert.equal(shrubs.length,1)
   assert.equal(shrubs[0].count,gardenPlanting*3)
@@ -175,6 +183,56 @@ test('the wash covers everything outside the real boundary and nothing inside it
  assert.equal(boundaryStrength(6),1);assert.equal(boundaryStrength(25),0)
  assert.equal(washStrength(5),1);assert.equal(washStrength(12),0,'the wash has gone by the time you are looking at a place')
  assert.ok(positions.getY(0)<.014,'below every court playing surface')
+})
+
+test('terrace lawns fit their walls and keep whole plots off mapped features across cells',()=>{
+ const plots:Lawn[]=[],trees=Object.values(gardens).flat()
+ for(const [id,records] of Object.entries(lawns)){
+  const cell=boroughGeography.cells.find(c=>c.id===id)!
+  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+  assert.ok(records.length<=64)
+  assert.equal(new Set(records.map(r=>r[0])).size,records.length)
+  for(const [house,edge,depth,omit] of records){
+   const f=data.buildings.find(b=>b.id===house)!
+   const plot=terraceLawn(f,edge,depth)!
+   assert.ok(plot&&plot.width>0&&plot.depth>0&&!containsPoint(plot.x,plot.z,f.points),id)
+   assert.equal(Boolean(omit),hedgeBlocked(plot,trees))
+   assert.ok(!boroughCourts.some(c=>Math.hypot(c.x-plot.x,c.z-plot.z)<Math.max(c.width,c.depth)+.5))
+   plots.push(plot)
+  }
+ }
+ // Verify each segment independently by clipping it to the plot in local space.
+ for(const {id,url,bounds:[l,t,r,b]} of boroughGeography.cells){
+  const nearby=plots.filter(({x,z})=>x>=l-2&&x<=r+2&&z>=t-2&&z<=b+2)
+  if(!nearby.length)continue
+  const data=JSON.parse(fs.readFileSync(path.join(dir,url),'utf8')) as BoroughCell
+  function check(points:number[][],margin:number,area=false){
+   const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+   const left=Math.min(...xs)-2,right=Math.max(...xs)+2,top=Math.min(...zs)-2,bottom=Math.max(...zs)+2
+   for(const {x,z,angle,width,depth} of nearby){
+    if(x<left||x>right||z<top||z>bottom)continue
+    if(area)assert.ok(!containsPoint(x,z,points),id)
+    const box=new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(),new THREE.Vector3(width+margin*2,1,depth+margin*2))
+    const local=points.map(([u,v])=>new THREE.Vector3(u-x,0,v-z).applyAxisAngle(THREE.Object3D.DEFAULT_UP,-angle))
+    assert.ok(!local.some(p=>box.containsPoint(p)),id)
+    for(let i=1;i<local.length;i++){
+     const a=local[i-1],d=local[i].clone().sub(a),length=d.length()
+     if(!length)continue
+     const hit=new THREE.Ray(a,d.normalize()).intersectBox(box,new THREE.Vector3())
+     assert.ok(!hit||a.distanceTo(hit)>length,id)
+    }
+   }
+  }
+  for(const f of data.buildings)check(f.points,.04,true)
+  for(const f of data.water)check(f.points,.49,true)
+  for(const f of data.parks)check(f.points,.94,true)
+  for(const f of data.railways)check(f.points,.74)
+  for(const f of data.trees)check(f.points,1.09)
+  for(const f of data.roads){
+   const {walking,width}=boroughRoadProfile(f.kind)
+   check(f.points,width/2+(walking?.54:.71))
+  }
+ }
 })
 
 test('illustrative gardens stay clear of mapped features, including across cell edges',()=>{
