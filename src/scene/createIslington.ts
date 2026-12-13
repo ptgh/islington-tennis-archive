@@ -40,8 +40,8 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  const materials=createBoroughMaterials(),anchors=new Map<string,THREE.Vector3>(),courtFocusAnchors=new Map<string,THREE.Vector3>()
  for(const venue of venues){const courts=courtsNearVenue(venue.lat,venue.lng),point=courts.length?new THREE.Vector3(courts.reduce((s,c)=>s+c.x,0)/courts.length,.15,courts.reduce((s,c)=>s+c.z,0)/courts.length):project(venue.lat,venue.lng);anchors.set(venue.id,point);courtFocusAnchors.set(venue.id,point.clone())}
  const bounds=boroughBounds,w=bounds.maxX-bounds.minX,h=bounds.maxZ-bounds.minZ
- let overviewFailed=false
- const texture=typeof document==='undefined'?null:new THREE.TextureLoader().load(sourceUrl(overviewPath),invalidate,undefined,()=>{overviewFailed=true;notify()})
+ let overviewLoaded=typeof document==='undefined',overviewFailed=false
+ const texture=typeof document==='undefined'?null:new THREE.TextureLoader().load(sourceUrl(overviewPath),()=>{overviewLoaded=true;notify()},undefined,()=>{overviewFailed=true;notify()})
  if(texture){texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8}
  const baseMaterial=new THREE.MeshStandardMaterial({color:texture?'#ffffff':'#a9b69b',map:texture,roughness:1})
  // The source data stops at a rectangle. Dissolve its last few hundred metres into
@@ -79,7 +79,11 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  let retainedCells=20,shownCells=new Set<string>(),fineDetail=false,lastBuildStep=0,buildWatch:ReturnType<typeof setTimeout>|undefined,flight:{cells:Cell[];hold:boolean}|null=null,disposed=false,revision=0,lastKey='',desired=new Set<string>(),night=false,detailLife=true,trainsVisible=true
  let readyResolve:()=>void=()=>{};const ready=new Promise<void>(resolve=>{readyResolve=resolve})
  const sourceCells=boroughGeography.cells.map(cell=>({cell,box:new THREE.Box3(new THREE.Vector3(cell.bounds[0],-.1,cell.bounds[1]),new THREE.Vector3(cell.bounds[2],9,cell.bounds[3]))}))
- function notify(){status.loading=loading.size+queue.length+building.size;status.failed=failed.size+(overviewFailed?1:0);status.loaded=loaded.size;invalidate()}
+ function notify(){status.loading=loading.size+queue.length+building.size;status.failed=failed.size+(overviewFailed?1:0);status.loaded=loaded.size;
+  // Wide views may cancel the primed cells and use only the overview at startup.
+  if(!desired.size&&(overviewLoaded||overviewFailed))readyResolve()
+  invalidate()
+ }
  function evict(){while(loaded.size>retainedCells){const oldest=[...loaded.entries()].filter(([id])=>!desired.has(id)).sort((a,b)=>a[1].used-b[1].used)[0];if(!oldest)break;root.remove(oldest[1].tile.root);oldest[1].tile.dispose();loaded.delete(oldest[0])}}
  function adopt(cell:Cell,tile:Tile){
   const shown=shownCells.has(cell.id)
