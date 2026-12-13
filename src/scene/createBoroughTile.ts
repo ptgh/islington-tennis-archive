@@ -183,8 +183,10 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    if(len<.3||height<.45)continue
    const columns=Math.max(1,Math.min(24,Math.floor(len/(modern?.55:.32)))),w=modern?Math.min(.32,len/columns*.7):.102,h=modern?.17:.145
    for(let col=0;col<columns;col++){
-    const t=(col+.5)/columns,x=a[0]+dx*t,z=a[1]+dz*t
+    const t=(col+.5)/columns,x=a[0]+dx*t,z=a[1]+dz*t,entrance=!modern&&col%3===0
     for(let floor=0;floor<floors;floor++){
+     // An entrance replaces the ground-floor window, including its sill and bars.
+     if(entrance&&floor===0)continue
      const y=(floor+.58)*height/floors
      part(trim,x+nx*.012,y,z+nz*.012,w+.026,h+.026,.018,angle)
      part(glass,x+nx*.023,y,z+nz*.023,w,h,.012,angle)
@@ -192,7 +194,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      part(fineTrim,x+nx*.031,y,z+nz*.031,.006,h,.008,angle,fine)
      if(!modern)part(fineTrim,x+nx*.031,y,z+nz*.031,w,.006,.008,angle,fine)
     }
-    if(!modern&&col%3===0){part(door,x+nx*.025,.105,z+nz*.025,.085,.21,.021,angle);part(trim,x+nx*.04,.219,z+nz*.04,.112,.016,.039,angle)}
+    if(entrance){
+     part(door,x+nx*.025,.105,z+nz*.025,.085,.21,.021,angle)
+     part(trim,x+nx*.04,.219,z+nz*.04,.112,.016,.039,angle)
+     for(const side of [-1,1])part(trim,x+nx*.027+dx/len*side*.049,.105,z+nz*.027+dz/len*side*.049,.014,.21,.025,angle)
+    }
    }
   }
   if(!pitched&&roofDetails<24&&f.tags?.building!=='roof'&&f.tags?.building!=='train_station')for(const site of roofDetailSites(f)){

@@ -71,6 +71,29 @@ test('borough ground keeps horizontal texture projection and shared weather afte
   assert.equal(materials.paving.bumpScale,.0018,'borough relief retains its physical scale')
  }finally{materials.dispose()}
 })
+test('terrace doorways stay clear of window panes and sills on rotated walls',()=>{
+ const materials=createBoroughMaterials()
+ try{
+  for(const angle of [0,.63])for(const reverse of [false,true]){
+   const points=[[0,0],[1.2,0],[1.2,.64],[0,.64],[0,0]].map(([x,z])=>[x*Math.cos(angle)-z*Math.sin(angle),x*Math.sin(angle)+z*Math.cos(angle)])
+   if(reverse)points.reverse()
+   const tile=createBoroughTile({buildings:[{id:1,points,tags:{building:'house'}}],roads:[],parks:[],trees:[],railways:[],water:[]},materials)
+   try{
+    const matrices=(material:THREE.Material)=>tile.root.children.flatMap(o=>o instanceof THREE.InstancedMesh&&o.material===material?Array.from({length:o.count},(_,i)=>{const m=new THREE.Matrix4();o.getMatrixAt(i,m);return m}):[])
+    const doors=matrices(materials.door),windows=[...matrices(materials.glass),...matrices(materials.fineTrim)]
+    assert.ok(doors.length>0&&windows.length>0)
+    const opening=new THREE.Box3(new THREE.Vector3(-.49,-.49,-.49),new THREE.Vector3(.49,.49,.49))
+    for(const door of doors){
+     const inverse=door.clone().invert()
+     for(const window of windows){
+      const box=new THREE.Box3(new THREE.Vector3(-.5,-.5,-.5),new THREE.Vector3(.5,.5,.5)).applyMatrix4(inverse.clone().multiply(window))
+      assert.equal(box.intersectsBox(opening),false,'a window or sill crosses a front door')
+     }
+    }
+   }finally{tile.dispose()}
+  }
+ }finally{materials.dispose()}
+})
 test('one continuous extract contains the full boundary and every listed venue, including nearby clubs',()=>{
  assert.equal(boroughGeography.boundarySource,'https://api.openstreetmap.org/api/0.6/relation/51821/full')
  assert.deepEqual(boroughGeography.boundary[0],boroughGeography.boundary.at(-1))
