@@ -2,6 +2,7 @@ import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import {terraceLawn} from './terraceLawn.ts'
+import {addHighburyTerrace,createHighburyFinishes,inHighburyPlanting} from './highburyTerrace.ts'
 import * as THREE from 'three'
 import {destinationFeature} from './destinationHighlight.ts'
 import { createBoroughLife, createBoroughLifeAssets } from './createBoroughLife.ts'
@@ -25,6 +26,7 @@ export const BOROUGH_SILL_THICKNESS=.012
 /** Shared, owned finishes keep streamed cells consistent with the established miniature. */
 export function createBoroughMaterials() {
  const finishes=createMiniatureMaterials(.1)
+ const highbury=createHighburyFinishes(finishes.brick,finishes.stucco)
  const brick=['#b9997f','#d1bda4','#ad816a','#c6ae91','#ded2b9','#b7a68c'].map(c=>cloneWorldArchitecturalFinish(finishes.brick,c,false,.1))
  const roofs=['#7d8881','#90998c','#7d8d89','#9ba093'].map(c=>cloneWorldArchitecturalFinish(finishes.slate,c,true,.1))
  // Keep the lighter roof palette, with seams and weathering scaled to the borough.
@@ -63,10 +65,13 @@ export function createBoroughMaterials() {
  }
  treeShade.customProgramCacheKey=()=>'borough-tree-shade-v1'
  const box=new THREE.BoxGeometry(1,1,1),circle=new THREE.CircleGeometry(.5,12);circle.rotateX(-Math.PI/2)
- return {stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
+ // The pilot's shared wall material uses vertex tinting. Neutral box colours
+ // keep its instanced parapets/chimneys consistent with the merged facades.
+ box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
+ return {highbury,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
  animateSurfaces,treeShade,
  setNight(night:boolean){glass.emissiveIntensity=night?.65:0;for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0},
- dispose(){[treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water].forEach(m=>m.dispose());for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose();box.dispose();circle.dispose();finishes.dispose();lifeAssets.dispose()}}
+ dispose(){[treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water].forEach(m=>m.dispose());for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose();box.dispose();circle.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()}}
 }
 export type BoroughMaterials=ReturnType<typeof createBoroughMaterials>
 /** Every wall/roof follows the source ring; facade/roof furniture is decorative. */
@@ -157,6 +162,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(addCaledonianClockTower(f,height,{stone:trim,dark:door,dial:white,roof:roofs[0],polygon,part,collect})){detailedBuildings++;continue}
   if(addLondonArchitecture(f,height,{stationBrick,brick:londonBrick,concrete,glass,roof:londonRoof,trim,dark:door,red:liftRed,polygon,part,collect})){detailedBuildings++;continue}
   if(addBarbicanArchitecture(f,height,{concrete,glass,roof:flatRoofs[0],dark:door,polygon,part})){detailedBuildings++;continue}
+  if(addHighburyTerrace(f,{finishes:materials.highbury,glass,trim,dark:door,metal,roof:roofs[0],collect,
+   part:(m,x,y,z,w,h,d,angle=0,detail=false)=>part(m,x,y,z,w,h,d,angle,detail?fine:instances)})){detailedBuildings++;yield;continue}
   const palette=Math.abs(id)%brick.length;polygon(f,brick[palette],.012,height)
   const pitched=!modern&&!f.holes?.length&&f.tags?.['roof:shape']!=='flat'&&bounds.width>.3
   if(pitched){
@@ -231,11 +238,13 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  yield
  const londonDetails=addLondonStreetDetails(data,cellId,{bronze,stone,metal,trim,weatheringSteel,signs:streetSigns,part,collect})
- const crowns:THREE.Matrix4[]=[]
+ const crowns:THREE.Matrix4[]=[],crownTints:THREE.Color[]=[]
+ let pilotTrees=0
  function tree(x:number,z:number,index:number,source=false){
   // Stable source IDs vary illustrative mature canopies without moving mapped
   // trunks or consuming the decorative planting stream. Keep three lobes.
   const seed=Math.abs(Math.sin(index*12.9898)*43758.5453)%1
+  const pilot=source&&inHighburyPlanting(x,z)&&pilotTrees++<24
   const size=source?.78+seed*.38:.56+(index%7)*.045
   const breadth=source?.88+seed*.22:1
   part(trunk,x,size*.38,z,.035,size*.76,.035)
@@ -243,7 +252,14 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const spread=size*breadth*1.18
   part(materials.treeShade,x,-.002,z,spread,1,spread,0,caps)
   // Layered, offset lobes retain the softer established tree silhouette.
-  for(let lobe=0;lobe<3;lobe++){const angle=lobe*2.399+index;transform.position.set(x+Math.cos(angle)*size*.15,size*(.78+lobe*.11),z+Math.sin(angle)*size*.15);transform.scale.set(size*.38*breadth,size*.46,size*.38*breadth);transform.rotation.set(0,index*2.399,0);transform.updateMatrix();crowns.push(transform.matrix.clone())}
+  for(let lobe=0;lobe<3;lobe++){
+   const angle=lobe*2.399+index,spread=pilot?.20+seed*.08:.15
+   const broad=pilot?.92+seed*.32:1,tall=pilot?1.15-seed*.29:1
+   transform.position.set(x+Math.cos(angle)*size*spread,size*(.78+lobe*(pilot?.085:.11)),z+Math.sin(angle)*size*spread)
+   transform.scale.set(size*.38*breadth*broad,size*.46*tall,size*.38*breadth*(pilot?1.12-seed*.18:1));transform.rotation.set(0,index*2.399,0);transform.updateMatrix();crowns.push(transform.matrix.clone())
+   const colors=pilot?['#789263','#819b65','#688655','#90a574']:['#6a854f','#7f965c','#5f7e4d','#8b9f62']
+   crownTints.push(new THREE.Color(colors[(crowns.length-1)%4]))
+  }
  }
  data.trees.forEach(f=>tree(f.points[0][0],f.points[0][1],Number(f.id),true))
  // Additional planting is decorative and stays within the mapped park perimeter,
@@ -312,7 +328,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  yield
  const owned:THREE.BufferGeometry[]=[]
- for(const [material,parts] of batches){const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(g){const mesh=new THREE.Mesh(g,material);mesh.name=material===stopRed?'London bus stop roundels':material===bronze?'London bronze sculpture':material===weatheringSteel?'London weathering steel sculpture':(material===londonBrick||material===stationBrick)?'London landmark masonry':material===londonRoof?'London landmark roofs':material===liftRed?'Standard red lift':material===concrete?'Barbican concrete':material===trim?'Caledonian Tower stonework':brick.includes(material as THREE.MeshStandardMaterial)?'Borough mapped walls':[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial)?'Borough footprint roofs':'Borough mapped ground';mesh.castShadow=material===bronze||material===weatheringSteel||material===stationBrick||material===londonBrick||material===londonRoof||material===liftRed||material===concrete||material===trim||brick.includes(material as THREE.MeshStandardMaterial)||[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial);mesh.receiveShadow=true;root.add(mesh);owned.push(g)}}
+ for(const [material,parts] of batches){const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(g){const mesh=new THREE.Mesh(g,material);mesh.name=material===stopRed?'London bus stop roundels':material===bronze?'London bronze sculpture':material===weatheringSteel?'London weathering steel sculpture':(material===londonBrick||material===stationBrick)?'London landmark masonry':material===londonRoof?'London landmark roofs':material===liftRed?'Standard red lift':material===concrete?'Barbican concrete':material===trim?'Caledonian Tower stonework':(brick.includes(material as THREE.MeshStandardMaterial)||materials.highbury.walls.includes(material as THREE.MeshStandardMaterial))?'Borough mapped walls':[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial)?'Borough footprint roofs':'Borough mapped ground';mesh.castShadow=material===bronze||material===weatheringSteel||material===stationBrick||material===londonBrick||material===londonRoof||material===liftRed||material===concrete||material===trim||brick.includes(material as THREE.MeshStandardMaterial)||materials.highbury.walls.includes(material as THREE.MeshStandardMaterial)||[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial);mesh.receiveShadow=true;root.add(mesh);owned.push(g)}}
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[],shadows=false){if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);return mesh}
  yield
  for(const [material,matrices] of instances){
@@ -326,7 +342,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  for(const [material,matrices] of fine){const mesh=batch(box,material,matrices);if(mesh)fineMeshes.push(mesh);yield}
  for(const [material,matrices] of caps)batch(circle,material,matrices)
  const leaves=batch(finishes.foliageGeometry,finishes.foliage,crowns)
- crowns.forEach((_,i)=>leaves?.setColorAt(i,new THREE.Color(['#6a854f','#7f965c','#5f7e4d','#8b9f62'][i%4])))
+ crownTints.forEach((tint,i)=>leaves?.setColorAt(i,tint))
  if(leaves?.boundingSphere)leaves.boundingSphere.radius+=.05
  const shrubs=batch(finishes.shrubGeometry,finishes.foliage,gardenLeaves)
  if(shrubs){
