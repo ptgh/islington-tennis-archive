@@ -97,7 +97,18 @@ export function addHighburyTerrace(f:GeoFeature,api:Parts){
     const surround=new THREE.Shape(arch(u-w/2-.013,bottom,w+.026,h+.013).getPoints(12))
     surround.holes.push(arch(u-w/2,bottom,w,h));collect(trim,transform(new THREE.ShapeGeometry(surround,12),.008))
     piece(trim,u,bottom+panelHeight,.009,w,.009,.012,true)
-    for(const y of [.24,.64])piece(finishes.render,u,bottom+panelHeight*y,-depth+.009,w*.66,panelHeight*.24,.006,true)
+    // Dark raised panels belong to the door leaf, rather than pale blocks
+    // that read as boarded-up glazing. Keep small joinery in the close-view batch.
+    for(const [y,ph] of [[.17,.18],[.48,.30],[.80,.24]])for(const side of [-1,1]){
+     piece(dark,u+side*w*.23,bottom+panelHeight*y,-depth+.012,w*.34,panelHeight*ph,.008,true)
+    }
+    piece(metal,u+w*.34,bottom+panelHeight*.49,-depth+.019,.006,.018,.008,true)
+    piece(trim,u,base+.003,.018,w+.028,.006,.050,true)
+    // Slender fanlight bars stop at the arch, leaving the glass recessed.
+    for(const side of [-1,0,1]){
+     const x=side*w*.25,r=w/2,rise=Math.sqrt(r*r-x*x)
+     piece(trim,u+x,bottom+panelHeight+rise/2,-depth+.008,.0035,rise,.010,true)
+    }
    }else{
     piece(glass,u,bottom+h/2,-depth+.004,w,h,.008)
     // Four narrow frame strips leave the centre open and visibly recessed.
@@ -119,7 +130,10 @@ export function addHighburyTerrace(f:GeoFeature,api:Parts){
   const middle=length/2
   piece(finishes.render,middle,.038,0,length,.052,.030)
   if(front||back){
-   piece(trim,middle,top-.015,.012,length,.032,.045)
+   // Three shallow courses give the cornice a stepped light/shade profile.
+   piece(finishes.render,middle,top-.034,.006,length,.018,.032)
+   piece(trim,middle,top-.018,.014,length,.014,.050)
+   piece(trim,middle,top-.004,.022,length,.012,.066)
    piece(wall,middle,top+.037,0,length,.070,.036)
    piece(trim,middle,top+.076,.004,length,.012,.050)
    if(front)piece(trim,middle,base+height/floors-.016,.009,length,.014,.029)
@@ -132,7 +146,11 @@ export function addHighburyTerrace(f:GeoFeature,api:Parts){
  for(const {x,z} of ridgeStackSites(f,bounds,0)){
   part(wall,x,top+.15,z,.13,.15,.075,bounds.angle)
   part(trim,x,top+.233,z,.155,.018,.095,bounds.angle)
-  for(const side of [-1,1])part(wall,x+Math.cos(bounds.angle)*side*.038,top+.268,z-Math.sin(bounds.angle)*side*.038,.03,.052,.03,bounds.angle)
+  for(const side of [-1,1]){
+   const px=x+Math.cos(bounds.angle)*side*.038,pz=z-Math.sin(bounds.angle)*side*.038
+   part(wall,px,top+.268,pz,.03,.052,.03,bounds.angle)
+   part(metal,px,top+.295,pz,.021,.002,.021,bounds.angle,true)
+  }
  }
  return true
 }
