@@ -435,16 +435,22 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
 
     }
-    // The furthest you can zoom out is the whole borough, edge to edge. Any further
-    // only shows how little map lies beyond it.
+    // Allow enough zoom-out from Highbury for the borough and neighbouring clubs.
+    // Only change the limit, so panning and rotating a phone keep the user's target.
     const boroughFitZoom=()=>{
-      const xs=boroughGeography.boundary.map(p=>p[0]),zs=boroughGeography.boundary.map(p=>p[1])
-      const center=new THREE.Vector3((Math.min(...xs)+Math.max(...xs))/2,0,(Math.min(...zs)+Math.max(...zs))/2),preview=camera.clone()
+      const center=world.anchors.get('highbury-fields')!,preview=camera.clone()
       preview.position.copy(center).add(CAMERA_OFFSET);preview.lookAt(center);preview.zoom=1;preview.updateProjectionMatrix();preview.updateMatrixWorld()
       const points=boroughGeography.boundary.map(([x,z])=>new THREE.Vector3(x,0,z).project(preview))
       const spanX=(Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)))*width/2
       const spanY=(Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y)))*height/2
-      return Math.min(width*.92/spanX,height*.92/spanY)
+      const boroughZoom=Math.min(width*.92/spanX,height*.92/spanY)
+      const pins=Array.from(world.anchors.values(),point=>point.clone().project(preview))
+      const reachX=Math.max(...pins.map(p=>Math.abs(p.x)))*width/2
+      const reachY=Math.max(...pins.map(p=>Math.abs(p.y)))*height/2
+      // Allow for the pin, header and extra row of controls on phones. On short
+      // screens stop before neighbouring targets pile up and leave the rest to pan.
+      const pinZoom=Math.min((width/2-28)/reachX,(height/2-(width<=760?232:128))/reachY)
+      return THREE.MathUtils.clamp(pinZoom,boroughZoom*.7,boroughZoom)
     }
     const quality = createAdaptiveResolution(1000 / 60, runtimeRef.current.viewSettings.preset)
     let resolutionDirty = false
