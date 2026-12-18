@@ -1,19 +1,37 @@
 import type { GeoFeature } from './boroughGeometry.ts'
 
-// Illustrative lawn behind a short wall, with a metre of paving at the house.
-// The offline clearance check and the renderer must use the same rectangle.
-export function terraceLawn(f:GeoFeature,edge:number,depth:number){
+// Share the outward frame between the offline clearance check and the renderer.
+function wallFrame(f:GeoFeature,edge:number){
  const p=f.points,a=p[edge-1],b=p[edge]
  if(!a||!b)return
  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
  if(length<.43||length>.92)return
  const side=Math.sign(p.slice(1).reduce((sum,q,i)=>sum+p[i][0]*q[1]-q[0]*p[i][1],0))
  if(!side)return
- const nx=side*dz/length,nz=-side*dx/length,offset=.10+depth/2
- const x=(a[0]+b[0])/2+nx*offset,z=(a[1]+b[1])/2+nz*offset
+ return {cx:(a[0]+b[0])/2,cz:(a[1]+b[1])/2,nx:side*dz/length,nz:-side*dx/length,length,side}
+}
+
+// Illustrative lawn behind a short wall, with a metre of paving at the house.
+export function terraceLawn(f:GeoFeature,edge:number,depth:number){
+ const frame=wallFrame(f,edge)
+ if(!frame)return
+ const {cx,cz,nx,nz,length}=frame,offset=.10+depth/2
+ const x=cx+nx*offset,z=cz+nz*offset
  // Shorten the far end within the checked plot, keeping the house end fixed.
  const inset=(Number(f.id)%7)*.026
  return {x:x-nx*inset/2,z:z-nz*inset/2,nx,nz,width:length-.036,depth:depth-inset,angle:Math.atan2(nx,nz)}
+}
+
+// The first bay of a traditional facade contains the door. Local X runs
+// opposite the wall direction on positive-winding footprints.
+export function frontGarden(f:GeoFeature,edge:number,depth:number){
+ const frame=wallFrame(f,edge)
+ if(!frame)return
+ const {cx,cz,nx,nz,length,side}=frame,offset=.05+depth/2
+ const columns=Math.max(1,Math.floor(length/.32))
+ const entry=side*length*(.5-.5/columns)
+ const path=length>=.70&&depth>=.48&&Number(f.id)%3===0?.26:.12
+ return {x:cx+nx*offset,z:cz+nz*offset,nx,nz,width:length-.036,depth,angle:Math.atan2(nx,nz),entry,path}
 }
 
 export type Lawn=NonNullable<ReturnType<typeof terraceLawn>>

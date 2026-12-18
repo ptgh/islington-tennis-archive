@@ -5,7 +5,8 @@ import path from 'node:path'
 import * as THREE from 'three'
 import { boroughGeography, boroughBounds, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
 import lawns from '../scene/borough-lawns.json' with {type:'json'}
-import { terraceLawn, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
+import frontages from '../scene/borough-frontages.json' with {type:'json'}
+import { terraceLawn, frontGarden, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
 import gardens from '../scene/borough-gardens.json' with {type:'json'}
 import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
 import { avenueTreeSites } from '../scene/boroughFurniture.ts'
@@ -227,11 +228,16 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   assert.equal(seats[0].count,tile.root.userData.coverage.illustrativeBenches)
   const plots=lawns['2_-1']
   const hedges=plots.reduce((n,[id,,,omit])=>omit?n:n+Number(id%4!==0)+Number(id%3===0),0)
-  assert.equal(grass[0].count,plots.length+hedges)
+  const fronts=frontages['2_-1']
+  const walls=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.gardenWall) as THREE.InstancedMesh[]
+  assert.equal(walls.length,1,'all wall spans and piers share a single batch')
+  assert.ok(walls[0].count>=fronts.length*2)
+  assert.equal(grass[0].count,plots.length+hedges+fronts.length)
   assert.equal(grass[0].instanceColor?.count,grass[0].count)
   assert.ok(gardenPlanting>0)
   assert.equal(shrubs.length,1)
-  assert.equal(shrubs[0].count,gardenPlanting*3)
+  assert.ok(tile.root.userData.coverage.frontPlanting>=fronts.length)
+  assert.equal(shrubs[0].count,gardenPlanting*3+tile.root.userData.coverage.frontPlanting)
   assert.equal(shade.length,1,'share one shade batch per planted cell')
   assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting+gardenPlanting)
   assert.equal(materials.treeShade.depthWrite,false)
@@ -315,8 +321,37 @@ test('negative source IDs still select a valid lawn tint when the cell loads',()
  }finally{tile.dispose();materials.dispose()}
 })
 
-test('terrace lawns fit their walls and keep whole plots off mapped features across cells',()=>{
- const plots:Lawn[]=[],trees=Object.values(gardens).flat()
+test('garden paths line up with the first door on either winding and fit inside the plot',()=>{
+ for(const length of [.45,.62,.72,.9]){
+  const points=[[0,0],[length,0],[length,1],[0,1],[0,0]]
+  for(const ring of [points,points.slice().reverse()]){
+   const edge=ring===points?1:4
+   const plot=frontGarden({id:3,points:ring},edge,.5)!
+   const {x,z,nx,nz,width,path,entry}=plot
+   const door=ring[edge-1][0]+(ring[edge][0]-ring[edge-1][0])/(2*Math.floor(length/.32))
+   assert.ok(Math.abs(x+nz*entry-door)<1e-8)
+   assert.ok(z-nx*entry<0)
+   assert.ok(Math.abs(entry)+path/2<width/2)
+   assert.equal(path,length>=.7?.26:.12)
+  }
+ }
+})
+
+test('terrace lawns and front gardens keep whole plots off mapped features across cells',()=>{
+ const plots:(Lawn&{front?:boolean})[]=[],trees=Object.values(gardens).flat()
+ for(const [id,records] of Object.entries(frontages)){
+  const cell=boroughGeography.cells.find(c=>c.id===id)!
+  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+  assert.ok(records.length<=64)
+  assert.equal(new Set(records.map(r=>r[0])).size,records.length)
+  for(const [house,edge,depth] of records){
+   const f=data.buildings.find(b=>b.id===house)!
+   const plot=frontGarden(f,edge,depth)!
+   assert.ok(plot&&depth>=.16&&depth<=.82&&Math.abs(plot.entry)+plot.path/2<plot.width/2,id)
+   assert.ok(!boroughCourts.some(c=>Math.hypot(c.x-plot.x,c.z-plot.z)<Math.max(c.width,c.depth)+.5))
+   plots.push({...plot,front:true})
+  }
+ }
  for(const [id,records] of Object.entries(lawns)){
   const cell=boroughGeography.cells.find(c=>c.id===id)!
   const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
@@ -336,13 +371,14 @@ test('terrace lawns fit their walls and keep whole plots off mapped features acr
   const nearby=plots.filter(({x,z})=>x>=l-2&&x<=r+2&&z>=t-2&&z<=b+2)
   if(!nearby.length)continue
   const data=JSON.parse(fs.readFileSync(path.join(dir,url),'utf8')) as BoroughCell
-  function check(points:number[][],margin:number,area=false){
+  function check(points:number[][],margin:number,area=false,frontMargin=margin){
    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
    const left=Math.min(...xs)-2,right=Math.max(...xs)+2,top=Math.min(...zs)-2,bottom=Math.max(...zs)+2
-   for(const {x,z,angle,width,depth} of nearby){
+   for(const {x,z,angle,width,depth,front} of nearby){
     if(x<left||x>right||z<top||z>bottom)continue
     if(area)assert.ok(!containsPoint(x,z,points),id)
-    const box=new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(),new THREE.Vector3(width+margin*2,1,depth+margin*2))
+    const m=front?frontMargin:margin
+    const box=new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(),new THREE.Vector3(width+m*2,1,depth+m*2))
     const local=points.map(([u,v])=>new THREE.Vector3(u-x,0,v-z).applyAxisAngle(THREE.Object3D.DEFAULT_UP,-angle))
     assert.ok(!local.some(p=>box.containsPoint(p)),id)
     for(let i=1;i<local.length;i++){
@@ -360,7 +396,7 @@ test('terrace lawns fit their walls and keep whole plots off mapped features acr
   for(const f of data.trees)check(f.points,1.09)
   for(const f of data.roads){
    const {walking,width}=boroughRoadProfile(f.kind)
-   check(f.points,width/2+(walking?.54:.71))
+   check(f.points,width/2+(walking?.54:.71),false,width/2+(walking?.025:.15))
   }
  }
 })

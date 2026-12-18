@@ -1,17 +1,19 @@
 import fs from 'node:fs'
-import { terraceLawn, hedgeBlocked, type Lawn } from '../src/scene/terraceLawn.ts'
-import { boroughCourts, boroughGeography, containsPoint, footprintArea, type BoroughCell } from '../src/scene/boroughGeometry.ts'
+import { terraceLawn, frontGarden, hedgeBlocked, type Lawn } from '../src/scene/terraceLawn.ts'
+import { boroughCourts, boroughGeography, buildingHeight, containsPoint, footprintArea, type BoroughCell, type GeoFeature } from '../src/scene/boroughGeometry.ts'
+import { avenueTreeSites, benchSites, busStopSites } from '../src/scene/boroughFurniture.ts'
+import pilot from '../src/scene/highbury-pilot.json' with {type:'json'}
 import { boroughRoadProfile } from '../src/scene/boroughStreetEdges.ts'
 
 // Run after a geography import with node --experimental-strip-types scripts/build-borough-gardens.ts.
 // Illustrative planting only. Check all source cells together so long roads and
 // polygons that extend into other cells are respected without extra tile loads.
 type Site=[number,number]
-type Obstacle={points:number[][];radius:number;area:boolean;lawnMargin:number}
+type Obstacle={points:number[][];radius:number;area:boolean;lawnMargin:number;frontMargin:number;street:boolean}
 const grid=new Map<string,Obstacle[]>()
 const bucket=(v:number)=>Math.floor(v/4)
-function reserve(points:number[][],radius:number,area=false,lawnMargin=radius){
- const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),obstacle={points,radius,area,lawnMargin}
+function reserve(points:number[][],radius:number,area=false,lawnMargin=radius,frontMargin=lawnMargin,street=false){
+ const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),obstacle={points,radius,area,lawnMargin,frontMargin,street}
  const maxX=bucket(Math.max(...xs)+radius),maxZ=bucket(Math.max(...zs)+radius)
  for(let i=bucket(Math.min(...xs)-radius);i<=maxX;i++)for(let j=bucket(Math.min(...zs)-radius);j<=maxZ;j++){
   const key=i+','+j
@@ -33,6 +35,7 @@ function clear([x,z]:Site){
  return true
 }
 const cells=boroughGeography.cells.map(({id,url})=>({id,data:JSON.parse(fs.readFileSync('public/'+url,'utf8')) as BoroughCell}))
+const streets=new Set(['residential','living_street','service','unclassified','primary','secondary','tertiary'])
 for(const {data} of cells){
  for(const f of data.buildings)reserve(f.points,.45,true,.045)
  for(const f of data.parks)reserve(f.points,.95,true)
@@ -41,18 +44,23 @@ for(const {data} of cells){
  for(const f of data.trees)reserve(f.points,1.1)
  for(const f of data.roads){
   const {walking,width}=boroughRoadProfile(f.kind)
-  reserve(f.points,width/2+(walking?.55:.72))
+  // The street plot may extend to the pavement. Leave 20 cm beyond its outer edge.
+  reserve(f.points,width/2+(walking?.55:.72),false,undefined,width/2+(walking?.035:.16),streets.has(f.kind??''))
  }
 }
 for(const c of boroughCourts)reserve([[c.x,c.z]],Math.max(c.width,c.depth)+.5)
 
-// Check the full plot against each source segment in the lawn's local axes.
-// A segment misses if separated on either box axis or its own normal.
-function fits({x,z,nx,nz,width,depth}:Lawn){
+function neighbours(x:number,z:number){
  const nearby=new Set<Obstacle>()
  for(let i=bucket(x-1.2);i<=bucket(x+1.2);i++)for(let j=bucket(z-1.2);j<=bucket(z+1.2);j++)
   for(const o of grid.get(i+','+j)??[])nearby.add(o)
- for(const {points,area,lawnMargin:m} of nearby){
+ return nearby
+}
+// Check the full plot against each source segment in the lawn's local axes.
+// A segment misses if separated on either box axis or its own normal.
+function fits({x,z,nx,nz,width,depth}:Lawn,front=false){
+ for(const {points,area,lawnMargin,frontMargin} of neighbours(x,z)){
+  const m=front?frontMargin:lawnMargin
   if(!m)continue
   if(area&&containsPoint(x,z,points))return false
   const w=width/2+m,h=depth/2+m
@@ -70,9 +78,30 @@ function fits({x,z,nx,nz,width,depth}:Lawn){
  }
  return true
 }
+function reservePlot({x,z,width,nx,nz,depth}:Lawn){
+ const corners=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a,b])=>[
+  x+(a*nz*width+b*nx*depth)/2,z+(-a*nx*width+b*nz*depth)/2])
+ reserve(corners,0,true,.008)
+}
 const lawns:Record<string,number[][]>={}
 const planned:{lawn:Lawn;record:number[]}[]=[]
 const gardens:Record<string,Site[]>={}
+const houses=new Map<string,GeoFeature[]>()
+function addLawn(id:string,f:GeoFeature,depths:number[]){
+ if(f.points.length!==5||(lawns[id]?.length??0)>=64)return
+ for(const depth of depths){
+  for(let edge=1;edge<f.points.length;edge++){
+   const lawn=terraceLawn(f,edge,depth)
+   if(!lawn||!fits(lawn))continue
+   reservePlot(lawn)
+   const record=[Number(f.id),edge,depth]
+   lawns[id]??=[]
+   lawns[id].push(record)
+   planned.push({lawn,record})
+   return
+  }
+ }
+}
 for(const {id,data} of cells){
  const candidates:{site:Site;rank:number}[]=[]
  // Some rows have only generic building tags. Include small rectangles
@@ -82,25 +111,10 @@ for(const {id,data} of cells){
  const rows=data.buildings.filter(f=>f.tags?.building==='yes'&&f.points.length===5&&footprintArea(f.points)>=.45&&footprintArea(f.points)<=1.5)
  for(const f of rows)for(const edge of edges(f.points))shared.set(edge,(shared.get(edge)??0)+1)
  const walls=rows.filter(f=>edges(f.points).some(edge=>shared.get(edge)!>1))
- for(const f of [...walls,...data.buildings.filter(f=>['house','terrace','residential'].includes(f.tags?.building??''))]){
-  if(f.points.length===5&&(lawns[id]?.length??0)<64){
-   // One strip per footprint, shortened where opposing terraces are close.
-   plot:for(const depth of [1.6,1.25,.9]){
-    for(let edge=1;edge<f.points.length;edge++){
-     const lawn=terraceLawn(f,edge,depth)
-     if(!lawn||!fits(lawn))continue
-     const {x,z,width,nx,nz,depth:run}=lawn
-     const corners=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([a,b])=>[
-      x+(a*nz*width+b*nx*run)/2,z+(-a*nx*width+b*nz*run)/2])
-     reserve(corners,0,true,.008)
-     const record=[Number(f.id),edge,depth]
-     lawns[id]??=[]
-     lawns[id].push(record)
-     planned.push({lawn,record})
-     break plot
-    }
-   }
-  }
+ const homes=[...walls,...data.buildings.filter(f=>['house','terrace','residential'].includes(f.tags?.building??''))]
+ houses.set(id,homes)
+ for(const f of homes){
+  addLawn(id,f,[1.6,1.25,.9])
   // The winding determines which side of each wall faces outwards.
   const p=f.points,side=Math.sign(p.slice(1).reduce((sum,b,i)=>sum+p[i][0]*b[1]-b[0]*p[i][1],0))
   for(let i=1;i<p.length;i++){
@@ -120,16 +134,69 @@ for(const {id,data} of cells){
  for(const {site} of candidates.sort((a,b)=>a.rank-b.rank)){
   if(!clear(site))continue
   sites.push(site)
-  reserve([site],1.05,false,0)
+  reserve([site],1.05,false,0,.4)
   if(sites.length===48)break
  }
  if(sites.length)gardens[id]=sites
 }
+// Project the wall centre towards a roughly parallel carriageway. Limit
+// depth by the nearer corner, including on streets slanting past the house.
+function pavementDepth({x,z,nx,nz,width}:Lawn){
+ let gap=Infinity
+ for(const {street,points,frontMargin} of neighbours(x,z)){
+  if(!street)continue
+  for(let i=1;i<points.length;i++){
+   const [ax,az]=points[i-1],dx=points[i][0]-ax,dz=points[i][1]-az
+   const along=dx*nz-dz*nx
+   if(!along||Math.abs(along)<.96*Math.hypot(dx,dz))continue
+   const t=((x-ax)*nz-(z-az)*nx)/along
+   if(t<0||t>1)continue
+   const distance=(ax+t*dx-x)*nx+(az+t*dz-z)*nz
+   const slope=Math.abs((dx*nx+dz*nz)/along)
+   if(distance>0)gap=Math.min(gap,distance-frontMargin-slope*(width/2+frontMargin))
+  }
+ }
+ return Math.floor(gap*100)/100
+}
+// Reserve all earlier landscaping before fitting a single frontage, including
+// objects owned by neighbouring cells. No new collision work at runtime.
+for(const {id,data} of cells){
+ for(const {x,z} of [...benchSites(data),...busStopSites(data,id)])reserve([[x,z]],0,false,.12)
+ for(const {x,z} of avenueTreeSites(data))reserve([[x,z]],0,false,.32)
+}
+const fronts:Record<string,number[][]>={}
+for(const [id,homes] of houses){
+ const records:number[][]=[]
+ for(const f of homes){
+  if(f.tags?.name||f.holes?.length||pilot.buildingIds.includes(Number(f.id))||footprintArea(f.points)>2||buildingHeight(f.tags,f.points)<.45)continue
+  for(let edge=1;edge<f.points.length;edge++){
+   const base=frontGarden(f,edge,0)
+   if(!base)continue
+   const depth=pavementDepth(base)
+   if(depth<.16||depth>.82)continue
+   const plot=frontGarden(f,edge,depth)!
+   if(!fits(plot,true))continue
+   reservePlot(plot)
+   records.push([Number(f.id),edge,depth])
+   break
+  }
+  if(records.length===64)break
+ }
+ if(records.length)fronts[id]=records
+}
+// Fill short back yards last, without displacing any established garden.
+for(const [id,homes] of houses){
+ const assigned=new Set(lawns[id]?.map(r=>r[0]))
+ for(const f of homes){
+  if(assigned.has(Number(f.id))||f.tags?.name||f.holes?.length||buildingHeight(f.tags,f.points)<.45)continue
+  addLawn(id,f,[.7,.5])
+ }
+}
 // Records hold footprint id, wall number and available depth. A fourth
-// value skips hedges where they would meet an illustrative tree.
+// value skips hedges and walls where they would meet a garden tree.
 const trees=Object.values(gardens).flat()
 for(const {lawn,record} of planned)if(hedgeBlocked(lawn,trees))record.push(1)
-const lines=Object.entries(gardens).map(([id,sites])=>JSON.stringify(id)+':'+JSON.stringify(sites))
-fs.writeFileSync('src/scene/borough-gardens.json','{\n'+lines.join(',\n')+'\n}\n')
-const strips=Object.entries(lawns).map(([id,sites])=>JSON.stringify(id)+':'+JSON.stringify(sites))
-fs.writeFileSync('src/scene/borough-lawns.json','{\n'+strips.join(',\n')+'\n}\n')
+for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts})){
+ const lines=Object.entries(data).map(([id,sites])=>JSON.stringify(id)+':'+JSON.stringify(sites))
+ fs.writeFileSync('src/scene/borough-'+name+'.json','{\n'+lines.join(',\n')+'\n}\n')
+}

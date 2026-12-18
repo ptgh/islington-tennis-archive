@@ -177,6 +177,13 @@ for i in range(5):
         crown.faces.new((outer[i-1], outer[i], mid[i-1]))
         crown.faces.new((mid[i-1], mid[i], outer[i]))
 
+# A one-metre section of garden wall. Stretch only the run on the map.
+# The projecting stone coping sheds water on both sides of the ridge.
+wall = model("gardenWall", (.52, .26, .15), 7)
+coping = model("coping", (.75, .66, .51), 7)
+rail(wall, [(-.108, 0), (.108, 0), (.108, .72), (-.108, .72)], 1)
+rail(coping, [(-.15, .72), (.15, .72), (.15, .785), (0, .835), (-.15, .785)], 1)
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

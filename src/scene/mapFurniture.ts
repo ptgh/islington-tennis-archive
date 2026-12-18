@@ -50,6 +50,17 @@ export function createMapStreetlight() {
 
 export const createMapWindow=()=>model(parts.window)
 
+// Both profiles share the world-projected brick finish in one batch.
+export function createGardenWall(){
+  const wall=model(parts.gardenWall,parts.coping)
+  const count=wall.getAttribute('position').count
+  const brick=new THREE.Color('#b47b5e'),cap=new THREE.Color('#ded0ae')
+  const colors=new Float32Array(count*3)
+  for(let i=0;i<count;i++) (i<parts.gardenWall.indices.length?brick:cap).toArray(colors,i*3)
+  wall.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  return wall
+}
+
 /** Keep the lip sunlit and the inside sooty without a separate flue material. */
 export function createMapPot() {
   const geometry=model(parts.pot)
