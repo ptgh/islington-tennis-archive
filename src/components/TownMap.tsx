@@ -551,7 +551,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if(runtime.locatedPlace)project(geoPosition(runtime.locatedPlace.lat,runtime.locatedPlace.lng).setY(destinationLabelHeight(runtime.locatedPlace)),placeRef.current,true,8)
       for (const place of BOROUGH_NEIGHBOURS) project(new THREE.Vector3(place.x,0,place.z),neighbourRefs.current.get(place.name),camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
       for (const site of otherCourtPins) project(new THREE.Vector3(site.x,.15,site.z),siteRefs.current.get(site.id),!!runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2),0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
-      host.classList.toggle('town-map--far',camera.zoom<1.4)
+      // React rewrites the host class when a drag ends, even if the paused map won't draw again.
+      host.toggleAttribute('data-far',camera.zoom<1.4)
       for (const station of world.stations) {
         const element=stationRefs.current.get(station.name)
         // The selected destination card already names this station.

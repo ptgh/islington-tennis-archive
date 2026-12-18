@@ -83,7 +83,7 @@
 .court-site:hover,.court-site:focus-visible{z-index:6}
 .court-site:hover .court-site__dot,.court-site:focus-visible .court-site__dot{scale:1.25}
 .court-site:hover .court-site__label,.court-site:focus-visible .court-site__label{background:#fff}
-.town-map--far .court-site__label{display:none}
+.town-map[data-far] .court-site__label{display:none}
 .town-map--night .court-site__label{background:#1d3036e0;border-color:#ffffff1f;color:#e6eadb}
 .town-map--night .court-site__label small{color:#b5c2ae}
 .town-map--over-court:not(.town-map--moving) .town-map__canvas{cursor:pointer}
