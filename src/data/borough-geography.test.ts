@@ -7,6 +7,7 @@ import { boroughGeography, boroughBounds, boroughCourts, containsPoint, courtsNe
 import lawns from '../scene/borough-lawns.json' with {type:'json'}
 import frontages from '../scene/borough-frontages.json' with {type:'json'}
 import courtyards from '../scene/borough-courtyards.json' with {type:'json'}
+import treeOverlaps from '../scene/borough-tree-overlaps.json' with {type:'json'}
 import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
 import gardens from '../scene/borough-gardens.json' with {type:'json'}
 import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
@@ -209,6 +210,22 @@ test('all content-addressed cells exist, totals match, and building footprints h
  assert.ok(fs.statSync(path.join(dir,'map/islington-overview.png')).size>100000)
  assert.equal(new Set(boroughCourts.map(c=>c.id)).size,boroughCourts.length)
 })
+test('only omit mapped trunks inside solid building footprints, including neighbouring cells',()=>{
+ const hidden=new Set(treeOverlaps)
+ const pending=new Map<number,number[]>()
+ const cells=boroughGeography.cells.map(({url})=>JSON.parse(fs.readFileSync(path.join(dir,url),'utf8')) as BoroughCell)
+ for(const {trees} of cells)for(const tree of trees){
+  if(hidden.has(Number(tree.id)))pending.set(Number(tree.id),tree.points[0])
+ }
+ assert.equal(pending.size,treeOverlaps.length)
+ for(const {buildings} of cells)for(const building of buildings){
+  for(const [id,[x,z]] of pending){
+   if(containsPoint(x,z,building.points)&&!building.holes?.some(h=>containsPoint(x,z,h)))pending.delete(id)
+  }
+ }
+ assert.deepEqual([...pending.keys()],[])
+})
+
 test('rich cell walls retain source footprint vertices and pitched detail stays finite',()=>{
  const cell=boroughGeography.cells.find(c=>c.x>80&&c.x<120&&c.z<0&&c.z> -40)!
  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
@@ -247,7 +264,10 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting+gardenPlanting)
   assert.equal(materials.treeShade.depthWrite,false)
   const matrix=new THREE.Matrix4()
-  data.trees.forEach((tree,i)=>{
+  const visibleTrees=data.trees.filter(({points:[[x,z]]})=>!data.buildings.some(f=>containsPoint(x,z,f.points)&&!f.holes?.some(h=>containsPoint(x,z,h))))
+  assert.ok(visibleTrees.length<data.trees.length,'this terrace contains a conflicting trunk')
+  assert.equal(trees,visibleTrees.length)
+  visibleTrees.forEach((tree,i)=>{
    shade[0].getMatrixAt(i,matrix)
    const position=new THREE.Vector3().setFromMatrixPosition(matrix)
    const [x,z]=tree.points[0]

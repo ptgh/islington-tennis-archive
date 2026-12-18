@@ -4,6 +4,7 @@ import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
 import courtyardSites from './borough-courtyards.json' with {type:'json'}
+import treeOverlaps from './borough-tree-overlaps.json' with {type:'json'}
 import {courtyard,frontGarden,terraceLawn} from './terraceLawn.ts'
 import {addHighburyTerrace,createHighburyFinishes,inHighburyPlanting} from './highburyTerrace.ts'
 import * as THREE from 'three'
@@ -25,6 +26,7 @@ import { createBoroughRailFinish } from './boroughRailFinish.ts'
 import { buildingHeight, containsPoint, roofBounds, boroughCourts, boroughGeography, type BoroughCell, type GeoFeature } from './boroughGeometry.ts'
 
 export const BOROUGH_SILL_THICKNESS=.012
+const treesInsideBuildings=new Set(treeOverlaps)
 const treeColours=['#708959','#879c63','#628259','#81925e','#73935e','#698852']
 const terraceColours=['#789263','#819b65','#688655','#90a574']
 const newGrowth=new THREE.Color('#bdc580')
@@ -320,7 +322,9 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    crownTints.push(tint)
   }
  }
- data.trees.forEach(f=>tree(f.points[0][0],f.points[0][1],Number(f.id),true))
+ // The source may put a trunk under a roof in this cell or the next.
+ const trees=data.trees.filter(f=>!treesInsideBuildings.has(Number(f.id)))
+ trees.forEach(f=>tree(f.points[0][0],f.points[0][1],Number(f.id),true))
  // Additional planting is decorative and stays within the mapped park perimeter,
  // outside footprints/courts/paths; no invented streets or park shapes.
  let planted=0
@@ -512,7 +516,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const proxies=batch(finishes.foliageShadowGeometry,finishes.foliageShadowProxy,crowns.concat(gardenShadows),true);if(proxies){if(proxies.boundingSphere)proxies.boundingSphere.radius+=.05;proxies.layers.set(SHADOW_PROXY_LAYER);proxies.customDepthMaterial=finishes.foliageShadowDepth}
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic);root.add(life.root)
- root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:data.trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting:frontShrubs.length,
+ root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting:frontShrubs.length,
   courtyards:yards.length,courtyardPlanting:yardShrubs.length,illustrativeBenches:benchMatrices.length,recordedBusStops:stops.length}
  return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
 }

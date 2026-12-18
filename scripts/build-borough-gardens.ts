@@ -35,9 +35,13 @@ function clear([x,z]:Site){
  return true
 }
 const cells=boroughGeography.cells.map(({id,url})=>({id,data:JSON.parse(fs.readFileSync('public/'+url,'utf8')) as BoroughCell}))
+const buildings=new Map<number[][],GeoFeature>()
 const streets=new Set(['residential','living_street','service','unclassified','primary','secondary','tertiary'])
 for(const {data} of cells){
- for(const f of data.buildings)reserve(f.points,.45,true,.045)
+ for(const f of data.buildings){
+  buildings.set(f.points,f)
+  reserve(f.points,.45,true,.045)
+ }
  for(const f of data.parks)reserve(f.points,.95,true)
  for(const f of data.water)reserve(f.points,.5,true)
  for(const f of data.railways)reserve(f.points,.75)
@@ -49,6 +53,20 @@ for(const {data} of cells){
  }
 }
 for(const c of boroughCourts)reserve([[c.x,c.z]],Math.max(c.width,c.depth)+.5)
+
+// Resolve conflicting source points across tile edges once, without moving
+// trunks or dropping trees from the open holes of courtyard buildings.
+const treeOverlaps:number[]=[]
+for(const {data} of cells)for(const tree of data.trees){
+ const [[x,z]]=tree.points
+ for(const {points} of grid.get(bucket(x)+','+bucket(z))??[]){
+  const building=buildings.get(points)
+  if(!building||!containsPoint(x,z,points)||building.holes?.some(h=>containsPoint(x,z,h)))continue
+  treeOverlaps.push(Number(tree.id))
+  break
+ }
+}
+fs.writeFileSync('src/scene/borough-tree-overlaps.json',JSON.stringify(treeOverlaps)+'\n')
 
 function neighbours(x:number,z:number,reach=1.2){
  const nearby=new Set<Obstacle>()
