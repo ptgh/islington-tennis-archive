@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import furniture from './map-furniture.json' with {type:'json'}
 
 /** Layer seen only by the shadow pass in the town and club renderers. */
 export const SHADOW_PROXY_LAYER = 1
@@ -247,14 +248,20 @@ function pavingPixel(x: number, y: number, relief = false): Pixel {
   const distance = Math.min(u, 32 - u, v, 32 - v)
   const slabFace = THREE.MathUtils.smoothstep(distance, .35, 2.1)
   const grain = noise(x, y, 71) - .5
+  const slab = noise(col, row, 73) - .5
+  const edge = 1 - THREE.MathUtils.smoothstep(distance, 1, 6)
+  // Stone, pitting and the dark material lodged along each bevel share
+  // the same relief. Local coordinates keep the two half slabs at the wrap aligned.
+  const fleck = field(u, v, 4, 79) - .5
+  const pit = grain < -.44 ? 1 : 0
+  const wear = edge * (.4 + noise(col, row, 83) * .6 + fleck * .6)
   if (relief) {
-    const height = THREE.MathUtils.lerp(104, 155 + grain * 8, slabFace)
+    const height = THREE.MathUtils.lerp(96, 155 + slab * 12 + grain * 9 + fleck * 8 - pit * 13 - wear * 10, slabFace)
     return [height, height, height]
   }
-  const slab = noise(col, row, 73) - .5
-  const wear = noise(col, row, 79) * (1 - THREE.MathUtils.smoothstep(distance, 2, 8))
-  const value = THREE.MathUtils.lerp(207, 235 + slab * 14 + grain * 11 - wear * 7, slabFace)
-  return [value, value * (.979 + slab * .012), value * (.94 + slab * .018)]
+  const value = THREE.MathUtils.lerp(182, 238 + slab * 24 + grain * 13 + fleck * 18 - pit * 11 - wear * 14, slabFace)
+  const cool = noise(col, row, 89) - .5
+  return [value * (.985 - cool * .03), value * .98, value * (.952 + cool * .065)]
 }
 
 /** Twenty-four-metre asphalt tile: small repairs and occasional hairline cracks
@@ -276,6 +283,14 @@ function asphaltSample(x:number,y:number) {
   }
 }
 
+/** Keep Blender's connected corners until the normals are smoothed. */
+function createBough() {
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(furniture.bough.positions,3))
+  geometry.setIndex(furniture.bough.indices)
+  return geometry.scale(.001,.001,.001)
+}
+
 function createFoliageGeometry(shadow = false) {
   // Five overlapping branch masses leave deep silhouette breaks instead of a
   // single solid ball. The total stays below the former 336 triangles per crown.
@@ -288,7 +303,7 @@ function createFoliageGeometry(shadow = false) {
   ]
   const positions:number[]=[],normals:number[]=[],uvs:number[]=[],tints:number[]=[],leafKinds:number[]=[]
   const crownSurfaces:THREE.Triangle[][]=[]
-  const unit = shadow?new THREE.IcosahedronGeometry(1,0):new THREE.SphereGeometry(1,6,4)
+  const unit = shadow?new THREE.IcosahedronGeometry(1,0):createBough()
   const point = (direction:THREE.Vector3, cluster:typeof clusters[number], index:number, lift=0) => {
     const angle=Math.atan2(direction.z,direction.x)
     const relief=1+Math.sin(angle*3+direction.y*4+index)*.055
@@ -300,21 +315,25 @@ function createFoliageGeometry(shadow = false) {
   }
   for(const [index,cluster] of clusters.entries()){
     const geometry=unit.clone(),attribute=geometry.getAttribute('position')
+    if(!shadow)geometry.rotateY(index*2.39996)
     const colors=new Float32Array(attribute.count*3)
     for(let i=0;i<attribute.count;i++){
       const direction=new THREE.Vector3().fromBufferAttribute(attribute,i),p=point(direction,cluster,index)
       attribute.setXYZ(i,p.x,p.y,p.z)
       // Shade each branch mass, with lighter new growth on its upper surface.
-      const light=.68+(direction.y+1)*.14+p.y*.035
-      colors.set([light,Math.min(1,light+.025),light*.93],i*3)
+      const sky=THREE.MathUtils.smoothstep(direction.y*.6+p.y*.4,-.64,.87)
+      const light=.58+sky*.53
+      colors.set([light*(.90+sky*.17),light,light*(1.04-sky*.22)],i*3)
     }
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
     geometry.computeVertexNormals()
     const core=geometry.index?geometry.toNonIndexed():geometry
-    const p=core.getAttribute('position'),n=core.getAttribute('normal'),uv=core.getAttribute('uv'),color=core.getAttribute('color')
+    const p=core.getAttribute('position'),n=core.getAttribute('normal'),color=core.getAttribute('color')
     const surface:THREE.Triangle[]=[]
+    const faceNormal=new THREE.Vector3()
     for(let face=0;face<p.count;face+=3){
-      if(!shadow)surface.push(new THREE.Triangle(...[0,1,2].map(offset=>new THREE.Vector3().fromBufferAttribute(p,face+offset)) as [THREE.Vector3,THREE.Vector3,THREE.Vector3]))
+      const triangle=new THREE.Triangle(...[0,1,2].map(offset=>new THREE.Vector3().fromBufferAttribute(p,face+offset)) as [THREE.Vector3,THREE.Vector3,THREE.Vector3])
+      if(!shadow)surface.push(triangle)
       // Entirely buried faces contribute nothing to the silhouette or lighting.
       // Keep a conservative inset so cluster joins remain closed as they sway.
       const buried=clusters.some((other,j)=>j!==index&&[0,1,2].every(offset=>{
@@ -322,9 +341,13 @@ function createFoliageGeometry(shadow = false) {
         return ((p.getX(i)-other.x)/other.sx)**2+((p.getY(i)-other.y)/other.sy)**2+((p.getZ(i)-other.z)/other.sz)**2<.81
       }))
       if(buried)continue
+      // Project the leaf mask onto the closest face plane, including the top.
+      triangle.getNormal(faceNormal)
+      const top=Math.abs(faceNormal.y)>.6,side=!top&&Math.abs(faceNormal.x)>Math.abs(faceNormal.z)
       for(let i=face;i<face+3;i++){
         positions.push(p.getX(i),p.getY(i),p.getZ(i));normals.push(n.getX(i),n.getY(i),n.getZ(i))
-        uvs.push(uv.getX(i),uv.getY(i));tints.push(color.getX(i),color.getY(i),color.getZ(i));leafKinds.push(0)
+        uvs.push((side?p.getZ(i):p.getX(i))*.55,(top?p.getZ(i):p.getY(i))*.75)
+        tints.push(color.getX(i),color.getY(i),color.getZ(i));leafKinds.push(0)
       }
     }
     crownSurfaces.push(surface)
@@ -407,7 +430,10 @@ function leafPixel(x: number, y: number) {
       }
     }
   }
-  return { cover, variation }
+  // Most leaves have another spray behind them. Cluster the openings to
+  // avoid individual dark pinholes as the camera passes through mip levels.
+  const backing = THREE.MathUtils.smoothstep(field(x, y, 9, 159), .15, .37)
+  return { cover, variation, backing }
 }
 
 export function createMiniatureMaterials(worldScale=1) {
@@ -486,7 +512,7 @@ export function createMiniatureMaterials(worldScale=1) {
   netAlpha.repeat.set(12, 1)
   const foliageMap = surface(128, (x, y) => {
     const leaf = leafPixel(x, y)
-    const value = 193 + leaf.cover * (32 + leaf.variation * 26) + field(x, y, 22, 93) * 15
+    const value = 186 + leaf.backing * 13 + leaf.cover * (18 + leaf.variation * 18) + field(x, y, 22, 93) * 30
     return [value * .98, Math.min(255, value + 4), value * .935]
   })
   foliageMap.repeat.set(3, 2)
@@ -496,7 +522,11 @@ export function createMiniatureMaterials(worldScale=1) {
     return [height, height, height]
   }, false)
   foliageBump.repeat.copy(foliageMap.repeat)
-  const foliageAlpha=surface(128,(x,y)=>{const a=Math.round(leafPixel(x,y).cover*255);return [a,a,a]},false)
+  const foliageAlpha=surface(128,(x,y)=>{
+    const {cover,backing}=leafPixel(x,y)
+    const a=(cover*.76+backing*.24)*255
+    return [a,a,a]
+  },false)
   foliageAlpha.repeat.copy(foliageMap.repeat)
 
   const brick = new THREE.MeshStandardMaterial({

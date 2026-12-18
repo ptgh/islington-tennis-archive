@@ -98,6 +98,18 @@ export function applySceneGrade(renderer: THREE.WebGLRenderer, lens: Record<stri
   lens.saturation.value = grade.saturation
 }
 
+/** Orthographic zoom changes ground coverage without changing the eye distance.
+ * Fit a light haze to the receding half, fading it out on close-ups and the
+ * whole-borough plan. Use actual view depth so roofs stay clearer than streets. */
+export function fitBoroughHaze(fog: THREE.Fog, camera: THREE.OrthographicCamera, target: THREE.Vector3) {
+  const dx = camera.position.x - target.x, dz = camera.position.z - target.z
+  const slope = Math.hypot(dx, dz) / Math.max(1, camera.position.y - target.y)
+  const depth = (camera.top - camera.bottom) * .5 / camera.zoom * slope
+  const focus = camera.position.distanceTo(target)
+  fog.near = focus + depth * .1
+  fog.far = focus + Math.max(75, depth * (3.85 + .006 * depth))
+}
+
 /** Local sky illumination: no HDR downloads or asynchronous scene dependencies. */
 export function addSkyEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Scene) {
   const width = 256, height = 128

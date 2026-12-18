@@ -153,6 +153,30 @@ moulding([(.43, 0), (.50, .12)], vertical=True)
 moulding([(.435, .006), (.512, .168)], span=.50)
 bmesh.ops.remove_doubles(window, verts=list(window.verts), dist=.0001)
 
+# A spreading bough with a high shoulder and uneven tips. The map rotates
+# five copies around each crown and attaches leaves to the actual facets.
+crown = model("bough", (.22, .37, .10), 5)
+bpy.data.objects["bough"].location.z = 1
+lower = crown.verts.new((-.13, .08, -.83))
+upper = crown.verts.new((.18, -.09, 1.02))
+tiers = []
+for level, angle, radii, heights in [
+        (-.49, .08, [.78, .66, .82, .70, .76], [-.08, .05, .12, -.13, .09]),
+        (.08, .62, [1.06, .86, 1.02, .93, .99], [.05, .13, -.11, .02, -.09]),
+        (.60, .13, [.84, .74, .62, .82, .73], [-.04, .08, -.12, .07, .15])]:
+    row = []
+    for i, (r, dz) in enumerate(zip(radii, heights)):
+        a = angle + tau*i/5
+        row.append(crown.verts.new((r*cos(a) + .08*level, r*sin(a), level+dz)))
+    tiers.append(row)
+for i in range(5):
+    crown.faces.new((lower, tiers[0][i], tiers[0][i-1]))
+    crown.faces.new((upper, tiers[2][i-1], tiers[2][i]))
+    for outer in [tiers[0], tiers[2]]:
+        mid = tiers[1]
+        crown.faces.new((outer[i-1], outer[i], mid[i-1]))
+        crown.faces.new((mid[i-1], mid[i], outer[i]))
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

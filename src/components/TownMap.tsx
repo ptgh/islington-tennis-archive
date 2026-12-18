@@ -25,7 +25,7 @@ import { SHADOW_PROXY_LAYER } from '../scene/miniatureMaterials'
 import { createViewShadowFitter } from '../scene/viewShadows'
 import { freeLabel, type NextFree } from '../data/freeCourts'
 import { cameraAvailability, type TrafficCamera } from '../data/trafficCameras'
-import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, SCENE_TONE_MAPPING, createOcclusionExclusionTracker } from '../scene/renderQuality'
+import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, fitBoroughHaze, SCENE_TONE_MAPPING, createOcclusionExclusionTracker } from '../scene/renderQuality'
 import { createIslington, type IslingtonWorld, type BusRideStatus } from '../scene/createIslington'
 import { boroughBounds, boroughGeography, courtPicker, courtsNearVenue, highburyNorthCourts, otherCourtPins } from '../scene/boroughGeometry'
 import { BOROUGH_NEIGHBOURS, NEIGHBOUR_LABEL_MAX_ZOOM } from '../scene/createBoroughBoundary'
@@ -198,7 +198,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5))
     renderer.shadowMap.enabled = true
     renderer.shadowMap.autoUpdate = false
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    // Three's PCF filter follows the changing sun radius. PCFSoft fixes it at one texel.
+    renderer.shadowMap.type = THREE.PCFShadowMap
     // The render list is built before shadows, so proxies on this layer reach
     // the shadow map without ever being drawn (or written into the AO buffers).
     const renderShadows = renderer.shadowMap.render.bind(renderer.shadowMap)
@@ -218,7 +219,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const disposeEnvironment=addSkyEnvironment(renderer,scene)
     scene.environmentIntensity=runtimeRef.current.night?.07:.28
     scene.background = new THREE.Color(runtimeRef.current.night ? '#253940' : DAY_BACKGROUND)
-    scene.fog = new THREE.Fog(runtimeRef.current.night ? '#253940' : DAY_BACKGROUND, 1400, 2800)
+    const haze = new THREE.Fog(runtimeRef.current.night ? '#324e60' : '#bacdd2')
+    scene.fog = haze
     const camera = new THREE.OrthographicCamera(-300, 300, 200, -200, 1, 3400)
     const ambient = new THREE.HemisphereLight(runtimeRef.current.night ? '#a9bfda' : '#f7f2e9', runtimeRef.current.night ? '#263d44' : '#59634f', runtimeRef.current.night ? .95 : .88)
     scene.add(ambient)
@@ -231,9 +233,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     sunlight.shadow.camera.top = 600
     sunlight.shadow.camera.bottom = -600
     sunlight.shadow.camera.far = 1200
-    sunlight.shadow.normalBias = .055
-    sunlight.shadow.bias = -.00025
-    sunlight.shadow.radius = 2
+    // About 14 cm of depth offset over the 1,200-unit shadow range. A larger
+    // offset separates the trunk and roof shadows from their sources at low sun.
+    sunlight.shadow.normalBias = .0055
+    sunlight.shadow.bias = -.000012
     scene.add(sunlight, sunlight.target)
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enableDamping = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -522,8 +525,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       weatherWorld.setKind(runtimeRef.current.weather)
       weatherWorld.setView(camera,camera.zoom,weatherClearance)
       world.setRain(runtimeRef.current.weather==='rain')
-      sunlight.shadow.normalBias=.0055
+      fitBoroughHaze(haze,camera,controls.target)
       updateSceneLight(sunlight, ambient, controls.target, 425, runtimeRef.current.lightingTime === null ? lightClock : new Date(runtimeRef.current.lightingTime), runtimeRef.current.night, runtimeRef.current.weather, runtimeRef.current.naturalTime || runtimeRef.current.lightingTime !== null);
+      // Keep neighbouring samples close enough to avoid bands on long winter shadows.
+      sunlight.shadow.radius=Math.min(2.25,sunlight.shadow.radius)
       if(!fitShadows(sunlight,camera)){
         const span=Math.max(32,520/Math.sqrt(camera.zoom))
         sunlight.shadow.camera.left=-span;sunlight.shadow.camera.right=span;sunlight.shadow.camera.top=span;sunlight.shadow.camera.bottom=-span;sunlight.shadow.camera.updateProjectionMatrix()
@@ -770,7 +775,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     engine.world.setNight(night)
     engine.scene.environmentIntensity=night?.07:.28
     engine.scene.background = new THREE.Color(night ? '#253940' : DAY_BACKGROUND)
-    engine.scene.fog = new THREE.Fog(night ? '#253940' : DAY_BACKGROUND, 1400, 2800)
+    engine.scene.fog?.color.set(night ? '#324e60' : '#bacdd2')
     engine.sunlight.color.set(night ? '#b7cde4' : '#fff0dc')
     engine.sunlight.intensity = night ? .8 : 2.8
     engine.ambient.intensity = night ? .95 : .88

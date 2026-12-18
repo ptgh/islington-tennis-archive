@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {scenePixelRatio,createAdaptiveResolution,createLensFinish,applyViewFocus,LENS_FINISH,collectOcclusionExclusions} from '../scene/renderQuality.ts';
+import {scenePixelRatio,createAdaptiveResolution,createLensFinish,applyViewFocus,fitBoroughHaze,LENS_FINISH,collectOcclusionExclusions} from '../scene/renderQuality.ts';
 import {createMiniatureMaterials} from '../scene/miniatureMaterials.ts';
 import * as THREE from 'three';
 
@@ -119,6 +119,30 @@ test('miniature surfaces include repeatable relief and see-through netting',()=>
  assert.ok(data.includes(0)&&data.includes(255));
  finishes.dispose();finishes.dispose();
 });
+test('borough haze follows camera tilt, leaving the target clear and easing at either zoom extreme',()=>{
+ const camera=new THREE.OrthographicCamera(-330,330,210,-210,1,3400)
+ const fog=new THREE.Fog('#bacdd2'),target=new THREE.Vector3(80,0,-110)
+ for(const offset of [new THREE.Vector3(275,480,475),new THREE.Vector3(620,395,60)]){
+  camera.position.copy(target).add(offset)
+  camera.lookAt(target)
+  camera.updateMatrixWorld()
+  function farEdge(zoom:number){
+   camera.zoom=zoom
+   camera.updateProjectionMatrix()
+   fitBoroughHaze(fog,camera,target)
+   assert.ok(fog.near>=offset.length()&&fog.far>fog.near)
+   const ray=new THREE.Raycaster()
+   ray.setFromCamera(new THREE.Vector2(0,1),camera)
+   const point=ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0)),new THREE.Vector3())!
+   return THREE.MathUtils.smoothstep(-point.applyMatrix4(camera.matrixWorldInverse).z,fog.near,fog.far)
+  }
+  const neighbourhood=farEdge(6)
+  assert.ok(neighbourhood>.06&&neighbourhood<.2)
+  assert.ok(farEdge(60)<.02,'street views remain clear')
+  assert.ok(farEdge(.55)<neighbourhood,'the borough plan retains contrast')
+ }
+})
+
 test('layered foliage stays deterministic, bounded and within the existing geometry budget',()=>{
  const first=createMiniatureMaterials(),second=createMiniatureMaterials()
  const geometry=first.foliageGeometry,positions=geometry.getAttribute('position'),normals=geometry.getAttribute('normal')
@@ -127,6 +151,11 @@ test('layered foliage stays deterministic, bounded and within the existing geome
  assert.ok(first.shrubGeometry.getAttribute('position').count/3<=80,'garden planting has a separate small geometry budget')
  assert.equal(normals.count,positions.count)
  assert.equal(geometry.getAttribute('uv').count,positions.count)
+ const uv=geometry.getAttribute('uv')
+ for(let i=0;i<positions.count;i+=3){
+  const area=(uv.getX(i+1)-uv.getX(i))*(uv.getY(i+2)-uv.getY(i))-(uv.getX(i+2)-uv.getX(i))*(uv.getY(i+1)-uv.getY(i))
+  assert.ok(Math.abs(area)>1e-6,'each bough facet samples a patch of leaves')
+ }
  assert.equal(geometry.getAttribute('color').count,positions.count)
  const leafKinds=geometry.getAttribute('foliageLeaf')
  assert.equal(leafKinds.count,positions.count)
@@ -144,6 +173,8 @@ test('layered foliage stays deterministic, bounded and within the existing geome
  assert.equal(first.foliageDepth.alphaMap,alpha,'visible and full-depth leaf cutouts share their owned mask')
  assert.equal(first.foliageShadowDepth.alphaTest,0,'low-poly shadow proxies keep the cheap opaque pass')
  const pixels=(alpha.image as {data:Uint8Array}).data
+ const gaps=pixels.filter((v,i)=>i%4===1&&v/255<first.foliage.alphaTest).length*4/pixels.length
+ assert.ok(gaps>.03&&gaps<.25,'leaf clusters leave occasional gaps without a heavily perforated canopy')
  let coverage=0;for(let i=1;i<pixels.length;i+=4)coverage+=pixels[i]/255
  assert.ok(coverage/(pixels.length/4)>first.foliage.alphaTest,'distant averaged mip levels retain the crown')
  let alphaReleased=0;alpha.addEventListener('dispose',()=>alphaReleased++)
