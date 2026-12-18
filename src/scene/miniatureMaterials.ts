@@ -95,12 +95,16 @@ function architecturalUV(material: THREE.MeshStandardMaterial, roof: boolean, sp
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.035,1.025,.96),smoothstep(.66,.88,slateWeather)*.35);
         `:`
           float brickWeather=masonryNoise(masonryWorld.xz/4.0 + masonryWorld.y/9.0);
-          float brickBase=(1.0-smoothstep(.12,1.2,masonryWorld.y))*mix(.45,1.0,brickWeather);
-          diffuseColor.rgb*=mix(.94,1.035,brickWeather)*(1.0-brickBase*.14);
+          // Long, faint variations in the fired clay and damp at street level.
+          // World coordinates keep the colour continuous across instanced bays.
+          float runoff=masonryNoise(masonryWorld.xz/1.35 + masonryWorld.y/13.0);
+          float brickBase=(1.0-smoothstep(.12,1.65,masonryWorld.y))*mix(.48,1.0,runoff);
+          diffuseColor.rgb*=mix(vec3(.90,.87,.84),vec3(1.07,1.075,1.10),brickWeather);
+          diffuseColor.rgb*=mix(.93,1.035,runoff)*(1.0-brickBase*.21);
         `}
       `)
   }
-  material.customProgramCacheKey = () => `architecture-uv-${roof ? 'roof' : 'wall'}-${span}-${weathered?'weathered':'plain'}-${worldScale}-${footprintUV}-v5`
+  material.customProgramCacheKey = () => `architecture-uv-${roof ? 'roof' : 'wall'}-${span}-${weathered?'weathered':'plain'}-${worldScale}-${footprintUV}-v6`
 }
 
 /** Varied panes and selective warm rooms use the existing lighting and PBR
@@ -139,7 +143,7 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         vec2 paneIndex = clamp(floor(paneCoordinates), vec2(0.0), paneCount - 1.0);
         vec2 paneLocal = clamp(paneCoordinates - paneIndex, 0.0, 1.0);
         float pane = paneHash(floor(glassOrigin.xz * 1.7) + floor(glassOrigin.y) * 7.0 + paneIndex);
-        float reflection = smoothstep(0.0, 18.0, glassWorld.y);
+        float reflection = smoothstep(0.0, 12.0, glassWorld.y);
         diffuseColor.rgb *= mix(.82, 1.09, mix(.5, pane, paneDetail));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.91,1.025,1.12), reflection * .32);
         vec2 edgeDistance = min(paneLocal, 1.0 - paneLocal);
@@ -148,7 +152,10 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         float edgeShade = 1.0 - glassInterior.x * glassInterior.y;
         diffuseColor.rgb *= 1.0 - mix(.043, edgeShade * .32, paneDetail) * glassVertical;
         float skyReflection = smoothstep(.12, .94, paneLocal.y) - .5;
-        diffuseColor.rgb *= 1.0 + skyReflection * .22 * paneDetail * glassVertical;
+        diffuseColor.rgb *= 1.0 + skyReflection * .38 * paneDetail * glassVertical;
+        // Upper panes see more sky above neighbouring roofs. Keep this in
+        // reflected light so unlit rooms still go dark at night.
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.27,.37,.44),reflection * (.22 + .20 * skyReflection * paneDetail) * glassVertical);
         float curtainX = mix(paneLocal.x, 1.0-paneLocal.x, step(.5, fract(pane * 7.13)));
         float curtainEdge = .14 + pane * .16;
         float curtainSoftness = max(.02, edgeSoftness.x);
@@ -162,7 +169,7 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         totalEmissiveRadiance *= mix(.36, roomGlow, paneDetail);
       `)
   }
-  material.customProgramCacheKey = () => `architecture-glass-v4-${worldScale}`
+  material.customProgramCacheKey = () => `architecture-glass-v5-${worldScale}`
 }
 
 function surface(size: number, pixel: (x: number, y: number) => Pixel, color = true) {
@@ -284,10 +291,10 @@ function asphaltSample(x:number,y:number) {
 }
 
 /** Keep Blender's connected corners until the normals are smoothed. */
-function createBough() {
+function createBough(piece:typeof furniture.bough) {
   const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(furniture.bough.positions,3))
-  geometry.setIndex(furniture.bough.indices)
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(piece.positions,3))
+  geometry.setIndex(piece.indices)
   return geometry.scale(.001,.001,.001)
 }
 
@@ -303,7 +310,8 @@ function createFoliageGeometry(shadow = false) {
   ]
   const positions:number[]=[],normals:number[]=[],uvs:number[]=[],tints:number[]=[],leafKinds:number[]=[]
   const crownSurfaces:THREE.Triangle[][]=[]
-  const unit = shadow?new THREE.IcosahedronGeometry(1,0):createBough()
+  const unit = shadow?new THREE.IcosahedronGeometry(1,0):createBough(furniture.bough)
+  const lateral = shadow?unit:createBough(furniture.sideBough)
   const point = (direction:THREE.Vector3, cluster:typeof clusters[number], index:number, lift=0) => {
     const angle=Math.atan2(direction.z,direction.x)
     const relief=1+Math.sin(angle*3+direction.y*4+index)*.055
@@ -314,7 +322,7 @@ function createFoliageGeometry(shadow = false) {
     )
   }
   for(const [index,cluster] of clusters.entries()){
-    const geometry=unit.clone(),attribute=geometry.getAttribute('position')
+    const geometry=(index%2?lateral:unit).clone(),attribute=geometry.getAttribute('position')
     if(!shadow)geometry.rotateY(index*2.39996)
     const colors=new Float32Array(attribute.count*3)
     for(let i=0;i<attribute.count;i++){
@@ -354,6 +362,7 @@ function createFoliageGeometry(shadow = false) {
     geometry.dispose();if(core!==geometry)core.dispose()
   }
   unit.dispose()
+  if(lateral!==unit)lateral.dispose()
   const normal=new THREE.Vector3(),edge=new THREE.Vector3(),up=new THREE.Vector3(0,1,0)
   // Folded leaves follow the individual masses, including the recesses between
   // them. No floating outer shell or extra transparent rendering pass.

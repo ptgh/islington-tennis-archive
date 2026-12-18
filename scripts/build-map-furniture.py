@@ -177,6 +177,18 @@ for i in range(5):
         crown.faces.new((outer[i-1], outer[i], mid[i-1]))
         crown.faces.new((mid[i-1], mid[i], outer[i]))
 
+# A flatter, upswept lateral branch. Keep the same topology and triangle
+# budget as the upright bough, with the base still inside its parent crown.
+side = model("sideBough", (.29, .40, .14), 9)
+bpy.data.objects["sideBough"].location.z = 1
+tips = {}
+for vert in crown.verts:
+    x, y, z = vert.co
+    tips[vert] = side.verts.new((x * 1.04 + .17*z, y * (.88 - .10*z),
+                                 .76*z + .24*x + .08*x*x))
+for face in crown.faces:
+    side.faces.new([tips[v] for v in face.verts])
+
 # A one-metre section of garden wall. Stretch only the run on the map.
 # The projecting stone coping sheds water on both sides of the ridge.
 wall = model("gardenWall", (.52, .26, .15), 7)

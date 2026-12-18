@@ -6,10 +6,11 @@ import * as THREE from 'three'
 import { boroughGeography, boroughBounds, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
 import lawns from '../scene/borough-lawns.json' with {type:'json'}
 import frontages from '../scene/borough-frontages.json' with {type:'json'}
-import { terraceLawn, frontGarden, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
+import courtyards from '../scene/borough-courtyards.json' with {type:'json'}
+import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
 import gardens from '../scene/borough-gardens.json' with {type:'json'}
 import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
-import { avenueTreeSites } from '../scene/boroughFurniture.ts'
+import { avenueTreeSites, benchSites } from '../scene/boroughFurniture.ts'
 import { BOROUGH_NEIGHBOURS, boundaryStrength, washGeometry, washStrength } from '../scene/createBoroughBoundary.ts'
 import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGeometry.ts'
 import { projectPoint } from '../scene/courtGeometry.ts'
@@ -226,18 +227,22 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   const seats=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.bench.geometry) as THREE.InstancedMesh[]
   assert.equal(seats.length,1,'street seating shares the court bench mesh in a single batch')
   assert.equal(seats[0].count,tile.root.userData.coverage.illustrativeBenches)
+  const yards=courtyards['2_-1']
+  assert.equal(tile.root.userData.coverage.courtyards,yards.length)
+  assert.equal(seats[0].count,benchSites(data).length+yards.length)
   const plots=lawns['2_-1']
   const hedges=plots.reduce((n,[id,,,omit])=>omit?n:n+Number(id%4!==0)+Number(id%3===0),0)
   const fronts=frontages['2_-1']
   const walls=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.gardenWall) as THREE.InstancedMesh[]
   assert.equal(walls.length,1,'all wall spans and piers share a single batch')
   assert.ok(walls[0].count>=fronts.length*2)
-  assert.equal(grass[0].count,plots.length+hedges+fronts.length)
+  assert.equal(grass[0].count,plots.length+hedges+fronts.length+yards.length*2)
   assert.equal(grass[0].instanceColor?.count,grass[0].count)
   assert.ok(gardenPlanting>0)
   assert.equal(shrubs.length,1)
   assert.ok(tile.root.userData.coverage.frontPlanting>=fronts.length)
-  assert.equal(shrubs[0].count,gardenPlanting*3+tile.root.userData.coverage.frontPlanting)
+  assert.ok(tile.root.userData.coverage.courtyardPlanting>=yards.length*2)
+  assert.equal(shrubs[0].count,gardenPlanting*3+tile.root.userData.coverage.frontPlanting+tile.root.userData.coverage.courtyardPlanting)
   assert.equal(shade.length,1,'share one shade batch per planted cell')
   assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting+gardenPlanting)
   assert.equal(materials.treeShade.depthWrite,false)
@@ -337,7 +342,7 @@ test('garden paths line up with the first door on either winding and fit inside 
  }
 })
 
-test('terrace lawns and front gardens keep whole plots off mapped features across cells',()=>{
+test('courtyards, terrace lawns and front gardens keep whole plots off mapped features across cells',()=>{
  const plots:(Lawn&{front?:boolean})[]=[],trees=Object.values(gardens).flat()
  for(const [id,records] of Object.entries(frontages)){
   const cell=boroughGeography.cells.find(c=>c.id===id)!
@@ -366,14 +371,43 @@ test('terrace lawns and front gardens keep whole plots off mapped features acros
    plots.push(plot)
   }
  }
+ for(const [id,records] of Object.entries(courtyards)){
+  const cell=boroughGeography.cells.find(c=>c.id===id)!
+  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+  assert.ok(records.length<=16)
+  assert.equal(new Set(records.map(r=>r[0])).size,records.length)
+  for(const [block,edge,depth,limit] of records){
+   const f=data.buildings.find(b=>b.id===block)!
+   const plot=courtyard(f,edge,depth,limit)!
+   assert.ok(plot&&plot.width>=.78&&plot.width<=2.8&&[.64,.94].includes(depth),id)
+   const clearPoint=(x:number,z:number,margin:number)=>{
+    const dx=x-plot.x,dz=z-plot.z
+    return Math.abs(dx*plot.nz-dz*plot.nx)>plot.width/2+margin||
+     Math.abs(dx*plot.nx+dz*plot.nz)>depth/2+margin
+   }
+   assert.ok(boroughCourts.every(c=>clearPoint(c.x,c.z,Math.max(c.width,c.depth)+.5)),id)
+   assert.ok(trees.every(([x,z])=>clearPoint(x,z,.4)),id)
+   // Exclude overlap with gardens and earlier courtyards on all four axes.
+   const radius=(p:Lawn,u:number,v:number)=>(Math.abs(p.nx*u+p.nz*v)*p.depth+Math.abs(p.nz*u-p.nx*v)*p.width)/2
+   for(const other of plots){
+    const dx=plot.x-other.x,dz=plot.z-other.z
+    if(Math.abs(dx)>3||Math.abs(dz)>3)continue
+    const clear=(u:number,v:number)=>Math.abs(dx*u+dz*v)>=radius(plot,u,v)+radius(other,u,v)
+    assert.ok(clear(plot.nx,plot.nz)||clear(plot.nz,-plot.nx)||clear(other.nx,other.nz)||clear(other.nz,-other.nx),id)
+   }
+   plots.push({...plot,front:true})
+  }
+ }
  // Verify each segment independently by clipping it to the plot in local space.
+ // Include the widest rotated courtyard with the tree clearance on both axes.
+ const reach=Math.hypot(2.8/2+1.09,.94/2+1.09)
  for(const {id,url,bounds:[l,t,r,b]} of boroughGeography.cells){
-  const nearby=plots.filter(({x,z})=>x>=l-2&&x<=r+2&&z>=t-2&&z<=b+2)
+  const nearby=plots.filter(({x,z})=>x>=l-reach&&x<=r+reach&&z>=t-reach&&z<=b+reach)
   if(!nearby.length)continue
   const data=JSON.parse(fs.readFileSync(path.join(dir,url),'utf8')) as BoroughCell
   function check(points:number[][],margin:number,area=false,frontMargin=margin){
    const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
-   const left=Math.min(...xs)-2,right=Math.max(...xs)+2,top=Math.min(...zs)-2,bottom=Math.max(...zs)+2
+   const left=Math.min(...xs)-reach,right=Math.max(...xs)+reach,top=Math.min(...zs)-reach,bottom=Math.max(...zs)+reach
    for(const {x,z,angle,width,depth,front} of nearby){
     if(x<left||x>right||z<top||z>bottom)continue
     if(area)assert.ok(!containsPoint(x,z,points),id)

@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { terraceLawn, frontGarden, hedgeBlocked, type Lawn } from '../src/scene/terraceLawn.ts'
+import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../src/scene/terraceLawn.ts'
 import { boroughCourts, boroughGeography, buildingHeight, containsPoint, footprintArea, type BoroughCell, type GeoFeature } from '../src/scene/boroughGeometry.ts'
 import { avenueTreeSites, benchSites, busStopSites } from '../src/scene/boroughFurniture.ts'
 import pilot from '../src/scene/highbury-pilot.json' with {type:'json'}
@@ -50,16 +50,17 @@ for(const {data} of cells){
 }
 for(const c of boroughCourts)reserve([[c.x,c.z]],Math.max(c.width,c.depth)+.5)
 
-function neighbours(x:number,z:number){
+function neighbours(x:number,z:number,reach=1.2){
  const nearby=new Set<Obstacle>()
- for(let i=bucket(x-1.2);i<=bucket(x+1.2);i++)for(let j=bucket(z-1.2);j<=bucket(z+1.2);j++)
+ for(let i=bucket(x-reach);i<=bucket(x+reach);i++)for(let j=bucket(z-reach);j<=bucket(z+reach);j++)
   for(const o of grid.get(i+','+j)??[])nearby.add(o)
  return nearby
 }
 // Check the full plot against each source segment in the lawn's local axes.
 // A segment misses if separated on either box axis or its own normal.
 function fits({x,z,nx,nz,width,depth}:Lawn,front=false){
- for(const {points,area,lawnMargin,frontMargin} of neighbours(x,z)){
+ const reach=width>.92?Math.hypot(width,depth)/2+.55:1.2
+ for(const {points,area,lawnMargin,frontMargin} of neighbours(x,z,reach)){
   const m=front?frontMargin:lawnMargin
   if(!m)continue
   if(area&&containsPoint(x,z,points))return false
@@ -192,11 +193,38 @@ for(const [id,homes] of houses){
   addLawn(id,f,[.7,.5])
  }
 }
-// Records hold footprint id, wall number and available depth. A fourth
+// Shared paving and planting beside larger blocks. Give housing priority
+// over unnamed footprints. Test whole rectangles after reserving all gardens.
+const courtyards:Record<string,number[][]>={}
+for(const {id,data} of cells){
+ const records:number[][]=[]
+ const blocks=data.buildings.filter(f=>!f.tags?.name&&buildingHeight(f.tags,f.points)>=.6&&
+  (['apartments','residential','terrace'].includes(f.tags?.building??'')||
+   (f.tags?.building==='yes'&&f.points.length>5&&footprintArea(f.points)>=1.6)))
+ blocks.sort((a,b)=>Number(a.tags?.building==='yes')-Number(b.tags?.building==='yes'))
+ for(const f of blocks){
+  const edges=f.points.slice(1).map((b,i)=>({edge:i+1,length:Math.hypot(b[0]-f.points[i][0],b[1]-f.points[i][1])}))
+   .filter(e=>e.length>=.86).sort((a,b)=>b.length-a.length)
+  place:for(const depth of [.94,.64]){
+   for(const {edge,length} of edges){
+    for(const limit of length>1.93?[2.8,1.85]:[2.8]){
+     const plot=courtyard(f,edge,depth,limit)
+     if(!plot||!fits(plot,true)||pavementDepth(plot)<depth/2+.25)continue
+     reservePlot(plot)
+     records.push([Number(f.id),edge,depth,limit])
+     break place
+    }
+   }
+  }
+  if(records.length===16)break
+ }
+ if(records.length)courtyards[id]=records
+}
+// The fourth courtyard value caps the width. On lawns the optional fourth
 // value skips hedges and walls where they would meet a garden tree.
 const trees=Object.values(gardens).flat()
 for(const {lawn,record} of planned)if(hedgeBlocked(lawn,trees))record.push(1)
-for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts})){
+for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts,courtyards})){
  const lines=Object.entries(data).map(([id,sites])=>JSON.stringify(id)+':'+JSON.stringify(sites))
  fs.writeFileSync('src/scene/borough-'+name+'.json','{\n'+lines.join(',\n')+'\n}\n')
 }

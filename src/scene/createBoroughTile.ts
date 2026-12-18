@@ -3,7 +3,8 @@ import {bayCornersFit,createGardenWall,createMapBay,createMapBench,createMapPot,
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
-import {frontGarden,terraceLawn} from './terraceLawn.ts'
+import courtyardSites from './borough-courtyards.json' with {type:'json'}
+import {courtyard,frontGarden,terraceLawn} from './terraceLawn.ts'
 import {addHighburyTerrace,createHighburyFinishes,inHighburyPlanting} from './highburyTerrace.ts'
 import * as THREE from 'three'
 import {destinationFeature} from './destinationHighlight.ts'
@@ -305,9 +306,13 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     const run=size*spread,rise=size*(.4+lobe*.09)
     part(trunk,x+Math.cos(angle)*run/2,size*.27+rise/2,z+Math.sin(angle)*run/2,.022,Math.hypot(run,rise),.022,-angle,instances,-Math.atan2(run,rise))
    }
-   const broad=(source?.92+seed*.32:1)*(.84+shape*.16)
-   const tall=(source?1.15-seed*.29:1)*(1-shape*.19)
-   transform.position.set(x+Math.cos(angle)*size*spread,size*(.78+lobe*(source?.085:.11)),z+Math.sin(angle)*size*spread)
+   // Lower limbs spread, with a narrower leader above them. Break the
+   // repeated round silhouette without adding more lobes or shadow proxies.
+   const leader=lobe===2,lean=Math.sin(angle*1.53+shape*7)
+   const broad=(source?.92+seed*.32:1)*(.84+shape*.16)*(leader?.78+.18*shape:1)
+   const tall=(source?1.15-seed*.29:1)*(1-shape*.19)*(leader?1.08:.84+.11*lean)
+   const lift=.78+lobe*(source?.085:.11)+(leader?.04:.06*lean)
+   transform.position.set(x+Math.cos(angle)*size*spread,size*lift,z+Math.sin(angle)*size*spread)
    transform.scale.set(size*.38*breadth*broad,size*.46*tall,size*.38*breadth*(source?1.12-seed*.18:1))
    transform.rotation.set(0,index*2.399+lobe*1.79,0);transform.updateMatrix();crowns.push(transform.matrix.clone())
    const tint=new THREE.Color(colour).multiplyScalar(.80+lobe*.16+seed*.10)
@@ -334,10 +339,12 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // Vary neighbouring lawns and clipped hedges in one grass batch.
  const plots=cellId?(lawnSites as Record<string,number[][]>)[cellId]??[]:[]
  const fronts=cellId?(frontageSites as Record<string,number[][]>)[cellId]??[]:[]
+ const yards=cellId?(courtyardSites as Record<string,number[][]>)[cellId]??[]:[]
  const walls=new Map<THREE.Material,THREE.Matrix4[]>()
  const frontShrubs:THREE.Matrix4[]=[]
+ const yardShrubs:THREE.Matrix4[]=[]
  const lawnTints:THREE.Color[]=[]
- if(plots.length||fronts.length){
+ if(plots.length||fronts.length||yards.length){
   const houses=new Map(data.buildings.map(f=>[f.id,f]))
   const greens=['#f0ede2','#e6ece1','#fbf4e6','#eeeffd'].map(hex=>new THREE.Color(hex).multiplyScalar(1.19))
   const hedge=new THREE.Color('#9fb199')
@@ -401,6 +408,47 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     frontShrubs.push(transform.matrix.clone())
    }
   }
+  yield
+  // The checked rectangle includes both beds, the seat and an uninterrupted
+  // paved walk along the facade. Reuse the street and garden instance batches.
+  for(const [id,edge,depth,limit] of yards){
+   const house=houses.get(id),plot=house&&courtyard(house,edge,depth,limit)
+   if(!plot)continue
+   const {x,z,nx,nz,width,angle}=plot
+   const bed=(width-.32)*.5,run=depth-.24,treeSide=id%2?1:-1
+   part(paving,x,-.006,z,width,.01,depth,angle)
+   for(const side of [-1,1]){
+    const u=side*(width/2-bed/2-.025),v=.08
+    const cx=x+nz*u+nx*v,cz=z-nx*u+nz*v
+    part(stone,cx,.012,cz,bed,.032,run,angle)
+    part(finishes.grass,cx,.028,cz,bed-.035,.008,run-.035,angle)
+    lawnTints.push(greens[Math.abs(id+side)%greens.length])
+    if(side===treeSide){
+     const r=Math.min(.18,bed*.35,run*.35)
+     part(trunk,cx,.16,cz,.022,.28,.022)
+     transform.position.set(cx,.30,cz)
+     transform.scale.set(r,.205,r)
+     transform.rotation.set(0,angle+id%7,0);transform.updateMatrix()
+     crowns.push(transform.matrix.clone())
+     crownTints.push(new THREE.Color(treeColours[Math.abs(id)%treeColours.length]))
+    }else{
+     // Sit alongside the bed facing into the open central path.
+     const seat=side*.084
+     benchMatrices.push(new THREE.Matrix4().makeRotationY(angle+(side<0?Math.PI:0))
+      .scale(new THREE.Vector3(.1,.1,.1)).setPosition(x+nz*seat+nx*v,0,z-nx*seat+nz*v))
+    }
+    // A low group of shrubs at the outer edge of the bed leaves the trunk clear.
+    const count=Math.min(5,Math.max(1,Math.floor(bed/.18)))
+    for(let i=0;i<count;i++){
+     const offset=bed*((i+.5)/count-.5)
+     const radius=Math.min(.089,bed/count*.41)*(.84+.16*Math.sin(id+i))
+     transform.position.set(cx+nz*offset+nx*(run/2-.105),.038+radius*.65,cz-nx*offset+nz*(run/2-.105))
+     transform.scale.set(radius,radius*1.05,radius)
+     transform.rotation.set(0,angle+i,0);transform.updateMatrix()
+     yardShrubs.push(transform.matrix.clone())
+    }
+   }
+  }
  }
  // Keep garden planting lower than mature park trees. Three simple leaf
  // masses per cluster share the wind material and a single instanced draw.
@@ -454,7 +502,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const leaves=batch(finishes.foliageGeometry,finishes.foliage,crowns)
  crownTints.forEach((tint,i)=>leaves?.setColorAt(i,tint))
  if(leaves?.boundingSphere)leaves.boundingSphere.radius+=.05
- gardenLeaves.push(...frontShrubs)
+ gardenLeaves.push(...frontShrubs,...yardShrubs)
  const shrubs=batch(finishes.shrubGeometry,finishes.foliage,gardenLeaves)
  if(shrubs){
   const tints=['#798f55','#536f47','#91a865','#607e58','#869955'].map(hex=>new THREE.Color(hex))
@@ -464,6 +512,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const proxies=batch(finishes.foliageShadowGeometry,finishes.foliageShadowProxy,crowns.concat(gardenShadows),true);if(proxies){if(proxies.boundingSphere)proxies.boundingSphere.radius+=.05;proxies.layers.set(SHADOW_PROXY_LAYER);proxies.customDepthMaterial=finishes.foliageShadowDepth}
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic);root.add(life.root)
- root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:data.trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting:frontShrubs.length,illustrativeBenches:benches.length,recordedBusStops:stops.length}
+ root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:data.trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting:frontShrubs.length,
+  courtyards:yards.length,courtyardPlanting:yardShrubs.length,illustrativeBenches:benchMatrices.length,recordedBusStops:stops.length}
  return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
 }
