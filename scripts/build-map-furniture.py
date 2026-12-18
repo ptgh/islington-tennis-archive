@@ -102,8 +102,31 @@ sweep(post, [(0, 0, .16, 0), (0, .12, .16, 0), (0, .19, .125, 0),
 sweep(post, [(1, 4.908, .32, 0), (1, 4.96, .32, 0), (1, 5.06, .09, 0)])
 sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
 
-# A unit opening facing -Y. The map scales the width and height to the pane,
-# while the depth of the reveals and the projecting sill stays in metres.
+# Clay pot, flared rim and inset flue, seated on the existing stack cap.
+pot = model("pot", (.57, .23, .11), 3.5)
+sweep(pot, [(0, 0, .145, 0), (0, .434, .117, 0), (0, .474, .15, 0),
+            (0, .58, .15, 0), (0, .58, .096, 0), (0, .45, .096, 0)], 7)
+
+# A 3.2 m terrace bay, viewed from -Y. Four mitred brick faces run to the
+# opening and four returns close it against the recessed glass. No back wall.
+bay = model("bay", (.59, .41, .29), -5)
+bpy.data.objects["bay"].location.z = 1.5
+
+
+def rectangle(half_width, bottom, top, inset):
+    return [bay.verts.new((x, inset, z)) for x, z in
+            [(-half_width, bottom), (half_width, bottom), (half_width, top), (-half_width, top)]]
+
+
+outer = rectangle(1.6, -1.5, 1.5, 0)
+opening = rectangle(.544, -.63, .87, 0)
+back = rectangle(.544, -.63, .87, .16)
+for a, b in [(outer, opening), (opening, back)]:
+    for i in range(4):
+        bay.faces.new((a[i-1], a[i], b[i], b[i-1]))
+
+# A unit sash facing -Y. Scale the width and height to the opening but
+# keep a physical sill depth so its nose projects beyond the brickwork.
 window = model("window", (.81, .76, .65), -2.4)
 bpy.data.objects["window"].location.z = 1
 
@@ -121,19 +144,20 @@ def moulding(profile, vertical=False, span=.5, ends=False):
         window.faces.new([a[1] for a in reversed(rows)])
 
 
-moulding([(-.573, -.083), (-.573, .21), (-.508, .21), (-.49, -.083)], span=.578, ends=True)
-moulding([(-.022, 0), (0, .048), (.022, 0)], vertical=True)
-moulding([(-.016, 0), (0, .054), (.016, 0)])
-moulding([(-.53, .083), (-.476, 0)], vertical=True)
-moulding([(.476, 0), (.53, .083)], vertical=True)
-moulding([(.473, 0), (.531, .083)], span=.53)
+moulding([(-.57, -.01), (-.57, .265), (-.51, .265), (-.46, -.01)], span=.57, ends=True)
+for x in (-.167, .167):
+    moulding([(x-.013, .016), (x+.013, .016)], vertical=True)
+moulding([(-.02, .004), (0, .055), (.02, .004)])
+moulding([(-.50, .12), (-.43, 0)], vertical=True)
+moulding([(.43, 0), (.50, .12)], vertical=True)
+moulding([(.435, .006), (.512, .168)], span=.50)
 bmesh.ops.remove_doubles(window, verts=list(window.verts), dist=.0001)
 
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm is not window:
+    if bm is not window and bm is not bay:
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     bm.to_mesh(mesh)
     bm.free()

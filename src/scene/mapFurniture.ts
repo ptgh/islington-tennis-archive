@@ -49,6 +49,52 @@ export function createMapStreetlight() {
 }
 
 export const createMapWindow=()=>model(parts.window)
+
+/** Keep the lip sunlit and the inside sooty without a separate flue material. */
+export function createMapPot() {
+  const geometry=model(parts.pot)
+  const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal')
+  const clay=new THREE.Color('#b16140'),lip=new THREE.Color('#cf8b61'),soot=new THREE.Color('#3f3934')
+  const colors=new Float32Array(p.count*3)
+  for(let i=0;i<p.count;i++){
+    const inside=Math.hypot(p.getX(i),p.getZ(i))<.1
+    const colour=n.getY(i)>.99&&p.getY(i)>.55?lip:inside?soot:clay
+    colour.toArray(colors,i*3)
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93})
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
+/** The Blender bay spans one storey and one column. Read the pane dimensions
+ * from its back ring so the glass still fits if the opening is edited. */
+export function createMapBay() {
+  const geometry=model(parts.bay).scale(1/3.2,1/3,.1)
+  const p=geometry.getAttribute('position'),back=new THREE.Box3()
+  const colors=new Float32Array(p.count*3)
+  for(let i=0;i<p.count;i++){
+    const recessed=p.getZ(i)<0
+    if(recessed)back.expandByPoint(new THREE.Vector3().fromBufferAttribute(p,i))
+    // Contact shade deepens towards the glass inside the masonry returns.
+    const shade=recessed?.48:1
+    colors.fill(shade,i*3,i*3+3)
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  const size=back.getSize(new THREE.Vector3()),centre=back.getCenter(new THREE.Vector3())
+  return {geometry,width:size.x,height:size.y,offset:centre.y,depth:-centre.z}
+}
+
+/** A pair of 16 cm returns can meet inside a pointed footprint. At least
+ * 20 degrees leaves room for the first jamb about a metre from the corner. */
+export function bayCornersFit(ring:number[][]) {
+  for(let i=0;i<ring.length-1;i++) {
+    const [x,z]=ring[i],[ax,az]=ring[i===0?ring.length-2:i-1],[bx,bz]=ring[i+1]
+    const dot=(ax-x)*(bx-x)+(az-z)*(bz-z)
+    if(dot>0 && dot>.94*Math.hypot(ax-x,az-z)*Math.hypot(bx-x,bz-z))return false
+  }
+  return true
+}
+
 export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(parts.lens)})
 
 // A 1.84 m seat fits inside a 1.02 m radius. Keep it outside every enclosure,

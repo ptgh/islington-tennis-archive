@@ -13,6 +13,7 @@ import { BOROUGH_NEIGHBOURS, boundaryStrength, washGeometry, washStrength } from
 import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGeometry.ts'
 import { projectPoint } from '../scene/courtGeometry.ts'
 import { createBoroughMaterials, createBoroughTile } from '../scene/createBoroughTile.ts'
+import { bayCornersFit } from '../scene/mapFurniture.ts'
 import { createIslington } from '../scene/createIslington.ts'
 import { createBoroughCourts, courtLinesVisible, courtLineWidth } from '../scene/createBoroughCourts.ts'
 import { venues } from './venues.ts'
@@ -108,6 +109,78 @@ test('terrace doorways stay clear of window panes and sills on rotated walls',()
   }
  }finally{materials.dispose()}
 })
+test('terrace bays keep the wall on its source edge and the glass behind real brick returns',()=>{
+ const m=createBoroughMaterials()
+ let disposed=0
+ const owned=[m.bay.geometry,m.plane,m.masonry,m.pots.geometry,m.pots.material]
+ for(const asset of owned)asset.addEventListener('dispose',()=>disposed++)
+ try{
+  for(const reverse of [false,true]){
+   const angle=.58,c=Math.cos(angle),s=Math.sin(angle)
+   const points=[[0,0],[1.2,0],[1.2,.64],[0,.64],[0,0]].map(([x,z])=>[x*c-z*s,x*s+z*c])
+   if(reverse)points.reverse()
+   const tile=createBoroughTile({buildings:[{id:1,points,tags:{building:'house',height:'9'}}],roads:[],parks:[],trees:[],railways:[],water:[]},m)
+   try{
+    tile.root.updateMatrixWorld(true)
+    const sample=(along:number,y:number,side=0)=>{
+     const origin=new THREE.Vector3(c*along+s*.5,y,s*along-c*.5)
+     const direction=new THREE.Vector3(-s+side*c,0,c+side*s).normalize()
+     // Three's raycaster also intersects hidden sash bars.
+     return new THREE.Raycaster(origin,direction).intersectObject(tile.root,true).filter(hit=>hit.object.visible)[0]
+    }
+    // Upper middle bay and its neighbouring pier, clear of the meeting rail.
+    for(const fine of [false,true]){
+     tile.setFineDetail(fine)
+     const glass=sample(.6,.52),wall=sample(.72,.52)
+     assert.equal((glass.object as THREE.Mesh).material,m.glass)
+     assert.ok(Math.abs(glass.distance-.516)<.00001)
+     assert.equal((wall.object as THREE.Mesh).material,m.masonry)
+     assert.ok(Math.abs(wall.distance-.5)<.00001)
+    }
+    tile.setFineDetail(false)
+    // A glancing ray crosses the mouth of the opening then hits its jamb.
+    const jamb=sample(.16,.52,1)
+    assert.equal((jamb.object as THREE.Mesh).geometry,m.bay.geometry)
+    assert.ok(Math.abs(jamb.distance/Math.SQRT2-.508)<.00001)
+    const pots=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===m.pots.geometry)
+    assert.equal(pots.length,1)
+   }finally{tile.dispose()}
+  }
+  assert.equal(disposed,0,'eviction must leave shared meshes available to later cells')
+ }finally{m.dispose()}
+ assert.equal(disposed,owned.length)
+})
+
+test('inset windows avoid the acute tip of a mapped wedge, even at the ring seam',()=>{
+ const cell=boroughGeography.cells.find(c=>c.id==='4_8')!
+ const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+ const ring=data.buildings.find(b=>b.id===1489661566)!.points
+ const atTip=[...ring.slice(5,-1),...ring.slice(0,6)]
+ assert.equal(bayCornersFit(ring),false)
+ assert.equal(bayCornersFit(atTip),false)
+ assert.equal(bayCornersFit(atTip.reverse()),false)
+})
+
+test('narrow edges stay closed and courtyards retain their original extruded shell',()=>{
+ const m=createBoroughMaterials()
+ const points=[[0,0],[.18,0],[1.2,0],[1.2,.7],[0,.7],[0,0]]
+ try{
+  for(const holes of [undefined,[[[.4,.2],[.7,.2],[.7,.4],[.4,.4],[.4,.2]]]]){
+   const tile=createBoroughTile({buildings:[{id:2,points,holes}],roads:[],parks:[],trees:[],railways:[],water:[]},m)
+   try{
+    tile.root.updateMatrixWorld(true)
+    assert.equal(tile.root.userData.coverage.recessedBuildings,holes?0:1)
+    const hit=new THREE.Raycaster(new THREE.Vector3(.09,.5,-.5),new THREE.Vector3(0,0,1)).intersectObject(tile.root,true)[0]
+    assert.ok(hit&&Math.abs(hit.distance-.5)<.00001)
+    if(holes){
+     const ray=new THREE.Raycaster(new THREE.Vector3(.55,2,.3),new THREE.Vector3(0,-1,0))
+     assert.equal(ray.intersectObject(tile.root,true).length,0,'nothing roofs over the courtyard')
+    }
+   }finally{tile.dispose()}
+  }
+ }finally{m.dispose()}
+})
+
 test('one continuous extract contains the full boundary and every listed venue, including nearby clubs',()=>{
  assert.equal(boroughGeography.boundarySource,'https://api.openstreetmap.org/api/0.6/relation/51821/full')
  assert.deepEqual(boroughGeography.boundary[0],boroughGeography.boundary.at(-1))

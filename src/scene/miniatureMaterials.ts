@@ -65,6 +65,13 @@ function architecturalUV(material: THREE.MeshStandardMaterial, roof: boolean, sp
         vec3 slateAlong=abs(slateNormal.y)>.999?vec3(1,0,0):normalize(cross(vec3(0,1,0),slateNormal));
         vec3 slateAcross=normalize(cross(slateNormal,slateAlong));
         vec2 architectureUv=vec2(dot(architectureWorld,slateAlong),dot(architectureWorld,slateAcross))/${span.toFixed(1)};
+      `:weathered?`
+        // Project along the actual wall so bricks keep their length on
+        // diagonal terraces. Horizontal caps have no horizontal normal.
+        vec2 alongWall = vec2(architectureNormal.z, -architectureNormal.x);
+        vec2 architectureUv = (dot(alongWall,alongWall) > .000001
+          ? vec2(dot(architectureWorld.xz,normalize(alongWall)),architectureWorld.y)
+          : architectureWorld.xz) / ${span.toFixed(1)};
       `:`vec2 architectureUv = ${roof ? 'architectureWorld.xz' : 'vec2(abs(architectureNormal.x) > abs(architectureNormal.z) ? architectureWorld.z : architectureWorld.x, architectureWorld.y)'} / ${span.toFixed(1)};`}
       #ifdef USE_MAP
         vMapUv = architectureUv;
@@ -86,13 +93,13 @@ function architecturalUV(material: THREE.MeshStandardMaterial, roof: boolean, sp
           diffuseColor.rgb*=mix(.88,1.045,slateWeather);
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.035,1.025,.96),smoothstep(.66,.88,slateWeather)*.35);
         `:`
-          float brickWeather=masonryNoise(vec2((masonryWorld.x+masonryWorld.z)/4.0,masonryWorld.y/9.0));
+          float brickWeather=masonryNoise(masonryWorld.xz/4.0 + masonryWorld.y/9.0);
           float brickBase=(1.0-smoothstep(.12,1.2,masonryWorld.y))*mix(.45,1.0,brickWeather);
           diffuseColor.rgb*=mix(.94,1.035,brickWeather)*(1.0-brickBase*.14);
         `}
       `)
   }
-  material.customProgramCacheKey = () => `architecture-uv-${roof ? 'roof' : 'wall'}-${span}-${weathered?'weathered':'plain'}-${worldScale}-${footprintUV}-v4`
+  material.customProgramCacheKey = () => `architecture-uv-${roof ? 'roof' : 'wall'}-${span}-${weathered?'weathered':'plain'}-${worldScale}-${footprintUV}-v5`
 }
 
 /** Varied panes and selective warm rooms use the existing lighting and PBR
@@ -180,36 +187,44 @@ function surface(size: number, pixel: (x: number, y: number) => Pixel, color = t
 }
 
 function brickPixel(x: number, y: number, relief: boolean): Pixel {
-  const row = Math.floor(y / 16), bx = (x + (row % 2) * 16) % 32, by = y % 16
-  const joint = bx < 1.3 || by < 1.3
-  const variation = noise(Math.floor((x + (row % 2) * 16) / 32), row, 3)
+  // Flemish bond. Each repeat has one long face and one short end, with
+  // the headers centred over stretchers in the next course. Wrap the seed
+  // with the four-metre tile so a brick spanning its seam stays one colour.
+  const v=(y+.5)*52/512,row=Math.floor(v),u=(x+.5)*12/512+(row%2)*.5
+  const start=Math.floor(u),bx=u-start,by=v-row,header=bx>=2/3
+  const index=(start%12)*2+Number(header)
+  const edge=Math.min(Math.min(bx,1-bx,Math.abs(bx-2/3))*512/12,Math.min(by,1-by)*512/52)
+  const face=THREE.MathUtils.smoothstep(edge,.22,1.45)
   const grain = noise(x, y, 12) - .5
+  const kiln=noise(index,row,3)-.5
   if (relief) {
-    const height = joint ? 95 : 188 + grain * 22
+    const height=98+face*(90+kiln*18)+grain*16
     return [height, height, height]
   }
-  const value = joint ? 186 + grain * 8 : 229 + variation * 24 + grain * 12
-  return [value, value * .994, value * .977]
+  const warmth=noise(index,row,7)-.5
+  const value=THREE.MathUtils.lerp(193,235+kiln*39-(header?7:0),face)+grain*16
+  return [value+warmth*9*face,value-1,value+(1-face)*12-face*(6+warmth*20)]
 }
 
 function slatePixel(x: number, y: number, relief: boolean, roughness = false): Pixel {
-  const row = Math.floor(y / 16), bx = (x + (row % 2) * 16) % 32, by = y % 16
-  const joint = bx < 1.2 || by < 1.2
-  const variation = noise(Math.floor((x + (row % 2) * 16) / 32), row, 25)
+  const row=Math.floor(y/16),u=(x+.5)*10/256+(row%2)*.5,bx=u%1,by=y%16
+  const variation=noise(Math.floor(u)%10,row,25)
+  const joint=Math.min(bx,1-bx)<.029
   const grain = noise(x, y, 37) - .5
   const weather=field(x,y,53,41)-.5
+  // V runs uphill. The exposed lower lip catches light, with the next
+  // course casting a narrow contact shadow on the top of this one.
+  const overlap=THREE.MathUtils.smoothstep(by,12,15)
   if(roughness){
-    const value=joint?252:218+variation*25+weather*17+grain*5
+    const value=joint?252:194+variation*43+weather*17+grain*5+overlap*14
     return [value,value,value]
   }
   if (relief) {
-    const height = joint ? 85 : 185 + by * 2
+    const height=joint?98:195-by*3+variation*12+grain*6
     return [height, height, height]
   }
-  // A light leading edge makes the overlapping courses readable in sunlight.
-  const value = joint ? 124 : 201 + variation * 35 + grain * 9 + weather*13 + (by > 14 ? 11 : 0)
-  // A few warmer, weathered leading edges interrupt identical grey courses.
-  const wear=!joint&&variation>.84?THREE.MathUtils.smoothstep(by,10,16)*.18:0
+  const value=joint?145:201+variation*37+grain*9+weather*13+(by===0?16:0)-overlap*58
+  const wear=!joint&&variation>.84?(1-THREE.MathUtils.smoothstep(by,0,6))*.3:0
   return [value * (.965+wear*.10), value * (.989+wear*.06), value*(1-wear*.14)]
 }
 

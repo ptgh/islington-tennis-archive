@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {createMapBench,createMapWindow} from './mapFurniture.ts'
+import {bayCornersFit,createMapBay,createMapBench,createMapPot,createMapWindow} from './mapFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import {terraceLawn} from './terraceLawn.ts'
@@ -23,13 +23,20 @@ import { createBoroughRailFinish } from './boroughRailFinish.ts'
 import { buildingHeight, containsPoint, roofBounds, boroughCourts, boroughGeography, type BoroughCell, type GeoFeature } from './boroughGeometry.ts'
 
 export const BOROUGH_SILL_THICKNESS=.012
+const treeColours=['#708959','#879c63','#628259','#81925e','#73935e','#698852']
+const terraceColours=['#789263','#819b65','#688655','#90a574']
+const newGrowth=new THREE.Color('#bdc580')
 
 /** Shared, owned finishes keep streamed cells consistent with the established miniature. */
 export function createBoroughMaterials() {
  const finishes=createMiniatureMaterials(.1)
  const highbury=createHighburyFinishes(finishes.brick,finishes.stucco)
- const brick=['#b9997f','#d1bda4','#ad816a','#c6ae91','#ded2b9','#b7a68c'].map(c=>cloneWorldArchitecturalFinish(finishes.brick,c,false,.1))
- const roofs=['#7d8881','#90998c','#7d8d89','#9ba093'].map(c=>cloneWorldArchitecturalFinish(finishes.slate,c,true,.1))
+ const brick=['#c69d78','#d1b389','#b4795e','#c3a57b','#d9c7a6','#ad9274'].map(c=>cloneWorldArchitecturalFinish(finishes.brick,c,false,.1))
+ const roofs=['#788691','#879496','#6b7c85','#919a99'].map(c=>cloneWorldArchitecturalFinish(finishes.slate,c,true,.1))
+ const bay=createMapBay(),plane=new THREE.PlaneGeometry(),pots=createMapPot()
+ const masonry=cloneWorldArchitecturalFinish(finishes.brick,'#ffffff',false,.1)
+ masonry.vertexColors=true
+ plane.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(plane.getAttribute('position').count*3).fill(1),3))
  // Keep the lighter roof palette, with seams and weathering scaled to the borough.
  const flatRoofs=['#c7c9bd','#d0d0c3','#bec2b5','#cacabd'].map(c=>cloneArchitecturalFinish(finishes.mappedMembrane,c))
  const plain=(color:string)=>new THREE.MeshStandardMaterial({color,roughness:.94})
@@ -71,9 +78,14 @@ export function createBoroughMaterials() {
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
  return {bench,windowFrame,highbury,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
- animateSurfaces,treeShade,
+ animateSurfaces,treeShade,bay,plane,masonry,pots,
  setNight(night:boolean){glass.emissiveIntensity=night?.65:0;for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0},
- dispose(){[treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water].forEach(m=>m.dispose());for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose();box.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()}}
+ dispose(){
+  pots.dispose();plane.dispose();bay.geometry.dispose();masonry.dispose()
+  for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
+  for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
+  box.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()
+ }}
 }
 export type BoroughMaterials=ReturnType<typeof createBoroughMaterials>
 /** Every wall/roof follows the source ring; facade/roof furniture is decorative. */
@@ -88,6 +100,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const root=new THREE.Group();root.name='Islington geographic cell'
  const {stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle}=materials
  const batches=new Map<THREE.Material,THREE.BufferGeometry[]>(),instances=new Map<THREE.Material,THREE.Matrix4[]>(),caps=new Map<THREE.Material,THREE.Matrix4[]>(),fine=new Map<THREE.Material,THREE.Matrix4[]>()
+ const {bay,plane,masonry}=materials
+ const bays=new Map<THREE.Material,THREE.Matrix4[]>(),solid=new Map<THREE.Material,THREE.Matrix4[]>(),stacksByTint=new Map<THREE.Material,THREE.Matrix4[]>(),panes=new Map<THREE.Material,THREE.Matrix4[]>()
  const transform=new THREE.Object3D()
  function part(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,target=instances,pitch=0){transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,angle,pitch);transform.updateMatrix();const list=target.get(m)??[];list.push(transform.matrix.clone());target.set(m,list)}
  function collect(m:THREE.Material,g:THREE.BufferGeometry){const plain=g.index?g.toNonIndexed():g;if(plain!==g)g.dispose();const list=batches.get(m)??[];list.push(plain);batches.set(m,list)}
@@ -151,7 +165,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   for(const side of [-1,1])part(metal,(a[0]+b[0])/2-dz/len*side*.07,.015,(a[1]+b[1])/2+dx/len*side*.07,len,.01,.014,angle)
  }
  yield
- let detailedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64
+ let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64
  for(const f of data.buildings){
   if(++done%14===0)yield
   const id=Number(f.id),height=buildingHeight(f.tags,f.points),bounds=roofBounds(f.points),modern=bounds.width>2.2||['industrial','warehouse','commercial'].includes(f.tags?.building??'')
@@ -162,7 +176,14 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(addBarbicanArchitecture(f,height,{concrete,glass,roof:flatRoofs[0],dark:door,polygon,part})){detailedBuildings++;continue}
   if(addHighburyTerrace(f,{finishes:materials.highbury,glass,trim,dark:door,metal,roof:roofs[0],collect,
    part:(m,x,y,z,w,h,d,angle=0,detail=false)=>part(m,x,y,z,w,h,d,angle,detail?fine:instances)})){detailedBuildings++;yield;continue}
-  const palette=Math.abs(id)%brick.length;polygon(f,brick[palette],.012,height)
+  const palette=Math.abs(id)%brick.length,wall=brick[palette]
+  const floors=Math.max(1,Math.min(7,Math.round(height/.30))),storey=height/floors
+  // On regular low-rise walls the bays replace the extrusion sides. Keep the
+  // original shell around courtyards, narrow sheds and oversized storeys.
+  const recessed=!modern&&!f.holes?.length&&bounds.width>=.3&&bounds.depth<=12
+   &&floors>=2&&storey>=.25&&storey<=.39&&bayCornersFit(f.points)
+  if(recessed){polygon(f,wall,height+.012);recessedBuildings++}
+  else polygon(f,wall,.012,height)
   const pitched=!modern&&!f.holes?.length&&f.tags?.['roof:shape']!=='flat'&&bounds.width>.3
   if(pitched){
    const eaves=height+.012,rise=Math.min(.3,bounds.width*.30)
@@ -173,31 +194,46 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    extraStacks-=Math.max(0,stacks.length-1)
    const ridge=eaves+rise
    for(const {x,z} of stacks){
-    part(brick[palette],x,ridge+.03,z,.13,.15,.075,bounds.angle)
+    part(wall,x,ridge+.03,z,.13,.15,.075,bounds.angle,stacksByTint)
     part(trim,x,ridge+.115,z,.155,.02,.095,bounds.angle)
-    for(const side of [-1,1])part(brick[2],x+side*.038*c,ridge+.154,z-side*.038*s,.03,.058,.03,bounds.angle)
+    for(const side of [-1,1])part(materials.pots.material,x+side*.038*c,ridge+.125,z-side*.038*s,.1,.1,.1,bounds.angle)
    }
   }else polygon(f,flatRoofs[Math.abs(id)%flatRoofs.length],height+.015,0,bounds)
   const parapet=!pitched&&modern
-  const floors=Math.max(1,Math.min(7,Math.round(height/.30))),signed=f.points.slice(1).reduce((sum,b,i)=>sum+f.points[i][0]*b[1]-b[0]*f.points[i][1],0),sign=signed>0?1:-1
+  const signed=f.points.slice(1).reduce((sum,b,i)=>sum+f.points[i][0]*b[1]-b[0]*f.points[i][1],0),sign=signed>0?1:-1
   for(let i=1;i<f.points.length;i++){
-   const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.22)continue
+   const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue
    const nx=dz/len*sign,nz=-dx/len*sign,angle=-Math.atan2(dz,dx)
+   const outward=angle+(sign>0?Math.PI:0)
+   if(recessed&&len<.3)part(wall,(a[0]+b[0])/2,.012+height/2,(a[1]+b[1])/2,len,height,1,outward,solid)
+   if(len<.22)continue
    part(parapet?stone:trim,(a[0]+b[0])/2+nx*.012,height+(parapet?.035:0),(a[1]+b[1])/2+nz*.012,len,parapet?.060:.035,.045,angle)
    part(stone,(a[0]+b[0])/2,.04,(a[1]+b[1])/2,len,.065,.025,angle)
    if(len<.3||height<.45)continue
-   const columns=Math.max(1,Math.min(24,Math.floor(len/(modern?.55:.32)))),w=modern?Math.min(.32,len/columns*.7):.102,h=modern?.17:.145
+   const columns=Math.max(1,Math.min(24,Math.floor(len/(modern?.55:.32)))),span=len/columns
+   const w=recessed?span*bay.width:modern?Math.min(.32,span*.7):.102,h=recessed?storey*bay.height:modern?.17:.145
    for(let col=0;col<columns;col++){
     const t=(col+.5)/columns,x=a[0]+dx*t,z=a[1]+dz*t,entrance=!modern&&col%3===0
     for(let floor=0;floor<floors;floor++){
      // An entrance replaces the ground-floor window, including its sill and bars.
-     if(entrance&&floor===0)continue
+     if(entrance&&floor===0){
+      if(recessed)part(wall,x,.012+storey/2,z,span,storey,1,outward,solid)
+      continue
+     }
+     if(recessed){
+      const centre=.012+(floor+.5)*storey,y=centre+bay.offset*storey
+      part(wall,x,centre,z,span,storey,1,outward,bays)
+      // Slight overlap behind the returns prevents hairline gaps on tilted walls.
+      part(glass,x-nx*bay.depth,y,z-nz*bay.depth,w+.001,h+.001,1,outward,panes)
+      part(fineTrim,x-nx*(bay.depth-.001),y,z-nz*(bay.depth-.001),w,h,.1,outward,fine)
+      continue
+     }
      const y=(floor+.58)*height/floors
      part(trim,x+nx*.012,y,z+nz*.012,w+.026,h+.026,.018,angle)
      part(glass,x+nx*.023,y,z+nz*.023,w,h,.012,angle)
      // One moulded frame per pane. Local +Z faces out for either winding.
      // The sill projects from the glass face at a constant physical depth.
-     part(fineTrim,x+nx*.029,y,z+nz*.029,w,h,.1,angle+(sign>0?Math.PI:0),fine)
+     part(fineTrim,x+nx*.029,y,z+nz*.029,w,h,.1,outward,fine)
     }
     if(entrance){
      part(door,x+nx*.025,.105,z+nz*.025,.085,.21,.021,angle)
@@ -250,6 +286,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(courtside)courtsideTrees++
   const size=source?.78+seed*.38:.56+(index%7)*.045
   const breadth=source?.88+seed*.22:1
+  // One hue per tree, so a canopy reads as a single plant. Vary the
+  // silhouette independently from its colour without moving the trunk.
+  const greens=pilot?terraceColours:treeColours
+  const colour=greens[Math.abs(index)%greens.length]
+  const shape=Math.abs(Math.sin(index*8.73+7)*135.19)%1
   part(trunk,x,size*.38,z,.035,size*.76,.035)
   // Above grass and the overview, below paths, water and playing surfaces.
   const spread=size*breadth*(courtside?1.75:source?1.36:1.18)
@@ -263,13 +304,13 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     const run=size*spread,rise=size*(.4+lobe*.09)
     part(trunk,x+Math.cos(angle)*run/2,size*.27+rise/2,z+Math.sin(angle)*run/2,.022,Math.hypot(run,rise),.022,-angle,instances,-Math.atan2(run,rise))
    }
-   const broad=source?.92+seed*.32:1,tall=source?1.15-seed*.29:1
+   const broad=(source?.92+seed*.32:1)*(.84+shape*.16)
+   const tall=(source?1.15-seed*.29:1)*(1-shape*.19)
    transform.position.set(x+Math.cos(angle)*size*spread,size*(.78+lobe*(source?.085:.11)),z+Math.sin(angle)*size*spread)
-   transform.scale.set(size*.38*breadth*broad,size*.46*tall,size*.38*breadth*(source?1.12-seed*.18:1));transform.rotation.set(0,index*2.399,0);transform.updateMatrix();crowns.push(transform.matrix.clone())
-   const colors=pilot?['#789263','#819b65','#688655','#90a574']:['#6a854f','#7f965c','#5f7e4d','#8b9f62']
-   const tint=new THREE.Color(colors[(crowns.length-1)%4])
-   if(courtside)tint.multiplyScalar(.8+lobe*.21+seed*.17)
-   else if(source)tint.multiplyScalar(.86+lobe*.11+seed*.08)
+   transform.scale.set(size*.38*breadth*broad,size*.46*tall,size*.38*breadth*(source?1.12-seed*.18:1))
+   transform.rotation.set(0,index*2.399+lobe*1.79,0);transform.updateMatrix();crowns.push(transform.matrix.clone())
+   const tint=new THREE.Color(colour).multiplyScalar(.80+lobe*.16+seed*.10)
+   if(lobe===2)tint.lerp(newGrowth,courtside?.12:.075)
    crownTints.push(tint)
   }
  }
@@ -345,8 +386,20 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[],shadows=false){if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);return mesh}
  yield
  batch(materials.bench.geometry,materials.bench.material,benchMatrices)
+ // Share one draw per shape across all six brick colours, including stacks.
+ function brickBatch(geometry:THREE.BufferGeometry,parts:typeof instances,cast:boolean){
+  const mesh=batch(geometry,masonry,Array.from(parts.values()).flat(),cast)
+  if(!mesh)return
+  let i=0
+  for(const [material,matrices] of parts)for(let j=0;j<matrices.length;j++)mesh.setColorAt(i++,(material as THREE.MeshStandardMaterial).color)
+ }
+ brickBatch(bay.geometry,bays,true)
+ brickBatch(plane,solid,true)
+ brickBatch(box,stacksByTint,false)
+ batch(plane,glass,panes.get(glass)??[])
+ yield
  for(const [material,matrices] of instances){
-  const mesh=batch(box,material,matrices,material===trunk)
+  const mesh=batch(material===materials.pots.material?materials.pots.geometry:box,material,matrices,material===trunk)
   if(material===finishes.grass)lawnTints.forEach((tint,i)=>mesh?.setColorAt(i,tint))
   yield
  }
@@ -367,6 +420,6 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const proxies=batch(finishes.foliageShadowGeometry,finishes.foliageShadowProxy,crowns.concat(gardenShadows),true);if(proxies){if(proxies.boundingSphere)proxies.boundingSphere.radius+=.05;proxies.layers.set(SHADOW_PROXY_LAYER);proxies.customDepthMaterial=finishes.foliageShadowDepth}
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic);root.add(life.root)
- root.userData.coverage={londonDetails,buildings:detailedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:data.trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,illustrativeBenches:benches.length,recordedBusStops:stops.length}
+ root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:data.trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,illustrativeBenches:benches.length,recordedBusStops:stops.length}
  return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
 }
