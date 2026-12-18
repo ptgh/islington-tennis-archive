@@ -80,11 +80,23 @@ export const createMapStem=()=>model(parts.stem).scale(1/.35,1/7.6,1/.35).transl
 export function createMapDoorcase(){
   const geometry=model(parts.doorcase,parts.transom,parts.letterplate)
   const stone=new THREE.Color('#dfd4bb'),glass=new THREE.Color('#46605e'),brass=new THREE.Color('#deb66b')
-  const colors:number[]=[]
-  for(const [piece,colour] of [[parts.doorcase,stone],[parts.transom,glass],[parts.letterplate,brass]] as const){
-    for(let i=0;i<piece.indices.length;i++)colour.toArray(colors,colors.length)
+  const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal')
+  const colors=new Float32Array(p.count*3)
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),depth=p.getZ(i)
+    if(i>=parts.doorcase.indices.length){
+      const colour=i<parts.doorcase.indices.length+parts.transom.indices.length?glass:brass
+      colour.toArray(colors,i*3)
+      continue
+    }
+    // Shade the sheltered jambs, step and underside of the cornice. Leave
+    // the lip bright so its silhouette survives at street zoom.
+    const reveal=p.getX(i)*n.getX(i)<0
+    const shade=y<.13?.72:reveal?.55:y>2.37?1.10:y>2.2?.66:1
+    const light=shade*(depth<.01?.60:1)
+    colors.set([stone.r*light,stone.g*light,stone.b*light],i*3)
   }
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
   const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.83})
   return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
 }

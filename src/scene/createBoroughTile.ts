@@ -29,6 +29,13 @@ export const BOROUGH_SILL_THICKNESS=.012
 const treesInsideBuildings=new Set(treeOverlaps)
 const treeColours=['#628461','#8fa360','#567c5e','#879853','#729562','#658440']
 const terraceColours=['#789263','#819b65','#688655','#90a574']
+// Clipped evergreens, looser sage and gold foliage, occasional copper leaves.
+// Each habit stays within the bed radius, including the wider low plants.
+const shrubHabits=([
+ ['#436349',.76,1.45],['#718442',.9,1.12],['#507763',.72,1.58],
+ ['#9fb392',1,.71],['#b6bb64',.96,.9],['#7c985e',1,.75],
+ ['#607c46',.92,1.23],['#985d52',.87,1.02],
+] as const).map(([colour,width,height])=>({tint:new THREE.Color(colour),width,height}))
 const newGrowth=new THREE.Color('#bdc580')
 // Consecutive source IDs are common along a street. Mix them once so the
 // paint, roof and wall don't all repeat on the same six-house cycle.
@@ -44,6 +51,62 @@ const doorColours=['#30564e','#364b5b','#784238','#264134','#42424c','#526d70'].
  const c=new THREE.Color(hex)
  return new THREE.Color(c.r/doorBase.r,c.g/doorBase.g,c.b/doorBase.b)
 })
+
+function paintedDoor(){
+ const door=new THREE.MeshStandardMaterial({color:doorBase,roughness:.94})
+ door.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 doorFace;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   doorFace=vec3(position.xy,0.);
+   #ifdef USE_INSTANCING_COLOR
+    // Only door leaves have a paint tint. Landmarks and rails share this batch.
+    doorFace.z=step(.99,normal.z)*step(.01,length(instanceColor-vec3(1.)));
+   #endif`)
+  shader.fragmentShader='varying vec3 doorFace;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   // Two short panels below the letterplate and two taller ones above.
+   vec2 face=doorFace.xy;
+   float inset=min(.16-abs(abs(face.x)-.215),min(abs(face.y+.09)-.065,.415-abs(face.y)));
+   float pixel=max(.001,fwidth(inset));
+   float panel=smoothstep(-pixel*.45,pixel*.45,inset);
+   float bevel=1.-smoothstep(.0,.04+pixel*.5,abs(inset));
+   float detail=doorFace.z*(1.-smoothstep(.12,.32,pixel));
+   diffuseColor.rgb*=1.+detail*(.39*bevel-.34*panel-.32*smoothstep(.30,.5,face.y));`)
+ }
+ door.customProgramCacheKey=()=>'borough-panelled-door-v1'
+ return door
+}
+
+/** Keep aggregate and rain continuous in world space. Wear follows the
+ * carriageway and tapers away where the rounded junction pieces overlap. */
+function boroughAsphalt(base:THREE.MeshStandardMaterial){
+ const road=cloneArchitecturalFinish(base,'#78807e'),prepare=road.onBeforeCompile,key=road.customProgramCacheKey()
+ road.onBeforeCompile=(shader,renderer)=>{
+  prepare.call(road,shader,renderer)
+  shader.vertexShader='varying vec4 carriageway;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   float run=length(architectureModel[0].xz)*10.;
+   float width=length(architectureModel[2].xz)*10.;
+   // Caps have local Y=0, so they carry no wheel tracks or gutter rings.
+   carriageway=vec4(position.x*run,position.z*width,run*abs(position.y),width*.5);
+   #include <project_vertex>`)
+  shader.fragmentShader='varying vec4 carriageway;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   float across=abs(carriageway.y),halfWidth=carriageway.w;
+   float toEnd=carriageway.z-abs(carriageway.x);
+   float strip=smoothstep(.55*halfWidth,halfWidth+1.1,toEnd);
+   float detail=1.-smoothstep(.20,.82,length(fwidth(wetGroundWorld)));
+   float aggregate=groundWetNoise(wetGroundWorld*2.3)-.5;
+   float gutter=1.-smoothstep(.06,.53,halfWidth-across+.16*aggregate);
+   float lane=halfWidth>2.?halfWidth*.5:0.;
+   float tyre=abs(abs(across-lane)-.73+.1*aggregate);
+   float polish=1.-smoothstep(.075,.43,tyre);
+   float wear=strip*detail;
+   diffuseColor.rgb*=1.+detail*.20*aggregate-wear*(.11*polish+(.22+.16*groundVariation)*gutter);
+   roughnessFactor=max(.28,roughnessFactor-wear*(.14*polish+.09*gutter*groundWetAmount));`)
+ }
+ road.customProgramCacheKey=()=>key+'-street-wear-v1'
+ return road
+}
 
 /** Lay the same bevelled slabs along each street. The original weather shader
  * still samples world space, independent of the direction the slabs run. */
@@ -109,9 +172,9 @@ export function createBoroughMaterials() {
  // shared wetness uniform and path margins instead of replacing the shader.
  const paving=boroughPaving(finishes.paving)
  const parkPath=cloneArchitecturalFinish(finishes.parkPath,'#c6bfab')
- const road=cloneArchitecturalFinish(finishes.asphalt,'#838a7f')
+ const road=boroughAsphalt(finishes.asphalt)
  const railBallast=createBoroughRailFinish(finishes.ballast)
- const paint=plain('#ffffff'),trim=plain('#e4d9c3'),stone=plain('#ada792'),door=plain(doorBase),trunk=plain('#75634e'),metal=plain('#52665b'),white=plain('#eee9d4'),stopRed=plain('#ba4d40')
+ const paint=plain('#ffffff'),trim=plain('#e4d9c3'),stone=plain('#ada792'),door=paintedDoor(),trunk=plain('#75634e'),metal=plain('#52665b'),white=plain('#eee9d4'),stopRed=plain('#ba4d40')
  const concrete=cloneWorldArchitecturalFinish(finishes.stucco,'#b6b3a3',false,.1)
  const stationBrick=cloneWorldArchitecturalFinish(finishes.brick,'#bfa981',false,.1)
  const londonBrick=cloneWorldArchitecturalFinish(finishes.brick,'#aa6750',false,.1),londonRoof=cloneWorldArchitecturalFinish(finishes.slate,'#a2aaa2',true,.1),liftRed=plain('#be3f32')
@@ -130,15 +193,15 @@ export function createBoroughMaterials() {
  finishes.foliage.alphaTest=.14
  // Ambient shade stays at the trunk when the directional shadow stretches
  // away at low sun. Reuse the cell's circle batch and fade before its edge.
- const treeShade=new THREE.MeshBasicMaterial({color:'#182317',transparent:true,opacity:.36,depthWrite:false})
+ const treeShade=new THREE.MeshBasicMaterial({color:'#182317',transparent:true,opacity:.31,depthWrite:false})
  treeShade.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec2 canopyUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\ncanopyUv = uv * 2.0 - 1.0;')
   shader.fragmentShader='varying vec2 canopyUv;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`#include <alphamap_fragment>
    float radius2 = dot(canopyUv, canopyUv);
    float shade = max(0.0, 1.0 - radius2);
-   diffuseColor.a *= .55 * shade * shade + .45 * exp(-32.0 * radius2);`)
+   diffuseColor.a *= .48 * shade * shade + .52 * exp(-22.0 * radius2);`)
  }
- treeShade.customProgramCacheKey=()=>'borough-tree-shade-v1'
+ treeShade.customProgramCacheKey=()=>'borough-tree-shade-v2'
  const box=new THREE.BoxGeometry(1,1,1),circle=new THREE.CircleGeometry(.5,12);circle.rotateX(-Math.PI/2)
  // The pilot's shared wall material uses vertex tinting. Neutral box colours
  // keep its instanced parapets/chimneys consistent with the merged facades.
@@ -440,9 +503,18 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const yards=cellId?(courtyardSites as Record<string,number[][]>)[cellId]??[]:[]
  const walls=new Map<THREE.Material,THREE.Matrix4[]>()
  const wallTints:THREE.Color[]=[]
- const frontShrubs:THREE.Matrix4[]=[]
- const yardShrubs:THREE.Matrix4[]=[]
+ const gardenLeaves:THREE.Matrix4[]=[],gardenShadows:THREE.Matrix4[]=[],shrubTints:THREE.Color[]=[]
+ let frontPlanting=0,courtyardPlanting=0,borderPlanting=0
+ function plantShrub(x:number,base:number,z:number,r:number,angle:number,seed:number){
+  const habit=shrubHabits[seed%shrubHabits.length],height=r*habit.height
+  transform.position.set(x,base+.68*height,z)
+  transform.scale.set(r*habit.width,height,r*habit.width*(.76+.22*((seed>>>8)%7)/6))
+  transform.rotation.set(0,angle+seed%11,0);transform.updateMatrix()
+  gardenLeaves.push(transform.matrix.clone())
+  shrubTints.push(habit.tint)
+ }
  const lawnTints:THREE.Color[]=[]
+ const gardens=cellId?(gardenSites as Record<string,number[][]>)[cellId]??[]:[]
  if(plots.length||fronts.length||yards.length){
   const houses=new Map(data.buildings.map(f=>[f.id,f]))
   const greens=['#f0ede2','#e6ece1','#fbf4e6','#eeeffd'].map(hex=>new THREE.Color(hex).multiplyScalar(1.19))
@@ -461,6 +533,20 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    }
    if(omitHedges)continue
    const side=width/2-.025,seed=houseSeed(id),hedge=hedges[(seed>>>8)%hedges.length]
+   // Plant short borders beside some rear boundaries. Keep the house end
+   // free for the patio and leave the rear return unobstructed.
+   if(run>.94&&(seed>>>15)%5<2){
+    const start=.22+(run-.87)*((seed>>>5)%11)/10
+    for(let i=0;i<2;i++){
+     const r=i===0?.105:.083,u=width/2-.065-r
+     const v=run/2-start-i*.146,x=cx+nx*v+nz*u,z=cz+nz*v-nx*u
+     if(gardens.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<.46)||
+        trees.some(t=>Math.hypot(x-t.points[0][0],z-t.points[0][1])<.19))continue
+     plantShrub(x,-.006,z,r,angle,houseSeed(seed+i))
+     part(materials.treeShade,x,-.002,z,r*2.6,1,r*2.6,0,caps)
+     borderPlanting++
+    }
+   }
    if(id%4===0){
     part(masonry,cx+nz*side,-.006,cz-nx*side,.1,.115,run-.12,angle,walls)
     wallTints.push(wallTones[seed%wallTones.length])
@@ -521,10 +607,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     const growth=Math.abs(Math.sin(id*1.71+side*2.7))
     const radius=Math.min(span*.42,(depth-.05)*.44,.1)*(.7+growth*.3)
     const along=u+side*(span*.42-radius),back=v-.024-radius
-    transform.position.set(x+nz*along+nx*back,radius*.64,z-nx*along+nz*back)
-    transform.scale.set(radius,radius*(.8+growth*.56),radius)
-    transform.rotation.set(0,angle+id%5,0);transform.updateMatrix()
-    frontShrubs.push(transform.matrix.clone())
+    plantShrub(x+nz*along+nx*back,-.006,z-nx*along+nz*back,radius,angle,houseSeed(seed+side))
+    frontPlanting++
    }
   }
   yield
@@ -561,18 +645,14 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     for(let i=0;i<count;i++){
      const offset=bed*((i+.5)/count-.5)
      const radius=Math.min(.089,bed/count*.41)*(.84+.16*Math.sin(id+i))
-     transform.position.set(cx+nz*offset+nx*(run/2-.105),.038+radius*.65,cz-nx*offset+nz*(run/2-.105))
-     transform.scale.set(radius,radius*1.05,radius)
-     transform.rotation.set(0,angle+i,0);transform.updateMatrix()
-     yardShrubs.push(transform.matrix.clone())
+     plantShrub(cx+nz*offset+nx*(run/2-.105),.032,cz-nx*offset+nz*(run/2-.105),radius,angle,houseSeed(id+side*(i+1)))
+     courtyardPlanting++
     }
    }
   }
  }
  // Keep garden planting lower than mature park trees. Three simple leaf
  // masses per cluster share the wind material and a single instanced draw.
- const gardens=cellId?(gardenSites as Record<string,number[][]>)[cellId]??[]:[]
- const gardenLeaves:THREE.Matrix4[]=[],gardenShadows:THREE.Matrix4[]=[]
  for(const [x,z] of gardens){
   const seed=Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1
   const tall=seed>.32,angle=seed*37,dx=.17*Math.cos(angle),dz=.17*Math.sin(angle)
@@ -582,10 +662,13 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   for(const side of [0,-1,1]){
    const r=side===0?.21+seed*.045:.14+seed*.035
    transform.position.set(x+side*dx,side===-1?.09:side===1?height*.81:height,z+side*dz)
-   transform.scale.set(r,tall&&side!==-1?r*1.18:r*.86,r*.92)
+   // Keep upper lobes of the same tree in one colour family.
+   const mix=houseSeed(Math.floor(seed*1e6)+(tall&&side===1?0:side)),habit=shrubHabits[mix%shrubHabits.length]
+   transform.scale.set(r*habit.width,r*(tall&&side!==-1?1.18:.86)*(.68+.32*habit.height),r*.92)
    transform.rotation.set(0,angle+side,0);transform.updateMatrix()
    const leaf=transform.matrix.clone()
    gardenLeaves.push(leaf)
+   shrubTints.push(habit.tint)
    if(tall&&side===0)gardenShadows.push(leaf)
   }
  }
@@ -643,17 +726,15 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const leaves=batch(finishes.foliageGeometry,finishes.foliage,crowns)
  crownTints.forEach((tint,i)=>leaves?.setColorAt(i,tint))
  if(leaves?.boundingSphere)leaves.boundingSphere.radius+=.05
- gardenLeaves.push(...frontShrubs,...yardShrubs)
  const shrubs=batch(finishes.shrubGeometry,finishes.foliage,gardenLeaves)
  if(shrubs){
-  const tints=['#798f55','#536f47','#91a865','#607e58','#869955'].map(hex=>new THREE.Color(hex))
-  gardenLeaves.forEach((_,i)=>shrubs.setColorAt(i,tints[i%tints.length]))
+  shrubTints.forEach((tint,i)=>shrubs.setColorAt(i,tint))
   if(shrubs.boundingSphere)shrubs.boundingSphere.radius+=.07
  }
  const proxies=batch(finishes.foliageShadowGeometry,finishes.foliageShadowProxy,crowns.concat(gardenShadows),true);if(proxies){if(proxies.boundingSphere)proxies.boundingSphere.radius+=.05;proxies.layers.set(SHADOW_PROXY_LAYER);proxies.customDepthMaterial=finishes.foliageShadowDepth}
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic);root.add(life.root)
- root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting:frontShrubs.length,
-  courtyards:yards.length,courtyardPlanting:yardShrubs.length,illustrativeBenches:benchMatrices.length,recordedBusStops:stops.length}
+ root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
+  courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,recordedBusStops:stops.length}
  return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
 }

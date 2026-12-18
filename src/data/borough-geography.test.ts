@@ -68,6 +68,9 @@ test('borough ground keeps horizontal texture projection and shared weather afte
    assert.match(shader.vertexShader,/architectureWorld\.xz \/ /,'ground projects onto the horizontal plane')
    return shader
   })
+  assert.match(shaders[0].vertexShader,/run\*abs\(position.y\)/,'circular junction caps have zero strip length')
+  assert.match(shaders[0].fragmentShader,/carriageway.z-abs\(carriageway.x\)/,'tracks taper at both ends')
+  for(const i of [1,2])assert.doesNotMatch(shaders[i].fragmentShader,/varying vec4 carriageway|float tyre=/)
   assert.match(shaders[1].vertexShader,/dot\(architectureWorld\.xz,along\)/,'paving follows the street axis')
   assert.match(shaders[1].vertexShader,/vMapUv=slabUv;\s*vBumpMapUv=slabUv;/,'joints align with the relief')
   assert.match(shaders[1].fragmentShader,/pavingStrip.z-length\(pavingStrip.xy\)/,'wear follows the distance to the edge')
@@ -112,6 +115,13 @@ test('bevelled kerbs preserve the clipped edges at a crossing and share their me
 test('terrace doorways stay clear of window panes and sills on rotated walls',()=>{
  const materials=createBoroughMaterials()
  try{
+  const frame=materials.doorcase.geometry
+  frame.computeBoundingBox()
+  const bounds=frame.boundingBox!
+  assert.ok(bounds.min.z>=0&&bounds.max.z<=.621,'cornice remains inside the step depth')
+  assert.ok(bounds.max.y>2.42&&bounds.max.y<2.50,'hood clears the shortest regular storey')
+  assert.ok(frame.getAttribute('color').array.every(Number.isFinite))
+  assert.equal(frame.getAttribute('color').count,frame.getAttribute('position').count)
   for(const angle of [0,.63])for(const reverse of [false,true]){
    const points=[[0,0],[1.2,0],[1.2,.64],[0,.64],[0,0]].map(([x,z])=>[x*Math.cos(angle)-z*Math.sin(angle),x*Math.sin(angle)+z*Math.cos(angle)])
    if(reverse)points.reverse()
@@ -354,9 +364,31 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   assert.equal(shrubs.length,1)
   assert.ok(tile.root.userData.coverage.frontPlanting>=fronts.length)
   assert.ok(tile.root.userData.coverage.courtyardPlanting>=yards.length*2)
-  assert.equal(shrubs[0].count,gardenPlanting*3+tile.root.userData.coverage.frontPlanting+tile.root.userData.coverage.courtyardPlanting)
+  const {borderPlanting,frontPlanting,courtyardPlanting}=tile.root.userData.coverage
+  assert.ok(borderPlanting>0&&borderPlanting<=plots.length*2)
+  assert.equal(shrubs[0].count,gardenPlanting*3+frontPlanting+courtyardPlanting+borderPlanting)
+  const tints=new Set<number>(),tint=new THREE.Color()
+  for(let i=0;i<shrubs[0].count;i++){shrubs[0].getColorAt(i,tint);tints.add(tint.getHex())}
+  assert.ok(tints.size>=7,'mixed planting shares one draw')
+  const rearPlots=plots.filter(p=>!p[3]).map(([id,edge,depth])=>terraceLawn(plotsByHouse.get(id)!,edge,depth)!)
+  for(let i=0;i<borderPlanting+frontPlanting;i++){
+   shrubs[0].getMatrixAt(i,panel)
+   const {x,z}=new THREE.Vector3().setFromMatrixPosition(panel)
+   const scale=new THREE.Vector3().setFromMatrixScale(panel),radius=Math.max(scale.x,scale.z)
+   if(i<borderPlanting){
+    assert.ok(rearPlots.some(p=>{
+     const u=(x-p.x)*p.nz-(z-p.z)*p.nx,v=(x-p.x)*p.nx+(z-p.z)*p.nz
+     return Math.abs(u)+radius<=p.width/2-.05&&v+radius<=p.depth/2-.06&&v-radius>=.3-p.depth/2
+    }),'borders stay inside the rear plot and clear of paving and hedges')
+   }else{
+    assert.ok(frontPlots.some(p=>{
+     const u=(x-p.x)*p.nz-(z-p.z)*p.nx,v=(x-p.x)*p.nx+(z-p.z)*p.nz
+     return Math.abs(u)+radius<=p.width/2&&Math.abs(v)+radius<=p.depth/2&&Math.abs(u-p.entry)>=p.path/2+radius
+    }),'front planting leaves the door path clear')
+   }
+  }
   assert.equal(shade.length,1,'share one shade batch per planted cell')
-  assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting+gardenPlanting)
+  assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting+gardenPlanting+borderPlanting)
   assert.equal(materials.treeShade.depthWrite,false)
   const matrix=new THREE.Matrix4()
   const visibleTrees=data.trees.filter(({points:[[x,z]]})=>!data.buildings.some(f=>containsPoint(x,z,f.points)&&!f.holes?.some(h=>containsPoint(x,z,h))))

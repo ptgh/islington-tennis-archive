@@ -861,6 +861,30 @@ export function createMiniatureMaterials(worldScale=1) {
   const foliageShadowGeometry = createFoliageGeometry(true)
   const foliageShadowDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
   wind(foliageShadowDepth)
+  // Taper coverage on the outer boughs only. The existing filtered sun
+  // shadow averages these small gaps without softening roofs or railings.
+  const prepareShadow=foliageShadowDepth.onBeforeCompile
+  foliageShadowDepth.onBeforeCompile=(shader,renderer)=>{
+    prepareShadow.call(foliageShadowDepth,shader,renderer)
+    shader.vertexShader='varying vec2 crownOffset;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      mat3 lightBasis=mat3(modelViewMatrix);
+      #ifdef USE_INSTANCING
+        lightBasis*=mat3(instanceMatrix);
+      #endif
+      // Project into the sun's plane in crown units, even on a narrow tree.
+      vec3 right=normalize(vec3(lightBasis[0].x,lightBasis[1].x,lightBasis[2].x));
+      vec3 up=vec3(lightBasis[0].y,lightBasis[1].y,lightBasis[2].y);
+      up=normalize(up-right*dot(right,up));
+      crownOffset=vec2(dot(position,right),dot(position,up));
+      #include <project_vertex>`)
+    shader.fragmentShader='varying vec2 crownOffset;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+      #include <clipping_planes_fragment>
+      // Anchor the dapple to the tree so panning never re-seeds it.
+      float dapple=fract(52.982*fract(dot(floor(crownOffset*38.),vec2(.06711056,.00583715))));
+      float fringe=smoothstep(.32,.99,length(crownOffset));
+      if(dapple<.085+.83*fringe)discard;`)
+  }
+  foliageShadowDepth.customProgramCacheKey=()=>`miniature-canopy-penumbra-v1-${worldScale}`
   const foliageShadowProxy = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })
   const materials = [brick, slate, grass, parkGrass, asphalt, paving, parkPath, foliage, hardCourt, timber, ballast, net, stucco, seamRoof, membrane, mappedMembrane, glazing]
   const textures = [brickMap, brickBump, slateMap, slateBump, slateRoughness, grassMap, parkMap, asphaltMap, asphaltBump, asphaltRoughness, pavingMap, pavingBump, foliageMap, foliageBump, foliageAlpha, grassBump, parkBump, aggregateMap, aggregateBump, woodMap, netAlpha, renderMap, renderBump, metalRoofMap, metalRoofBump, membraneMap, metalRoofRoughness, membraneRoughness, gravelMap]

@@ -266,7 +266,10 @@ case = model("doorcase", (.8, .74, .61), 13.5)
 for side in (-1, 1):
     rail(case, [(side*.425, .12), (side*.57, .12),
                 (side*.57, 2.27), (side*.425, 2.27)], .405, -.2025)
-rail(case, [(-.60, 2.27), (.60, 2.27), (.68, 2.42), (-.68, 2.42)], .55, -.275)
+# A splayed lintel with a projecting square-edged cornice. Keep the lip
+# inside the step depth and below the string course on short storeys.
+rail(case, [(-.58, 2.27), (.58, 2.27), (.74, 2.38),
+            (.74, 2.47), (-.74, 2.47), (-.74, 2.38)], .60, -.30)
 rail(case, [(-.645, 0), (.645, 0), (.645, .12), (-.645, .12)], .62, -.31)
 inlay = model("transom", (.12, .20, .19), 13.5)
 plate = model("letterplate", (.74, .47, .18), 13.5)

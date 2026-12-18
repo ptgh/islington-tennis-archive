@@ -211,6 +211,12 @@ test('foliage transmission retains wind and uses the existing shadowed direct li
   assert.match(shader.fragmentShader,/directLight.color \* \(.018 \+ .102 \* leafTransmission\)/)
   assert.match(shader.fragmentShader,/directLight.color \*= .*getShadow/,'existing shadow attenuation remains ahead of the leaf light')
   assert.equal(finishes.foliage.transparent,false,'leaves add no transparent rendering pass')
+  const depth={vertexShader:THREE.ShaderLib.depth.vertexShader,fragmentShader:THREE.ShaderLib.depth.fragmentShader,uniforms:{}}
+  finishes.foliageShadowDepth.onBeforeCompile(depth as Parameters<typeof finishes.foliageShadowDepth.onBeforeCompile>[0],{} as THREE.WebGLRenderer)
+  assert.match(depth.vertexShader,/miniatureWindTime/)
+  assert.match(depth.fragmentShader,/length\(crownOffset\)/,'coverage fades towards each canopy edge')
+  assert.doesNotMatch(depth.fragmentShader,/gl_FragCoord\.xy/,'dapple stays fixed to the tree as the camera moves')
+  assert.doesNotMatch(shader.fragmentShader,/crownOffset/,'the visible crown remains intact')
  }finally{finishes.dispose()}
 })
 
