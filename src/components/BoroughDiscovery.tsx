@@ -1,4 +1,4 @@
-import {useRef, useState, type ReactNode} from 'react';
+import {useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {boroughAmenities} from '../data/boroughAmenities';
 import {tubeConnections} from '../data/transit';
 import {CloseButton} from './CloseButton';
@@ -43,11 +43,18 @@ export function BoroughDiscovery({onLocate, onClose, children}: Props) {
     setGroup(next);
     setQuery('');
     resetList();
-    requestAnimationFrame(() => {
-      const previous = list.current?.querySelector<HTMLButtonElement>('[data-group="' + group + '"]');
-      (previous ?? heading.current)?.focus();
-    });
   }
+
+  // Move focus as the category mounts. A deferred frame can steal the first
+  // keystrokes from someone already typing into the persistent search field.
+  const previousGroup = useRef(group);
+  useLayoutEffect(() => {
+    if (group === previousGroup.current) return;
+    const previous = list.current?.querySelector<HTMLButtonElement>('[data-group="' + previousGroup.current + '"]');
+    previousGroup.current = group;
+    (previous ?? heading.current)?.focus();
+  }, [group]);
+
   function search(value:string) {
     setQuery(value);
     resetList();
