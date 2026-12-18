@@ -162,7 +162,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const engine=engineRef.current
       if (!engine) return
       if (!highburyNorthCourts.length) return engine.visitCourt('highbury-fields')
-      // Look across the same courts as the film. Leave room for the fences on
+      // Frame the three north courts together. Leave room for the fences on
       // narrow screens and keep the usual orbit, zoom and reduced-motion limits.
       const center=new THREE.Vector3()
       for (const {x,z} of highburyNorthCourts) center.add(new THREE.Vector3(x,0,z))

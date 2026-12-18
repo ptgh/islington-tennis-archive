@@ -3,11 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CourtBooking } from './CourtBooking';
 import { accessLabels, VERIFIED_DATE, type Venue } from '../data/venues';
 import { courtApproaches, walkingDirections } from '../data/courtApproaches';
-import { HighburySpotlight } from './HighburySpotlight';
 import { Icon } from './Icon';
 import './CourtApproach.css';
 
-export function CourtDetail({venue,showSpotlight,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false}:{showSpotlight:boolean;initialBooking?:boolean;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
+export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false}:{initialBooking?:boolean;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   const [booking,setBooking]=useState(initialBooking);
   useLayoutEffect(()=>{document.getElementById('court-browser')?.scrollTo({top:0});},[venue.id,booking]);
@@ -31,7 +30,7 @@ export function CourtDetail({venue,showSpotlight,onBack,onVisit,onMiniTennis,coa
         <button className="primary-button" onClick={()=>setBooking(true)}>{bookingLabel}<Icon name="arrow" size={16}/></button>
         <a href={directions} target="_blank" rel="noreferrer">Directions <Icon name="external" size={14}/></a>
       </div>
-      {showSpotlight&&onMappedHighbury&&<HighburySpotlight onExplore={()=>onMappedHighbury('north')}/>}
+      {onMappedHighbury&&<button className="mapped-highbury-open" onClick={()=>onMappedHighbury('north')}><Icon name="rotate" size={17}/> Explore north courts in 3D <Icon name="arrow" size={16}/></button>}
       <dl className="court-facts">
         <div><dt>Courts</dt><dd>{venue.summary.split(' · ')[0]}</dd></div>
         <div><dt>Surface</dt><dd>{venue.surface}</dd></div>

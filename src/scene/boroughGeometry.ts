@@ -14,7 +14,7 @@ export const boroughCourts=geography.courts.map(court=>{
  const long=edges.reduce((a,b)=>a.length>b.length?a:b),short=edges.reduce((a,b)=>a.length<b.length?a:b)
  return {...court,x,z,width:short.length,depth:long.length,rotation:Math.atan2(long.dx,long.dz)}
 })
-/** The three mapped enclosures in the Highbury film, independent of booking numbers. */
+/** The three enclosures in the north court view at Highbury Fields, independent of booking numbers. */
 export const highburyNorthCourts=boroughCourts.filter(c=>[394437995,394437996,394437997].includes(c.id))
 /** Labels for the mapped courts no listed venue covers. Count and position come from the courts themselves. */
 export const otherCourtPins=otherCourtSites.map(site=>{

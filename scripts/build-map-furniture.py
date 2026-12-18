@@ -203,6 +203,38 @@ coping = model("coping", (.75, .66, .51), 7)
 rail(wall, [(-.108, 0), (.108, 0), (.108, .72), (-.108, .72)], 1)
 rail(coping, [(-.15, .72), (.15, .72), (.15, .785), (0, .835), (-.15, .785)], 1)
 
+# A metre of ironwork above a low front wall. Rails run along the same
+# local axis as the coping. Five diamond-section uprights end in points.
+iron = model("gardenIron", (.055, .095, .08), 15)
+for height in (.105, .455):
+    rail(iron, [(-.03, height-.021), (.03, height-.021),
+                (.03, height+.021), (-.03, height+.021)], 1)
+for y in (-.4, -.2, 0, .2, .4):
+    base, rim = [[iron.verts.new((x, y+dy, z)) for x, dy in
+                  ((.026, 0), (0, .026), (-.026, 0), (0, -.026))]
+                 for z in (0, .49)]
+    tip = iron.verts.new((0, y, .57))
+    iron.faces.new(base)
+    for i in range(4):
+        iron.faces.new((base[i-1], base[i], rim[i], rim[i-1]))
+        iron.faces.new((rim[i-1], rim[i], tip))
+
+# Flush rooflight, 1.20 m up the slope by 0.92 m along the ridge. The
+# stepped lead flashing and recessed panes sit above the same roof plane.
+flashing = model("flashing", (.22, .26, .28), 16.5)
+light = model("roofGlass", (.21, .38, .44), 16.5)
+rings = []
+for x, y, z in ((.60, .46, 0), (.51, .37, .045), (.48, .34, .105),
+                (.42, .28, .105), (.42, .28, .072)):
+    rings.append([flashing.verts.new((u, v, z)) for u, v in
+                  ((-x, -y), (x, -y), (x, y), (-x, y))])
+for a, b in zip(rings, rings[1:]):
+    for i in range(4):
+        flashing.faces.new((a[i-1], a[i], b[i], b[i-1]))
+light.faces.new([light.verts.new(v.co) for v in rings[-1]])
+flashing.faces.new([flashing.verts.new((x, y, .095)) for x, y in
+                    ((-.42, -.022), (.42, -.022), (.42, .022), (-.42, .022))])
+
 # A flared foot, crooked stem and tapered tip. A five-sided section keeps
 # the same mesh light enough for the forks, saplings and shadow pass.
 stem = model("stem", (.28, .19, .12), 11)
@@ -234,7 +266,7 @@ for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm not in (window, bay, inlay, plate):
+    if bm not in (window, bay, inlay, plate, flashing, light):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is case or bm is kerb:
         # Omit the buried base, faces against the wall and hidden jamb ends.

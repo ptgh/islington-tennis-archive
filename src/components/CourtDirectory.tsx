@@ -1,4 +1,3 @@
-import { HighburyFilmLink } from './HighburySpotlight';
 import { Icon } from './Icon';
 import type { Filter, Venue } from '../data/venues';
 import { CourtPlanner, CourtComparison, listedTimeLabel } from './CourtPlanner';
@@ -44,7 +43,6 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
         <span className="court-row-number">{String(allVenues.indexOf(venue)+1).padStart(2,'0')}</span>
         <Icon name="arrow" size={18}/>
       </button><div className="court-row-tools"><button className="save-court" aria-pressed={favourites.includes(venue.id)} aria-label={`${favourites.includes(venue.id)?'Unsave':'Save'} ${venue.name}`} onClick={()=>onFavourite(venue.id)}>{favourites.includes(venue.id)?'★':'☆'}</button><button className="compare-court" aria-pressed={compareIds.includes(venue.id)} aria-label={`${compareIds.includes(venue.id)?'Remove':'Compare'} ${venue.name}`} disabled={compareIds.length>=3&&!compareIds.includes(venue.id)} onClick={()=>onCompare(venue.id)}>{compareIds.includes(venue.id)?'Added':'Compare'}</button></div>
-        {venue.id==='highbury-fields'&&<HighburyFilmLink/>}
       </div>)}
       {!results.length&&<div className="empty-state"><Icon name="search" size={26}/><h2>{planner.listedOnly?availability.loading?'Checking listed times…':'No listed times matched':'No courts found'}</h2><p>{planner.listedOnly?'This does not confirm that courts are full. Try a different window or check the operator.':'Try another place or reset your filters.'}</p><button className="text-button" onClick={()=>{onQuery('');clearFilters();}}>Reset search <Icon name="arrow" size={16}/></button></div>}
     </div>

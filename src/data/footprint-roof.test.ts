@@ -2,7 +2,28 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFootprintRoof, createFootprintGables } from '../scene/footprintRoof.ts'
 import { roofBounds, containsPoint } from '../scene/boroughGeometry.ts'
-import { ridgeStackSites } from '../scene/boroughRoofDetails.ts'
+import { ridgeStackSites, rooflightSite } from '../scene/boroughRoofDetails.ts'
+
+test('rooflights sit flush on either rotated slope and clear stacks, cutouts and courtyard holes',()=>{
+ const angle=.63,c=Math.cos(angle),s=Math.sin(angle)
+ const rotate=([x,z]:number[])=>[x*c+z*s,-x*s+z*c]
+ const points=[[-.5,-1],[.5,-1],[.5,1],[-.5,1],[-.5,-1]].map(rotate)
+ const f={id:1,points},bounds=roofBounds(points),rise=.3
+ for(const seed of [0,1,2,3]){
+  const site=rooflightSite(f,bounds,rise,[],seed)!
+  assert.ok(site)
+  const across=site.x*Math.cos(bounds.angle)-site.z*Math.sin(bounds.angle)
+  for(const offset of [-.06,.06]){
+   const x=across+offset*Math.cos(site.tilt)
+   assert.ok(Math.abs(site.lift+offset*Math.sin(site.tilt)-rise*(1-2*Math.abs(x)/bounds.width))<1e-6)
+  }
+  assert.equal(rooflightSite(f,bounds,rise,[site],seed),undefined)
+  assert.equal(rooflightSite({...f,holes:[points]},bounds,rise,[],seed),undefined)
+ }
+ const notch=[[-.5,-1],[.5,-1],[.5,.36],[.29,.36],[.29,.48],[.5,.48],[.5,1],[-.5,1],[-.5,-1]]
+ assert.ok(containsPoint(.25,.42,notch),'centre is clear but the flashing crosses the notch')
+ assert.equal(rooflightSite({id:2,points:notch},{...bounds,angle:0},rise,[],3),undefined)
+})
 
 test('shared chimney stacks follow a rotated residential ridge and respect both budgets',()=>{
  const angle=.72,c=Math.cos(angle),s=Math.sin(angle)

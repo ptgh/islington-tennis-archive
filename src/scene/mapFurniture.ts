@@ -97,6 +97,23 @@ export function createGardenWall(){
   return wall
 }
 
+export function createGardenIron(){
+  const geometry=model(parts.gardenIron)
+  const material=new THREE.MeshStandardMaterial({color:'#344942',roughness:.68,metalness:.28})
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
+/** A single draw for the folded lead surround, glazing bar and inset pane. */
+export function createRooflight(){
+  const geometry=model(parts.flashing,parts.roofGlass)
+  const lead=new THREE.Color('#aab0ad'),glass=new THREE.Color('#456879')
+  const colors=new Float32Array(geometry.getAttribute('position').count*3)
+  for(let i=0;i<colors.length/3;i++)(i<parts.flashing.indices.length?lead:glass).toArray(colors,i*3)
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.18})
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
 /** Keep the lip sunlit and the inside sooty without a separate flue material. */
 export function createMapPot() {
   const geometry=model(parts.pot)

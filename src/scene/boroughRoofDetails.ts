@@ -29,6 +29,17 @@ export function ridgeStackSites(f:GeoFeature,bounds:ReturnType<typeof roofBounds
  return sites
 }
 
+/** Seat one 1.20 x 0.92 m light on a single pitched face. The clearance
+ * disc includes its flashing, slope and a margin at notches and stacks. */
+export function rooflightSite(f:GeoFeature,bounds:ReturnType<typeof roofBounds>,rise:number,stacks:{x:number;z:number}[],seed:number){
+ if(bounds.width<.46||bounds.depth<.78||f.holes?.length)return
+ const side=seed&1?1:-1,across=side*bounds.width*.25,along=(seed&2?1:-1)*bounds.depth*.21
+ const c=Math.cos(bounds.angle),s=Math.sin(bounds.angle)
+ const x=bounds.x+across*c+along*s,z=bounds.z-across*s+along*c
+ if(!roofClearance(f,x,z,.09)||stacks.some(p=>Math.hypot(p.x-x,p.z-z)<.19))return
+ return {x,z,lift:rise*.5,tilt:-side*Math.atan2(rise,bounds.width*.5)}
+}
+
 /** Sparse illustrative roof furniture. A full clearance disc excludes concave
  * edges and courtyard holes, rather than trusting just a bounding-box centre. */
 export function roofDetailSites(f:GeoFeature){

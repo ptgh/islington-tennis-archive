@@ -41,6 +41,32 @@ export function cloneWorldArchitecturalFinish(base:THREE.MeshStandardMaterial,co
   return copy
 }
 
+/** Only the ordinary borough roofs carry ridge-relative coordinates. Keep
+ * the slate texture slope-projected, with a narrow rounded cap above it. */
+export function boroughSlate(base:THREE.MeshStandardMaterial){
+  const material=cloneWorldArchitecturalFinish(base,'#ffffff',true,.1)
+  material.vertexColors=true
+  const prepare=material.onBeforeCompile,key=material.customProgramCacheKey()
+  material.onBeforeCompile=(shader,renderer)=>{
+    prepare.call(material,shader,renderer)
+    // createFootprintRoof packs (along, across) / 3. One map unit is 10 m.
+    shader.vertexShader='varying vec2 ridgeMetres;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      ridgeMetres=uv*30.0;
+      #include <project_vertex>`)
+    shader.fragmentShader='varying vec2 ridgeMetres;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 pixel=max(fwidth(ridgeMetres),vec2(.001));
+      float across=abs(ridgeMetres.y);
+      float cap=1.0-smoothstep(.11,.18+pixel.y*.5,across);
+      float seam=abs(fract(ridgeMetres.x/.46+.5)-.5);
+      float joint=1.0-smoothstep(.025,.05+pixel.x,seam);
+      float ridgeLight=mix(1.65,.68,smoothstep(.02,.17,across))-.38*joint*min(1.0,.12/pixel.x);
+      diffuseColor.rgb*=mix(1.0,ridgeLight,cap*min(1.0,.21/pixel.y));`)
+  }
+  material.customProgramCacheKey=()=>key+'-ridge-caps-v1'
+  return material
+}
+
 function architecturalUV(material: THREE.MeshStandardMaterial, roof: boolean, span = roof ? 6 : 4, weathered = false, worldScale = 1, footprintUV = false) {
   material.userData.architecturalWeathering = weathered
   material.onBeforeCompile = shader => {
@@ -202,36 +228,38 @@ function brickPixel(x: number, y: number, relief: boolean): Pixel {
   const start=Math.floor(u),bx=u-start,by=v-row,header=bx>=2/3
   const index=(start%12)*2+Number(header)
   const edge=Math.min(Math.min(bx,1-bx,Math.abs(bx-2/3))*512/12,Math.min(by,1-by)*512/52)
-  const face=THREE.MathUtils.smoothstep(edge,.22,1.45)
+  // Slightly chipped arrises in the same places on the colour and bump maps.
+  const face=THREE.MathUtils.smoothstep(edge+(noise(x,y,97)-.5)*.57,.24,1.57)
   const grain = noise(x, y, 12) - .5
   const kiln=noise(index,row,3)-.5
   if (relief) {
-    const height=98+face*(90+kiln*18)+grain*16
+    const height=93+face*(94+kiln*26)+grain*16
     return [height, height, height]
   }
   const warmth=noise(index,row,7)-.5
-  const value=THREE.MathUtils.lerp(193,235+kiln*39-(header?7:0),face)+grain*16
-  return [value+warmth*9*face,value-1,value+(1-face)*12-face*(6+warmth*20)]
+  const fired=header&&noise(index,row,61)>.75
+  const value=THREE.MathUtils.lerp(181,238+kiln*47-(fired?39:header?7:0),face)+grain*17
+  return [value+warmth*13*face,value-1,value+(1-face)*19-face*(6+warmth*30)]
 }
 
 function slatePixel(x: number, y: number, relief: boolean, roughness = false): Pixel {
   const row=Math.floor(y/16),u=(x+.5)*10/256+(row%2)*.5,bx=u%1,by=y%16
   const variation=noise(Math.floor(u)%10,row,25)
-  const joint=Math.min(bx,1-bx)<.029
+  const joint=Math.min(bx,1-bx)<.034
   const grain = noise(x, y, 37) - .5
   const weather=field(x,y,53,41)-.5
   // V runs uphill. The exposed lower lip catches light, with the next
   // course casting a narrow contact shadow on the top of this one.
-  const overlap=THREE.MathUtils.smoothstep(by,12,15)
+  const overlap=THREE.MathUtils.smoothstep(by,11.5,15)
   if(roughness){
     const value=joint?252:194+variation*43+weather*17+grain*5+overlap*14
     return [value,value,value]
   }
   if (relief) {
-    const height=joint?98:195-by*3+variation*12+grain*6
+    const height=joint?90:201-by*3.7+variation*12+grain*6
     return [height, height, height]
   }
-  const value=joint?145:201+variation*37+grain*9+weather*13+(by===0?16:0)-overlap*58
+  const value=joint?136:201+variation*47+grain*9+weather*16+(by===0?22:0)-overlap*77
   const wear=!joint&&variation>.84?(1-THREE.MathUtils.smoothstep(by,0,6))*.3:0
   return [value * (.965+wear*.10), value * (.989+wear*.06), value*(1-wear*.14)]
 }
@@ -483,8 +511,10 @@ export function createMiniatureMaterials(worldScale=1) {
     return [v,v,v]
   },false)
   const membraneMap = surface(256,(x,y)=>{
-    const seam=x%64<2||y%128<1, grain=noise(x,y,241)-.5
-    const value=seam?188:229+grain*18+(field(x,y,37,251)-.5)*24
+    // Stagger the end laps between strips and lift the exposed edges.
+    const strip=Math.floor(x/64),v=(y+strip*64)%128,grain=noise(x,y,241)-.5
+    const edge=x%64<2||v<2?-44:x%64===2||v===2?13:0
+    const value=228+edge+grain*18+(field(x,y,37,251)-.5)*26+(noise(strip,0,97)-.5)*17
     return [value,value*.993,value*.974]
   })
   const membraneRoughness = surface(128,(x,y)=>{

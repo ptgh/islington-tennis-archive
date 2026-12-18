@@ -84,7 +84,8 @@ test('bevelled kerbs preserve the clipped edges at a crossing and share their me
  assert.ok(edges.length>2)
  const m=createBoroughMaterials()
  let disposed=0
- const shared=[m.stem,m.kerb.geometry,m.kerb.material,m.doorcase.geometry,m.doorcase.material]
+ const shared=[m.stem,m.kerb.geometry,m.kerb.material,m.doorcase.geometry,m.doorcase.material,
+  m.iron.geometry,m.iron.material,m.rooflight.geometry,m.rooflight.material]
  for(const resource of shared)resource.addEventListener('dispose',()=>disposed++)
  try{
   const tile=createBoroughTile({buildings:[],roads,parks:[],trees:[],railways:[],water:[]},m)
@@ -294,6 +295,21 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   const walls=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.gardenWall) as THREE.InstancedMesh[]
   assert.equal(walls.length,1,'all wall spans and piers share a single batch')
   assert.ok(walls[0].count>=fronts.length*2)
+  const plotsByHouse=new Map(data.buildings.map(b=>[b.id,b]))
+  const frontPlots=fronts.map(([id,edge,depth])=>frontGarden(plotsByHouse.get(id)!,edge,depth)!)
+  const iron=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.iron.geometry) as THREE.InstancedMesh
+  assert.ok(iron.count>0)
+  const panel=new THREE.Matrix4()
+  for(let i=0;i<iron.count;i++){
+   iron.getMatrixAt(i,panel)
+   const ends=[-.5,.5].map(z=>new THREE.Vector3(0,0,z).applyMatrix4(panel))
+   assert.ok(frontPlots.some(p=>ends.every(({x,z})=>{
+    const u=(x-p.x)*p.nz-(z-p.z)*p.nx,v=(x-p.x)*p.nx+(z-p.z)*p.nz
+    return Math.abs(v-p.depth/2+.022)<1e-5&&Math.abs(u)<=p.width/2+1e-5&&Math.abs(u-p.entry)>=p.path/2+.04-1e-5
+   })),'both ends stay on the wall and clear of the path and gate pier')
+  }
+  tile.setFineDetail(false);assert.ok(!iron.visible&&walls[0].visible)
+  tile.setFineDetail(true);assert.ok(iron.visible)
   assert.equal(grass[0].count,plots.length+hedges+fronts.length+yards.length*2)
   assert.equal(grass[0].instanceColor?.count,grass[0].count)
   assert.ok(gardenPlanting>0)
