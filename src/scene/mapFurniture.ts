@@ -50,6 +50,29 @@ export function createMapStreetlight() {
 
 export const createMapWindow=()=>model(parts.window)
 
+/** This surround fits an uncut wall. The glass sits at the inside lip, clear
+ * of the underlying facade. Only X and Y are scaled to the opening. */
+export function createMapSurround(){
+  const geometry=model(parts.surround).scale(1,1,.1)
+  const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal')
+  const colors=new Float32Array(p.count*3)
+  let depth=Infinity
+  for(let i=0;i<p.count;i++){
+    const inside=p.getX(i)*n.getX(i)+p.getY(i)*n.getY(i)<0
+    if(inside)depth=Math.min(depth,p.getZ(i))
+    const shade=inside?revealShade(n.getY(i),p.getZ(i)<.01):1
+    colors.fill(shade,i*3,i*3+3)
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  const material=new THREE.MeshStandardMaterial({color:'#d9cdb6',vertexColors:true,roughness:.94})
+  return {geometry,material,depth,dispose(){geometry.dispose();material.dispose()}}
+}
+
+// The sill sees sky, the head is sheltered and the two jambs fall in between.
+function revealShade(up:number,back:boolean){
+  return back?.33+.16*up:.87+.13*up
+}
+
 // Centre the stem on the same axis as the original trunk and branch instances.
 export const createMapStem=()=>model(parts.stem).scale(1/.35,1/7.6,1/.35).translate(0,-.5,0)
 
@@ -134,13 +157,13 @@ export function createMapPot() {
  * from its back ring so the glass still fits if the opening is edited. */
 export function createMapBay() {
   const geometry=model(parts.bay).scale(1/3.2,1/3,.1)
-  const p=geometry.getAttribute('position'),back=new THREE.Box3()
+  const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal'),back=new THREE.Box3()
   const colors=new Float32Array(p.count*3)
   for(let i=0;i<p.count;i++){
     const recessed=p.getZ(i)<0
     if(recessed)back.expandByPoint(new THREE.Vector3().fromBufferAttribute(p,i))
     // Contact shade deepens towards the glass inside the masonry returns.
-    const shade=recessed?.48:1
+    const shade=n.getZ(i)>.99?1:revealShade(n.getY(i),recessed)
     colors.fill(shade,i*3,i*3+3)
   }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))

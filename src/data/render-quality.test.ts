@@ -161,7 +161,19 @@ test('layered foliage stays deterministic, bounded and within the existing geome
  assert.equal(leafKinds.count,positions.count)
  assert.ok(Array.from(leafKinds.array).every(n=>n===0||n===1))
  assert.ok(Array.from(leafKinds.array).filter(n=>n===1).length/6>=60,'overlapping folded leaves supply silhouette detail')
+ const repeat=first.foliage.map!.repeat
+ for(let i=0;i<positions.count;i+=3)if(leafKinds.getX(i)){
+  for(let k=1;k<3;k++){
+   assert.ok(Math.abs(uv.getX(i+k)-uv.getX(i))*repeat.x<.5,'a folded tip samples a local patch of leaves')
+   assert.ok(Math.abs(uv.getY(i+k)-uv.getY(i))*repeat.y<.5)
+  }
+ }
  assert.ok(Array.from(first.shrubGeometry.getAttribute('foliageLeaf').array).every(n=>n===0),'low planting stays a shaded mass')
+ const shrub=first.shrubGeometry.getAttribute('position')
+ for(let i=0;i<shrub.count;i++){
+  const radius=Math.hypot(shrub.getX(i),shrub.getY(i),shrub.getZ(i))
+  assert.ok(radius>.8&&radius<=1.00001,'garden foliage stays within its planted radius')
+ }
  for(let i=0;i<positions.count;i++){
   const values=[positions.getX(i),positions.getY(i),positions.getZ(i),normals.getX(i),normals.getY(i),normals.getZ(i)]
   assert.ok(values.every(Number.isFinite))

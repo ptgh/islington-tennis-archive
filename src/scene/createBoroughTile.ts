@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {bayCornersFit,createGardenIron,createGardenWall,createMapBay,createMapBench,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapWindow,createRooflight} from './mapFurniture.ts'
+import {bayCornersFit,createGardenIron,createGardenWall,createMapBay,createMapBench,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRooflight} from './mapFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
@@ -51,12 +51,18 @@ function boroughPaving(base:THREE.MeshStandardMaterial){
  const paving=cloneArchitecturalFinish(base,'#c5bfae'),prepare=paving.onBeforeCompile,key=paving.customProgramCacheKey()
  paving.onBeforeCompile=(shader,renderer)=>{
   prepare.call(paving,shader,renderer)
-  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+  shader.vertexShader='varying vec3 pavingStrip;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   pavingStrip=vec3(0.,0.,1.);
    #ifdef USE_INSTANCING
     // Eight staggered slabs per tile. Fit full rows across the strip and
     // keep a 90 cm pitch along it, including across collinear segments.
     vec2 along=normalize(architectureModel[0].xz);
-    float rows=max(1.0,floor(length(architectureModel[2].xz)/.065+.5));
+    float width=length(architectureModel[2].xz);
+    float rows=max(1.0,floor(width/.065+.5));
+    // Circular caps lie at local Y=0, box vertices at +/-0.5. Interpolate
+    // signed offsets, then measure distance to the edge in the fragment.
+    float cap=1.-step(.25,abs(position.y));
+    pavingStrip=vec3(position.x*cap,position.z,.5)*width*10.;
     // Reversing the source way must not flip the bond at a join.
     float direction=sign(abs(along.x)>=abs(along.y)?along.x:along.y);
     vec2 slabUv=vec2(dot(architectureWorld.xz,along)*direction/.72,(position.z*direction+.5)*rows*.125);
@@ -64,8 +70,21 @@ function boroughPaving(base:THREE.MeshStandardMaterial){
     vBumpMapUv=slabUv;
    #endif
    #include <project_vertex>`)
+  shader.fragmentShader='varying vec3 pavingStrip;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   // Darker margins and a smoother walking line. The underlying strip also
+   // runs beneath the carriageway, leaving 1.4 metres on each side.
+   float margin=pavingStrip.z-length(pavingStrip.xy);
+   // Narrow paths have a single walking line, even on the rounded end.
+   float walkWidth=pavingStrip.z<2.9?pavingStrip.z*2.:1.4;
+   float traffic=1.-smoothstep(.10,.50,abs(margin/walkWidth-.5));
+   float deposit=1.-smoothstep(.0,.38,margin);
+   float mottling=groundWetNoise(wetGroundWorld*1.3);
+   float strength=1.-smoothstep(.24,.95,length(fwidth(wetGroundWorld)));
+   diffuseColor.rgb*=1.+strength*(.14*(mottling-.5)+.085*traffic-(.18+.23*groundVariation)*deposit);
+   roughnessFactor-=.15*traffic*strength;`)
  }
- paving.customProgramCacheKey=()=>key+'-aligned-slabs-v1'
+ paving.customProgramCacheKey=()=>key+'-worn-slabs-v2'
  return paving
 }
 
@@ -105,7 +124,7 @@ export function createBoroughMaterials() {
  fineTrim.alphaHash=true
  const {material:water,animate:animateSurfaces}=createWaterFinish('#608d85',.1)
  const lifeAssets=createBoroughLifeAssets()
- const bench=createMapBench(finishes.timber,metal),windowFrame=createMapWindow()
+ const bench=createMapBench(finishes.timber,metal),windowFrame=createMapWindow(),surround=createMapSurround()
  const stem=createMapStem(),kerb=createMapKerb(),doorcase=createMapDoorcase()
  // Keep small gaps between leaf sprays without pinholes in the sunlit faces.
  finishes.foliage.alphaTest=.14
@@ -125,12 +144,12 @@ export function createBoroughMaterials() {
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
  return {bench,windowFrame,highbury,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
- animateSurfaces,treeShade,bay,plane,masonry,pots,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,
+ animateSurfaces,treeShade,bay,plane,masonry,pots,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,surround,
  setNight(night:boolean){glass.emissiveIntensity=night?.65:0;for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0},
  dispose(){
   pots.dispose();plane.dispose();bay.geometry.dispose();masonry.dispose();gardenWall.dispose()
   stem.dispose();kerb.dispose();doorcase.dispose();paint.dispose()
-  iron.dispose();rooflight.dispose()
+  iron.dispose();rooflight.dispose();surround.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
   for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
   box.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()
@@ -149,7 +168,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const root=new THREE.Group();root.name='Islington geographic cell'
  const {stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle}=materials
  const batches=new Map<THREE.Material,THREE.BufferGeometry[]>(),instances=new Map<THREE.Material,THREE.Matrix4[]>(),caps=new Map<THREE.Material,THREE.Matrix4[]>(),fine=new Map<THREE.Material,THREE.Matrix4[]>()
- const {bay,plane,masonry,stem,kerb,doorcase}=materials
+ const {bay,plane,masonry,stem,kerb,doorcase,surround}=materials
  const bays=new Map<THREE.Material,THREE.Matrix4[]>(),solid=new Map<THREE.Material,THREE.Matrix4[]>(),stacksByTint=new Map<THREE.Material,THREE.Matrix4[]>(),panes=new Map<THREE.Material,THREE.Matrix4[]>()
  const transform=new THREE.Object3D()
  function part(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,target=instances,pitch=0){transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,angle,pitch);transform.updateMatrix();const list=target.get(m)??[];list.push(transform.matrix.clone());target.set(m,list)}
@@ -304,12 +323,12 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
        part(cornice,x+nx*.004,y+h/2+.01,z+nz*.004,w+.035,.02,.018,angle)
       continue
      }
-     const y=(floor+.58)*height/floors
-     part(trim,x+nx*.012,y,z+nz*.012,w+.026,h+.026,.018,angle)
-     part(glass,x+nx*.023,y,z+nz*.023,w,h,.012,angle)
-     // One moulded frame per pane. Local +Z faces out for either winding.
-     // The sill projects from the glass face at a constant physical depth.
-     part(fineTrim,x+nx*.029,y,z+nz*.029,w,h,.1,outward,fine)
+     // On uncut shells, set the glass inside a projecting stone reveal.
+     // Keep the surround and pane visible even when sash bars are culled.
+     const y=(floor+.58)*height/floors,d=surround.depth
+     part(surround.material,x,y,z,w,h,1,outward)
+     part(glass,x+nx*d,y,z+nz*d,w+.001,h+.001,1,outward,panes)
+     part(fineTrim,x+nx*(d+.001),y,z+nz*(d+.001),w,h,.1,outward,fine)
     }
     if(entrance){
      doorTints.set(instances.get(door)?.length??0,doorColours[((seed>>>21)+group)%doorColours.length])
@@ -582,6 +601,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(!mesh)return
   let i=0
   for(const [material,matrices] of parts)for(let j=0;j<matrices.length;j++)mesh.setColorAt(i++,(material as THREE.MeshStandardMaterial).color)
+  return mesh
  }
  tintedBatch(bay.geometry,bays,true)
  tintedBatch(plane,solid,true)
@@ -590,17 +610,22 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  wallTints.forEach((tint,i)=>gardenWalls?.setColorAt(i,tint))
  batch(plane,glass,panes.get(glass)??[])
  yield
- const painted=new Map<THREE.Material,THREE.Matrix4[]>()
- for(const material of [trim,stone,metal,white,stopRed]){
-  const parts=instances.get(material)
-  if(parts){painted.set(material,parts);instances.delete(material)}
+ // Keep separate visibility for fine metalwork and trim, but batch their
+ // plain boxes together just as we do for permanent street furniture.
+ function paintedBoxes(source:typeof instances){
+  const painted=new Map<THREE.Material,THREE.Matrix4[]>()
+  for(const material of [trim,stone,metal,white,stopRed]){
+   const parts=source.get(material)
+   if(parts){painted.set(material,parts);source.delete(material)}
+  }
+  return tintedBatch(box,painted,false,materials.paint)
  }
- tintedBatch(box,painted,false,materials.paint)
+ paintedBoxes(instances)
  yield
  const shapes=new Map<THREE.Material,THREE.BufferGeometry>([
   [materials.rooflight.material,materials.rooflight.geometry],[materials.iron.material,materials.iron.geometry],
   [materials.pots.material,materials.pots.geometry],[kerb.material,kerb.geometry],
-  [doorcase.material,doorcase.geometry],[trunk,stem],[fineTrim,materials.windowFrame],
+  [doorcase.material,doorcase.geometry],[trunk,stem],[fineTrim,materials.windowFrame],[surround.material,surround.geometry],
  ])
  for(const [material,matrices] of instances){
   const mesh=batch(shapes.get(material)??box,material,matrices,material===trunk)
@@ -611,6 +636,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // Sills and glazing bars are thinner than a pixel until you are close; drawing them
  // at map scale is most of the scene's triangles for nothing you can see.
  const fineMeshes:THREE.InstancedMesh[]=[]
+ const finePaint=paintedBoxes(fine)
+ if(finePaint)fineMeshes.push(finePaint)
  for(const [material,matrices] of fine){const mesh=batch(shapes.get(material)??box,material,matrices);if(mesh)fineMeshes.push(mesh);yield}
  for(const [material,matrices] of caps)batch(circle,material,matrices)
  const leaves=batch(finishes.foliageGeometry,finishes.foliage,crowns)

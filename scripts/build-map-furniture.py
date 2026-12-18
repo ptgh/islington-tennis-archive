@@ -120,8 +120,8 @@ bay = model("bay", (.59, .41, .29), -5)
 bpy.data.objects["bay"].location.z = 1.5
 
 
-def rectangle(half_width, bottom, top, inset):
-    return [bay.verts.new((x, inset, z)) for x, z in
+def rectangle(half_width, bottom, top, inset, mesh=bay):
+    return [mesh.verts.new((x, inset, z)) for x, z in
             [(-half_width, bottom), (half_width, bottom), (half_width, top), (-half_width, top)]]
 
 
@@ -131,6 +131,18 @@ back = rectangle(.544, -.63, .87, .16)
 for a, b in [(outer, opening), (opening, back)]:
     for i in range(4):
         bay.faces.new((a[i-1], a[i], b[i], b[i-1]))
+
+# Keep courtyard and irregular walls intact. A stone surround sits against
+# the wall, with an open centre and a 17 cm reveal down to the glass.
+surround = model("surround", (.78, .73, .62), -7.6)
+bpy.data.objects["surround"].location.z = 1
+rings = [rectangle(.59, -.57, .57, 0, surround),
+         rectangle(.59, -.57, .57, -.20, surround),
+         rectangle(.50, -.50, .50, -.20, surround),
+         rectangle(.50, -.50, .50, -.03, surround)]
+for a, b in zip(rings, rings[1:]):
+    for i in range(4):
+        surround.faces.new((a[i-1], a[i], b[i], b[i-1]))
 
 # A unit sash facing -Y. Scale the width and height to the opening but
 # keep a physical sill depth so its nose projects beyond the brickwork.
@@ -160,17 +172,17 @@ moulding([(.43, 0), (.50, .12)], vertical=True)
 moulding([(.435, .006), (.512, .168)], span=.50)
 bmesh.ops.remove_doubles(window, verts=list(window.verts), dist=.0001)
 
-# A spreading bough with a high shoulder and uneven tips. The map rotates
-# five copies around each crown and attaches leaves to the actual facets.
+# Offset the fork and stagger the tips. Recessed shoulders leave pockets
+# of shade between the five boughs without adding facets to each tree.
 crown = model("bough", (.22, .37, .10), 5)
 bpy.data.objects["bough"].location.z = 1
 lower = crown.verts.new((-.13, .08, -.83))
-upper = crown.verts.new((.18, -.09, 1.02))
+upper = crown.verts.new((.26, -.18, .95))
 tiers = []
 for level, angle, radii, heights in [
-        (-.49, .08, [.78, .66, .82, .70, .76], [-.08, .05, .12, -.13, .09]),
-        (.08, .62, [1.06, .86, 1.02, .93, .99], [.05, .13, -.11, .02, -.09]),
-        (.60, .13, [.84, .74, .62, .82, .73], [-.04, .08, -.12, .07, .15])]:
+        (-.49, .08, [.78, .56, .86, .61, .76], [-.14, .11, .14, -.20, .09]),
+        (.08, .62, [1.06, .72, 1.08, .83, .99], [.02, .21, -.17, .12, -.14]),
+        (.60, .13, [.82, .61, .72, .84, .67], [-.09, .23, -.21, .17, .06])]:
     row = []
     for i, (r, dz) in enumerate(zip(radii, heights)):
         a = angle + tau*i/5
@@ -191,8 +203,8 @@ bpy.data.objects["sideBough"].location.z = 1
 tips = {}
 for vert in crown.verts:
     x, y, z = vert.co
-    tips[vert] = side.verts.new((x * 1.04 + .17*z, y * (.88 - .10*z),
-                                 .76*z + .24*x + .08*x*x))
+    tips[vert] = side.verts.new((x * 1.04 + .21*z, y * (.89 - .14*z),
+                                 .69*z + .31*x + .11*x*x))
 for face in crown.faces:
     side.faces.new([tips[v] for v in face.verts])
 
@@ -266,7 +278,7 @@ for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm not in (window, bay, inlay, plate, flashing, light):
+    if bm not in (window, bay, surround, inlay, plate, flashing, light):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is case or bm is kerb:
         # Omit the buried base, faces against the wall and hidden jamb ends.

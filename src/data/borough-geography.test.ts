@@ -70,7 +70,8 @@ test('borough ground keeps horizontal texture projection and shared weather afte
   })
   assert.match(shaders[1].vertexShader,/dot\(architectureWorld\.xz,along\)/,'paving follows the street axis')
   assert.match(shaders[1].vertexShader,/vMapUv=slabUv;\s*vBumpMapUv=slabUv;/,'joints align with the relief')
-  for(const i of [0,2])assert.doesNotMatch(shaders[i].vertexShader,/slabUv/)
+  assert.match(shaders[1].fragmentShader,/pavingStrip.z-length\(pavingStrip.xy\)/,'wear follows the distance to the edge')
+  for(const i of [0,2])assert.doesNotMatch(shaders[i].vertexShader,/slabUv|pavingStrip/)
   materials.finishes.setRain(true)
   for(const shader of shaders)assert.equal(shader.uniforms.miniatureRainWetness.value,1)
   materials.finishes.setRain(false)
@@ -194,6 +195,43 @@ test('terrace bays keep the wall on its source edge and the glass behind real br
   assert.equal(disposed,0,'eviction must leave shared meshes available to later cells')
  }finally{m.dispose()}
  assert.equal(disposed,owned.length)
+})
+
+test('uncut facades have an open stone surround with glass behind the jambs at both detail levels',()=>{
+ const m=createBoroughMaterials()
+ let released=0
+ for(const asset of [m.surround.geometry,m.surround.material])asset.addEventListener('dispose',()=>released++)
+ try{
+  for(const reverse of [false,true]){
+   const angle=.71,c=Math.cos(angle),s=Math.sin(angle)
+   const points=[[0,0],[1.2,0],[1.2,.8],[0,.8],[0,0]].map(([x,z])=>[x*c-z*s,x*s+z*c])
+   if(reverse)points.reverse()
+   const tile=createBoroughTile({buildings:[{id:1,points,tags:{building:'warehouse',height:'9'}}],roads:[],parks:[],trees:[],railways:[],water:[]},m)
+   try{
+    tile.root.updateMatrixWorld(true)
+    assert.equal(tile.root.userData.coverage.recessedBuildings,0)
+    const sample=(along:number,slant=0)=>{
+     const origin=new THREE.Vector3(c*along+s*.5,.514,s*along-c*.5)
+     const direction=new THREE.Vector3(-s+c*slant,0,c+s*slant).normalize()
+     return new THREE.Raycaster(origin,direction).intersectObject(tile.root,true).find(hit=>hit.object.visible)!
+    }
+    for(const fine of [false,true]){
+     tile.setFineDetail(fine)
+     const pane=sample(.3),lip=sample(.475)
+     assert.equal((pane.object as THREE.Mesh).material,m.glass)
+     assert.equal((lip.object as THREE.Mesh).geometry,m.surround.geometry)
+     assert.ok(Math.abs(pane.distance-lip.distance-.017)<1e-5,'17 cm from the stone face to the glass')
+     assert.ok(Math.abs(sample(.56).distance-.5)<1e-5,'wall stays on its mapped edge')
+    }
+    tile.setFineDetail(false)
+    const side=sample(-.03,1)
+    assert.equal((side.object as THREE.Mesh).geometry,m.surround.geometry)
+    assert.ok(Math.abs(side.distance/Math.SQRT2-.49)<1e-5,'oblique ray strikes the inside of the opening')
+   }finally{tile.dispose()}
+  }
+  assert.equal(released,0)
+ }finally{m.dispose()}
+ assert.equal(released,2)
 })
 
 test('inset windows avoid the acute tip of a mapped wedge, even at the ring seam',()=>{

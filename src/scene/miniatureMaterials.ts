@@ -188,6 +188,13 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         float curtain = (1.0 - smoothstep(curtainEdge - curtainSoftness, curtainEdge + curtainSoftness, curtainX)) * step(.48, pane) * glassVertical;
         curtain = mix(.13 * glassVertical, curtain, paneDetail);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .43, .34), curtain * .42);
+        // The masonry shades the outside of the opening, not each pane.
+        // Measure in metres and soften the head shadow at oblique angles.
+        vec2 revealGap = (.5 - vec2(abs(glassPanel.x),glassPanel.y)) * glassSpan;
+        vec2 pixel = paneFootprint * glassSpan / paneCount;
+        vec2 shade = 1.0 - smoothstep(-.5*pixel,vec2(.14,.24)+.5*pixel,revealGap);
+        float reveal = glassVertical * paneDetail * (.32*shade.x + .42*shade.y);
+        diffuseColor.rgb *= 1.0 - reveal;
       `).replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
         float occupied = step(.60, pane);
@@ -195,7 +202,7 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         totalEmissiveRadiance *= mix(.36, roomGlow, paneDetail);
       `)
   }
-  material.customProgramCacheKey = () => `architecture-glass-v5-${worldScale}`
+  material.customProgramCacheKey = () => `architecture-glass-v6-${worldScale}`
 }
 
 function surface(size: number, pixel: (x: number, y: number) => Pixel, color = true) {
@@ -281,7 +288,6 @@ function pavingPixel(x: number, y: number, relief = false): Pixel {
   const col = Math.floor(offsetX / 32)
   const u = offsetX % 32, v = y % 32
   const distance = Math.min(u, 32 - u, v, 32 - v)
-  const slabFace = THREE.MathUtils.smoothstep(distance, .35, 2.1)
   const grain = noise(x, y, 71) - .5
   const slab = noise(col, row, 73) - .5
   const edge = 1 - THREE.MathUtils.smoothstep(distance, 1, 6)
@@ -289,14 +295,22 @@ function pavingPixel(x: number, y: number, relief = false): Pixel {
   // the same relief. Local coordinates keep the two half slabs at the wrap aligned.
   const fleck = field(u, v, 4, 79) - .5
   const pit = grain < -.44 ? 1 : 0
+  const chip = Math.max(0,fleck + grain*.35) * 2.5
+  const slabFace = THREE.MathUtils.smoothstep(distance - chip, .32, 2.2)
+  // A few fractured corners. Tie both ends to this slab's joints so the
+  // fissure never runs through the next stone or shifts at the texture seam.
+  const fault = noise(col,row,103)
+  const corner = (fault>.94?32-u:u) + v + fleck*3 + grain*.9
+  const crack = fault>.88?1-THREE.MathUtils.smoothstep(Math.abs(corner-13),.1,1.6):0
   const wear = edge * (.4 + noise(col, row, 83) * .6 + fleck * .6)
+  const moss = edge * THREE.MathUtils.smoothstep(fleck + slab*.42,-.04,.40)
   if (relief) {
-    const height = THREE.MathUtils.lerp(96, 155 + slab * 12 + grain * 9 + fleck * 8 - pit * 13 - wear * 10, slabFace)
+    const height = THREE.MathUtils.lerp(96, 155 + slab * 14 + grain * 9 + fleck * 8 - pit * 13 - wear * 10 - crack*36, slabFace)
     return [height, height, height]
   }
-  const value = THREE.MathUtils.lerp(182, 238 + slab * 24 + grain * 13 + fleck * 18 - pit * 11 - wear * 14, slabFace)
+  const value = THREE.MathUtils.lerp(154, 238 + slab * 39 + grain * 14 + fleck * 24 - pit * 16 - wear * 19 - crack*64, slabFace)
   const cool = noise(col, row, 89) - .5
-  return [value * (.985 - cool * .03), value * .98, value * (.952 + cool * .065)]
+  return [value * (.985 - cool * .05) - moss*27, value * .98 - moss*14, value * (.952 + cool * .09) - moss*36]
 }
 
 /** Twenty-four-metre asphalt tile: small repairs and occasional hairline cracks
@@ -358,7 +372,10 @@ function createFoliageGeometry(shadow = false) {
       attribute.setXYZ(i,p.x,p.y,p.z)
       // Shade each branch mass, with lighter new growth on its upper surface.
       const sky=THREE.MathUtils.smoothstep(direction.y*.6+p.y*.4,-.64,.87)
-      const light=.58+sky*.53
+      // Occlusion where boughs overlap. Upper, outward-facing tips have
+      // more open sky than leaves tucked in at the centre of the crown.
+      const exposed=THREE.MathUtils.smoothstep(p.lengthSq(),.16,1.05)
+      const light=(.53+sky*.67)*(.68+.39*exposed)
       colors.set([light*(.90+sky*.17),light,light*(1.04-sky*.22)],i*3)
     }
     geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
@@ -382,7 +399,7 @@ function createFoliageGeometry(shadow = false) {
       const top=Math.abs(faceNormal.y)>.6,side=!top&&Math.abs(faceNormal.x)>Math.abs(faceNormal.z)
       for(let i=face;i<face+3;i++){
         positions.push(p.getX(i),p.getY(i),p.getZ(i));normals.push(n.getX(i),n.getY(i),n.getZ(i))
-        uvs.push((side?p.getZ(i):p.getX(i))*.55,(top?p.getZ(i):p.getY(i))*.75)
+        uvs.push((side?p.getZ(i):p.getX(i))*.55+index*.37,(top?p.getZ(i):p.getY(i))*.75+index*.61)
         tints.push(color.getX(i),color.getY(i),color.getZ(i));leafKinds.push(0)
       }
     }
@@ -418,14 +435,18 @@ function createFoliageGeometry(shadow = false) {
     const along=new THREE.Vector3().crossVectors(across,leafNormal).normalize()
     across.applyAxisAngle(leafNormal,noise(i,8,109)*Math.PI)
     along.applyAxisAngle(leafNormal,noise(i,8,109)*Math.PI)
-    const width=.065+noise(i,4,117)*.035,length=.12+noise(i,3,123)*.06
+    const width=.08+noise(i,4,117)*.05,length=.14+noise(i,3,123)*.065
     const points=[
-      center.clone().addScaledVector(along,length).addScaledVector(leafNormal,.05),
+      center.clone().addScaledVector(along,length).addScaledVector(leafNormal,.085),
       center.clone().addScaledVector(across,width).addScaledVector(leafNormal,.018),
-      center.clone().addScaledVector(along,-length*.35),
+      center.clone().addScaledVector(leafNormal,-.026),
       center.clone().addScaledVector(across,-width).addScaledVector(leafNormal,.05),
     ]
-    const light=.82+noise(i,2,131)*.18,coordinates=[[.5,1],[1,.5],[.5,0],[0,.5]]
+    // Each folded spray samples a small patch of the same canopy, rather
+    // than shrinking a tree's worth of leaf texture onto a single tip.
+    const light=.76+noise(i,2,131)*.30+.15*center.y
+    const u=noise(i,1,91),v=noise(i,2,93)
+    const coordinates=[[u,v+.13],[u+.075,v],[u,v-.08],[u-.075,v]]
     for(const face of [[0,1,2],[0,2,3]]){
       normal.subVectors(points[face[1]],points[face[0]])
       edge.subVectors(points[face[2]],points[face[0]])
@@ -434,7 +455,8 @@ function createFoliageGeometry(shadow = false) {
         const p=points[index];positions.push(p.x,p.y,p.z)
         normals.push(normal.x,normal.y,normal.z)
         uvs.push(coordinates[index][0],coordinates[index][1])
-        tints.push(light,Math.min(1,light+.04),light*.92);leafKinds.push(1)
+        const tip=light*(index===0?1.27:index===2?.76:1)
+        tints.push(tip,tip*1.04,tip*.86);leafKinds.push(1)
       }
     }
   }
@@ -449,13 +471,13 @@ function createFoliageGeometry(shadow = false) {
 }
 
 function leafPixel(x: number, y: number) {
-  const cell = 10, cx = Math.floor(x / cell), cy = Math.floor(y / cell)
+  const cell = 128/12, cx = Math.floor(x / cell), cy = Math.floor(y / cell)
   let cover = 0, variation = 0
   for (let oy = -1; oy <= 1; oy++) {
     for (let ox = -1; ox <= 1; ox++) {
-      const ix = cx + ox, iy = cy + oy
-      const px = (ix + .2 + noise(ix, iy, 141) * .6) * cell
-      const py = (iy + .2 + noise(ix, iy, 147) * .6) * cell
+      const ix = (cx + ox + 12)%12, iy = (cy + oy + 12)%12
+      const px = (cx + ox + .2 + noise(ix, iy, 141) * .6) * cell
+      const py = (cy + oy + .2 + noise(ix, iy, 147) * .6) * cell
       const angle = noise(ix, iy, 151) * Math.PI
       const dx = x - px, dy = y - py
       const u = (dx * Math.cos(angle) + dy * Math.sin(angle)) / 5.8
@@ -551,10 +573,10 @@ export function createMiniatureMaterials(worldScale=1) {
   netAlpha.repeat.set(12, 1)
   const foliageMap = surface(128, (x, y) => {
     const leaf = leafPixel(x, y)
-    const value = 186 + leaf.backing * 13 + leaf.cover * (18 + leaf.variation * 18) + field(x, y, 22, 93) * 30
-    return [value * .98, Math.min(255, value + 4), value * .935]
+    const value = 140 + leaf.backing * 41 + leaf.cover * (38 + leaf.variation * 64) + field(x, y, 22, 93) * 53
+    return [value * (.94+.11*leaf.cover), value + 5, value * (.97-.18*leaf.cover)]
   })
-  foliageMap.repeat.set(3, 2)
+  foliageMap.repeat.set(1.25, 1)
   const foliageBump = surface(128, (x, y) => {
     const leaf = leafPixel(x, y)
     const height = 80 + leaf.cover * 140 + noise(x, y, 101) * 12
@@ -823,7 +845,12 @@ export function createMiniatureMaterials(worldScale=1) {
   const shrubGeometry=new THREE.IcosahedronGeometry(1,1)
   const shrubPositions=shrubGeometry.getAttribute('position'),shrubColors=new Float32Array(shrubPositions.count*3)
   for(let i=0;i<shrubPositions.count;i++){
-    const light=.8+(shrubPositions.getY(i)+1)*.09
+    // Tuck in a few facets on garden trees. Identical corners must move
+    // together on this unindexed mesh, always inside the planting radius.
+    const x=shrubPositions.getX(i),y=shrubPositions.getY(i),z=shrubPositions.getZ(i)
+    const radius=.91+.09*Math.sin(6*x+3*y)*Math.cos(7*z-2*y)
+    shrubPositions.setXYZ(i,x*radius,y*radius,z*radius)
+    const light=.78+y*.22+(radius-.82)*.78
     shrubColors.set([light,Math.min(1,light+.025),light*.93],i*3)
   }
   shrubGeometry.setAttribute('color',new THREE.BufferAttribute(shrubColors,3))
