@@ -40,8 +40,12 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  const materials=createBoroughMaterials(),anchors=new Map<string,THREE.Vector3>(),courtFocusAnchors=new Map<string,THREE.Vector3>()
  for(const venue of venues){const courts=courtsNearVenue(venue.lat,venue.lng),point=courts.length?new THREE.Vector3(courts.reduce((s,c)=>s+c.x,0)/courts.length,.15,courts.reduce((s,c)=>s+c.z,0)/courts.length):project(venue.lat,venue.lng);anchors.set(venue.id,point);courtFocusAnchors.set(venue.id,point.clone())}
  const bounds=boroughBounds,w=bounds.maxX-bounds.minX,h=bounds.maxZ-bounds.minZ
- let overviewLoaded=typeof document==='undefined',overviewFailed=false
- const texture=typeof document==='undefined'?null:new THREE.TextureLoader().load(sourceUrl(overviewPath),()=>{overviewLoaded=true;notify()},undefined,()=>{overviewFailed=true;notify()})
+ let overviewFailed=false
+ function showOverview(){
+  if(disposed)return
+  base.visible=true;overviewFailed=false;notify()
+ }
+ const texture=typeof document==='undefined'?null:new THREE.TextureLoader().load(sourceUrl(overviewPath),showOverview,undefined,()=>{if(!disposed){overviewFailed=true;notify()}})
  if(texture){texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8}
  const baseMaterial=new THREE.MeshStandardMaterial({color:texture?'#ffffff':'#a9b69b',map:texture,roughness:1})
  // The source data stops at a rectangle. Dissolve its last few hundred metres into
@@ -60,6 +64,9 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  materials.finishes.applyGroundGrain(baseMaterial)
  const baseGeometry=new THREE.PlaneGeometry(w,h);baseGeometry.rotateX(-Math.PI/2)
  const base=new THREE.Mesh(baseGeometry,baseMaterial);base.name='Whole Islington continuous base';base.position.set((bounds.minX+bounds.maxX)/2,-.02,(bounds.minZ+bounds.maxZ)/2);base.receiveShadow=true;root.add(base)
+ // An uninitialised image samples black. Let the shaded surround show through
+ // until the image arrives, including during a failed download and retry.
+ base.visible=!texture
  // A quiet ground surround keeps the source map seated in a landscape at overview
  // scale without inventing streets beyond the surveyed coverage.
  const surroundGeometry=new THREE.PlaneGeometry(w*12,h*12);surroundGeometry.rotateX(-Math.PI/2)
@@ -81,7 +88,7 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  const sourceCells=boroughGeography.cells.map(cell=>({cell,box:new THREE.Box3(new THREE.Vector3(cell.bounds[0],-.1,cell.bounds[1]),new THREE.Vector3(cell.bounds[2],9,cell.bounds[3]))}))
  function notify(){status.loading=loading.size+queue.length+building.size;status.failed=failed.size+(overviewFailed?1:0);status.loaded=loaded.size;
   // Wide views may cancel the primed cells and use only the overview at startup.
-  if(!desired.size&&(overviewLoaded||overviewFailed))readyResolve()
+  if(!desired.size&&(base.visible||overviewFailed))readyResolve()
   invalidate()
  }
  function evict(){while(loaded.size>retainedCells){const oldest=[...loaded.entries()].filter(([id])=>!desired.has(id)).sort((a,b)=>a[1].used-b[1].used)[0];if(!oldest)break;root.remove(oldest[1].tile.root);oldest[1].tile.dispose();loaded.delete(oldest[0])}}
@@ -167,7 +174,7 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
    let distance=Infinity
    for(const [venueId,anchor] of anchors){if(venues.find(v=>v.id===venueId)?.access!=='public')continue;for(const [x,z] of points){const d=Math.hypot(x-anchor.x,z-anchor.z);if(d<distance){distance=d;destinationId=venueId}}}
    return transport.startBusRide(id,anchors.get(destinationId)??first)
- },busRideStatus(){const ride=transport.rideProgress();return ride?{...ride,destinationId}:null},retry(){failed.clear();if(overviewFailed&&texture){new THREE.TextureLoader().load(sourceUrl(overviewPath),loaded=>{if(disposed){loaded.dispose();return}texture.image=loaded.image;texture.needsUpdate=true;loaded.dispose();overviewFailed=false;notify()},undefined,()=>notify())}lastKey='';notify()},
+ },busRideStatus(){const ride=transport.rideProgress();return ride?{...ride,destinationId}:null},retry(){failed.clear();if(overviewFailed&&texture){new THREE.TextureLoader().load(sourceUrl(overviewPath),loaded=>{if(disposed){loaded.dispose();return}texture.image=loaded.image;texture.needsUpdate=true;loaded.dispose();showOverview()},undefined,()=>notify())}lastKey='';notify()},
  prepareFlight(camera,target,cssWidth,hold){camera.updateMatrixWorld();matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);flight={cells:detailCellsInView(sourceCells.filter(({box})=>frustum.intersectsBox(box)).map(({cell})=>cell),target,detailCellLimit(cssWidth)).slice(0,FLIGHT_CELLS),hold};lastKey='';invalidate()},endFlight(){if(!flight)return;flight=null;lastKey='';invalidate()},
  setDestination(point,park=false){if(highlightTimer)clearTimeout(highlightTimer);destination=point;destinationPark=park;highlightId='';highlightMaterial.opacity=.10;refreshHighlight();invalidate();if(point)highlightTimer=setTimeout(()=>{highlightMaterial.opacity=0;invalidate()},2500)},
  lifeLocation(kind,near){const points=[...loaded.values()].filter(item=>item.tile.root.visible&&item.tile.life.root.visible).flatMap(item=>{const point=item.tile.life.lifeLocation(kind);return point?[point]:[]});return points.sort((a,b)=>a.distanceToSquared(near)-b.distanceToSquared(near))[0]??null},
