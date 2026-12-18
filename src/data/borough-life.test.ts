@@ -87,6 +87,33 @@ test('evicting one activity cell does not dispose another cell’s shared models
  a.dispose();assert.equal(disposed,0);b.animate(.5,true,true);b.dispose();assert.equal(disposed,0)
  assets.dispose();assert.equal(disposed,1)
 })
+test('Blender streetlights face the road and share a fixed centre with their bulbs and pools',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('1_-1'),assets)
+ try{
+  const posts=life.root.getObjectByName('Borough streetlight') as THREE.InstancedMesh
+  const bulbs=life.root.getObjectByName('Borough streetlight bulbs') as THREE.InstancedMesh
+  const pools=life.root.getObjectByName('Borough streetlight pools') as THREE.InstancedMesh
+  assert.ok(posts.count>0)
+  assert.equal(posts.count,bulbs.count);assert.equal(posts.count,pools.count)
+  const matrix=new THREE.Matrix4(),point=new THREE.Vector3()
+  const roads=life.routes.cars.flatMap(r=>[.25,.75].map(t=>sampleRoadRun(r,r.length*t)))
+  for(let i=0;i<posts.count;i++){
+   posts.getMatrixAt(i,matrix)
+   const foot=new THREE.Vector3().setFromMatrixPosition(matrix)
+   const centre=new THREE.Vector3(0,.48,.1).applyMatrix4(matrix)
+   bulbs.getMatrixAt(i,matrix)
+   assert.ok(point.setFromMatrixPosition(matrix).distanceTo(centre)<.00005)
+   pools.getMatrixAt(i,matrix);point.setFromMatrixPosition(matrix)
+   assert.ok(Math.hypot(point.x-centre.x,point.z-centre.z)<.00005)
+   const nearest=(v:THREE.Vector3)=>Math.min(...roads.map(p=>Math.hypot(p.x-v.x,p.z-v.z)))
+   assert.ok(nearest(point)<nearest(foot))
+  }
+  const versions=[posts,bulbs,pools].map(m=>m.instanceMatrix.version)
+  life.setNight(true);life.animate(.05,true,true)
+  assert.deepEqual([posts,bulbs,pools].map(m=>m.instanceMatrix.version),versions)
+ }finally{life.dispose();assets.dispose()}
+})
+
 test('bicycles and motorbikes move, street lamps switch on at night, and hidden cells release traffic',()=>{
  const assets=createBoroughLifeAssets(),space=createTrafficSpace(),life=createBoroughLife(source('1_-1'),assets,space)
  try{

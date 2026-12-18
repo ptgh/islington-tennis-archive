@@ -14,7 +14,7 @@ import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGe
 import { projectPoint } from '../scene/courtGeometry.ts'
 import { createBoroughMaterials, createBoroughTile } from '../scene/createBoroughTile.ts'
 import { createIslington } from '../scene/createIslington.ts'
-import { courtLinesVisible, courtLineWidth } from '../scene/createBoroughCourts.ts'
+import { createBoroughCourts, courtLinesVisible, courtLineWidth } from '../scene/createBoroughCourts.ts'
 import { venues } from './venues.ts'
 import { places } from './places.ts'
 
@@ -80,8 +80,22 @@ test('terrace doorways stay clear of window panes and sills on rotated walls',()
    const tile=createBoroughTile({buildings:[{id:1,points,tags:{building:'house'}}],roads:[],parks:[],trees:[],railways:[],water:[]},materials)
    try{
     const matrices=(material:THREE.Material)=>tile.root.children.flatMap(o=>o instanceof THREE.InstancedMesh&&o.material===material?Array.from({length:o.count},(_,i)=>{const m=new THREE.Matrix4();o.getMatrixAt(i,m);return m}):[])
-    const doors=matrices(materials.door),windows=[...matrices(materials.glass),...matrices(materials.fineTrim)]
-    assert.ok(doors.length>0&&windows.length>0)
+    const doors=matrices(materials.door),panes=matrices(materials.glass),frames=matrices(materials.fineTrim)
+    const windows=[...panes,...frames]
+    assert.ok(doors.length>0&&panes.length>0)
+    assert.equal(frames.length,panes.length)
+    const trim=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.fineTrim) as THREE.InstancedMesh
+    assert.equal(trim.geometry,materials.windowFrame)
+    assert.ok(trim.geometry.getAttribute('position').count<=24*3,'at most two boxes worth of triangles')
+    frames.forEach((frame,i)=>{
+     const glass=new THREE.Vector3().setFromMatrixPosition(panes[i])
+     const face=new THREE.Vector3().setFromMatrixPosition(frame)
+     const inward=glass.sub(face).normalize()
+     assert.ok(inward.dot(new THREE.Vector3(0,0,1).transformDirection(frame))<-.9999,'sill faces away from the pane')
+     assert.ok(containsPoint(face.x+inward.x*.05,face.z+inward.z*.05,points),'sill faces outside the house')
+    })
+    tile.setFineDetail(false);assert.equal(trim.visible,false)
+    tile.setFineDetail(true);assert.equal(trim.visible,true)
     const opening=new THREE.Box3(new THREE.Vector3(-.49,-.49,-.49),new THREE.Vector3(.49,.49,.49))
     for(const door of doors){
      const inverse=door.clone().invert()
@@ -135,6 +149,9 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   const shrubs=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.finishes.shrubGeometry) as THREE.InstancedMesh[]
   const grass=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.finishes.grass) as THREE.InstancedMesh[]
   assert.equal(grass.length,1,'one shared draw for terrace lawns and hedges')
+  const seats=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.bench.geometry) as THREE.InstancedMesh[]
+  assert.equal(seats.length,1,'street seating shares the court bench mesh in a single batch')
+  assert.equal(seats[0].count,tile.root.userData.coverage.illustrativeBenches)
   const plots=lawns['2_-1']
   const hedges=plots.reduce((n,[id,,,omit])=>omit?n:n+Number(id%4!==0)+Number(id%3===0),0)
   assert.equal(grass[0].count,plots.length+hedges)
@@ -212,6 +229,17 @@ test('the wash covers everything outside the real boundary and nothing inside it
  assert.equal(boundaryStrength(6),1);assert.equal(boundaryStrength(25),0)
  assert.equal(washStrength(5),1);assert.equal(washStrength(12),0,'the wash has gone by the time you are looking at a place')
  assert.ok(positions.getY(0)<.014,'below every court playing surface')
+})
+
+test('negative source IDs still select a valid lawn tint when the cell loads',()=>{
+ const cell=boroughGeography.cells.find(c=>c.id==='4_8')!
+ const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+ const materials=createBoroughMaterials()
+ const tile=createBoroughTile(data,materials,undefined,cell.id)
+ try{
+  const lawns=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.finishes.grass) as THREE.InstancedMesh
+  assert.ok(lawns.instanceColor?.array.every(Number.isFinite))
+ }finally{tile.dispose();materials.dispose()}
 })
 
 test('terrace lawns fit their walls and keep whole plots off mapped features across cells',()=>{
@@ -358,6 +386,71 @@ test('every court drawn on the map can be picked, across its whole enclosure and
  const site=otherCourtPins.find(s=>s.id==='parliament-hill')!
  assert.deepEqual(pick(site.courts[0].x,site.courts[0].z),{id:'parliament-hill',name:site.name})
  assert.equal(pick(boroughBounds.minX,boroughBounds.minZ),null)
+})
+
+test('all mapped surfaces follow their source centres and only recorded floodlights illuminate them',()=>{
+ const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{})
+ const batches=courts.root.children.filter(o=>o instanceof THREE.InstancedMesh) as THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]
+ const camera=new THREE.OrthographicCamera(),matrix=new THREE.Matrix4()
+ const lines=batches.filter(m=>m.material.customProgramCacheKey()==='borough-court-line-v1')
+ const lit=boroughCourts.filter(c=>c.lit)
+ const furniture=batches.filter(m=>m.geometry!==materials.box)
+ const bench=furniture.find(m=>m.geometry===materials.bench.geometry)!
+ let disposed=0
+ try{
+  assert.equal(lines.length,2)
+  assert.equal(furniture.length,3,'one bench, one housing and one lens batch for the borough')
+  for(const mesh of furniture){
+   mesh.geometry.addEventListener('dispose',()=>disposed++)
+   assert.ok(Array.from(mesh.geometry.getAttribute('normal').array).every(Number.isFinite))
+   if(mesh!==bench)assert.equal(mesh.count,lit.length*4)
+  }
+  assert.ok(bench.count>0)
+  const pick=courtPicker(venues)
+  for(let i=0;i<bench.count;i++){
+   bench.getMatrixAt(i,matrix)
+   assert.equal(pick(matrix.elements[12],matrix.elements[14]),null,'no seat in a neighbouring enclosure')
+  }
+  const layers=batches.filter(m=>m.material.customProgramCacheKey().startsWith('club-surface-')&&m.count!==boroughCourts.length)
+  const seen=new Map<number,number>()
+  courts.setNight(true)
+  for(const mesh of layers){
+   for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix)
+    const c=boroughCourts.find(c=>Math.hypot(matrix.elements[12]-c.x,matrix.elements[14]-c.z)<.00002)!
+    assert.ok(c)
+    assert.equal(mesh.material.emissiveIntensity>0&&mesh.material.emissive.getHex()!==0,c.lit)
+    seen.set(c.id,(seen.get(c.id)??0)+1)
+   }
+  }
+  for(const c of boroughCourts)assert.equal(seen.get(c.id),2,'one playing area and one surround')
+  assert.equal(lines.find(m=>m.material.emissiveIntensity>.1)?.count,lit.length*11)
+  courts.setNight(false)
+  for(const m of [...lines,...layers])assert.ok(m.material.emissiveIntensity===0||m.material.emissive.getHex()===0)
+  for(const zoom of [2,30]){
+   courts.setView(camera,zoom,390)
+   for(const m of [...lines,...furniture])assert.equal(m.visible,zoom===30)
+  }
+ }finally{courts.dispose();materials.dispose()}
+ assert.equal(disposed,3,'shared furniture is released once')
+})
+
+test('courtside branching reaches other venues, is capped per cell and leaves distant trunks alone',()=>{
+ const venue=venues.find(v=>v.id==='tufnell-park')!
+ const [court]=courtsNearVenue(venue.lat,venue.lng)
+ const materials=createBoroughMaterials()
+ const trunkCount=(distance:number)=>{
+  const trees=Array.from({length:40},(_,id)=>({id,points:[[court.x+distance,court.z+id*.01]]}))
+  const tile=createBoroughTile({buildings:[],roads:[],parks:[],trees,railways:[],water:[]},materials)
+  try{
+   const trunks=tile.root.children.find(m=>m instanceof THREE.InstancedMesh&&m.material===materials.trunk) as THREE.InstancedMesh
+   return trunks.count
+  }finally{tile.dispose()}
+ }
+ try{
+  assert.equal(trunkCount(3),40+32*3)
+  assert.equal(trunkCount(12),40)
+ }finally{materials.dispose()}
 })
 
 test('court lines hold a pixel when close, stop growing further out, and go when a court is tiny',()=>{

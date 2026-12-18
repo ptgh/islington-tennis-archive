@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as THREE from 'three'
-import {boroughGeography,type BoroughCell,type GeoFeature} from '../scene/boroughGeometry.ts'
+import {boroughGeography,highburyNorthCourts,courtsNearVenue,type BoroughCell,type GeoFeature} from '../scene/boroughGeometry.ts'
+import {venues} from './venues.ts'
 import {createBoroughMaterials,createBoroughTile} from '../scene/createBoroughTile.ts'
 import {HIGHBURY_TERRACE_IDS,isHighburyTerrace} from '../scene/highburyTerrace.ts'
 
@@ -10,6 +11,13 @@ const cell=boroughGeography.cells.find(c=>c.id==='2_-1')!
 const data=JSON.parse(fs.readFileSync('public/'+cell.url,'utf8')) as BoroughCell
 const house=data.buildings.find(f=>f.id===32116783)!
 const only=(f:GeoFeature):BoroughCell=>({buildings:[f],roads:[],parks:[],trees:[],railways:[],water:[]})
+
+test('Highbury close-up follows the three northern courts',()=>{
+ const venue=venues.find(v=>v.id==='highbury-fields')!
+ const expected=courtsNearVenue(venue.lat,venue.lng).sort((a,b)=>a.z-b.z).slice(0,3)
+ assert.deepEqual(new Set(highburyNorthCourts),new Set(expected))
+ assert.ok(expected.every(c=>c.lit&&c.surface==='asphalt'))
+})
 
 test('the Highbury pilot is limited to thirteen checked source footprints and leaves their records intact',()=>{
  assert.equal(HIGHBURY_TERRACE_IDS.size,13)

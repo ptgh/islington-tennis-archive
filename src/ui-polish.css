@@ -112,6 +112,24 @@
 .venue-section>summary::after{content:"+";font-size:19px;font-weight:400}
 .venue-section[open]>summary::after{content:"−"}
 .venue-section[open]{padding-bottom:12px}
+.saved-court-row:has(.highbury-film-link){flex-wrap:wrap}
+.highbury-film-link{display:flex;align-items:center;gap:9px;flex:0 0 100%;min-height:44px;margin:0 0 12px;padding-right:12px;background:#e9eddf;color:var(--ink);border-radius:7px;font-size:13px;font-weight:500;text-decoration:none}
+.highbury-film-link span{display:grid;place-items:center;align-self:stretch;width:64px;border-radius:7px 0 0 7px;background:linear-gradient(#08251e44,#08251e77),url('/map/highbury-last-light.jpg') center/cover var(--ink);color:var(--paper)}
+.highbury-film-link small{margin-left:auto;white-space:nowrap}
+.highbury-film-link:hover,.highbury-film-link:focus-visible{background:#dce5d3;text-decoration:underline}
+.venue-spotlight{margin:0 0 16px;border-radius:10px;background:#e9eddf}
+.venue-spotlight summary,.venue-spotlight button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 14px;font-size:13px;font-weight:500;cursor:pointer}
+.venue-spotlight summary{list-style:none;border-radius:10px 10px 0 0;color:var(--paper);background:var(--ink)}
+.venue-spotlight summary::-webkit-details-marker{display:none}
+.venue-spotlight details:not([open]) summary{min-height:104px;align-items:flex-end;padding-bottom:13px;background:linear-gradient(transparent 12%,rgba(8,31,26,.92)),url('/map/highbury-last-light.jpg') center 58%/cover var(--ink)}
+.venue-spotlight summary small,.venue-spotlight button svg:last-child{margin-left:auto}
+.venue-spotlight summary small{font-size:11px;white-space:nowrap}
+.venue-spotlight button{border-radius:0 0 10px 10px;text-align:left}
+.venue-spotlight button:hover{background:#dce5d3}
+.venue-spotlight figure{margin:0}
+.venue-spotlight video{display:block;width:100%;height:auto;background:var(--ink)}
+.venue-spotlight figcaption a{display:inline-flex;align-items:center;gap:4px;min-height:28px;color:inherit;text-underline-offset:3px}
+.venue-spotlight figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;padding:6px 14px;font-size:11px;color:#52684f}
 .venue-section>p,.venue-section .address-line{margin:2px 0 12px;color:#52684f}
 .venue-section>a,.venue-section .coaching-link{display:flex;align-items:center;gap:6px;min-height:42px;font-size:13px;padding:6px 0;text-align:left}
 .venue-section .centre-programme,.venue-section .court-approach{margin:6px 0 0;padding:0;background:transparent;border:0;font-size:12px}

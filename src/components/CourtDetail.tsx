@@ -3,10 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CourtBooking } from './CourtBooking';
 import { accessLabels, VERIFIED_DATE, type Venue } from '../data/venues';
 import { courtApproaches, walkingDirections } from '../data/courtApproaches';
+import { HighburySpotlight } from './HighburySpotlight';
 import { Icon } from './Icon';
 import './CourtApproach.css';
 
-export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false}:{initialBooking?:boolean;onMappedHighbury?:()=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
+export function CourtDetail({venue,showSpotlight,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false}:{showSpotlight:boolean;initialBooking?:boolean;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   const [booking,setBooking]=useState(initialBooking);
   useLayoutEffect(()=>{document.getElementById('court-browser')?.scrollTo({top:0});},[venue.id,booking]);
@@ -30,6 +31,7 @@ export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoachi
         <button className="primary-button" onClick={()=>setBooking(true)}>{bookingLabel}<Icon name="arrow" size={16}/></button>
         <a href={directions} target="_blank" rel="noreferrer">Directions <Icon name="external" size={14}/></a>
       </div>
+      {showSpotlight&&onMappedHighbury&&<HighburySpotlight onExplore={()=>onMappedHighbury('north')}/>}
       <dl className="court-facts">
         <div><dt>Courts</dt><dd>{venue.summary.split(' · ')[0]}</dd></div>
         <div><dt>Surface</dt><dd>{venue.surface}</dd></div>
@@ -40,7 +42,7 @@ export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoachi
         <button className="court-visit-button" onClick={onVisit} aria-label={`${watch?'Watch a miniature rally':'Explore the miniature'} at ${venue.name}`}><Icon name="play" size={16}/>{watch?'Watch a rally':'Explore the map'}</button>
         <button className="mini-tennis-launch" onClick={onMiniTennis}><Icon name="ball" size={17}/>Play mini tennis</button>
       </div>
-      {onMappedHighbury&&<button className="mapped-highbury-open" onClick={onMappedHighbury}><Icon name="pin" size={16}/> Focus court groups on map <Icon name="arrow" size={15}/></button>}
+      {onMappedHighbury&&<button className="mapped-highbury-open" onClick={()=>onMappedHighbury('all')}><Icon name="pin" size={16}/> Focus court groups on map <Icon name="arrow" size={15}/></button>}
       {onPlay&&<button className="venue-partners" onClick={onPlay}><Icon name="people" size={17}/> Find people to play with <Icon name="arrow" size={16}/></button>}
       <details className="venue-section">
         <summary>Getting there</summary>

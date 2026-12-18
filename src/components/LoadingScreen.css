@@ -6,32 +6,35 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--loading-background);
+  background: radial-gradient(ellipse at center, var(--loading-background) 32%, #193d33);
   color: var(--loading-foreground);
   opacity: 1;
   transition: opacity 350ms ease;
 }
 .loading-screen.is-leaving { opacity: 0; pointer-events: none; }
 .loading-screen-art {
-  width: min(560px, 100%);
-  aspect-ratio: 1229 / 768;
-  object-fit: contain;
-  display: block;
+  width: min(148px, 31vmin);
+  aspect-ratio: 1;
+  margin-bottom: min(28px, 5vmin);
+  border-radius: 50%;
+  background-position: center;
+  background-size: 250% auto;
+  background-repeat: no-repeat;
   animation: loading-ball-breathe 3.6s ease-in-out infinite;
 }
 .loading-screen-name {
   margin: 0;
   font-family: var(--serif);
   font-weight: 400;
-  font-size: 28px;
+  font-size: clamp(32px, 6vmin, 48px);
   line-height: 1.2;
   letter-spacing: 0;
 }
 .loading-screen-caption {
-  margin: 12px 0 0;
-  font-size: 12px;
-  opacity: .65;
-  letter-spacing: 0;
+  margin: 8px 0 0;
+  font-size: 13px;
+  opacity: .8;
+  letter-spacing: .05em;
 }
 @keyframes loading-ball-breathe {
   0%, 100% { transform: rotate(-3deg) scale(.98); opacity: .82; }

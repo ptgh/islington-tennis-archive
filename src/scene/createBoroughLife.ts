@@ -1,3 +1,4 @@
+import {createMapStreetlight} from './mapFurniture.ts'
 import {responderKind,type ResponderKind} from './boroughResponders.ts'
 import * as THREE from 'three'
 import {sampleRoadRun} from './connectedRoadRuns.ts'
@@ -6,7 +7,7 @@ import { lifePaths, lifePose, roadLifePose, inPolygon, type LifeRoute } from './
 import type { BoroughCell } from './boroughGeometry.ts'
 import { createTrafficSpace,type TrafficSpace } from './trafficSpace.ts'
 
-type Model = ResponderKind|'car'|'cycle'|'motorbike'|'streetlight'|'person'|'leg'|'arm'|'fox'|'bird'|'wing'|'boat'|'train'|'signal'|'lamp'|'roadmark'|'cycleleg'|'spoke'|'taxi'|'officer'
+type Model = ResponderKind|'car'|'cycle'|'motorbike'|'streetlight'|'streetBulb'|'person'|'leg'|'arm'|'fox'|'bird'|'wing'|'boat'|'train'|'signal'|'lamp'|'roadmark'|'cycleleg'|'spoke'|'taxi'|'officer'
 /** Small, shared coloured meshes: cells own only instance buffers, not finishes. */
 export function createBoroughLifeAssets() {
  const geometry={} as Record<Model,THREE.BufferGeometry>
@@ -91,7 +92,9 @@ export function createBoroughLifeAssets() {
  })
  model('cycleleg',p=>{p('#3d514d',0,-.02,.012,.016,.04,.02);p('#3d514d',0,-.055,0,.015,.04,.018);p('#d8d7bd',0,-.077,.012,.018,.012,.03)})
  model('spoke',p=>{p('#bbc3b3',0,0,0,.009,.062,.005);p('#bbc3b3',0,0,0,.009,.005,.062)})
- model('streetlight',p=>{p('#56685d',0,.25,0,.018,.5,.018);p('#56685d',0,.49,.05,.02,.018,.12);p('#e6d9b3',0,.48,.10,.05,.015,.06)})
+ const streetlight=createMapStreetlight()
+ geometry.streetlight=streetlight.post
+ geometry.streetBulb=streetlight.bulb
  model('roadmark',p=>{p('#eee9d4',0,.001,0,.23,.002,.035);p('#eee9d4',0,.001,-.32,.018,.002,.16);p('#eee9d4',-.025,.001,-.25,.07,.002,.025)})
  model('fox',p=>{
   p('#b76b36',0,.053,0,.043,.045,.10,true);p('#c47c43',0,.084,.054,.035,.033,.04,true)
@@ -148,10 +151,11 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  const meshes:THREE.InstancedMesh[]=[]
  function batch(name:Model,count:number){
   if(!count)return null
-  const mesh=new THREE.InstancedMesh(assets.geometry[name],name==='lamp'?assets.lamps:assets.material,count)
+  const luminous=name==='lamp'||name==='streetBulb'
+  const mesh=new THREE.InstancedMesh(assets.geometry[name],luminous?assets.lamps:assets.material,count)
   mesh.name=`Borough ${name}`;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.instanceMatrix.array.fill(0)
-  mesh.castShadow=['car','boat','train'].includes(name);mesh.receiveShadow=name!=='lamp'
+  mesh.castShadow=['car','boat','train'].includes(name);mesh.receiveShadow=!luminous
   // Cells already perform view culling; moving instances must not retain their
   // initial tiny bounding sphere and disappear partway through their journey.
   mesh.frustumCulled=false;root.add(mesh);meshes.push(mesh);return mesh
@@ -167,8 +171,9 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  const cycleRoutes=routes.cycles,motorRoutes=routes.motors
  const cycleLegs=batch('cycleleg',cycleRoutes.length*2),spokes=batch('spoke',cycleRoutes.length*2)
  const cycles=batch('cycle',cycleRoutes.length),motors=batch('motorbike',motorRoutes.length)
- const lampSites=routes.cars.flatMap(r=>[.25,.75].map((t,i)=>{const {x,z,dx,dz}=sampleRoadRun(r,r.length*t),side=i?1:-1,offset=r.width/2+.08;return {x:x-dz*offset*side,z:z+dx*offset*side,heading:Math.atan2(-dz*side,dx*side)}})).filter(p=>![...data.buildings,...data.water].some(f=>inPolygon(p.x,p.z,f)))
- const streetlights=batch('streetlight',lampSites.length),bulbs=batch('lamp',lampSites.length)
+ // Keep posts on the pavement and turn the arm and pool back over the road.
+ const lampSites=routes.cars.flatMap(r=>[.25,.75].map((t,i)=>{const {x,z,dx,dz}=sampleRoadRun(r,r.length*t),side=i?1:-1,offset=r.width/2+.08;return {x:x-dz*offset*side,z:z+dx*offset*side,heading:Math.atan2(dz*side,-dx*side)}})).filter(p=>![...data.buildings,...data.water].some(f=>inPolygon(p.x,p.z,f)))
+ const streetlights=batch('streetlight',lampSites.length),bulbs=batch('streetBulb',lampSites.length)
  if(bulbs)bulbs.name='Borough streetlight bulbs'
  const pools=lampSites.length?new THREE.InstancedMesh(assets.poolGeometry,assets.poolMaterial,lampSites.length):null
  if(pools){pools.name='Borough streetlight pools';pools.frustumCulled=false;root.add(pools);meshes.push(pools)}
@@ -179,6 +184,15 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   if(!mesh)return
   transform.position.set(x,y,z);transform.rotation.set(pitch,heading,roll,'YXZ');transform.scale.setScalar(scale);transform.updateMatrix();mesh.setMatrixAt(index,transform.matrix)
  }
+ // These fittings never move. Upload their transforms once when the cell loads.
+ const movingMeshes=meshes.filter(mesh=>mesh!==streetlights&&mesh!==bulbs&&mesh!==pools)
+ lampSites.forEach((p,i)=>{
+  const x=p.x+Math.sin(p.heading)*.1,z=p.z+Math.cos(p.heading)*.1
+  put(streetlights,i,p.x,.015,p.z,p.heading)
+  put(bulbs,i,x,.495,z,p.heading)
+  bulbs?.setColorAt(i,color.set('#f7dda1'))
+  put(pools,i,x,.016,z)
+ })
  function heading(key:string,wanted:number,delta:number){const old=headings.get(key)??wanted,next=old+Math.atan2(Math.sin(wanted-old),Math.cos(wanted-old))*Math.min(1,delta*6);headings.set(key,next);return next}
  function run(mesh:THREE.InstancedMesh|null,path:LifeRoute,index:number,speed:number,y:number,key:string,delta:number,stop=0){
   const pose=lifePose(path,time,speed,stop),angle=heading(key+index,pose.heading,delta)
@@ -257,12 +271,11 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
     }
    }
   })
-  lampSites.forEach((p,i)=>{put(streetlights,i,p.x,.015,p.z,p.heading);put(bulbs,i,p.x+Math.sin(p.heading)*.1,.495,p.z+Math.cos(p.heading)*.1,p.heading);bulbs?.setColorAt(i,color.set('#f7dda1'));put(pools,i,p.x+Math.sin(p.heading)*.1,.016,p.z+Math.cos(p.heading)*.1)})
   if(carLamps)carLamps.visible=night
   if(bulbs)bulbs.visible=night;if(pools)pools.visible=night
   foxes&&(foxes.visible=night)
   birds&&(birds.visible=!night);wings&&(wings.visible=!night)
-  for(const mesh of meshes){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}
+  for(const mesh of movingMeshes){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}
  }
  draw(1)
  root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerKinds.filter(Boolean).length,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:routes.walkers.length,foxes:routes.foxes.length,birds:routes.birds.length,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}

@@ -27,7 +27,7 @@ import { freeLabel, type NextFree } from '../data/freeCourts'
 import { cameraAvailability, type TrafficCamera } from '../data/trafficCameras'
 import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, SCENE_TONE_MAPPING, createOcclusionExclusionTracker } from '../scene/renderQuality'
 import { createIslington, type IslingtonWorld, type BusRideStatus } from '../scene/createIslington'
-import { boroughBounds, boroughGeography, courtPicker, courtsNearVenue, otherCourtPins } from '../scene/boroughGeometry'
+import { boroughBounds, boroughGeography, courtPicker, courtsNearVenue, highburyNorthCourts, otherCourtPins } from '../scene/boroughGeometry'
 import { BOROUGH_NEIGHBOURS, NEIGHBOUR_LABEL_MAX_ZOOM } from '../scene/createBoroughBoundary'
 import '../scene/TownMap.css'
 import {places} from '../data/places'
@@ -37,6 +37,7 @@ export interface TownMapHandle {
   zoomOut: () => void
   reset: () => void
   orbit: (yaw: number, pitch: number) => void
+  visitHighburyNorth: () => void
   visitCourt: (id: string) => void
   locate: (lat: number, lng: number, zoom?: number) => void
   lifeLocation: (kind:'cycle'|'fox'|'emergency') => {lat:number;lng:number}|null
@@ -157,6 +158,18 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     },
     reset() { engineRef.current?.reset() },
     visitCourt(id) { engineRef.current?.visitCourt(id) },
+    visitHighburyNorth() {
+      const engine=engineRef.current
+      if (!engine) return
+      if (!highburyNorthCourts.length) return engine.visitCourt('highbury-fields')
+      // Look across the same courts as the film. Leave room for the fences on
+      // narrow screens and keep the usual orbit, zoom and reduced-motion limits.
+      const center=new THREE.Vector3()
+      for (const {x,z} of highburyNorthCourts) center.add(new THREE.Vector3(x,0,z))
+      center.divideScalar(highburyNorthCourts.length)
+      const zoom=Math.min(engine.controls.maxZoom,(engine.camera.right-engine.camera.left)/6.3)
+      engine.travel(center,zoom,false,new THREE.Vector3(620,395,60))
+    },
     locate(lat,lng,zoom=18) {
       const entry=stationEntrances.find(e=>Math.abs(e.lat-lat)<1e-7&&Math.abs(e.lng-lng)<1e-7)
       engineRef.current?.travel(geoPosition(lat,lng),zoom,false,entry?new THREE.Vector3(Math.sin(entry.facing)*700,650,Math.cos(entry.facing)*700):undefined)
