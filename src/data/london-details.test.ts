@@ -98,18 +98,72 @@ test('bus-stop flags keep recorded coordinates and face along the nearest source
  try{for(const cell of cells.filter(c=>['-2_4','-2_5','-3_5'].includes(c.id))){
   const stops=busStopSites(cell.data,cell.id),tile=createBoroughTile(cell.data,materials,undefined,cell.id);
   try{
-   const mesh=tile.root.getObjectByName('London bus stop roundels') as THREE.Mesh,p=mesh.geometry.getAttribute('position'),n=mesh.geometry.getAttribute('normal');
+   const flags=tile.root.getObjectByName('London bus stop flags') as THREE.InstancedMesh;
+   const p=flags.geometry.getAttribute('position'),n=flags.geometry.getAttribute('normal');
    assert.ok(stops.length>0&&stops.length<=12);assert.ok(Array.from(p.array).every(Number.isFinite));
-   for(const stop of stops){
+   assert.equal(flags.geometry,materials.busStop.geometry);
+   assert.equal(flags.count,stops.length);
+   for(const [index,stop] of stops.entries()){
+    const pose=new THREE.Matrix4();
+    flags.getMatrixAt(index,pose);
+    const expected=new THREE.Matrix4().makeRotationY(stop.heading).setPosition(stop.x,0,stop.z);
+    assert.ok(pose.elements.every((v,i)=>Math.abs(v-expected.elements[i])<.00004));
     assert.equal(stop.x,(stop.lng+.115)*6900);assert.equal(stop.z,-(stop.lat-51.549)*11100);
     const runs=cell.data.roads.filter(r=>!boroughRoadProfile(r.kind).walking).flatMap(r=>r.points.slice(1).map((b,i)=>{const a=r.points[i],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz,t=l2?Math.max(0,Math.min(1,((stop.x-a[0])*dx+(stop.z-a[1])*dz)/l2)):0;return {dx,dz,d:Math.hypot(stop.x-a[0]-dx*t,stop.z-a[1]-dz*t)};})).filter(r=>Math.hypot(r.dx,r.dz)>=.001).sort((a,b)=>a.d-b.d);
     assert.ok(Math.abs(Math.sin(stop.heading+Math.atan2(runs[0].dz,runs[0].dx)))<1e-8);
     const nx=Math.sin(stop.heading),nz=Math.cos(stop.heading);
-    for(const side of [-1,1]){let faces=0;for(let i=0;i<p.count;i++)if(Math.hypot(p.getX(i)-stop.x,p.getZ(i)-stop.z)<.04&&Math.abs(p.getY(i)-.299)<.032&&Math.abs(n.getX(i)-nx*side)<1e-5&&Math.abs(n.getZ(i)-nz*side)<1e-5)faces++;assert.ok(faces>0,'missing outward-facing roundel');}
+    for(const side of [-1,1]){
+     const normal=new THREE.Vector3(),point=new THREE.Vector3();
+     let vertices=0;
+     for(let i=0;i<p.count;i++){
+      if(Math.abs(p.getZ(i)-side*.007)>1e-6)continue;
+      normal.fromBufferAttribute(n,i).transformDirection(pose);
+      point.fromBufferAttribute(p,i).applyMatrix4(pose);
+      assert.ok(Math.hypot(point.x-stop.x,point.z-stop.z)<.04&&Math.abs(point.y-.299)<.032);
+      assert.ok(Math.abs(normal.x-nx*side)<1e-5&&Math.abs(normal.z-nz*side)<1e-5);
+      vertices++;
+     }
+     assert.equal(vertices,120,'expected 20 outward-facing ring segments per side');
+    }
     checked++;
    }
-   let disposed=false;mesh.geometry.addEventListener('dispose',()=>disposed=true);tile.dispose();assert.ok(disposed);
+   let disposed=false;
+   flags.addEventListener('dispose',()=>disposed=true);
+   let sharedDisposed=false;
+   const trackRelease=()=>{sharedDisposed=true};
+   flags.geometry.addEventListener('dispose',trackRelease);
+   tile.dispose();
+   flags.geometry.removeEventListener('dispose',trackRelease);
+   assert.ok(disposed&&!sharedDisposed);
   }catch(error){tile.dispose();throw error;}
  }}finally{materials.dispose();}
  assert.ok(checked>10);
+});
+
+test('shared stop flags fit behind the red rings and night finishes restore daylight exactly',()=>{
+ const materials=createBoroughMaterials();
+ const {busStop,road,parkPath}=materials;
+ const pavement=parkPath.color.clone(),asphalt=road.color.clone();
+ let releases=0;
+ for(const asset of [busStop.geometry,busStop.material])asset.addEventListener('dispose',()=>releases++);
+ try {
+  const p=busStop.geometry.getAttribute('position');
+  assert.equal(p.count,busStop.geometry.getAttribute('color').count);
+  for(let i=0;i<p.count;i++){
+   assert.ok(Math.abs(p.getX(i))<=.05001&&p.getY(i)>=0&&p.getY(i)<.34);
+   // Above the collar, only the painted ring and bar stand proud of the enamel.
+   if(p.getY(i)>.24 && Math.abs(p.getZ(i))>=.0065){
+    assert.ok(Math.abs(p.getZ(i))<.00711&&p.getY(i)>.267&&p.getY(i)<.331);
+    assert.ok(busStop.geometry.getAttribute('color').getY(i)<.08);
+   }
+  }
+  for(let i=0;i<2;i++){
+   materials.setNight(true);
+   assert.ok(busStop.material.emissiveIntensity>0&&parkPath.color.r>pavement.r&&road.color.r>asphalt.r);
+   materials.setNight(false);
+   assert.equal(busStop.material.emissiveIntensity,0);
+   assert.ok(road.color.equals(asphalt)&&parkPath.color.equals(pavement));
+  }
+ } finally {materials.dispose()}
+ assert.equal(releases,2);
 });

@@ -34,6 +34,28 @@ export function createMapBench(timber:THREE.MeshStandardMaterial,iron:THREE.Mesh
   return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
 }
 
+/** One shared stop mesh in borough units. Both flag faces sit just behind the roundels. */
+export function createMapBusStop() {
+  const geometry=model(parts.stopPost,parts.stopEnamel,parts.stopTrim,parts.stopRoundel).scale(.1,.1,.1)
+  const colors=new Float32Array(geometry.getAttribute('position').count*3)
+  let index=0
+  for(const [piece,hex] of [[parts.stopPost,'#40504b'],[parts.stopEnamel,'#fff6db'],[parts.stopTrim,'#bc4439'],[parts.stopRoundel,'#bc4439']] as const){
+    const color=new THREE.Color(hex)
+    for(let i=0;i<piece.indices.length;i++)color.toArray(colors,index++*3)
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  // A little reflected light on the pale enamel, leaving the ironwork dark.
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.57,emissive:'#ffedd1',emissiveIntensity:0})
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance *= vColor.rgb;
+    `)
+  }
+  material.customProgramCacheKey=()=> 'borough-stop-enamel-v1'
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
 // Preserve the existing warm night bulb and its pool at the centre of the glass.
 export function createMapStreetlight() {
   const post=model(parts.streetPost,parts.streetGlass).scale(.1,.1,.1)

@@ -215,9 +215,13 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         float occupied = step(.60, pane);
         float roomGlow = mix(.055, 1.0, occupied) * (1.0 - curtain * .65);
         totalEmissiveRadiance *= mix(.36, roomGlow, paneDetail);
+        // Stable room temperatures. Resolve the brighter ceiling only up close.
+        vec3 lampTone = mix(vec3(1.17,.89,.74), vec3(.90,1.09,1.64), fract(pane * 17.31));
+        float ceiling = 1. + paneDetail * .32 * skyReflection;
+        totalEmissiveRadiance *= mix(vec3(1.), lampTone * ceiling, occupied * glassVertical * paneDetail);
       `)
   }
-  material.customProgramCacheKey = () => `architecture-glass-v7-${worldScale}`
+  material.customProgramCacheKey = () => `architecture-glass-v8-${worldScale}`
 }
 
 function surface(size: number, pixel: (x: number, y: number) => Pixel, color = true) {

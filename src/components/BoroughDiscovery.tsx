@@ -1,26 +1,120 @@
-import {useState} from 'react'
-import {boroughAmenities,findBusStops,notedParks} from '../data/boroughAmenities'
-import {SelectField} from './SelectField'
-import './BoroughDiscovery.css'
+import {useRef, useState, type ReactNode} from 'react';
+import {boroughAmenities} from '../data/boroughAmenities';
+import {tubeConnections} from '../data/transit';
+import {CloseButton} from './CloseButton';
+import {Icon} from './Icon';
+import {searchPlaces, type PlaceGroup} from './placeSearch';
+import './BoroughDiscovery.css';
 
-export function BoroughDiscovery({onLocate}:{onLocate:(lat:number,lng:number,zoom?:number,name?:string)=>void}){
- const [allParks,setAllParks]=useState(false),[parkId,setParkId]=useState(''),[stopId,setStopId]=useState(''),[query,setQuery]=useState('')
- const parks=allParks?boroughAmenities.parks:notedParks,stops=findBusStops(query)
- const park=boroughAmenities.parks.find(p=>p.id===parkId),stop=boroughAmenities.busStops.find(p=>p.id===stopId)
- return <div className="borough-discovery">
-  <details open><summary>Parks & green spaces</summary>
-   <div className="discovery-filters"><button aria-pressed={!allParks} onClick={()=>setAllParks(false)}>Noted parks</button><button aria-pressed={allParks} onClick={()=>setAllParks(true)}>All green spaces</button></div>
-   <SelectField label={`Explore ${parks.length} parks and gardens`} placeholder="Choose a green space" value={parkId} options={parks.map(p=>({value:p.id,label:`${p.name}${p.area==='Nearby'?' · Nearby':''}`}))} onChange={id=>{setParkId(id);const p=boroughAmenities.parks.find(p=>p.id===id);if(p)onLocate(p.lat,p.lng,24,p.name)}}/>
-   {park&&<p><a href={park.url} target="_blank" rel="noreferrer">{park.name} · map source ↗</a></p>}
-   <p>Map points help you explore; they are not marked entrances. Access and opening times vary. <a href="https://www.islington.gov.uk/physical-activity-parks-and-trees/parks-and-green-space/your-local-parks" target="_blank" rel="noreferrer">Council park information ↗</a></p>
-  </details>
-  <details><summary>Bus stops</summary>
-   <label className="discovery-search">Find a stop or street<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Try Highbury, Angel or Holloway"/></label>
-   <SelectField label="Visit a recorded bus stop" placeholder="Choose a stop" value={stopId} options={stops.map(p=>({value:p.id,label:`${p.name}${p.letter?' · '+p.letter:''}${p.area==='Nearby'?' · Nearby':''}`}))} onChange={id=>{setStopId(id);const p=boroughAmenities.busStops.find(p=>p.id===id);if(p)onLocate(p.lat,p.lng,40,`${p.name}${p.letter?' · Stop '+p.letter:''}`)}}/>
-   <p role="status">{stops.length?`Showing up to ${stops.length} matches. Search for a name or street.`:'No recorded stops match. Try another street.'}</p>
-   {stop&&<p><a href={stop.url} target="_blank" rel="noreferrer">{stop.url.includes('tfl.gov.uk')?'Routes & arrivals on TfL':'View stop map source'} ↗</a></p>}
-   <p>Recorded stop locations, not live arrivals. <a href="https://tfl.gov.uk/maps/bus" target="_blank" rel="noreferrer">TfL bus map ↗</a></p>
-  </details>
-  <p className="discovery-source">OSM snapshot · {boroughAmenities.checked}. Nearby places are labelled. Street furniture and emergency miniatures are illustrative.</p>
- </div>
+const groups = {
+  landmarks: {label:'Landmarks', icon:'landmark'},
+  parks: {label:'Parks & gardens', icon:'tree'},
+  stations: {label:'Stations', icon:'train'},
+  stops: {label:'Bus stops', icon:'bus'},
+} as const;
+const pageSize = 30;
+type Props = {
+  onLocate:(lat:number, lng:number, zoom:number, name:string) => void;
+  onClose:() => void;
+  children:ReactNode;
+};
+
+export function BoroughDiscovery({onLocate, onClose, children}: Props) {
+  const [group, setGroup] = useState<PlaceGroup>();
+  const [query, setQuery] = useState('');
+  const [featured, setFeatured] = useState(true);
+  const [limit, setLimit] = useState(pageSize);
+  const [selected, setSelected] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const searching = !!query.trim();
+  const results = searchPlaces(query, group, !searching && featured);
+  const title = group ? groups[group].label : 'Explore Islington';
+
+  function resetList() {
+    setLimit(pageSize);
+    if (list.current) {
+      list.current.scrollTop = 0;
+      list.current.parentElement?.scrollTo({top:0});
+    }
+  }
+  function browse(next?: PlaceGroup) {
+    setGroup(next);
+    setQuery('');
+    resetList();
+    requestAnimationFrame(() => {
+      const previous = list.current?.querySelector<HTMLButtonElement>('[data-group="' + group + '"]');
+      (previous ?? heading.current)?.focus();
+    });
+  }
+  function search(value:string) {
+    setQuery(value);
+    resetList();
+  }
+
+  return <section id="places-panel" className="places-panel" aria-labelledby="places-title" onKeyDown={event => {
+    if (event.key !== 'Escape' || (!query && !group)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (query) { search(''); input.current?.focus(); }
+    else browse();
+  }}>
+    <div className="places-head">
+      {group && <button aria-label="All places" onClick={() => browse()}><Icon name="back" size={20}/></button>}
+      <h2 id="places-title" ref={heading} tabIndex={-1}>{title}</h2>
+      <CloseButton label="Close places" onClick={onClose}/>
+    </div>
+    <div className="places-search">
+      <Icon name="search" size={18}/>
+      <input ref={input} type="search" aria-label={group ? 'Search ' + title : 'Search all places'}
+        placeholder={group ? 'Search ' + title.toLowerCase() : 'Search all places'}
+        value={query} onChange={e => search(e.target.value)}/>
+      {query && <button aria-label="Clear search" onClick={() => { search(''); input.current?.focus(); }}><Icon name="close" size={17}/></button>}
+    </div>
+    <div className="places-content" ref={list}>
+      {!group && !searching ? <>
+        {(Object.keys(groups) as PlaceGroup[]).map(id => <button className="places-group" key={id} data-group={id} onClick={() => browse(id)}>
+          <span><Icon name={groups[id].icon} size={19}/></span>
+          {groups[id].label}<small>{searchPlaces('', id).length}</small><Icon name="arrow" size={17}/>
+        </button>)}
+        {children}
+        <details className="places-note">
+          <summary>About the map <Icon name="plus" size={16}/></summary>
+          <p>OpenStreetMap snapshot · {boroughAmenities.checked}. Street furniture and emergency miniatures are illustrative.</p>
+        </details>
+      </> : <>
+        {group === 'parks' && !searching && <div className="places-filter">
+          {[true, false].map(value => <button key={String(value)} aria-pressed={featured === value}
+            onClick={() => { setFeatured(value); resetList(); }}>{value ? 'Featured' : 'All green spaces'}</button>)}
+        </div>}
+        {group === 'stations' && <details className="places-note">
+          <summary>Tube connections <Icon name="plus" size={16}/></summary>
+          {tubeConnections.map(route => <div className="connection" key={route.name}>
+            <strong style={{borderLeftColor:route.color}}>{route.name}</strong><p>{route.stops.join(' → ')}</p>
+          </div>)}
+          <p>For orientation. <a href="https://tfl.gov.uk/plan-a-journey/" target="_blank" rel="noreferrer">Plan a journey with TfL ↗</a></p>
+        </details>}
+        {group === 'parks' && <p>Points are approximate. Entrances and hours vary. <a href="https://www.islington.gov.uk/physical-activity-parks-and-trees/parks-and-green-space/your-local-parks" target="_blank" rel="noreferrer">Council park information ↗</a></p>}
+        {group === 'stops' && <p>Recorded stops. For live travel, use the <a href="https://tfl.gov.uk/maps/bus" target="_blank" rel="noreferrer">TfL bus map ↗</a></p>}
+        <p role="status">{results.length ? results.length + (results.length === 1 ? ' place' : ' places') : 'No matches. Try a shorter name or another street.'}</p>
+        {results.slice(0, limit).map(item => {
+          const id = [item.group, item.lat, item.lng, item.name].join('/');
+          const source = item.url?.includes('tfl.gov.uk') ? 'TfL routes and arrivals' : 'Source';
+          return <div className="places-result" key={id} aria-current={selected === id ? 'location' : undefined}>
+            <button onClick={() => { setSelected(id); onLocate(item.lat, item.lng, item.zoom, item.name); }}>
+              <Icon name={selected === id ? 'check' : groups[item.group].icon} size={17}/>
+              <span>{item.label}<small>{item.detail}</small></span>
+            </button>
+            {item.url && <a href={item.url} target="_blank" rel="noreferrer" title={source}
+              aria-label={source + ' for ' + item.name}><Icon name="external" size={15}/></a>}
+          </div>;
+        })}
+        {limit < results.length && <button className="places-more" onClick={() => {
+          setLimit(limit + pageSize);
+          requestAnimationFrame(() => list.current?.querySelectorAll<HTMLButtonElement>('.places-result button')[limit]?.focus());
+        }}>Show more <Icon name="plus" size={16}/></button>}
+      </>}
+    </div>
+  </section>;
 }

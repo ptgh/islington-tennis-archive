@@ -207,6 +207,7 @@ export default function App() {
     if(!detail&&previousDetail.current){
       const origin=document.querySelector<HTMLButtonElement>(`[data-venue-id="${previousDetail.current}"],[data-service-id="${previousDetail.current}"],[data-route-id="${previousDetail.current}"],[data-play-id="${previousDetail.current}"]`);
       (origin??document.querySelector<HTMLHeadingElement>('.directory-heading h1'))?.focus({preventScroll:true});
+      if(origin?.hasAttribute('data-route-id'))origin.scrollIntoView({block:'nearest'});
     }
     previousDetail.current=detail;
   },[selectedId,serviceId,routeId,playId]);

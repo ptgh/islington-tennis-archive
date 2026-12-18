@@ -133,7 +133,7 @@ export function createBoroughLifeAssets() {
  const lamps=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
  // An oval along the kerb and a small halo at the swan neck share one draw.
  // The local Z axis points into the street. Both pieces remain depth tested.
- const pool=new THREE.CircleGeometry(1,16).rotateX(-Math.PI/2).scale(.52,1,.36)
+ const pool=new THREE.CircleGeometry(1,16).rotateX(-Math.PI/2).scale(.70,1,.46)
  const halo=new THREE.PlaneGeometry(.39,.39).translate(0,.479,0)
  const poolGeometry=mergeGeometries([pool,halo])!
  pool.dispose();halo.dispose()
@@ -144,17 +144,21 @@ export function createBoroughLifeAssets() {
    lampPool=vec3(uv*2.-1.,step(.2,position.y));
    if(lampPool.z>.5){
     vec4 head=modelViewMatrix*instanceMatrix*vec4(0.,.479,0.,1.);
-    head.xyz+=vec3(position.x,position.y-.479,.034);
+    // Keep the small glow visible between street and neighbourhood zooms.
+    // Cap its radius so it never becomes a map marker in the distance.
+    float spread=clamp(.074/projectionMatrix[1][1],1.,2.35);
+    head.xy+=vec2(position.x,position.y-.479)*spread;
+    head.z+=.034;
     gl_Position=projectionMatrix*head;
    }`)
   shader.fragmentShader='varying vec3 lampPool;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
    #include <alphamap_fragment>
    float r2=dot(lampPool.xy,lampPool.xy);
-   float halo=.115*exp(-5.*r2)+.72*exp(-47.*r2);
-   float spill=.15*exp(-4.8*r2)+.082*exp(-14.*r2);
+   float halo=.13*exp(-4.7*r2)+.75*exp(-42.*r2);
+   float spill=.165*exp(-4.1*r2)+.086*exp(-14.*r2);
    diffuseColor.a*=mix(spill,halo,lampPool.z)*max(0.,1.-r2);`)
  }
- poolMaterial.customProgramCacheKey=()=> 'borough-lantern-spill-v2'
+ poolMaterial.customProgramCacheKey=()=> 'borough-lantern-spill-v3'
  return {geometry,material,lamps,poolGeometry,poolMaterial,dispose(){Object.values(geometry).forEach(g=>g.dispose());material.dispose();lamps.dispose();poolGeometry.dispose();poolMaterial.dispose()}}
 }
 export type BoroughLifeAssets=ReturnType<typeof createBoroughLifeAssets>

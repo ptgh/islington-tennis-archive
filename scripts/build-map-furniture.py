@@ -102,6 +102,39 @@ sweep(post, [(0, 0, .16, 0), (0, .12, .16, 0), (0, .19, .125, 0),
 sweep(post, [(1, 4.908, .32, 0), (1, 4.96, .32, 0), (1, 5.06, .09, 0)])
 sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
 
+# The bus flag faces the carriageway on both sides. Centre the red
+# roundel at the original height of 2.99 m, 70 mm from the pole axis.
+stop_post = model("stopPost", (.065, .105, .095), 19)
+enamel = model("stopEnamel", (.9, .86, .74), 19)
+trim = model("stopTrim", (.57, .045, .03), 19)
+sweep(stop_post, [(0, 0, .10, 0), (0, .15, .10, 0), (0, .22, .065, 0),
+                  (0, .54, .065, 0), (0, .61, .048, 0), (0, 2.31, .048, 0),
+                  (0, 2.34, .075, 0), (0, 2.39, .075, 0)], 8)
+board(stop_post, 0, 2.85, 1, 1.08, .108, bevel=.065)
+board(enamel, 0, 2.85, .94, 1, .120, bevel=.045)
+board(trim, 0, 2.48, .94, .125, .126)
+# Shallow double-sided timetable case with a projecting rain hood.
+board(stop_post, 0, 1.47, .49, .76, .136, bevel=.035)
+board(stop_post, 0, 1.86, .54, .055, .195)
+board(enamel, 0, 1.47, .43, .69, .15)
+board(trim, 0, 1.75, .43, .12, .16)
+for h in (1.58, 1.46, 1.34, 1.22):
+    board(stop_post, -.025 if h == 1.22 else 0, h, .29 if h == 1.22 else .34, .031, .16)
+
+
+# Both faces of the roundel share the same draw as the pole and enamel.
+# Wind each open ring away from the pole and lift the bar just above it.
+roundel = model("stopRoundel", (.57, .045, .03), 19)
+for side in (-1, 1):
+    rings = [[roundel.verts.new((radius*cos(a), -side*.07, 2.99+radius*sin(a)))
+              for a in (tau*i/20 for i in range(20))] for radius in (.20, .31)]
+    inner, outer = rings
+    for i in range(20):
+        roundel.faces.new([inner[i-1], outer[i-1], outer[i], inner[i]][::side])
+    roundel.faces.new([roundel.verts.new((x, -side*.071, height))
+                       for x, height in [(-.37, 2.93), (.37, 2.93), (.37, 3.05), (-.37, 3.05)]][::side])
+
+
 # A socketed net post with a brass cap above the tape. The shoulder is
 # 1.06 m above the painted court, where the existing net cable ends.
 net_post = model("netPost", (.04, .15, .12), 4.25)
@@ -312,7 +345,7 @@ for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm not in (window, bay, surround, inlay, plate, flashing, light):
+    if bm not in (roundel, window, bay, surround, inlay, plate, flashing, light):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

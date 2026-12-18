@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {bayCornersFit,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRooflight} from './mapFurniture.ts'
+import {bayCornersFit,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRooflight} from './mapFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
@@ -175,6 +175,7 @@ export function createBoroughMaterials() {
  const paving=boroughPaving(finishes.paving)
  const parkPath=cloneArchitecturalFinish(finishes.parkPath,'#c6bfab')
  const road=boroughAsphalt(finishes.asphalt)
+ const roadDay=road.color.clone(),pathDay=parkPath.color.clone()
  const railBallast=createBoroughRailFinish(finishes.ballast)
  const paint=plain('#ffffff'),trim=plain('#e4d9c3'),stone=plain('#ada792'),door=paintedDoor(),trunk=plain('#75634e'),metal=plain('#52665b'),white=plain('#eee9d4'),stopRed=plain('#ba4d40')
  const concrete=cloneWorldArchitecturalFinish(finishes.stucco,'#b6b3a3',false,.1)
@@ -190,7 +191,7 @@ export function createBoroughMaterials() {
  const {material:water,animate:animateSurfaces}=createWaterFinish('#608d85',.1)
  const lifeAssets=createBoroughLifeAssets()
  const bench=createMapBench(finishes.timber,metal),windowFrame=createMapWindow(),surround=createMapSurround()
- const stem=createMapStem(),kerb=createMapKerb(),doorcase=createMapDoorcase()
+ const busStop=createMapBusStop(),stem=createMapStem(),kerb=createMapKerb(),doorcase=createMapDoorcase()
  // Keep small gaps between leaf sprays without pinholes in the sunlit faces.
  finishes.foliage.alphaTest=.14
  // Ambient shade stays at the trunk when the directional shadow stretches
@@ -208,16 +209,20 @@ export function createBoroughMaterials() {
  // The pilot's shared wall material uses vertex tinting. Neutral box colours
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
- return {bench,windowFrame,highbury,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
+ return {busStop,bench,windowFrame,highbury,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
  animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,surround,
  setNight(night:boolean){
+  // Keep the routes through dark parks legible without lighting the turf.
+  road.color.copy(roadDay).multiplyScalar(night?1.28:1)
+  parkPath.color.copy(pathDay).multiplyScalar(night?1.48:1)
+  busStop.material.emissiveIntensity=night?.19:0
   glass.emissiveIntensity=night?.65:0
   doorcase.material.emissiveIntensity=night?.76:0
   for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0
  },
  dispose(){
   pots.dispose();plane.dispose();bay.geometry.dispose();masonry.dispose();gardenTable.dispose();gardenWall.dispose()
-  stem.dispose();kerb.dispose();doorcase.dispose();paint.dispose()
+  busStop.dispose();stem.dispose();kerb.dispose();doorcase.dispose();paint.dispose()
   iron.dispose();rooflight.dispose();surround.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
   for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
@@ -282,19 +287,6 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // The Blender seat faces local -X. Align it to the original +Z path normal.
  const benchMatrices=benches.map(site=>new THREE.Matrix4().makeRotationY(site.heading+Math.PI/2)
   .scale(new THREE.Vector3(.1,.1,.1)).setPosition(site.x,0,site.z))
- for(const stop of stops){
-  const angle=stop.heading,nx=Math.sin(angle),nz=Math.cos(angle)
-  part(metal,stop.x,.15,stop.z,.009,.30,.009)
-  part(metal,stop.x,.285,stop.z,.10,.108,.011,angle)
-  part(white,stop.x,.285,stop.z,.095,.10,.012,angle)
-  // A miniature red-on-white bus roundel, visible from either pavement.
-  // Shared paint batches keep these source-positioned flags inexpensive.
-  for(const side of [-1,1]){
-   const x=stop.x+nx*.007*side,z=stop.z+nz*.007*side,g=new THREE.RingGeometry(.020,.031,20)
-   g.rotateY(angle+(side<0?Math.PI:0));g.translate(x,.299,z);collect(stopRed,g)
-   part(stopRed,x,.299,z,.074,.012,.001,angle)
-  }
- }
  for(const f of data.railways)for(let i=1;i<f.points.length;i++){
   const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)
   if(len<.001)continue
@@ -689,10 +681,13 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  yield
  const owned:THREE.BufferGeometry[]=[]
- for(const [material,parts] of batches){const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(g){const mesh=new THREE.Mesh(g,material);mesh.name=material===stopRed?'London bus stop roundels':material===bronze?'London bronze sculpture':material===weatheringSteel?'London weathering steel sculpture':(material===londonBrick||material===stationBrick)?'London landmark masonry':material===londonRoof?'London landmark roofs':material===liftRed?'Standard red lift':material===concrete?'Barbican concrete':material===trim?'Caledonian Tower stonework':(brick.includes(material as THREE.MeshStandardMaterial)||materials.highbury.walls.includes(material as THREE.MeshStandardMaterial))?'Borough mapped walls':[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial)?'Borough footprint roofs':'Borough mapped ground';mesh.castShadow=material===bronze||material===weatheringSteel||material===stationBrick||material===londonBrick||material===londonRoof||material===liftRed||material===concrete||material===trim||brick.includes(material as THREE.MeshStandardMaterial)||materials.highbury.walls.includes(material as THREE.MeshStandardMaterial)||[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial);mesh.receiveShadow=true;root.add(mesh);owned.push(g)}}
+ for(const [material,parts] of batches){const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());if(g){const mesh=new THREE.Mesh(g,material);mesh.name=material===stopRed?'London station roundels':material===bronze?'London bronze sculpture':material===weatheringSteel?'London weathering steel sculpture':(material===londonBrick||material===stationBrick)?'London landmark masonry':material===londonRoof?'London landmark roofs':material===liftRed?'Standard red lift':material===concrete?'Barbican concrete':material===trim?'Caledonian Tower stonework':(brick.includes(material as THREE.MeshStandardMaterial)||materials.highbury.walls.includes(material as THREE.MeshStandardMaterial))?'Borough mapped walls':[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial)?'Borough footprint roofs':'Borough mapped ground';mesh.castShadow=material===bronze||material===weatheringSteel||material===stationBrick||material===londonBrick||material===londonRoof||material===liftRed||material===concrete||material===trim||brick.includes(material as THREE.MeshStandardMaterial)||materials.highbury.walls.includes(material as THREE.MeshStandardMaterial)||[...roofs,...flatRoofs].includes(material as THREE.MeshStandardMaterial);mesh.receiveShadow=true;root.add(mesh);owned.push(g)}}
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[],shadows=false){if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);return mesh}
  yield
  batch(materials.bench.geometry,materials.bench.material,benchMatrices)
+ const flags=batch(materials.busStop.geometry,materials.busStop.material,stops.map(stop=>
+  new THREE.Matrix4().makeRotationY(stop.heading).setPosition(stop.x,0,stop.z)))
+ if(flags)flags.name='London bus stop flags'
  const patioSets=batch(materials.gardenTable.geometry,materials.gardenTable.material,tables,true)
  tableColours.forEach((tint,i)=>patioSets?.setColorAt(i,tint))
  // Share one draw per shape across finishes that differ only by colour.

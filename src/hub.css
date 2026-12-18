@@ -24,3 +24,84 @@
 }
 .coaching-search #coach-search,.coaching-search #coach-search:focus,.coaching-search #coach-search:focus-visible{border:0;outline:none;box-shadow:none;border-radius:0;background:transparent;padding-left:0}
 .coaching-search:has(#coach-search:focus-visible)>label{color:var(--ink);font-weight:600}
+
+/* Bus destinations stay readable within the hub's shared scroll surface. */
+.bus-directory { padding: 0 25px 10px; }
+.app .directory-panel .bus-directory .directory-heading { padding: 18px 0 0; }
+.app .directory-panel .bus-directory .directory-heading h1 { font: 34px/1.12 var(--serif); margin: 0; }
+.app .directory-panel .bus-directory .directory-heading p { margin: 5px 0 0; color: #506654; }
+.bus-directory h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 20px 0 0;
+  padding-bottom: 9px;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.4;
+  border-bottom: 1px solid var(--line);
+}
+.bus-directory h2 span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 450; color: #536957; }
+.bus-row {
+  scroll-margin-bottom: 10px;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.bus-row:hover { background: #e6ebde; }
+.bus-row > svg { flex: none; margin-left: auto; }
+.bus-row strong { display: block; font-size: 15px; line-height: 1.4; font-weight: 550; }
+.bus-row small { display: block; font-size: 13px; color: #536957; margin-top: 2px; }
+.bus-note { color: #536957; font-size: 12px; line-height: 1.6; margin: 14px 0 0; }
+.bus-row .route-number, .bus-detail .route-number {
+  background: color-mix(in srgb, var(--route-colour) 72%, #202623);
+  color: white;
+  width: 45px;
+  height: 37px;
+  border-radius: 8px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.app .directory-panel .bus-detail .route-banner h1 {
+  font: 26px/1.15 var(--serif);
+  letter-spacing: -.35px;
+  text-wrap: balance;
+  margin: 0;
+}
+.bus-detail .route-banner { color: var(--ink); }
+.bus-detail button.primary-button { width: 100%; gap: 9px; }
+.bus-detail button.primary-button small { margin-left: auto; font-size: 12px; color: #ecf1c9; }
+.bus-detail .route-stops li { border-left-color: var(--route-colour); padding: 0 0 11px 15px; font-size: 13px; }
+.bus-detail .route-stops li:before { border-color: var(--route-colour); top: 6px; }
+.bus-detail .route-stops li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.bus-detail .detail-actions .directions-button { width: 100%; }
+@media(max-width:760px) {
+  .bus-directory { padding-inline: 21px; }
+  .app .directory-panel .bus-directory .directory-heading { padding-top: 7px; }
+  .bus-directory h2 { margin-top: 14px; }
+  .bus-row { padding: 10px 0; gap: 10px; }
+}
+/* Short sheets need the first route and its start action above the fold. */
+@media(max-height:540px) {
+  .bus-directory .directory-heading { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .bus-directory h2 { margin-top: 8px; padding-bottom: 6px; }
+  .bus-directory .bus-row { padding-block: 7px; }
+  .app .directory-panel .bus-detail { position: relative; }
+  .app .directory-panel .bus-detail .back-button {
+    position: absolute;
+    top: 0;
+    left: 10px;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+  .bus-detail .back-button span { display: none; }
+  .bus-detail .route-banner { min-height: 44px; gap: 9px; padding-left: 30px; margin: 5px 0; }
+  .app .directory-panel .bus-detail .route-banner h1 { font-family: inherit; font-size: 14px; line-height: 1.3; font-weight: 550; letter-spacing: 0; }
+  .bus-detail button.primary-button { min-height: 44px; padding-block: 10px; }
+}
