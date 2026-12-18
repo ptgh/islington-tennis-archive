@@ -277,11 +277,12 @@ light.faces.new([light.verts.new(v.co) for v in rings[-1]])
 flashing.faces.new([flashing.verts.new((x, y, .095)) for x, y in
                     ((-.42, -.022), (.42, -.022), (.42, .022), (-.42, .022))])
 
-# A flared foot, crooked stem and tapered tip. A five-sided section keeps
-# the same mesh light enough for the forks, saplings and shadow pass.
+# A tapered leader and a smaller side shoot. Four sides on the leader
+# leave room for the fork within the old 36 triangles per stem.
 stem = model("stem", (.28, .19, .12), 11)
-sweep(stem, [(0, 0, .30, 0), (.015, .52, .195, 0),
-             (-.068, 3.05, .155, 0), (.082, 7.6, .073, 0)], 5)
+sweep(stem, [(0, 0, .31, 0), (.015, .54, .21, 0),
+             (-.085, 3.65, .17, 0), (.20, 7.6, .063, 0)], 4)
+sweep(stem, [(-.072, 3.48, .109, 0), (-1.32, 6.54, .039, -22)], 3)
 
 # One metre of granite. The run stretches along the existing clipped kerb,
 # while the chamfer and the rise stay the same on either side of the road.

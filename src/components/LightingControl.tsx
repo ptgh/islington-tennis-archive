@@ -30,7 +30,7 @@ export function LightingControl({ night, time, onTime, onNight, open, onOpenChan
     if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); trigger.current?.focus() }
   }}>
     <button className="pill day-button" onClick={onNight} aria-label={night ? 'Switch to day' : 'Switch to night'}><Icon name={night ? 'moon' : 'sun'} size={17}/><span>{night ? 'Night' : 'Day'}</span></button>
-    <button ref={trigger} className="pill lighting-trigger" aria-expanded={open} aria-controls={id} aria-label="Preview time of day" onClick={() => setOpen(!open)}>Time</button>
+    <button ref={trigger} className="pill lighting-trigger" aria-expanded={open} aria-controls={id} aria-label="Preview time of day" onClick={() => setOpen(!open)}><Icon name="clock" size={16}/>Time</button>
     {open && <div id={id} className="lighting-popover" role="group" aria-label="Time of day preview">
       <div className="lighting-heading"><strong>Follow the light.</strong><CloseButton label="Close time preview" onClick={() => { setOpen(false); trigger.current?.focus() }}/></div>
       <label htmlFor={`${id}-date`}>London date</label>

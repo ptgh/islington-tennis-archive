@@ -3,35 +3,44 @@ import { CloseButton } from './CloseButton';
 import { Icon } from './Icon';
 import './MiniTennis.css';
 
-/** A court nestled in the map. App's shared card state owns its lifetime. */
+/** App's shared card state still owns the game. The dialog keeps keyboard
+ * navigation on the court until the player returns to the map. */
 export function MiniTennis({onClose,venueName}:{onClose:()=>void;venueName?:string}) {
-  const root=useRef<HTMLElement>(null),frame=useRef<HTMLIFrameElement>(null);
+  const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
-  const [tight,setTight]=useState(()=>{const v=window.visualViewport;return (v?.width??innerWidth)<340||(v?.height??innerHeight)<500;});
   useEffect(()=>{
-    const v=window.visualViewport,measure=()=>setTight((v?.width??innerWidth)<340||(v?.height??innerHeight)<500);
-    v?.addEventListener('resize',measure);window.addEventListener('resize',measure);
-    return()=>{v?.removeEventListener('resize',measure);window.removeEventListener('resize',measure);};
-  },[]);
-  useEffect(()=>{
-    const returnFocus=document.activeElement;
+    const dialog=root.current!,returnFocus=document.activeElement;
     const closeFromGame=(event:MessageEvent)=>{
       if(event.origin===window.location.origin&&event.source===frame.current?.contentWindow&&event.data?.type==='islington-tennis:close-game')onClose();
     };
-    const outside=(event:PointerEvent)=>{if(!root.current?.contains(event.target as Node)&&!(event.target instanceof Element&&event.target.closest('.mini-tennis-footer')))onClose();};
-    const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();onClose();}};
+    dialog.showModal();
     window.addEventListener('message',closeFromGame);
-    document.addEventListener('pointerdown',outside);
-    root.current?.addEventListener('keydown',escape);
-    const element=root.current;
     return()=>{
-      window.removeEventListener('message',closeFromGame);document.removeEventListener('pointerdown',outside);element?.removeEventListener('keydown',escape);
-      const target=returnFocus instanceof HTMLElement&&returnFocus!==document.body&&returnFocus.isConnected&&!returnFocus.closest('[inert]')?returnFocus:document.querySelector<HTMLButtonElement>('.visit-bar .mini-tennis-launch,.mini-tennis-footer,.map-courts__trigger');
+      window.removeEventListener('message',closeFromGame);
+      dialog.close();
+      const previous=returnFocus instanceof HTMLElement&&returnFocus!==document.body&&returnFocus.isConnected&&!returnFocus.closest('[inert]')?returnFocus:null;
+      // The launcher can lose focus when the map hides, before this effect runs.
+      const target=previous??document.querySelector<HTMLButtonElement>('.visit-bar .mini-tennis-launch')
+        ??document.querySelector<HTMLButtonElement>('.mini-tennis-footer')
+        ??document.querySelector<HTMLButtonElement>('.map-courts__trigger');
       target?.focus({preventScroll:true});
     };
   },[onClose]);
-  return <section ref={root} className={`mini-tennis ${expanded?'is-expanded':''} ${tight?'is-tight':''}`} aria-label="Mini tennis">
-    <header className="mini-tennis__heading"><div><strong>Mini tennis</strong>{venueName&&<span>{venueName}</span>}</div><nav aria-label="Court view"><button className="mini-tennis__size" onClick={()=>setExpanded(value=>!value)} aria-label={expanded?'Nestle court':'Enlarge court'} title={expanded?'Nestle court':'Enlarge court'}><Icon name={expanded?'minus':'plus'} size={17}/></button><CloseButton label="Back to the map" onClick={onClose}/></nav></header>
-    <iframe ref={frame} src="/games/tie-break/index.html" title="Play mini tennis" allow="fullscreen" allowFullScreen onLoad={()=>frame.current?.contentDocument?.querySelector<HTMLCanvasElement>('canvas')?.focus({preventScroll:true})}/>
-  </section>;
+  const sizeLabel=expanded?'Restore court size':'Enlarge court';
+  return <dialog ref={root} className={`mini-tennis ${expanded?'is-expanded':''}`} aria-label="Mini tennis"
+    onCancel={event=>{event.preventDefault();onClose();}}
+    onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
+    <header className="mini-tennis__heading">
+      <Icon name="ball" size={26}/>
+      <div><strong>Mini tennis</strong>{venueName&&<span>{venueName}</span>}</div>
+      <button className="mini-tennis__size" onClick={()=>setExpanded(value=>!value)} aria-label={sizeLabel} title={sizeLabel}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d={expanded?'M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'}/>
+        </svg>
+        <span>{expanded?'Restore':'Enlarge'}</span>
+      </button>
+      <CloseButton label="Back to the map" onClick={onClose}/>
+    </header>
+    <iframe ref={frame} src="/games/tie-break/index.html" title="Play mini tennis" allow="fullscreen" onLoad={()=>frame.current?.contentDocument?.querySelector<HTMLCanvasElement>('canvas')?.focus({preventScroll:true})}/>
+  </dialog>;
 }

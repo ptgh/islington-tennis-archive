@@ -128,17 +128,29 @@ export function createMapKerb(){
   const geometry=model(parts.kerb).rotateY(Math.PI/2)
   const material=new THREE.MeshStandardMaterial({color:'#bcb9aa',roughness:.91})
   material.onBeforeCompile=shader=>{
-    shader.vertexShader='varying float kerbBlock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    const varying='varying float kerbBlock; varying vec2 inlet;\n'
+    shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      kerbBlock=(position.x+.5)*max(1.0,floor(length(instanceMatrix[0].xyz)/.09+.5));`)
-    shader.fragmentShader='varying float kerbBlock;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      float metres=10.*length(instanceMatrix[0].xyz);
+      kerbBlock=(position.x+.5)*max(1.0,floor(metres/.9+.5));
+      // Centre a slotted iron inlet in each long run. Keep short pieces
+      // and the clipped ends clear, including at footpath crossings.
+      float count=max(1.,floor(metres/18.+.5));
+      inlet=vec2((position.x+.5)*count,metres>=6.?metres/count:0.);`)
+    shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       float footprint=max(.002,fwidth(kerbBlock));
       float edge=abs(fract(kerbBlock+.5)-.5);
       float joint=1.0-smoothstep(.015,.035+footprint*.5,edge);
-      diffuseColor.rgb*=1.0-.48*joint*min(1.0,.08/footprint);`)
+      diffuseColor.rgb*=1.0-.48*joint*min(1.0,.08/footprint);
+      float along=(fract(inlet.x)-.5)*inlet.y;
+      float px=max(.001,fwidth(inlet.x)*inlet.y);
+      float grate=step(6.,inlet.y)*(1.-smoothstep(.28-px,.28+px,abs(along)));
+      float bars=cos(along*78.54)*(1.-smoothstep(.02,.065,px));
+      vec3 iron=vec3(.115,.135,.13)*(.91+.53*bars);
+      diffuseColor.rgb=mix(diffuseColor.rgb,iron,grate*(1.-smoothstep(.10,.38,px)));`)
   }
-  material.customProgramCacheKey=()=>'borough-granite-kerb-v1'
+  material.customProgramCacheKey=()=>'borough-kerb-inlets-v2'
   return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
 }
 

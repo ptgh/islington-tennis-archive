@@ -6,20 +6,39 @@
   gap: 8px;
 }
 
-.app-header .map-header-group {
-  gap: 2px;
+.app-header .map-header-tools {
+  gap: 5px;
   padding: 3px;
   border: 1px solid #fff9;
-  border-radius: 10px;
+  border-radius: 15px;
   background: var(--paper);
   box-shadow: 0 3px 14px #172e2726;
+}
+
+.app-header .map-header-group { gap: 2px; }
+.app-header .map-header-tools::before {
+  content: "";
+  height: 22px;
+  width: 1px;
+  background: #cbd4c5;
+  order: 1;
+}
+.app-header .map-header-group:last-child { order: 2; }
+.app-header .map-header-tools .pill { gap: 7px; }
+@media(max-width:1020px) {
+  .app-header .map-header-tools .pill:not(.day-button) > svg { display: none; }
+}
+@media(min-width:761px) and (max-width:940px) {
+  .app .app-header .map-header-group .pill { padding-inline: 6px; font-size: 11px; }
+  .app .app-header .brand { font-size: 23px; gap: 5px; }
+  .app .app-header { gap: 7px; }
 }
 
 .app .app-header .map-header-group .pill {
   position: static;
   width: auto;
   min-width: 0;
-  min-height: 38px;
+  min-height: 40px;
   padding: 0 11px;
   border: 1px solid transparent;
   border-radius: 10px;
@@ -84,15 +103,15 @@
     grid-row: 2;
     grid-column: 1 / -1;
     justify-self: start;
-    flex-wrap: wrap;
-    gap: 5px;
+    justify-content: space-between;
+    gap: 2px;
     max-width: 100%;
   }
 
   .app .app-header .map-header-group .pill {
     min-height: 44px;
     min-width: 44px;
-    padding: 0 7px;
+    padding: 0 6px;
   }
 
   .app .app-header .day-button > span { display: none; }
@@ -113,7 +132,7 @@
 
 @media (max-width: 360px) {
   .app .app-header { left: 12px; right: 12px; }
-  .app-header .map-header-group { gap: 0; padding: 1px; }
+  .app-header .map-header-group { gap: 0; }
   .app .app-header .map-header-group .pill { padding-inline: 3px; font-size: 11px; }
 }
 
@@ -134,3 +153,97 @@
 }
 
 .app:has(dialog:modal) .ask-minimized { display: none; }
+
+/* Keep map actions together without moving the viewport-anchored panels. */
+.app .mobile-panel-toggle.map-bottom-actions,
+.app .map-play-launchers {
+  gap: 2px;
+  background: var(--paper);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px #142d2726;
+}
+.app .mobile-panel-toggle.map-bottom-actions { padding: 3px; }
+.app .map-bottom-actions > .pill,
+.app .map-bottom-actions .map-stations > .pill,
+.app .map-footer :is(.map-courts__trigger,.map-layers__trigger,.mini-tennis-footer) {
+  min-height: 44px;
+  padding: 0 13px;
+  border: 0;
+  box-shadow: none;
+  border-radius: 11px;
+  font-size: 12px;
+  gap: 7px;
+}
+.app .map-footer .mini-tennis-footer { color: var(--paper); background: var(--ink); }
+.app .map-footer .mini-tennis-footer:hover { background: #386450; }
+.app .map-bottom-actions > .pill { background: #e6ecdf; }
+.app .map-bottom-actions > .pill:hover { background: #dae4d0; }
+.app :is(.map-header-tools,.map-bottom-actions,.map-footer__left) .pill:focus-visible {
+  outline: 2px solid #b7823e;
+  outline-offset: -3px;
+}
+@media(min-width:761px){
+  .app .map-footer__left {
+    gap: 2px;
+    padding: 3px;
+    border-radius: 14px;
+    background: var(--paper);
+    box-shadow: 0 4px 16px #142d2726;
+  }
+  .app .map-footer__left .map-play-launchers { box-shadow: none; }
+  .app .map-footer .map-layers__trigger { padding-inline: 12px; }
+}
+@media(max-width:760px){
+  .app .map-play-launchers { padding: 3px; }
+  .app .map-footer .layer-controls {
+    padding: 2px;
+    gap: 1px;
+    max-width: 100%;
+    border-radius: 12px;
+    background: var(--paper);
+  }
+  .app .map-footer .layer-controls .pill {
+    min-height: 40px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 11px;
+    border: 0;
+    box-shadow: none;
+    white-space: nowrap;
+  }
+  .app .map-footer .layer-controls .pill[aria-pressed=false] { color: #536457; background: transparent; }
+  .app .map-footer .layer-controls .pill[aria-pressed=true] { color: var(--paper); background: var(--ink); }
+  .app .app-header .map-header-tools { width: 100%; }
+}
+@media(max-width:380px){
+  .app .map-footer .layer-controls .pill { padding-inline: 5px; gap: 3px; font-size: 10.5px; }
+  .app .app-header .map-header-group .pill { padding-inline: 3px; }
+}
+
+/* On a phone, Explore map gives the map controls the space occupied by the sheet. */
+@media(max-width:760px){
+  .app.panel-open :is(.map-toolbar,.traffic-cameras) { display: none; }
+  /* Keep the active panel and its trigger clear of the other floating controls. */
+  .app.card-open:has(.places-panel,.weather-panel,.lighting-popover,.map-stations__panel,.map-courts__panel)
+    :is(.layer-controls,.map-toolbar,.traffic-cameras),
+  .app:has(.places-panel,.weather-panel,.lighting-popover) :is(.map-bottom-actions,.map-play-launchers) { visibility: hidden; }
+  html[data-map-short] .app .map-stations__panel {
+    max-height: calc(var(--app-visible-height) - 152px - env(safe-area-inset-bottom));
+  }
+  .app.panel-closed:not(.court-visit) .map-footer .layer-controls { display: flex; }
+}
+@media(max-width:499px), (min-height:540px) and (max-width:760px){
+  .app.panel-closed:not(.court-visit) .map-toolbar { bottom: calc(145px + env(safe-area-inset-bottom)); }
+}
+@media(max-width:760px) and (max-height:610px){
+  .app.panel-closed:not(.court-visit) .traffic-cameras { left: 19px; right: auto; }
+}
+@media(min-width:500px) and (max-width:760px) and (max-height:539px){
+  .app .app-header { display: flex; top: 8px; left: 12px; right: 12px; gap: 6px; }
+  .app .app-header .brand { min-width: 44px; min-height: 44px; justify-content: center; }
+  .app .app-header .brand span { display: none; }
+  .app .app-header .map-header-tools { width: auto; }
+  .app .app-header .map-header-group .pill { padding-inline: 3px; font-size: 11px; }
+  .app.panel-closed:not(.court-visit) .traffic-cameras { left: auto; right: 19px; }
+  .app.panel-closed .map-footer { top: 73px; left: 17px; right: auto; }
+}

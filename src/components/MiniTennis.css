@@ -1,20 +1,46 @@
-.mini-tennis{position:fixed;z-index:8;isolation:isolate;left:calc(var(--app-visible-left,0px) + var(--app-visible-width,100vw)/2);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh)/2 + 10px);transform:translate(-50%,-50%);width:min(680px,calc(var(--app-visible-width,100vw) - 60px));height:min(520px,calc(var(--app-visible-height,100dvh) - 180px));display:flex;flex-direction:column;color:#244b3d}
-.mini-tennis::before{content:"";position:absolute;z-index:-1;inset:20px -35px -15px;pointer-events:none;background:radial-gradient(ellipse closest-side,#f3f3e4d9 5%,#e7edddae 35%,#e2e9d54a 65%,transparent 100%)}
-.night .mini-tennis::before{background:radial-gradient(ellipse closest-side,#bac7b49c 5%,#b8c6ad7d 35%,#b2c1a83d 65%,transparent 100%)}
-.mini-tennis.is-expanded{width:min(940px,calc(var(--app-visible-width,100vw) - 60px));height:min(720px,calc(var(--app-visible-height,100dvh) - 140px))}
-.mini-tennis__heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;flex:none;min-height:44px}
-.mini-tennis__heading>div{display:flex;flex-direction:column;gap:2px;padding:7px 13px;border-radius:13px;background:#faf9f0eb;box-shadow:0 2px 12px #173b2420}.mini-tennis__heading strong{font:400 22px/1.05 var(--serif)}.mini-tennis__heading span{font-size:10px;color:#718067}
-.mini-tennis__heading nav{display:flex;gap:5px}.mini-tennis__heading button{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#faf9f0eb;box-shadow:0 2px 12px #173b2420;color:#244b3d}.mini-tennis__heading button:hover{background:#fffdf4}
+.mini-tennis{
+  --frame-width:700px;--frame-height:590px;
+  position:fixed;inset:auto;margin:0;padding:0;overflow:hidden;
+  left:calc(var(--app-visible-left,0px) + var(--app-visible-width,100vw)/2);
+  top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh)/2);
+  transform:translate(-50%,-50%);
+  width:min(var(--frame-width),calc(var(--app-visible-width,100vw) - 24px));
+  height:min(var(--frame-height),calc(var(--app-visible-height,100dvh) - 32px));
+  max-width:none;max-height:none;border:1px solid #ffffff70;border-radius:22px;
+  color:var(--ink);background:radial-gradient(ellipse at 50% 54%,#65794dd9,#163c31eb 75%);
+  box-shadow:0 22px 80px #061e1b61;
+}
+.mini-tennis[open]{display:flex;flex-direction:column}
+.mini-tennis::backdrop{background:#0c262552;backdrop-filter:blur(3px)}
+.mini-tennis.is-expanded{--frame-width:1000px;--frame-height:790px}
+.mini-tennis__heading{display:flex;align-items:center;gap:10px;padding:9px 12px 9px 21px;background:var(--paper);flex:none}
+.mini-tennis__heading>div{display:flex;align-items:center;gap:15px;flex:1;min-width:0}
+.mini-tennis__heading strong{font:400 28px/1.1 var(--serif);white-space:nowrap}
+.mini-tennis__heading span{font-size:13px;font-weight:500}
+.mini-tennis__heading div span{border-left:1px solid #cbd4c5;padding-left:15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#4d6456}
+.mini-tennis__size{display:flex;align-items:center;gap:8px;padding:0 12px;min-width:44px;min-height:44px;border-radius:12px;justify-content:center}
+.mini-tennis__size:hover{background:#e8ecdf}
 .mini-tennis iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:transparent}
-.app:has(.mini-tennis.is-tight) .app-header,.app:has(.mini-tennis.is-expanded) .app-header{visibility:hidden}
+.app.mini-tennis-open :is(.app-header,.map-footer){visibility:hidden}
+@media(max-width:620px){
+  .mini-tennis{--frame-height:calc(64vw + 216px)}
+  .mini-tennis__heading{gap:6px;padding:7px 9px 7px 14px}
+  .mini-tennis__heading>div{display:block}
+  .mini-tennis__heading strong{font-size:23px}
+  .mini-tennis__heading div span{display:block;font-size:12px;padding:0;border:0}
+}
+@media(max-height:500px){
+  .mini-tennis{height:calc(var(--app-visible-height,100dvh) - 12px);border-radius:16px}
+  .mini-tennis__heading{padding-block:1px}
+  .mini-tennis__heading strong{font-size:21px}
+}
+/* Offer enlargement only where the court itself has space to grow. */
+@media(max-width:724px),(max-height:622px){.mini-tennis__size{display:none}}
+@media(max-width:350px){.mini-tennis__heading>svg{display:none}}
 .mini-tennis-open .town-pin,.mini-tennis-open .place-title,.mini-tennis-open .visit-bar,.mini-tennis-open .map-stream-status,.mini-tennis-open .map-toolbar,.mini-tennis-open .traffic-cameras{visibility:hidden}
 .court-mini-play{display:flex;align-items:center;gap:12px;width:100%;padding:12px 15px;margin:8px 0 12px;border:1px solid #c6d3b9;border-radius:13px;background:#e8eedf;color:#28513e;text-align:left}.court-mini-play>span{flex:1;font-size:13px;font-weight:600}.court-mini-play small{display:block;margin-top:3px;font-size:10px;font-weight:400;color:#718267}.court-mini-play:hover{background:#dce8d1}
 .visit-bar .mini-tennis-launch{background:#294e3d;color:#fff9e5;border-color:#294e3d}.visit-bar .mini-tennis-launch:hover{background:#3a624b}
-@media(max-width:760px){.mini-tennis{width:calc(var(--app-visible-width,100vw) - 24px);height:min(500px,calc(var(--app-visible-height,100dvh) - 210px));top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh)/2 + 25px)}.mini-tennis.is-expanded{width:calc(var(--app-visible-width,100vw) - 16px);height:calc(var(--app-visible-height,100dvh) - 150px)}.mini-tennis__heading{padding:0 5px}.mini-tennis__heading strong{font-size:20px}.visit-bar{flex-wrap:wrap}.visit-bar>div{flex-basis:100%}.visit-bar .mini-tennis-launch{flex:1;justify-content:center}}
-@media(max-height:500px){.mini-tennis,.mini-tennis.is-expanded{top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh)/2);height:calc(var(--app-visible-height,100dvh) - 26px);width:min(720px,calc(var(--app-visible-width,100vw) - 120px))}.mini-tennis__heading{min-height:34px}.mini-tennis__heading span{display:none}.mini-tennis__heading button{width:32px;height:32px}.mini-tennis__heading>div{padding:5px 11px}}
-
+@media(max-width:760px){.visit-bar{flex-wrap:wrap}.visit-bar>div{flex-basis:100%}.visit-bar .mini-tennis-launch{flex:1;justify-content:center}}
 .map-play-launchers{display:flex;align-items:center;gap:8px;pointer-events:auto}.app .mini-tennis-footer{border-radius:9px;white-space:nowrap}.app .mini-tennis-footer[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .mini-tennis-open .map-layers,.mini-tennis-open .map-note,.mini-tennis-open .mobile-panel-toggle{visibility:hidden}
-@media(max-width:760px){.map-play-launchers{position:fixed;left:calc(var(--app-visible-left,0px) + 19px);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh) - 20px - env(safe-area-inset-bottom));transform:translateY(-100%);gap:7px}.map-play-launchers .map-courts{position:relative;left:auto;top:auto;transform:none}.app.panel-open .map-play-launchers,.app.court-visit:not(.mini-tennis-open) .map-play-launchers{display:none}.app .mini-tennis-footer{min-height:44px}.app.panel-closed:not(.court-visit) .mobile-panel-toggle{bottom:80px}}
-
-.app:has(.mini-tennis.is-expanded) .map-footer,.app:has(.mini-tennis.is-tight) .map-footer{visibility:hidden}
+@media(max-width:760px){.map-play-launchers{position:fixed;left:calc(var(--app-visible-left,0px) + 19px);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh) - 20px - env(safe-area-inset-bottom));transform:translateY(-100%);gap:7px}.map-play-launchers .map-courts{position:relative;left:auto;top:auto;transform:none}.app.panel-open .map-play-launchers,.app.court-visit:not(.mini-tennis-open) .map-play-launchers{display:none}.app .mini-tennis-footer{min-height:44px}.app.panel-closed:not(.court-visit) .mobile-panel-toggle{bottom:calc(80px + env(safe-area-inset-bottom))}}

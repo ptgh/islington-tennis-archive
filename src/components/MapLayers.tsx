@@ -13,7 +13,7 @@ export function MapLayers({ open, onOpenChange, onCameras, onQuality, children }
     return () => document.removeEventListener('pointerdown', outside);
   }, [open, onOpenChange]);
   return <div ref={root} className="map-layers" onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); onOpenChange(false); trigger.current?.focus({ preventScroll: true }); } }}>
-    <button ref={trigger} className="pill map-layers__trigger" aria-expanded={open} aria-controls={id} onClick={() => onOpenChange(!open)}><Icon name="layers" size={14}/> Map</button>
+    <button ref={trigger} className="pill map-layers__trigger" aria-expanded={open} aria-controls={id} onClick={() => onOpenChange(!open)}><Icon name="layers" size={16}/> Layers</button>
     <div id={id} className={`map-layers__panel${open ? ' map-layers__panel--open' : ''}`}>
       <h2 className="map-layers__title">On the map</h2>
       {children}

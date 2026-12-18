@@ -145,17 +145,16 @@ const nodes = {
   status: document.getElementById('status'),
 };
 function renderHud() {
-  document.getElementById('rally-count').textContent = `Rally ${G.rally}`;
-  document.getElementById('best').textContent = `Best rally ${G.best}`;
+  document.getElementById('rally-count').textContent = G.rally;
+  document.getElementById('best').textContent = G.best;
   for (let t = 0; t < 2; t++) {
-    nodes.s[t].textContent = G.score[t];
+    if (nodes.s[t].textContent !== String(G.score[t])) nodes.s[t].textContent = G.score[t];
     nodes.d[t].classList.toggle('on', G.server === t && G.phase !== 'over');
   }
 }
 function setStatus(text) {
   if (text === G.status) return;
   G.status = text;
-  nodes.status.textContent = text;
 }
 const totalPoints = () => G.score[0] + G.score[1];
 const pace = () => clamp(G.rally / PACE_RALLY, 0, 1);
@@ -525,8 +524,14 @@ canvas.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !e.isPrimary) return;
   e.preventDefault(); canvas.focus({ preventScroll: true }); pointAt(e); tap(); draw();
 });
+document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keyboard; });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !document.fullscreenElement && window.parent !== window) window.parent.postMessage({ type: 'islington-tennis:close-game' }, location.origin);
+  if (e.key === 'Tab') document.documentElement.dataset.keyboard = '';
+  if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && !document.fullscreenElement && window.parent !== window) {
+    e.preventDefault();
+    window.parent.postMessage({ type: 'islington-tennis:close-game' }, location.origin);
+  }
   if (e.target.closest('select, input')) return;
   if (e.key.toLowerCase() === 'p' && !e.repeat) { e.preventDefault(); setPaused(!G.paused); }
   if (e.key.toLowerCase() === 'f' && !e.repeat) { e.preventDefault(); fullscreen(); }
@@ -583,8 +588,9 @@ muteButton.addEventListener('click', () => {
   muted = !muted;
   muteButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
   muteButton.title = muted ? 'Turn sound on' : 'Turn sound off';
+  muteButton.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
   if (!muted) ensureAudio(); else audio?.suspend();
-  muteButton.setAttribute('aria-pressed', String(muted));
+  muteButton.setAttribute('aria-pressed', String(!muted));
 });
 
 /* ---------- site controls and lifecycle ---------- */
@@ -593,14 +599,23 @@ const bestKey = 'islington-tennis:mini-tennis-best';
 // Called during G initialisation, before the later const declarations run.
 function readBest() { try { const n = Number(localStorage.getItem('islington-tennis:mini-tennis-best')); return Number.isSafeInteger(n) && n >= 0 ? n : 0; } catch { return 0; } }
 function saveBest(n) { try { localStorage.setItem(bestKey, String(n)); } catch { /* Play remains available without storage. */ } }
+const coarsePointer = matchMedia('(pointer: coarse)');
 function renderControls() {
-  nodes.status.hidden = !['point-end','over','fault-wait'].includes(G.phase);
-  canvas.setAttribute('aria-label', G.paused ? 'Mini tennis paused' : 'Mini tennis court');
+  let hint = G.status;
+  if (G.paused) hint = 'Paused · Select Resume to continue';
+  else if (G.phase === 'serve-wait' && G.server === 0) {
+    const action = coarsePointer.matches ? 'Tap the court' : 'Click the court or press Space';
+    hint = G.faults ? 'Second serve · ' + action : action + ' to serve';
+  } else if (G.phase === 'over') hint += ' · Select the court to play again';
+  else if (G.phase === 'rally' && G.rally === 1) hint = 'Aim on the far side to return the ball';
+  if (nodes.status.textContent !== hint) nodes.status.textContent = hint;
 }
 let raf = 0, last = 0, accumulator = 0, manualClock = false;
 function schedule() { if (!raf && !G.paused && !document.hidden && !manualClock) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 function setPaused(value) {
   G.paused = value; pauseButton.setAttribute('aria-label', value ? 'Resume play' : 'Pause play'); pauseButton.title = value ? 'Resume play' : 'Pause play'; pauseButton.setAttribute('aria-pressed', String(value));
+  pauseButton.querySelector('span').textContent = value ? 'Resume' : 'Pause';
+  canvas.setAttribute('aria-label', value ? 'Mini tennis paused' : 'Mini tennis court');
   if (raf) cancelAnimationFrame(raf); raf = 0; accumulator = 0; renderControls();
   if (value) audio?.suspend(); else { if (!muted) ensureAudio(); schedule(); }
 }
@@ -620,8 +635,29 @@ function fullscreen() {
   const change = document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.();
   change?.catch(() => {});
 }
-pauseButton.addEventListener('click', () => setPaused(!G.paused));
-document.getElementById('restart').addEventListener('click', restart);
+document.documentElement.classList.toggle('standalone', window.parent === window);
+pauseButton.addEventListener('click', () => {
+  setPaused(!G.paused);
+  if (!G.paused) canvas.focus({preventScroll:true});
+});
+// Opening instructions must not cost a point or resume an already paused game.
+function showPanel(id) {
+  const panel = document.getElementById(id);
+  const wasPaused = G.paused;
+  setPaused(true);
+  panel.returnValue = '';
+  panel.addEventListener('close', () => {
+    if (panel.returnValue === 'restart') restart();
+    else if (!wasPaused && !document.hidden && document.hasFocus()) setPaused(false);
+    canvas.focus({preventScroll:true});
+  }, {once:true});
+  panel.showModal();
+}
+document.getElementById('help').addEventListener('click', () => showPanel('guide'));
+document.getElementById('restart').addEventListener('click', () => {
+  if (G.phase !== 'over' && (totalPoints() || G.phase !== 'serve-wait' || G.faults)) showPanel('confirm');
+  else { restart(); canvas.focus({preventScroll:true}); }
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
 window.addEventListener('blur', () => {
   // Sizing the embedded court keeps play in the same page; leaving the page pauses it.

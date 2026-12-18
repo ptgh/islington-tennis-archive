@@ -39,7 +39,7 @@ export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoachi
       <p className="detail-description">{venue.description}</p>
       <div className="venue-play">
         <button className="court-visit-button" onClick={onVisit} aria-label={`${watch?'Watch a miniature rally':'Explore the miniature'} at ${venue.name}`}><Icon name="play" size={16}/>{watch?'Watch a rally':'Explore the map'}</button>
-        <button className="mini-tennis-launch" onClick={onMiniTennis}><Icon name="ball" size={17}/>Play mini tennis</button>
+        <button className="mini-tennis-launch" aria-haspopup="dialog" onClick={onMiniTennis}><Icon name="ball" size={17}/>Play mini tennis</button>
       </div>
       {onMappedHighbury&&<button className="mapped-highbury-open" onClick={()=>onMappedHighbury('all')}><Icon name="pin" size={16}/> Focus court groups on map <Icon name="arrow" size={15}/></button>}
       {onPlay&&<button className="venue-partners" onClick={onPlay}><Icon name="people" size={17}/> Find people to play with <Icon name="arrow" size={16}/></button>}

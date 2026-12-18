@@ -3,9 +3,30 @@
 .app .directory-panel .hub-heading h1{font-size:42px!important}
 .app .directory-panel .directory-heading p{font-size:13px;line-height:1.65}
 .app .hub-intro{font-size:12px;line-height:1.65;margin-top:13px;margin-bottom:17px;color:#5f725e}
-.app .hub-navigation{position:sticky;top:10px;z-index:3;overflow-x:auto;overscroll-behavior-x:contain;box-shadow:0 0 0 10px var(--paper),0 -14px 0 10px var(--paper)}
-.app .hub-navigation button{font-size:13px;min-height:44px;padding:9px 6px;color:#52684f;transition:background .16s,color .16s,box-shadow .16s}
-.app .hub-navigation button[aria-current=page]{background:var(--ink);color:var(--paper);box-shadow:0 1px 5px #35553a20}
+.app .hub-navigation{
+  position:sticky;top:10px;z-index:3;display:grid;grid-template-columns:1fr 1.38fr 1.15fr .8fr 1.22fr;
+  container-type:inline-size;gap:2px;background:var(--paper);border-bottom:1px solid var(--line);
+  padding:0 0 6px;border-radius:0;box-shadow:0 -19px 0 var(--paper)
+}
+.app .hub-navigation button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  font-size:12px;line-height:1.2;min-height:54px;min-width:0;padding:6px 0;
+  color:#455e50;border-radius:10px;transition:background .16s,color .16s
+}
+.app .hub-navigation .hub-short{display:none}
+.app .hub-navigation button[aria-current=page]{background:var(--ink);color:var(--paper)}
+.app .hub-navigation button:not([aria-current]):hover{background:#e7eddf}
+.app .hub-navigation button:focus-visible{outline:2px solid #ad7430;outline-offset:-2px}
+.app .hub-navigation button[aria-current]:focus-visible{outline-color:#e4d68a;outline-offset:-4px}
+@container (max-width:330px){
+  .app .hub-navigation button:has(.hub-short) span:first-of-type{display:none}
+  .app .hub-navigation .hub-short{display:block}
+  .app .hub-navigation button{font-size:11.5px}
+}
+@media(max-height:560px){
+  .app .hub-navigation button{min-height:42px}
+  .app .hub-navigation button svg{display:none}
+}
 .app .court-summary{font-size:12px;line-height:1.5}.app .outside-label{font-size:11px;line-height:1.5}
 .app .hub-footnote{font-size:11px;line-height:1.6}.app .coaching-search label,.app .facility-options legend,.app .nearby-toggle{font-size:12px}
 .app .directory-panel .detail-description{font-size:14px;line-height:1.7}
@@ -45,8 +66,7 @@
 .app .directory-refinements[open]{padding-bottom:14px}
 @media(max-width:760px){
  .app .directory-panel .directory-heading h1,.app .directory-panel .hub-heading h1{font-size:29px!important;letter-spacing:-.5px}
- .app .hub-navigation{top:0;margin-left:16px;margin-right:16px}
- .app .hub-navigation button{flex:1 0 auto}
+ .app .hub-navigation{top:0;margin-left:16px;margin-right:16px;grid-template-columns:1fr 1.3fr 1.17fr .78fr 1.18fr}
  .app .directory-panel .search-box{height:44px}
  .app .directory-panel .search-box input,.app .directory-panel #coach-search{font-size:16px}
  .app .hub-intro{font-size:12px;margin:10px 23px 14px}
@@ -99,11 +119,12 @@
 .app .directory-panel .venue-detail .court-facts>div{gap:12px;padding:8px 0;font-size:13px}
 .venue-detail .court-facts dt{color:#61735d}
 .app .directory-panel .venue-detail .detail-description{margin:14px 0;font-size:13px;line-height:1.6;color:#50664e}
-.venue-play{background:#e8eedf;border-radius:10px;gap:0;margin-bottom:12px}
-.venue-play button{display:flex;align-items:center;justify-content:center;gap:7px;width:50%;min-height:46px;padding:6px;font-size:13px;font-weight:500;border-radius:9px}
+.venue-play{gap:8px;margin-bottom:16px}
+.venue-play button{display:flex;align-items:center;justify-content:center;gap:7px;width:50%;min-height:46px;padding:6px;font-size:13px;font-weight:550;border:1px solid #ccd6c8;border-radius:11px}
 .venue-play button:hover{background:#dbe6d3}
-.venue-play::before{content:"";order:1;height:22px;border-left:1px solid #c1ceba}
-.venue-play button:last-child{order:2}
+.venue-play .mini-tennis-launch{background:#e4ebd9;border-color:#e4ebd9;color:#204838}
+.venue-play .mini-tennis-launch:hover{background:#d3e0c8}
+.venue-play button svg{flex:none}
 .venue-section,.venue-partners{border-top:1px solid var(--line);font-size:13px;line-height:1.6}
 .venue-partners,.venue-section>summary{min-height:46px;width:100%;font-weight:500;cursor:pointer}
 .venue-partners svg:last-child,.venue-section>summary::after{margin-left:auto}

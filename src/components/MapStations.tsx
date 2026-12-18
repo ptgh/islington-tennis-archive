@@ -15,7 +15,7 @@ export function MapStations({open,onOpenChange,labels,onLabels,onLocate}:{open:b
  useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))onOpenChange(false);};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open,onOpenChange]);
  const close=()=>{onOpenChange(false);trigger.current?.focus({preventScroll:true});};
  return <div ref={root} className="map-stations" onKeyDown={e=>{if(open&&e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}}}>
-  <button ref={trigger} className="pill" aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>{if(!open)setQuery('');onOpenChange(!open);}}><span className="roundel tiny"/> Stations</button>
+  <button ref={trigger} className="pill" aria-expanded={open} aria-controls={open?id:undefined} onClick={()=>{if(!open)setQuery('');onOpenChange(!open);}}><span className="roundel tiny"/> Find stations</button>
   {open&&<section className="map-stations__panel" id={id} aria-labelledby={`${id}-title`}>
    <div className="map-stations__header"><div><h2 id={`${id}-title`}>Stations nearby</h2><CloseButton label="Close stations" onClick={close}/></div><p>Tube and rail stops within this map. Choose one to explore.</p>
    <label className="map-stations__search"><Icon name="search" size={16}/><input type="search" aria-label="Search stations or lines" placeholder="Station or line" value={query} onChange={e=>setQuery(e.target.value)}/></label>

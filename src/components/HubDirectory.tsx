@@ -5,17 +5,30 @@ import { hubServices, HUB_VERIFIED_DATE, type HubSection, type HubService } from
 import { busRoutes, supportsBusTour, BUS_ROUTES_VERIFIED_DATE, type BusRoute } from '../data/busRoutes';
 import { Icon } from './Icon';
 
+const sections = [
+  ['courts','court','Courts'], ['play','people','Play together'], ['coaching','ball','Coaching'],
+  ['gear','bag','Gear'], ['buses','bus','Bus routes'],
+] as const;
+
 export function HubNavigation({section,onChange}:{section:HubSection;onChange:(value:HubSection)=>void}) {
-  const navigation=useRef<HTMLElement>(null);
-  useEffect(()=>{
-    const menu=navigation.current,current=menu?.querySelector<HTMLButtonElement>('[aria-current="page"]');
-    if(!menu||!current)return;
-    const bounds=menu.getBoundingClientRect(),item=current.getBoundingClientRect();
-    // Reveal the selected section on narrow screens without scrolling the sheet.
-    if(item.left<bounds.left)menu.scrollLeft+=item.left-bounds.left;
-    else if(item.right>bounds.right)menu.scrollLeft+=item.right-bounds.right;
-  },[section]);
-  return <nav ref={navigation} className="hub-navigation" aria-label="Explore the tennis hub">{(['courts','play','coaching','gear','buses'] as const).map(id=><button key={id} data-section={id} aria-current={section===id?'page':undefined} onClick={()=>onChange(id)}>{id==='courts'?'Courts':id==='play'?'Play together':id==='coaching'?'Coaching':id==='gear'?'Gear':'Bus routes'}</button>)}</nav>;
+  return <nav className="hub-navigation" aria-label="Explore the tennis hub" onKeyDown={event=>{
+    if(event.altKey||event.metaKey||event.ctrlKey)return;
+    const items=Array.from(event.currentTarget.querySelectorAll('button'));
+    const at=items.indexOf(event.target as HTMLButtonElement);
+    if(at<0)return;
+    const next=event.key==='ArrowRight'?at+1:event.key==='ArrowLeft'?at-1:
+      event.key==='Home'?0:event.key==='End'?items.length-1:null;
+    if(next===null)return;
+    event.preventDefault();
+    items[(next+items.length)%items.length].focus({preventScroll:true});
+  }}>
+    {sections.map(([id,icon,label])=><button key={id} data-section={id} aria-label={label}
+      aria-current={section===id?'page':undefined} onClick={()=>onChange(id)}>
+      <Icon name={icon} size={18}/>
+      <span>{label}</span>
+      {(id==='play'||id==='buses')&&<span className="hub-short">{id==='play'?'Play':'Buses'}</span>}
+    </button>)}
+  </nav>;
 }
 
 export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onClearVenue}:{venueId?:string|null;onClearVenue?:()=>void;section:Exclude<HubSection,'courts'|'play'>;onService:(id:string)=>void;onRoute:(id:string)=>void;onRacquets:()=>void}) {

@@ -50,6 +50,8 @@ test('borough window clones retain pane detail and light selected rooms without 
   assert.equal(materials.glass.onBeforeCompile,materials.finishes.glazing.onBeforeCompile)
   const color=materials.glass.color.getHex(),shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{}}
   materials.glass.onBeforeCompile(shader as Parameters<typeof materials.glass.onBeforeCompile>[0],{} as THREE.WebGLRenderer)
+  assert.match(shader.fragmentShader,/inverseTransformDirection\(reflect\(-eye,normal\),viewMatrix\)/,'window tint follows the camera')
+  assert.match(shader.fragmentShader,/clearGlass=glassVertical\*paneDetail/,'glints fade with the pane detail')
   assert.match(shader.fragmentShader,/roomGlow = mix\(.055, 1.0, occupied\)/,'room occupancy modulates the evening light')
   assert.match(shader.fragmentShader,/totalEmissiveRadiance \*= mix\(.36, roomGlow, paneDetail\)/,'subpixel panes blend to an average glow')
   materials.setNight(true)
@@ -98,6 +100,10 @@ test('bevelled kerbs preserve the clipped edges at a crossing and share their me
   try{
    const mesh=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.geometry===m.kerb.geometry) as THREE.InstancedMesh
    assert.equal(mesh.count,edges.length)
+   const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{}}
+   m.kerb.material.onBeforeCompile(shader as Parameters<typeof m.kerb.material.onBeforeCompile>[0],{} as THREE.WebGLRenderer)
+   assert.match(shader.vertexShader,/metres>=6\.\?metres\/count:0\./,'short kerbs stay clear of inlets')
+   assert.match(shader.fragmentShader,/fwidth\(inlet.x\)/,'subpixel slots filter out at map scale')
    mesh.geometry.computeBoundingBox()
    const bounds=mesh.geometry.boundingBox!,matrix=new THREE.Matrix4()
    edges.forEach(({a,b,width},i)=>{
@@ -792,6 +798,12 @@ test('permanent courtside forks are capped and other trees gain limbs only at st
  const venue=venues.find(v=>v.id==='tufnell-park')!
  const [court]=courtsNearVenue(venue.lat,venue.lng)
  const materials=createBoroughMaterials()
+ materials.stem.computeBoundingBox()
+ const stemBounds=materials.stem.boundingBox!
+ assert.equal(stemBounds.min.y,-.5)
+ assert.equal(stemBounds.max.y,.5)
+ assert.ok(stemBounds.min.z< -3,'a visible fork extends out from the central stem')
+ assert.ok(materials.stem.getAttribute('position').count<=36*3,'retain the shared stem triangle budget')
  const trunkCount=(distance:number)=>{
   const trees=Array.from({length:40},(_,id)=>({id,points:[[court.x+distance,court.z+id*.01]]}))
   const tile=createBoroughTile({buildings:[],roads:[],parks:[],trees,railways:[],water:[]},materials)

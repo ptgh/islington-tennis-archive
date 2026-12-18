@@ -199,6 +199,17 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         vec2 shade = 1.0 - smoothstep(-.5*pixel,vec2(.14,.24)+.5*pixel,revealGap);
         float reveal = glassVertical * paneDetail * (.32*shade.x + .42*shade.y);
         diffuseColor.rgb *= 1.0 - reveal;
+      `).replace('#include <normal_fragment_begin>', `
+        #include <normal_fragment_begin>
+        // Orthographic orbit changes the viewing angle uniformly across
+        // a terrace. Tint the clear area of each pane, leaving room lights alone.
+        vec3 eye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+        vec3 skyRay=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+        float glancing=1.-abs(dot(eye,normal));
+        float glint=smoothstep(.32,.93,glancing+.12*pane);
+        float skyline=smoothstep(-.9,-.18,skyRay.y+.32*paneLocal.y+.14*skyRay.x);
+        float clearGlass=glassVertical*paneDetail*(1.-edgeShade)*(1.-curtain)*(1.-reveal);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.59,.68),clearGlass*(.045+.16*glint)*skyline);
       `).replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
         float occupied = step(.60, pane);
@@ -206,7 +217,7 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         totalEmissiveRadiance *= mix(.36, roomGlow, paneDetail);
       `)
   }
-  material.customProgramCacheKey = () => `architecture-glass-v6-${worldScale}`
+  material.customProgramCacheKey = () => `architecture-glass-v7-${worldScale}`
 }
 
 function surface(size: number, pixel: (x: number, y: number) => Pixel, color = true) {
@@ -256,21 +267,22 @@ function brickPixel(x: number, y: number, relief: boolean): Pixel {
 function slatePixel(x: number, y: number, relief: boolean, roughness = false): Pixel {
   const row=Math.floor(y/16),u=(x+.5)*10/256+(row%2)*.5,bx=u%1,by=y%16
   const variation=noise(Math.floor(u)%10,row,25)
-  const joint=Math.min(bx,1-bx)<.034
+  const joint=Math.min(bx,1-bx)<.046
   const grain = noise(x, y, 37) - .5
   const weather=field(x,y,53,41)-.5
   // V runs uphill. The exposed lower lip catches light, with the next
   // course casting a narrow contact shadow on the top of this one.
-  const overlap=THREE.MathUtils.smoothstep(by,11.5,15)
+  const overlap=THREE.MathUtils.smoothstep(by,10.5,15)
+  const lip=by===0?1:by===1?.48:0
   if(roughness){
     const value=joint?252:194+variation*43+weather*17+grain*5+overlap*14
     return [value,value,value]
   }
   if (relief) {
-    const height=joint?90:201-by*3.7+variation*12+grain*6
+    const height=joint?82:197-by*3.8+variation*12+grain*6+lip*22-overlap*28
     return [height, height, height]
   }
-  const value=joint?136:201+variation*47+grain*9+weather*16+(by===0?22:0)-overlap*77
+  const value=joint?110:205+variation*49+grain*9+weather*16+lip*33-overlap*97
   const wear=!joint&&variation>.84?(1-THREE.MathUtils.smoothstep(by,0,6))*.3:0
   return [value * (.965+wear*.10), value * (.989+wear*.06), value*(1-wear*.14)]
 }
