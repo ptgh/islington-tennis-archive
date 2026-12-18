@@ -54,6 +54,26 @@ export function createStationFront() {
   return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
 }
 
+/** One shared mesh for the casing, recessed intake and fan on flat roofs. */
+export function createRoofExtractor() {
+  const geometry=model(parts.extractorCase,parts.extractorIntake,parts.extractorVanes)
+  const p=geometry.getAttribute('position'),colors=new Float32Array(p.count*3)
+  let index=0
+  for(const [piece,hex] of [[parts.extractorCase,'#bdc3b7'],[parts.extractorIntake,'#2b3939'],
+    [parts.extractorVanes,'#768884']] as const){
+    const paint=new THREE.Color(hex)
+    for(let i=0;i<piece.indices.length;i++,index++){
+      // Contact shadow at the plinth and below the projecting rim.
+      const height=p.getY(index)
+      const shade=height<1 ? .53+.34*height : 1
+      colors.set([paint.r*shade,paint.g*shade,paint.b*shade],index*3)
+    }
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:.16})
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
 /** Shared by streamed pavements and courts. One draw per batch, including ironwork. */
 export function createMapBench(timber:THREE.MeshStandardMaterial,iron:THREE.MeshStandardMaterial) {
   const geometry=model(parts.timber,parts.frame)

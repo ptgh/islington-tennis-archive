@@ -25,6 +25,11 @@ test('map orbit preserves geographic focus, distance and zoom and clamps tilt',(
  assert.deepEqual(target,original);assert.equal(camera.zoom,3);
  orbitMapCamera(camera,target,.2,1.2,0,-10);
  assert.ok(Math.abs(new THREE.Spherical().setFromVector3(camera.position.clone().sub(target)).phi-.2)<1e-10);
+ orbitMapCamera(camera,target,.2,1.2,'north',0);
+ const north=new THREE.Spherical().setFromVector3(camera.position.clone().sub(target));
+ assert.ok(Math.abs(north.theta)<1e-10&&Math.abs(north.phi-.2)<1e-10);
+ assert.ok(Math.abs(north.radius-distance)<1e-10);
+ assert.deepEqual(target,original);assert.equal(camera.zoom,3);
 });
 test('tour actions are limited to routes with stored road geometry',()=>{
  for(const id of ['19','30','43','393'])assert.equal(supportsBusTour(id),true);

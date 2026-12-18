@@ -77,3 +77,39 @@ test('roof detail clearance respects concave outlines, courtyard holes and cell 
   const tile=createBoroughTile(source(id),materials,undefined,id);try{assert.ok(tile.root.userData.coverage.illustrativeRoofDetails>0&&tile.root.userData.coverage.illustrativeRoofDetails<=24);assert.ok(tile.root.userData.coverage.illustrativeNests<=2);}finally{tile.dispose();}
  }}finally{materials.dispose();}
 });
+
+test('flat roof extractors share one batch, sit on the membrane and stay within the cleared site',()=>{
+ const materials=createBoroughMaterials(),{geometry,material}=materials.extractor;
+ let released=0;
+ for(const resource of [geometry,material])resource.addEventListener('dispose',()=>released++);
+ const points=[[0,0],[4,3],[1,7],[-3,4],[0,0]];
+ const building={id:7,points,tags:{building:'commercial',height:'10'}};
+ const sites=roofDetailSites(building);
+ try{
+  for(const id of [7,9]){
+   const tile=createBoroughTile({buildings:[{...building,id}],roads:[],water:[],parks:[],trees:[],railways:[]},materials);
+   try{
+    const fans=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===geometry) as THREE.InstancedMesh[];
+    if(id===9){assert.equal(fans.length,0,'retain the round cowl variant');continue;}
+    assert.equal(fans.length,1);
+    assert.equal(fans[0].count,sites.length);
+    const p=geometry.getAttribute('position');
+    assert.equal(p.count,geometry.getAttribute('color').count);
+    assert.ok(p.count<=300*3);
+    sites.forEach(({x,z},i)=>{
+     const matrix=new THREE.Matrix4();
+     fans[0].getMatrixAt(i,matrix);
+     const bounds=new THREE.Box3();
+     for(let j=0;j<p.count;j++){
+      const v=new THREE.Vector3().fromBufferAttribute(p,j).applyMatrix4(matrix);
+      bounds.expandByPoint(v);
+      assert.ok(Math.hypot(v.x-x,v.z-z)<.43);
+     }
+     assert.ok(Math.abs(bounds.min.y-1.015)<1e-5&&bounds.max.y<1.15);
+    });
+   }finally{tile.dispose();}
+   assert.equal(released,0);
+  }
+ }finally{materials.dispose();}
+ assert.equal(released,2);
+});

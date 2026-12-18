@@ -1,33 +1,70 @@
 .map-view-control { position: relative; }
+.map-view-control > .icon-button[aria-expanded=true] { background: var(--ink); color: var(--paper); }
 .map-view-panel {
   position: absolute;
   right: calc(100% + 10px);
   bottom: 0;
-  width: 214px;
+  width: 278px;
   max-width: calc(var(--app-visible-width, 100vw) - 84px);
-  max-height: calc(var(--app-visible-height, 100dvh) - 100px);
+  max-height: calc(var(--app-visible-height, 100dvh) - 215px);
   overflow: auto;
-  padding: 9px;
+  overscroll-behavior: contain;
+  padding: 12px;
   background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 13px;
-  box-shadow: 0 10px 28px #18342d30;
+  color: var(--ink);
+  border: 1px solid #fff9;
+  border-radius: 18px;
+  box-shadow: 0 12px 40px #18342d40;
 }
 .map-view-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.map-view-heading h2 { margin: 0 0 0 6px; font: 22px/1.1 var(--serif); }
-.map-view-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin-top: 5px; }
-.map-view-actions button, .map-view-reset {
+.map-view-heading h2 { margin: 0 0 0 6px; font: 27px/1.15 var(--serif); }
+.map-view-actions { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; margin-top: 9px; }
+.map-view-actions button {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-height: 44px;
-  border-radius: 7px;
-  background: #edf0e5;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #e5ebdb;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
 }
-.map-view-actions button:hover, .map-view-reset:hover { background: #dfe7d8; }
-.map-view-reset { width: 100%; margin-top: 4px; font-size: 12px; }
+.map-view-actions svg { flex: none; }
+.map-view-orientation { margin-top: 6px; }
+.map-view-orientation button { background: transparent; border: 1px solid #cfd8c6; }
+.map-view-actions button:hover { background: #d9e3cf; }
+.map-view-actions button:active { background: var(--ink); color: var(--paper); }
+.map-view-gesture { margin: 11px 5px 2px; color: #506654; font-size: 12px; line-height: 1.45; }
+.map-view-touch { display: none; }
+@media (pointer: coarse) {
+  .map-view-gesture { display: none; }
+  .map-view-touch { display: block; }
+}
 .app:has(.map-view-panel) .map-toolbar { z-index: 9; }
 @media (max-width: 760px) {
   .app.panel-open .map-view-control { display: none; }
 }
+html[data-map-controls-stacked=tight] .map-view-actions button { gap: 5px; padding-inline: 6px; }
+html[data-map-controls-stacked=tight] .map-view-panel { max-height: calc(var(--app-visible-height) - 314px); }
+html[data-map-controls-stacked=tight] .app:has(.map-view-panel) :is(.layer-controls,.traffic-cameras) { visibility: hidden; }
+@media (max-height: 600px) {
+  .map-view-gesture { display: none; }
+  .app:has(.map-view-panel) .visit-bar { visibility: hidden; }
+}
+@media (min-width: 761px) and (min-height: 601px) {
+  .court-visit .map-view-panel { bottom: 38px; }
+}
+/* The toolbar runs horizontally in landscape. Keep the panel above it. */
+@media (min-width: 761px) and (max-height: 600px) {
+  html .app .map-view-panel { right: 0; bottom: calc(100% + 8px); max-height: calc(var(--app-visible-height, 100dvh) - 155px); }
+}
+html[data-map-short] .app .map-view-panel {
+  position: fixed;
+  top: calc(var(--app-visible-top) + 12px);
+  right: calc(100vw - var(--app-visible-left) - var(--app-visible-width) + 14px);
+  bottom: auto;
+  max-height: calc(var(--app-visible-height) - 98px - env(safe-area-inset-bottom));
+}
+html[data-map-short] .app:has(.map-view-panel) .app-header { visibility: hidden; }

@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {bayCornersFit,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRooflight,createStationFront} from './mapFurniture.ts'
+import {bayCornersFit,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRoofExtractor,createRooflight,createStationFront} from './mapFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
@@ -159,7 +159,7 @@ export function createBoroughMaterials() {
  // Paired stock, red and buff brick tones let adjacent bays age differently.
  const brick=['#ba8c60','#d5b078','#a95d49','#c8845e','#d4c4a5','#a8947d'].map(c=>cloneWorldArchitecturalFinish(finishes.brick,c,false,.1))
  const roofs=[cloneWorldArchitecturalFinish(finishes.slate,'#788691',true,.1),boroughSlate(finishes.slate)]
- const iron=createGardenIron(),rooflight=createRooflight()
+ const iron=createGardenIron(),rooflight=createRooflight(),extractor=createRoofExtractor()
  const bay=createMapBay(),plane=new THREE.PlaneGeometry(),gardenTable=createGardenTable(),gardenWall=createGardenWall()
  const masonry=cloneWorldArchitecturalFinish(finishes.brick,'#ffffff',false,.1)
  masonry.vertexColors=true
@@ -210,7 +210,7 @@ export function createBoroughMaterials() {
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
  return {busStop,bench,windowFrame,highbury,stationFront,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
- animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,surround,
+ animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,extractor,surround,
  setNight(night:boolean){
   // Keep the routes through dark parks legible without lighting the turf.
   road.color.copy(roadDay).multiplyScalar(night?1.28:1)
@@ -225,7 +225,7 @@ export function createBoroughMaterials() {
  dispose(){
   pots.dispose();plane.dispose();bay.geometry.dispose();masonry.dispose();gardenTable.dispose();gardenWall.dispose()
   stationFront.dispose();busStop.dispose();stem.dispose();kerb.dispose();doorcase.dispose();paint.dispose()
-  iron.dispose();rooflight.dispose();surround.dispose()
+  iron.dispose();rooflight.dispose();extractor.dispose();surround.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
   for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
   box.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()
@@ -404,19 +404,29 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    if(data.buildings.some(other=>other!==f&&buildingHeight(other.tags,other.points)>height+.05&&containsPoint(site.x,site.z,other.points)&&!other.holes?.some(h=>containsPoint(site.x,site.z,h))))continue
    const c=Math.cos(site.angle),s=Math.sin(site.angle),y=height+.02
    const piece=(m:THREE.Material,x:number,h:number,z:number,w:number,d:number,tall:number,pitch=0)=>part(m,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle,instances,pitch)
-   // A stable mix of round cowls and louvred housings breaks up repeated roofs.
-   // Both are illustrative and stay inside the existing clearance disc.
+   // Pair the extractor with a louvred housing, alternating ends by building.
+   // Both use the original centres and clearance disc.
    for(const z of [-.14,.14]){
     if(Math.abs(id)%3===0){
-     const stem=new THREE.CylinderGeometry(.075,.075,.10,10),cap=new THREE.ConeGeometry(.115,.045,10);
-     stem.translate(-.10,.055,z);cap.translate(-.10,.14,z);
-     for(const [g,m] of [[stem,metal],[cap,trim]] as const){g.rotateY(site.angle);g.translate(site.x,y,site.z);collect(m,g)}
+     // Fold the tapered skirt into the cap's trim batch. The dark plinth
+     // and the inset vent under the cap share the painted box instances.
+     piece(metal,-.10,.008,z,.18,.18,.026)
+     piece(metal,-.10,.102,z,.126,.126,.035)
+     const skirt=new THREE.CylinderGeometry(.070,.082,.070,10,1,true),cap=new THREE.ConeGeometry(.115,.045,10)
+     skirt.translate(-.10,.052,z);cap.translate(-.10,.14,z)
+     for(const g of [skirt,cap]){g.rotateY(site.angle);g.translate(site.x,y,site.z);collect(trim,g)}
+    }else if((z>0)===Boolean(seed&1)){
+     piece(materials.extractor.material,-.10,-.005,z,.1,.1,.1)
     }else{piece(stone,-.10,.055,z,.19,.19,.10);piece(metal,-.10,.112,z,.21,.21,.015);for(const x of [-.155,-.10,-.045])piece(trim,x,.122,z,.012,.17,.006)}
    }
    // Raised rooflights reuse the box instances and keep the same roof clearance.
    piece(trim,.18,.025,0,.25,.40,.04)
    const pitch=Math.atan2(.04,.105),paneWidth=Math.hypot(.105,.04)
-   for(const side of [-1,1])piece(glass,.18+side*.0525,.07,0,paneWidth,.35,.012,-side*pitch)
+   for(const side of [-1,1]){
+    const x=.18+side*.0525
+    piece(glass,x,.07,0,paneWidth,.35,.012,-side*pitch)
+    for(const z of [-.0875,.0875])piece(metal,x,.079,z,paneWidth,.012,.01,-side*pitch)
+   }
    piece(trim,.18,.096,0,.014,.35,.012)
    if(site.nest&&nests<2){
     const x=site.x-c*.24-s*.23,z=site.z+s*.24-c*.23,g=new THREE.TorusGeometry(.052,.009,4,10);g.rotateX(Math.PI/2);g.translate(x,y+.016,z);collect(trunk,g)
@@ -720,6 +730,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  paintedBoxes(instances)
  yield
  const shapes=new Map<THREE.Material,THREE.BufferGeometry>([
+  [materials.extractor.material,materials.extractor.geometry],
   [materials.rooflight.material,materials.rooflight.geometry],[materials.iron.material,materials.iron.geometry],
   [kerb.material,kerb.geometry],[materials.stationFront.material,materials.stationFront.geometry],
   [doorcase.material,doorcase.geometry],[trunk,stem],[fineTrim,materials.windowFrame],[surround.material,surround.geometry],

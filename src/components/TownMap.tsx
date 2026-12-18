@@ -37,7 +37,7 @@ export interface TownMapHandle {
   zoomIn: () => void
   zoomOut: () => void
   reset: () => void
-  orbit: (yaw: number, pitch: number) => void
+  orbit: (yaw: number | 'north', pitch: number) => void
   visitHighburyNorth: () => void
   visitCourt: (id: string) => void
   locate: (lat: number, lng: number, zoom?: number) => void

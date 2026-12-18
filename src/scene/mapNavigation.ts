@@ -51,9 +51,10 @@ export function wheelBelongsToMap(target: { closest: (selector: string) => unkno
 }
 
 /** Orbit around the current target, preserving zoom, distance and geographic focus. */
-export function orbitMapCamera(camera: THREE.Camera, target: THREE.Vector3, minPolar: number, maxPolar: number, yaw: number, pitch: number) {
+export function orbitMapCamera(camera: THREE.Camera, target: THREE.Vector3, minPolar: number, maxPolar: number, yaw: number | 'north', pitch: number) {
   const orbit = new THREE.Spherical().setFromVector3(camera.position.clone().sub(target));
-  orbit.theta += yaw;
+  // projectPoint maps increasing latitude towards -Z, seen from the south.
+  orbit.theta = yaw === 'north' ? 0 : orbit.theta + yaw;
   orbit.phi = THREE.MathUtils.clamp(orbit.phi + pitch, minPolar, maxPolar);
   camera.position.copy(target).add(new THREE.Vector3().setFromSpherical(orbit));
   camera.lookAt(target);

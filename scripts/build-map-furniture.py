@@ -393,11 +393,48 @@ board(frame, 0, 3.10, 6.75, .15, 1.10, at=-.55)
 board(light_strip, 0, 3.13, 6.68, .075, .06, at=-1.11)
 board(stone, 0, 3.24, 6.82, .13, 1.18, at=-.59, bevel=.045)
 
+# Flat-roof extractor. The folded lip surrounds a dark well so the fan
+# remains readable at map scale. Only the upper faces of the vanes show.
+casing = model("extractorCase", (.45, .50, .47), 31)
+intake = model("extractorIntake", (.045, .073, .07), 31)
+vanes = model("extractorVanes", (.23, .30, .28), 31)
+board(intake, 0, .08, 1.95, .16, 1.95, bevel=.035)
+board(casing, 0, .57, 1.82, .84, 1.82, bevel=.07)
+board(casing, 0, 1.04, 2.06, .12, 2.06, bevel=.045)
+for side in (-1, 1):
+    rail(intake, [(-.71, .28), (.71, .28), (.71, .87), (-.71, .87)], .035, side*.916)
+    for h in (.43, .62, .81):
+        rail(casing, [(-.71, h-.032), (.71, h-.032), (.71, h+.032), (-.71, h+.032)], .09, side*.955)
+for bm in (casing, intake):
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+
+
+def rim(bm, radius, height):
+    return [bm.verts.new((radius*cos(i*tau/12), radius*sin(i*tau/12), height))
+            for i in range(12)]
+
+
+outer, lip, inner = [rim(casing, r, h) for r, h in ((.90, 1.10), (.89, 1.28), (.785, 1.28))]
+for a, b in ((outer, lip), (lip, inner)):
+    for i in range(12):
+        casing.faces.new((a[i-1], a[i], b[i], b[i-1]))
+well, lining = rim(intake, .785, 1.123), rim(intake, .785, 1.28)
+intake.faces.new(well)
+for i in range(12):
+    intake.faces.new((lining[i-1], lining[i], well[i], well[i-1]))
+bmesh.ops.create_cone(casing, cap_ends=True, cap_tris=False, segments=8,
+                      radius1=.19, radius2=.16, depth=.16,
+                      matrix=Matrix.Translation((0, 0, 1.21)))
+for i in range(6):
+    turn = Matrix.Rotation(i*tau/6, 3, 'Z')
+    vanes.faces.new([vanes.verts.new(turn @ Vector(point)) for point in
+                     ((.12, -.04, 1.22), (.72, .08, 1.22), (.62, .38, 1.25), (.12, .05, 1.25))])
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm not in (roundel, window, bay, surround, inlay, plate, flashing, light):
+    if bm not in (roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

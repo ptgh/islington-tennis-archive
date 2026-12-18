@@ -40,7 +40,33 @@
 .mini-tennis-open .town-pin,.mini-tennis-open .place-title,.mini-tennis-open .visit-bar,.mini-tennis-open .map-stream-status,.mini-tennis-open .map-toolbar,.mini-tennis-open .traffic-cameras{visibility:hidden}
 .court-mini-play{display:flex;align-items:center;gap:12px;width:100%;padding:12px 15px;margin:8px 0 12px;border:1px solid #c6d3b9;border-radius:13px;background:#e8eedf;color:#28513e;text-align:left}.court-mini-play>span{flex:1;font-size:13px;font-weight:600}.court-mini-play small{display:block;margin-top:3px;font-size:10px;font-weight:400;color:#718267}.court-mini-play:hover{background:#dce8d1}
 .visit-bar .mini-tennis-launch{background:#294e3d;color:#fff9e5;border-color:#294e3d}.visit-bar .mini-tennis-launch:hover{background:#3a624b}
-@media(max-width:760px){.visit-bar{flex-wrap:wrap}.visit-bar>div{flex-basis:100%}.visit-bar .mini-tennis-launch{flex:1;justify-content:center}}
+/* A rally closes the hub, so centre the controls over the full map. */
+.app .visit-bar { gap: 8px; padding: 10px 12px; border-radius: 16px; }
+.app .visit-bar > div { gap: 3px; padding-inline: 5px 9px; }
+.app .visit-bar strong { white-space: normal; line-height: 1.08; }
+.app .visit-bar span { font-size: 11px; color: #506654; }
+.app .visit-bar button { min-height: 44px; border-radius: 10px; font-size: 12px; font-weight: 500; justify-content: center; }
+@media(min-width:761px){
+  .app .visit-bar { left: 50%; width: max-content; max-width: calc(100% - 176px); bottom: 86px; }
+}
+@media(max-width:760px){
+  .app .visit-bar {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1.1fr;
+    bottom: calc(30px + env(safe-area-inset-bottom));
+    padding: 9px;
+    gap: 6px;
+  }
+  .app .visit-bar > div { grid-column: 1/-1; }
+  .app .visit-bar button { padding: 6px 3px; gap: 4px; white-space: normal; line-height: 1.2; }
+  .app .visit-bar button svg { flex: none; }
+  .app.court-visit:has(.court-practice) :is(.map-toolbar,.traffic-cameras) { visibility: hidden; }
+  .app.court-visit .court-practice {
+    bottom: calc(153px + env(safe-area-inset-bottom));
+    max-height: calc(var(--app-visible-height,100dvh) - 170px - env(safe-area-inset-bottom));
+  }
+}
+@media(max-width:380px){.app .visit-bar button svg{display:none}}
 .map-play-launchers{display:flex;align-items:center;gap:8px;pointer-events:auto}.app .mini-tennis-footer{border-radius:9px;white-space:nowrap}.app .mini-tennis-footer[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .mini-tennis-open .map-layers,.mini-tennis-open .map-note,.mini-tennis-open .mobile-panel-toggle{visibility:hidden}
 @media(max-width:760px){.map-play-launchers{position:fixed;left:calc(var(--app-visible-left,0px) + 19px);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh) - 20px - env(safe-area-inset-bottom));transform:translateY(-100%);gap:7px}.map-play-launchers .map-courts{position:relative;left:auto;top:auto;transform:none}.app.panel-open .map-play-launchers,.app.court-visit:not(.mini-tennis-open) .map-play-launchers{display:none}.app .mini-tennis-footer{min-height:44px}.app.panel-closed:not(.court-visit) .mobile-panel-toggle{bottom:calc(80px + env(safe-area-inset-bottom))}}
