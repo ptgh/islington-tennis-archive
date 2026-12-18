@@ -1,7 +1,7 @@
-/** Curated event records, checked against the linked official sources on 2 November 2026.
+/** Curated event records, with official sources for each event.
  * Dates are local event dates, not live match schedules. Keep unconfirmed editions undated.
  */
-export const ATLAS_CHECKED = '2 November 2026';
+export const ATLAS_CHECKED = '18 December 2026';
 export const LTA_CALENDAR = 'https://www.lta.org.uk/fan-zone/event-calendar/';
 
 export type IconicClubId = 'wimbledon' | 'queens';
@@ -30,7 +30,7 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000';
   surface: 'Hard' | 'Clay' | 'Grass'; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   dateNote: string; source: string; url: string; clubId?: IconicClubId;
@@ -49,6 +49,12 @@ export const tournaments: Tournament[] = [
   { id:'australian-open-2027', name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
     dateNote:'Main draw. Opening Week and qualifying: 11–16 January.', source:'https://www.lta.org.uk/fan-zone/grand-slam/australian-open/', url:'https://ausopen.com/' },
+  { id:'indian-wells-2027', name:'BNP Paribas Open', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
+    category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-02-28', end:'2027-03-14', status:'published',
+    dateNote:'The first stop of the Sunshine Double. Check the tournament for qualifying and session times.', source:'https://bnpparibasopen.com/visit/faqs', url:'https://bnpparibasopen.com/' },
+  { id:'miami-2027', name:'Miami Open', city:'Miami Gardens', country:'USA', venue:'Hard Rock Stadium', lat:25.958, lng:-80.239,
+    category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-03-14', end:'2027-03-28', status:'published',
+    dateNote:'The second leg of the Sunshine Double. Dates include qualifying and may change.', source:'https://www.miamiopen.com/faq/', url:'https://www.miamiopen.com/tournament/schedule/' },
   { id:'roland-garros-2027', name:'Roland-Garros', city:'Paris', country:'France', venue:'Stade Roland-Garros', lat:48.847, lng:2.25,
     category:'Grand Slam', surface:'Clay', year:2027, start:'2027-05-23', end:'2027-06-06', status:'published',
     dateNote:'Main draw. Qualifying: 17–21 May.', source:'https://www.lta.org.uk/fan-zone/grand-slam/roland-garros/', url:'https://www.rolandgarros.com/' },
@@ -59,11 +65,16 @@ export const tournaments: Tournament[] = [
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
   { id:'us-open-2027', name:'US Open', city:'New York', country:'USA', venue:'USTA Billie Jean King National Tennis Center', lat:40.75, lng:-73.847,
-    category:'Grand Slam', surface:'Hard', year:2027, status:'unconfirmed',
-    dateNote:'The next edition is on our watchlist. Dates await consistent official confirmation.', source:'https://www.usopen.org/', url:'https://www.usopen.org/' },
+    category:'Grand Slam', surface:'Hard', year:2027, start:'2027-08-29', end:'2027-09-12', status:'published',
+    dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine';
+
+export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' {
+  if(event.country==='USA') return 'usa';
+  return ['UK','France','Italy'].includes(event.country)?'europe':'world';
+}
 
 /** Fixed home timezone, regardless of the visitor’s device timezone. */
 export function londonDate(now = new Date()): string {
@@ -74,7 +85,9 @@ export function londonDate(now = new Date()): string {
 
 export function upcomingTournaments(today: string, filter: TournamentFilter = 'all'): Tournament[] {
   return tournaments.filter(t => (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
-    (filter==='all' || (filter==='slams' ? t.category==='Grand Slam' : t.city==='London')))
+    (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
+      (filter==='london' && t.city==='London') ||
+      (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000')))
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));
 }
 

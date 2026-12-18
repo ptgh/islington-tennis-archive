@@ -14,6 +14,12 @@ export function CourtBooking({venue,onBack}:{venue:Venue;onBack:()=>void}) {
       <div className={`access-label ${venue.access!=='public'?'restricted':''}`}><span/>{accessLabels[venue.access]}</div>
       <h1 ref={heading} tabIndex={-1}>{venue.action==='book'?'Book ':''}{venue.name}</h1>
       <p className="detail-area">{venue.area}</p>
+      {venue.timetables && <nav className="court-approach" aria-label="Better tennis timetables">
+        <span className="court-approach__eyebrow">BETTER TIMETABLES</span>
+        <div className="court-timetables">{venue.timetables.map(({label,url})=>
+          <a key={url} href={url} target="_blank" rel="noreferrer">{label}<Icon name="external" size={13}/></a>
+        )}</div>
+      </nav>}
       <section className="court-approach" aria-label="Opening hours">
         <span className="court-approach__eyebrow">OPENING HOURS</span>
         <p>{venue.hours??'Opening hours are not published. Check the official site.'}</p>

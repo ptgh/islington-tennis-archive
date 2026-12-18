@@ -54,3 +54,19 @@ test('every court has an official booking link and Barbican hours',()=>{
   assert.match(venues.find(v=>v.id==='coolhurst')!.fees!,/full £650 or £58\.00/);
   assert.match(venues.find(v=>v.id==='barbican')!.hours!,/from 6pm on weekdays/);
 });
+
+test('court hire and comparison links lead to the same Better tennis activities',()=>{
+  const base='https://bookings.better.org.uk/location/islington-tennis-centre/';
+  const routes = new Map([
+    ['highbury-fields','highbury-tennis'],['islington-tennis-centre','tennis'],
+    ['rosemary-gardens','rosemary-gardens-tennis'],['tufnell-park','tufnell-park-tennis'],
+  ]);
+  for(const [id,path] of routes){
+    const venue=venues.find(v=>v.id===id)!;
+    assert.equal(venue.bookingUrl,base+path);
+    assert.equal(venue.actionUrl,venue.bookingUrl);
+  }
+  const centre=venues.find(v=>v.id==='islington-tennis-centre')!;
+  assert.deepEqual(centre.timetables?.map(item=>item.url),
+    ['tennis-court-indoor','tennis-court-outdoor','tennis-social','tennis-drop-in'].map(path=>base+path));
+});

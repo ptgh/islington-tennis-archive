@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, upcomingTournaments } from './tennisAtlas.ts';
+import { iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, upcomingTournaments } from './tennisAtlas.ts';
 
 test('atlas uses the London calendar day through summer midnight and winter', () => {
   assert.equal(londonDate(new Date('2026-09-27T23:30:00Z')), '2026-09-28');
@@ -28,10 +28,10 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
   const queens=tournaments.find(t=>t.id==='queens-2027')!;
   assert.equal(tournamentStatus(queens,'2027-06-04'),'Provisional dates');
   const usOpen=tournaments.find(t=>t.id==='us-open-2027')!;
-  assert.equal(usOpen.start,undefined);
-  assert.equal(usOpen.end,undefined);
-  assert.equal(tournamentStatus(usOpen,'2026-09-27'),'Dates to come');
-  assert.equal(tournamentDates(usOpen),'2027 · dates to be confirmed');
+  assert.deepEqual([usOpen.start,usOpen.end],['2027-08-29','2027-09-12']);
+  const pending={...usOpen,start:undefined,end:undefined,status:'unconfirmed' as const};
+  assert.equal(tournamentStatus(pending,'2026-09-27'),'Dates to come');
+  assert.equal(tournamentDates(pending),'2027 · dates to be confirmed');
   const wimbledon=tournaments.find(t=>t.id==='wimbledon-2027')!;
   assert.equal(tournamentStatus(wimbledon,'2027-06-27'),'Starts tomorrow');
   assert.equal(tournamentStatus(wimbledon,'2027-06-28'),'In progress');
@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org']);
+  const sources=new Set(['www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -50,4 +50,15 @@ test('calendar records have unique identities, official sources and valid date r
       assert.ok(Number.isFinite(Date.parse(event.start!))&&Number.isFinite(Date.parse(event.end!)));
     }
   }
+});
+
+test('the Sunshine Double links both US events and rolls past the final local day', () => {
+  const stops = upcomingTournaments('2026-12-18','sunshine');
+  assert.deepEqual(stops.map(t=>[t.city,t.start,t.end]),[
+    ['Indian Wells','2027-02-28','2027-03-14'],['Miami Gardens','2027-03-14','2027-03-28']
+  ]);
+  assert.deepEqual(upcomingTournaments('2027-03-15','sunshine').map(t=>t.city),['Miami Gardens']);
+  assert.deepEqual(upcomingTournaments('2027-03-29','sunshine'),[]);
+  assert.ok(stops.every(t=>tournamentRegion(t)==='usa'));
+  assert.deepEqual(upcomingTournaments('2026-12-18','london').map(t=>tournamentRegion(t)),['europe','europe']);
 });

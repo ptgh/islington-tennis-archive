@@ -1,8 +1,11 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
-/** Original vector miniatures: recognisable silhouettes, deliberately not site plans. */
+/** Illustrated Blender markers with the inline vector drawings as a fallback. */
 export function AtlasMiniature({place}:{place:'wimbledon'|'queens'|'islington'}) {
+  const [fallback, setFallback] = useState(false);
   const id=useId().replace(/:/g,'');
+  if (!fallback) return <img src={`/atlas-${place}.webp`} alt="" width={600} height={400}
+    className="atlas-miniature" draggable={false} onError={()=>setFallback(true)}/>;
   const grass=`${id}-grass`, roof=`${id}-roof`, shadow=`${id}-shadow`;
   return <svg viewBox="0 0 240 160" aria-hidden="true" className="atlas-miniature">
     <defs>

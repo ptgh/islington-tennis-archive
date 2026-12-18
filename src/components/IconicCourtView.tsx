@@ -1,5 +1,7 @@
 import { attachMapOrbitGesture, orbitMapCamera } from '../scene/mapNavigation';
 import type { ViewSettings } from '../data/viewQuality'
+import { createMapBench, createMapCourtKit, createMapNetPost, createRoofExtractor, createUmpireChair } from '../scene/mapFurniture'
+import { MapViewControl } from './MapViewControl'
 import { QualityControl } from './QualityControl'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -53,7 +55,7 @@ const GROUNDS_MAPS: Record<IconicClubId, string> = {
   queens: 'https://www.lta.org.uk/49afa0/siteassets/events/hsbc/map/hsbc-championships-site-map-2025.pdf',
 }
 
-type SceneHandle = { focus: (courtId: string) => void; zoom: (factor: number) => void; reset: () => void; activate: (id: IconicClubId) => void; frame: () => void }
+type SceneHandle = { orbit: (yaw:number|'north', pitch:number)=>void; focus: (courtId: string) => void; zoom: (factor: number) => void; reset: () => void; activate: (id: IconicClubId) => void; frame: () => void }
 
 function buildScene(id: IconicClubId, invalidate: () => void) {
   const scene = new THREE.Scene()
@@ -205,6 +207,22 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       box(side * 1.86, .48, 0, .08, .13, 1.27, '#39433c', false)
     }
   }
+  // Keep the club coordinate system in metres. The existing instance batches
+  // own all used geometry and materials and release them with the club.
+  const bench = createMapBench(finishes.timber, surfaces.steel)
+  const kit = createMapCourtKit(), chair = createUmpireChair(), post = createMapNetPost()
+  const paintKit = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.72 })
+  const prop = (geometry:THREE.BufferGeometry, x:number, y:number, z:number, angle=0, finish=paintKit, height=1) => {
+    transform.position.set(x,y,z)
+    transform.rotation.set(0,angle,0)
+    transform.scale.set(1,height,1)
+    instance(finish,true,geometry)
+  }
+  let fan: ReturnType<typeof createRoofExtractor> | undefined
+  const extractor = (x:number,y:number,z:number) => {
+    fan ??= createRoofExtractor()
+    prop(fan.geometry,x,y,z,0,fan.material)
+  }
   const court = (cx: number, cz: number, width = 12, depth = 23, apron = 3, surface: ClubCourtSurface = 'grass') => {
     box(cx, .08, cz, width + apron * 2, .12, depth + apron * 2, '#2f6948', false)
     const floor = (x: number, z: number, w: number, d: number, mat: THREE.Material, y = .18) => {
@@ -235,7 +253,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     instance(material('#fcf8e9'),false,courtNets.tape)
     const strapTop=.96-courtNets.sag
     box(cx,(.24+strapTop)/2,cz,.045,strapTop-.24,.065,'#f5f2df',false)
-    for (const side of [-1, 1]) cylinder(cx + side * (doubles + .25), .54, cz, .055, 1.08, '#3f5b49')
+    for (const side of [-1, 1]) prop(post,cx + side * (doubles + .25),.18,cz,0,paintKit,.78)
     // Court-side furniture and fine perimeter fencing use the main map's miniature scale.
     const fenceX = width / 2 + apron - .2, fenceZ = depth / 2 + apron - .2
     if (width < 15) {
@@ -252,10 +270,9 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
         }
       }
     }
-    for(let slat=0;slat<4;slat++)box(cx - fenceX + .8 + (slat-1.5)*.1625, .55, cz - 3, .1375, .15, 2.4, '#e8e5d2')
-    for (const dz of [-.8, .8]) box(cx - fenceX + .8, .3, cz - 3 + dz, .5, .5, .1, '#3f5b49')
-    box(cx + fenceX - .8, 1.3, cz, .8, .18, .8, '#e8e5d2')
-    for (const dz of [-.3, .3]) beam(new THREE.Vector3(cx + fenceX - 1.2, .2, cz + dz), new THREE.Vector3(cx + fenceX - .8, 1.3, cz + dz), .075, '#3f5b49')
+    prop(bench.geometry,cx-fenceX+.92,.19,cz-3,Math.PI,bench.material)
+    prop(kit,cx-fenceX+.92,.19,cz-3,Math.PI)
+    prop(chair,cx+fenceX-1.14,.18,cz)
     const scale = new THREE.Vector3().setFromMatrixScale(placement).x
     const rotation = Math.atan2(placement.elements[8], placement.elements[10])
     matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23 })
@@ -375,10 +392,11 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       }
     }
   }
-  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, court, bowl, centreStand, smallerStand, queensStand })
+  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, court, bowl, centreStand, smallerStand, queensStand })
 
   for (const { material: mat, geometry, castShadow, matrices } of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometry, mat, matrices.length)
+    if (geometry.name) mesh.name = geometry.name
     if (geometry === carShell) mesh.name = 'Parked car shells'
     if (geometry === carCabin) mesh.name = 'Parked car glazing'
     if (geometry === carWheel) mesh.name = 'Parked car wheels'
@@ -462,7 +480,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   }
 }
 
-export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, onBack, onHome, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; onBack: () => void; onHome: () => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
+export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, onEvent, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; onEvent: (id:string) => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
   const runtime = useRef({ viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
   runtime.current = { viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime,
@@ -473,7 +491,9 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
   const engine = useRef<SceneHandle | null>(null)
   const [failed, setFailed] = useState(false)
   const [panelOpen, setPanelOpen] = useState(true)
-  const [card, setCard] = useState<'time' | 'quality' | null>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const detailsButton = useRef<HTMLButtonElement>(null)
+  const [card, setCard] = useState<'time' | 'quality' | 'angle' | null>(null)
   const [preparing, setPreparing] = useState(true)
   const [selectedId, setSelectedId] = useState(COURTS[clubId][0].id)
   const selectedCourt=useRef(selectedId);selectedCourt.current=selectedId
@@ -540,17 +560,32 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     const output = new OutputPass(), antialias = new ShaderPass(FXAAShader)
     const lens = new ShaderPass(createLensFinish())
     composer.addPass(beauty); composer.addPass(occlusion); composer.addPass(output); composer.addPass(antialias); composer.addPass(lens)
-    let compact = element.clientWidth < 760
     let viewSpan = 270
+    // Shift the projection, never the orbit pivot. The selected court stays
+    // in the clear space when the sheet closes or the camera turns north.
+    let sideInset = 0, bottomInset = 0, projectedZoom = 0
+    let lastInert: boolean | undefined
+    const measurePanel = () => {
+      lastInert = panel.current?.inert
+      const details = panel.current
+      const visible = details && !details.inert
+      const bottom = visible && window.matchMedia('(max-width:760px)').matches
+      sideInset = visible && !bottom ? details.offsetWidth + details.offsetLeft : 0
+      // Allow room above the sheet for the venue and time controls.
+      bottomInset = bottom ? Math.max(0, element.clientHeight - details.offsetTop - 48) : 0
+    }
     const updateProjection = () => {
-      // Keep a selected court centred in the clear area above the mobile panel,
-      // rather than multiplying the vertical offset as the camera zooms in.
-      const lift = compact ? viewSpan * .22 / camera.zoom : 0
+      projectedZoom = camera.zoom
+      const units = viewSpan / Math.max(1,element.clientHeight)
+      const shift = sideInset * units / (2 * camera.zoom)
+      const lift = bottomInset * units / (2 * camera.zoom)
+      camera.left = -units * element.clientWidth / 2 - shift
+      camera.right = units * element.clientWidth / 2 - shift
       camera.top = viewSpan / 2 - lift
       camera.bottom = -viewSpan / 2 - lift
       camera.updateProjectionMatrix()
     }
-    const overview = new THREE.Vector3(compact ? 0 : -85, 0, compact ? 0 : 35)
+    const overview = new THREE.Vector3(0,0,0)
     const offset = new THREE.Vector3(420, 510, 680)
     camera.position.copy(offset).add(overview)
     camera.lookAt(overview)
@@ -559,18 +594,22 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     controls.update()
     controls.enableDamping = false
     controls.minZoom = .7
-    controls.maxZoom = 4
+    controls.maxZoom = 18
     controls.maxPolarAngle = Math.PI * .44
     controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
     controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }
     const quality = createAdaptiveResolution(1000 / 30, runtime.current.viewSettings.preset)
     let resolutionDirty = false
     let animation = 0, previous = 0, rendered = 0, onScreen = true, atmosphere = ''
-    let journey: { start: number; position: THREE.Vector3; target: THREE.Vector3; zoom: number; destination: THREE.Vector3; destinationZoom: number } | null = null
+    let journey: { start: number; position: THREE.Vector3; target: THREE.Vector3; zoom: number; destination: THREE.Vector3; eye: THREE.Vector3; destinationZoom: number } | null = null
     const cancelJourney = () => { journey = null }
     const frame = () => {
       const state = runtime.current
-      if (!state.active) return
+      if (!state.active || !element.clientHeight) return
+      if (lastInert !== panel.current?.inert) {
+        measurePanel()
+        updateProjection()
+      } else if (projectedZoom !== camera.zoom) updateProjection()
       if (quality.setPreset(state.viewSettings.preset)) applyResolution()
       applyViewFocus(lens.uniforms, state.viewSettings.sharp)
       world.animate(0, false, state.night, state.weather, state.lightingTime, state.windMph, state.naturalTime)
@@ -581,9 +620,18 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       occlusion.blendIntensity = state.night ? .16 : .30
       renderer.shadowMap.needsUpdate = true
       composer.render(); textureDirty = false
-      const label=courtLabel.current
-      if(label){const point=mappedCourtPosition(activeId,selectedCourt.current);const projected=new THREE.Vector3(point.x,1,point.z).project(camera);const x=(projected.x*.5+.5)*element.clientWidth,y=(-projected.y*.5+.5)*element.clientHeight;label.style.display=projected.z>-1&&projected.z<1&&x>35&&x<element.clientWidth-35&&y>65&&y<element.clientHeight-45?'':'none';label.style.transform=`translate3d(${x}px,${y-12}px,0)`;label.style.setProperty('--label-x',`${x}px`);label.style.setProperty('--label-width',`${element.clientWidth}px`)}
-
+      const label = courtLabel.current
+      if (label) {
+        const point = mappedCourtPosition(activeId,selectedCourt.current)
+        const projected = new THREE.Vector3(point.x,0,point.z).project(camera)
+        const x = (projected.x + 1) * element.clientWidth / 2
+        // Clear the full playing rectangle, even when the court turns diagonally.
+        const y = (1 - projected.y) * element.clientHeight / 2 - 14 * camera.zoom * element.clientHeight / viewSpan - 10
+        label.style.display = Math.abs(projected.z)<1 && x>35 && x<element.clientWidth-35 && y>38 && y<element.clientHeight-45 ? '' : 'none'
+        label.style.transform = `translate3d(${x}px,${y}px,0)`
+        label.style.setProperty('--label-x',`${x}px`)
+        label.style.setProperty('--label-width',`${element.clientWidth}px`)
+      }
     }
     if (import.meta.env.DEV) Object.assign(window, { __club: { camera, controls, frame, renderer, runtime, composer, quality } })
     const applyResolution = () => {
@@ -601,18 +649,11 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     }
     const resize = () => {
       const width = Math.max(1, element.clientWidth), height = Math.max(1, element.clientHeight)
-      if (compact !== (width < 760)) {
-        cancelJourney()
-        compact = width < 760
-        overview.set(compact ? 0 : -85, 0, compact ? 0 : 35)
-        camera.position.copy(offset).add(overview)
-        controls.target.copy(overview)
-        camera.zoom = 1
-        controls.update()
-      }
-      viewSpan = Math.max(activeId === 'wimbledon' ? 430 : 290, (compact ? (activeId === 'wimbledon' ? 560 : 410) : activeId === 'wimbledon' ? 620 : 510) * height / width)
-      camera.left = -viewSpan * width / height / 2
-      camera.right = -camera.left
+      if (!element.clientWidth || !element.clientHeight) return
+      const compact = window.matchMedia('(max-width:760px)').matches
+      measurePanel()
+      const full = activeId === 'wimbledon'
+      viewSpan = Math.max(full ? 342 : 215, (compact ? (full ? 390 : 290) : full ? 550 : 380) * height / width)
       updateProjection()
       applyResolution()
       frame()
@@ -623,16 +664,16 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       if (!stop) return
       const position = mappedCourtPosition(activeId, courtId)
       const target = new THREE.Vector3(position.x, 0, position.z)
-      const destinationZoom = stop.id === 'court-one' ? 3.1 : stop.id === 'outer' || stop.id === 'practice' ? 2.4 : 2.3
-      if (!compact) {
-        const panelWidth = element.parentElement?.querySelector('.atlas-court-panel')?.clientWidth ?? 335
-        const clearAreaOffset = (panelWidth + 38) / 2 * viewSpan / element.clientHeight / destinationZoom
-        target.addScaledVector(new THREE.Vector3(offset.z, 0, -offset.x).normalize(), -clearAreaOffset)
-      }
+      const width = Math.max(1,element.clientWidth - sideInset)
+      const group = stop.id === 'outer' || stop.id === 'practice'
+      // For a single pitch look over the roof edge, keeping the full baseline in view.
+      const eye = (group ? offset : new THREE.Vector3(345,775,425)).clone().add(target)
+      const span = group ? 158 : 48
+      const destinationZoom = THREE.MathUtils.clamp(viewSpan / span * Math.min(1,width/element.clientHeight), 1.35, controls.maxZoom)
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        cancelJourney(); camera.position.copy(offset).add(target); controls.target.copy(target); camera.zoom = destinationZoom
+        cancelJourney(); camera.position.copy(eye); controls.target.copy(target); camera.zoom = destinationZoom
         updateProjection(); controls.update(); frame()
-      } else journey = { start: performance.now(), position: camera.position.clone(), target: controls.target.clone(), zoom: camera.zoom, destination: target, destinationZoom }
+      } else journey = { start: performance.now(), position: camera.position.clone(), target: controls.target.clone(), zoom: camera.zoom, destination: target, eye, destinationZoom }
     }
     const zoom = (factor: number) => { cancelJourney(); camera.zoom = THREE.MathUtils.clamp(camera.zoom * factor, controls.minZoom, controls.maxZoom); updateProjection(); frame() }
     const activate = (id: IconicClubId) => {
@@ -650,19 +691,25 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         world.scene.add(weatherWorld.root)
         beauty.scene = world.scene; occlusion.scene = world.scene
         renderer.domElement.setAttribute('aria-label', `Illustrated interactive courts at ${iconicClubs.find(item => item.id === id)?.name}.`)
-        overview.set(compact ? 0 : -85, 0, compact ? 0 : 35)
         camera.position.copy(offset).add(overview); controls.target.copy(overview); camera.zoom = 1
+        controls.update()
         resize()
       }
       textureDirty = true
       setPreparing(false)
     }
-    engine.current = { focus, zoom, reset, activate, frame }
+    const orbit = (yaw:number|'north',pitch:number) => {
+      cancelJourney()
+      orbitMapCamera(camera,controls.target,controls.minPolarAngle,controls.maxPolarAngle,yaw,pitch)
+      controls.update()
+      frame()
+    }
+    engine.current = { focus, zoom, reset, activate, frame, orbit }
     // Camera updates request one frame instead of rendering twice per journey step.
     const controlChange = () => { textureDirty = true }
     controls.addEventListener('change', controlChange)
     controls.addEventListener('start', cancelJourney)
-    const detachOrbitGesture=attachMapOrbitGesture(renderer.domElement,(yaw,pitch)=>{cancelJourney();orbitMapCamera(camera,controls.target,controls.minPolarAngle,controls.maxPolarAngle,yaw,pitch);controls.update();frame();});
+    const detachOrbitGesture=attachMapOrbitGesture(renderer.domElement, orbit)
     renderer.domElement.addEventListener('dblclick', reset)
     const observer = new ResizeObserver(resize)
     observer.observe(element)
@@ -680,7 +727,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         if (journey) {
           const progress = Math.min(1, (time - journey.start) / 850), ease = progress * progress * (3 - 2 * progress)
           controls.target.lerpVectors(journey.target, journey.destination, ease)
-          camera.position.lerpVectors(journey.position, offset.clone().add(journey.destination), ease)
+          camera.position.lerpVectors(journey.position, journey.eye, ease)
           camera.zoom = THREE.MathUtils.lerp(journey.zoom, journey.destinationZoom, ease)
           updateProjection(); controls.update()
           if (progress === 1) cancelJourney()
@@ -725,21 +772,47 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     return () => { window.clearTimeout(timer); dispose?.() }
   }, [])
 
+  // WebKit can leave focus outside a clicked tool. Dismiss only the open
+  // tool before Escape reaches the native dialog, even after a pointer edit.
   useEffect(() => {
+    if (!active || !card) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      event.stopPropagation()
+      const trigger = host.current?.parentElement?.querySelector<HTMLButtonElement>(
+        ':is(.atlas-court-tools,.atlas-court-world) button[aria-expanded=true]'
+      )
+      setCard(null)
+      trigger?.focus({preventScroll:true})
+    }
+    document.addEventListener('keydown', dismiss, true)
+    return () => document.removeEventListener('keydown', dismiss, true)
+  }, [active, card])
+
+  useEffect(() => {
+    setCard(null)
     if (!active) return
-    setLabelledCourt(null)
-    setSelectedId(COURTS[clubId][0].id)
+    panel.current?.scrollTo({top:0})
+    if (labelledCourt?.clubId !== clubId) {
+      setLabelledCourt(null)
+      setSelectedId(COURTS[clubId][0].id)
+    }
     setPreparing(true)
     const timer = window.setTimeout(() => engine.current?.activate(clubId), 80)
     return () => window.clearTimeout(timer)
   }, [clubId, active])
 
-  useEffect(() => { engine.current?.frame() }, [viewSettings, active, selectedId, labelledCourt])
+  useEffect(() => { engine.current?.frame() }, [viewSettings, active, selectedId, labelledCourt, panelOpen])
 
   function chooseCourt(id: string) {
     setSelectedId(id)
     setLabelledCourt({ clubId, courtId: id })
     engine.current?.focus(id)
+    if(window.matchMedia('(max-width:760px), (max-height:560px)').matches){
+      setPanelOpen(false)
+      detailsButton.current?.focus({preventScroll:true})
+    }
   }
 
   return <section className={`atlas-court-view${night ? ' atlas-court-view--night' : ''}${panelOpen ? '' : ' atlas-court-view--panel-closed'}`} aria-label={`${club.name} illustrated court view`}>
@@ -747,32 +820,35 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       {failed && <div className="atlas-court-fallback"><AtlasMiniature place={clubId}/><p>The court miniature is unavailable on this device. The venue details are still here.</p></div>}
     </div>
     {preparing && !failed && <p className="atlas-court-preparing" role="status">Opening {club.name}…</p>}
-    <div id="atlas-club-details" className="atlas-court-panel" inert={!panelOpen} aria-hidden={!panelOpen}>
-      <button className="atlas-court-back" type="button" onClick={onBack}><Icon name="back" size={16}/> London icons</button>
-      <span className="atlas-eyebrow">A COURT-SIDE VIEW / {club.area.toUpperCase()}</span>
+    <div ref={panel} id="atlas-club-details" className="atlas-court-panel" inert={!panelOpen} aria-hidden={!panelOpen}>
+      <span className="atlas-eyebrow">{club.area.toUpperCase()}</span>
       <h3>{club.name}</h3>
-      <p className="atlas-court-intro">{club.description}</p>
-      <div className="atlas-court-choices" aria-label="Explore courts">{courts.map(court => <button key={court.id} disabled={preparing} aria-pressed={selected.id === court.id} onClick={() => chooseCourt(court.id)}>{court.name}</button>)}</div>
-      <article className="atlas-court-selected"><span>ON THE GRASS</span><h4>{selected.name}</h4><p>{selected.note}</p></article>
+      <div className="atlas-court-choices" role="group" aria-label="Explore courts">{courts.map(court => <button key={court.id} disabled={preparing || failed} aria-pressed={labelledCourt?.clubId===clubId && selected.id===court.id} onClick={() => chooseCourt(court.id)}>{court.name}</button>)}</div>
+      <article className="atlas-court-selected" aria-live="polite">
+        {labelledCourt?.clubId===clubId ? <><h4>{selected.name}</h4><p>{selected.note}</p></> : <p>{club.description}</p>}
+      </article>
+      {event && <button className="atlas-court-event" onClick={() => onEvent(event.id)}><span>ON TOUR</span><strong>{event.name}</strong><small>{tournamentDates(event)}{event.status === 'provisional' ? ' · provisional' : ''}</small><Icon name="arrow" size={17}/></button>}
       <a className="atlas-court-station" href={club.station.source} target="_blank" rel="noreferrer"><Icon name="train" size={19}/><span><strong>{club.station.name}</strong><small>{club.station.lines} · {club.station.walk}</small><small>{club.station.note}</small></span><Icon name="external" size={13}/></a>
       <p className="atlas-court-access">{club.access}</p>
-      {event && <div className="atlas-court-event"><span>Next on the calendar</span><strong>{event.name}</strong><small>{tournamentDates(event)}{event.status === 'provisional' ? ' · provisional' : ''}</small></div>}
       <a className="atlas-court-visit" href={club.url} target="_blank" rel="noreferrer">{club.linkLabel}<Icon name="external" size={15}/></a>
       <a className="atlas-court-source" href={club.source} target="_blank" rel="noreferrer">Visitor & location information <Icon name="external" size={13}/></a>
       <a className="atlas-court-source" href={GROUNDS_MAPS[clubId]} target="_blank" rel="noreferrer">Official grounds map <Icon name="external" size={13}/></a>
       <p className="atlas-court-disclaimer">Street, building and court footprints follow OpenStreetMap. Heights, façades and planting are illustrated; check the venue for access.</p>
       {night && <p className="atlas-court-disclaimer">{clubId === 'wimbledon' ? 'Sports lighting is shown on Centre Court and No. 1 Court. Other courts rest after dark.' : 'The grass courts rest after dark; no tournament floodlighting is shown.'} An evening illustration, not live court use.</p>}
     </div>
-    <button className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}><Icon name={panelOpen ? 'layers' : 'court'} size={16}/>{panelOpen ? 'Explore map' : 'Club details'}</button>
-    <div className="atlas-court-switch" aria-label="Switch London venue"><button className="atlas-court-switch__home" onClick={onHome} aria-label="Return to Islington map"><span className="atlas-home-dot"/>Islington</button><button aria-pressed={clubId === 'wimbledon'} onClick={() => onSwitch('wimbledon')}>Wimbledon</button><button aria-pressed={clubId === 'queens'} onClick={() => onSwitch('queens')}>Queen’s</button></div>
+    <button ref={detailsButton} className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}><Icon name={panelOpen ? 'layers' : 'court'} size={16}/>{panelOpen ? 'Explore map' : 'Club details'}</button>
+    <div className="atlas-court-switch" aria-label="Switch London venue"><button aria-pressed={clubId === 'wimbledon'} onClick={() => onSwitch('wimbledon')}>Wimbledon</button><button aria-pressed={clubId === 'queens'} onClick={() => onSwitch('queens')}>Queen’s</button></div>
     <div className="atlas-court-world" aria-label="Miniature atmosphere">
       <LightingControl night={night} time={lightingTime} onTime={onLightingTime} onNight={onNight} open={card === 'time'} onOpenChange={open => setCard(open ? 'time' : null)}/>
       <button onClick={onMotion} aria-label={motionRunning ? 'Pause world' : 'Run world'}><Icon name={motionRunning ? 'pause' : 'play'} size={14}/>{motionRunning ? 'Pause' : 'Run'}</button>
     </div>
+    <div className="atlas-court-tools">
     <div className="atlas-quality-control"><QualityControl settings={viewSettings} onChange={onViewSettings} open={card === 'quality'} onOpenChange={open => setCard(open ? 'quality' : null)}/></div>
-    <div className="atlas-court-controls" aria-label="Court view controls"><button onClick={() => engine.current?.zoom(1.25)} aria-label="Zoom in">+</button><button onClick={() => engine.current?.zoom(.8)} aria-label="Zoom out">−</button><button onClick={() => engine.current?.reset()} aria-label="Reset court view"><Icon name="reset" size={18}/></button></div>
+    <div className="atlas-court-controls" aria-label="Court view controls"><button onClick={() => engine.current?.zoom(1.25)} aria-label="Zoom in"><Icon name="plus" size={18}/></button><button onClick={() => engine.current?.zoom(.8)} aria-label="Zoom out"><Icon name="minus" size={18}/></button></div>
+    <MapViewControl open={card==='angle'} onOpenChange={open=>setCard(open?'angle':null)} onOrbit={(yaw,pitch)=>engine.current?.orbit(yaw,pitch)} onReset={()=>engine.current?.reset()}/>
+    <button className="icon-button" onClick={() => engine.current?.reset()} aria-label="Reset court view"><Icon name="reset" size={18}/></button></div>
+    <a className="atlas-court-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
     {!preparing && labelledCourt?.clubId === clubId && labelledCourt.courtId === selectedId &&
       <div ref={courtLabel} className="map-destination atlas-court-destination" style={{display:'none'}} role="status"><span><Icon name="court" size={13}/>{selected.name}</span></div>}
-    <p className="atlas-court-hint">Drag to move · scroll to zoom · double-click to reset</p>
   </section>
 }

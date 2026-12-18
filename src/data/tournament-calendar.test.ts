@@ -41,3 +41,14 @@ test('UTF-8 folding and escaped text preserve punctuation without creating extra
   assert.ok(unfold(calendar).includes('\\nBEGIN:VEVENT'));
   assert.equal(calendar.match(/\r\nBEGIN:VEVENT\r\n/g)?.length, 1);
 });
+
+test('tour downloads keep only confirmed events in the chosen list', () => {
+  const queens = tournaments.find(t => t.id === 'queens-2027')!;
+  const us = tournaments.find(t => t.id === 'us-open-2027')!;
+  assert.equal(tournamentCalendar([queens], now), null);
+  const calendar = unfold(tournamentCalendar([wimbledon, queens, us], now)!);
+  assert.equal(calendar.match(/BEGIN:VCALENDAR/g)?.length, 1);
+  assert.equal(calendar.match(/BEGIN:VEVENT/g)?.length, 2);
+  assert.ok(!calendar.includes(queens.id));
+  assert.ok(calendar.includes('DTEND;VALUE=DATE:20270913'));
+});

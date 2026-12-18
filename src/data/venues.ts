@@ -6,6 +6,7 @@ export interface Venue {
   summary: string; description: string; surface: string; lighting: string;
   setting: string; station: string; stationLines: string; nearby: boolean;
   action: 'book' | 'visit' | 'enquire'; actionUrl: string; actionLabel: string;
+  timetables?: {label:string;url:string}[];
   accessNote: string; sources: {label:string;url:string}[];
   /** Court opening hours and hire fees, copied from the operator's official pages. */
   hours?: string; fees?: string; bookingUrl?: string; bookingLabel?: string; pricesUrl?: string; pricesChecked?: string;
@@ -20,9 +21,9 @@ export const venues: Venue[] = [
     summary:'11 outdoor courts · Public',surface:'Tarmac',lighting:'Floodlit',setting:'Outdoors',
     description:'Tennis among the trees in Islington’s largest park. Eleven outdoor courts, with pay-and-play bookings through Better.',
     station:'Highbury & Islington',stationLines:'Victoria · Overground · National Rail',
-    action:'book',actionLabel:'Find a court time',actionUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/highbury-fields-activities',
+    action:'book',actionLabel:'Find a court time',actionUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/highbury-tennis',
     hours:'Every day 8am–9pm.',fees:'Adult, one hour: £12.35 non-member, £10.60 Better Pay As You Go member (same price peak and off-peak). Junior 11–17, off-peak only: £5.55 non-member, £4.40 member. Junior off-peak is 8am–6pm Monday to Friday and all day at weekends. Over-60s with a Better Adult Senior Membership play free 8am–4pm Monday to Friday; otherwise £10.60.',pricesUrl:'https://www.better.org.uk/leisure-centre/london/islington/islington-parks/prices',pricesChecked:'9 October 2026',
-    bookingUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/highbury-fields-activities',bookingLabel:'Book on Better',
+    bookingUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/highbury-tennis',bookingLabel:'Book on Better',
     accessNote:'Public pay-and-play. Prices, available times and booking rules are set by Better.',
     sources:[{label:'Better — Highbury Fields',url:'https://www.better.org.uk/leisure-centre/london/islington/islington-parks/3046-islington-parks'},{label:'Islington Council — Highbury Fields',url:'https://www.islington.gov.uk/physical-activity-parks-and-trees/parks-and-green-space/your-local-parks/highbury-fields'},{label:'Operator’s venue map',url:'https://goo.gl/maps/fyzSCdrukCD3BCbq7'}],
   },
@@ -33,10 +34,16 @@ export const venues: Venue[] = [
     summary:'6 indoor + 2 outdoor · Public',surface:'Cushioned acrylic / macadam',lighting:'Outdoor floodlights',setting:'Indoors & outdoors',
     description:'A year-round place to play, with six indoor cushioned acrylic courts and two outdoor macadam courts. You don’t need a membership to book.',
     station:'Caledonian Road',stationLines:'Piccadilly',
-    action:'book',actionLabel:'Find a court time',actionUrl:'https://www.better.org.uk/book-activity',
+    action:'book',actionLabel:'Find a court time',actionUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/tennis',
     hours:'Centre open Monday to Thursday 7am–11pm; Friday to Sunday 7am–10pm (week of 5 October 2026; some areas vary).',fees:'Indoor court, one hour: adults £40.00 non-member, £35.50 member, concession £35.50 peak / £17.40 off-peak; juniors 11–17 £40.00 / £35.50 peak, £17.75 / £14.35 off-peak. Outdoor court, one hour: adults £14.85 non-member, £12.75 member, concession £12.75 peak / £11.15 off-peak; juniors 11–17 £14.85 / £12.75 peak, £6.80 / £5.45 off-peak.',pricesUrl:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/prices',pricesChecked:'9 October 2026',
-    bookingUrl:'https://www.better.org.uk/book-activity',bookingLabel:'Book on Better',
-    accessNote:'Public pay-and-play. Choose Islington Tennis Centre & Gym in Better’s booking service. Indoor and outdoor courts have separate availability and prices.',
+    bookingUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/tennis',bookingLabel:'Book on Better',
+    timetables:[
+      {label:'Indoor courts',url:'https://bookings.better.org.uk/location/islington-tennis-centre/tennis-court-indoor'},
+      {label:'Outdoor courts',url:'https://bookings.better.org.uk/location/islington-tennis-centre/tennis-court-outdoor'},
+      {label:'Social tennis',url:'https://bookings.better.org.uk/location/islington-tennis-centre/tennis-social'},
+      {label:'Drop-in tennis',url:'https://bookings.better.org.uk/location/islington-tennis-centre/tennis-drop-in'},
+    ],
+    accessNote:'Public pay-and-play. Indoor and outdoor courts have separate availability and prices.',
     sources:[{label:'Better — tennis and court hire',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/tennis'},{label:'Better — centre and directions',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc'}],
   },
   {
@@ -46,9 +53,9 @@ export const venues: Venue[] = [
     summary:'2 outdoor courts · Public',surface:'Tarmac',lighting:'Floodlit',setting:'Outdoors',
     description:'Two tennis courts tucked into a leafy neighbourhood park, just north of Regent’s Canal. Court bookings are managed by Better.',
     station:'Essex Road',stationLines:'National Rail',
-    action:'book',actionLabel:'Find a court time',actionUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/rosemary-gardens-activities',
+    action:'book',actionLabel:'Find a court time',actionUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/rosemary-gardens-tennis',
     hours:'Tennis courts: Monday to Friday 8am–9pm; Saturday and Sunday 8am–7pm.',fees:'Adult, one hour: £12.35 non-member, £10.60 Better Pay As You Go member (same price peak and off-peak). Junior 11–17, off-peak only: £5.55 non-member, £4.40 member. Junior off-peak is 8am–6pm Monday to Friday and all day at weekends. Over-60 Pay As You Go members play free off-peak (8am–4pm Monday to Friday).',pricesUrl:'https://www.better.org.uk/leisure-centre/london/islington/islington-parks/prices',pricesChecked:'9 October 2026',
-    bookingUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/rosemary-gardens-activities',bookingLabel:'Book on Better',
+    bookingUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/rosemary-gardens-tennis',bookingLabel:'Book on Better',
     accessNote:'Public pay-and-play. There are steps to the tennis courts. Coaching is also available through Tennis for All; coaching and court hire are separate.',
     sources:[{label:'Better — Rosemary Gardens',url:'https://www.better.org.uk/leisure-centre/london/islington/islington-parks/rosemary-gardens-football-pitch-and-tennis-courts'},{label:'Islington Council — facilities and travel',url:'https://www.islington.gov.uk/physical-activity-parks-and-trees/parks-and-green-space/your-local-parks/rosemary-gardens'},{label:'Council directory — floodlights',url:'https://findyour.islington.gov.uk/kb5/islington/directory/service.page?communitychannelnew=5&id=t6RbuROrxPk'},{label:'Operator’s venue map',url:'https://goo.gl/maps/pnRXp7idVnjAuL1R8'}],
   },
@@ -59,9 +66,9 @@ export const venues: Venue[] = [
     summary:'2 outdoor courts · Public',surface:'Tarmac',lighting:'Daylight play',setting:'Outdoors',
     description:'Two outdoor courts beside the playing fields, near the northern edge of Islington. Book a court through Better.',
     station:'Tufnell Park',stationLines:'Northern',
-    action:'book',actionLabel:'Find a court time',actionUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/tufnell-park-activities',
+    action:'book',actionLabel:'Find a court time',actionUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/tufnell-park-tennis',
     hours:'Every day 8am until dusk.',fees:'Adult, one hour: £12.35 non-member, £10.60 Better Pay As You Go member (same price peak and off-peak). Junior 11–17, off-peak only: £5.55 non-member, £4.40 member. Junior off-peak is 8am–6pm Monday to Friday and all day at weekends. Over-60s with a Better Adult Senior Membership play free 8am–4pm Monday to Friday; otherwise £10.60.',pricesUrl:'https://www.better.org.uk/leisure-centre/london/islington/islington-parks/prices',pricesChecked:'9 October 2026',
-    bookingUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/tufnell-park-activities',bookingLabel:'Book on Better',
+    bookingUrl:'https://bookings.better.org.uk/location/islington-tennis-centre/tufnell-park-tennis',bookingLabel:'Book on Better',
     accessNote:'Public pay-and-play. Better lists opening hours from 8am until dusk; check its calendar for court times.',
     sources:[{label:'Better — Tufnell Park Playing Fields',url:'https://www.better.org.uk/leisure-centre/london/islington/islington-parks/tufnell-park-playing-fields'},{label:'Operator’s venue map',url:'https://goo.gl/maps/X7MRUu78VChS9GWP7'}],
   },

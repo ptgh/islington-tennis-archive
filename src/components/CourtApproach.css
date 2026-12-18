@@ -66,3 +66,20 @@
   .court-approach { padding: 15px 14px; }
   .court-approach__route { flex-wrap: wrap; font-size: 15px; }
 }
+
+.court-timetables {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(121px, 100%), 1fr));
+  gap: 6px;
+}
+.court-timetables a {
+  justify-content: space-between;
+  padding: 8px;
+  min-height: 44px;
+  border: 1px solid #d0dbc7;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 12px;
+  text-decoration: none;
+}
+.court-timetables a:hover { background: #e1ebd8; }

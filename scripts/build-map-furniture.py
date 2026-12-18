@@ -430,6 +430,26 @@ for i in range(6):
     vanes.faces.new([vanes.verts.new(turn @ Vector(point)) for point in
                      ((.12, -.04, 1.22), (.72, .08, 1.22), (.62, .38, 1.25), (.12, .05, 1.25))])
 
+# Umpire chair faces the net along -X. One folding A-frame, six treads,
+# slatted seat and a high writing shelf. Keep the feet within the apron.
+legs = model("chairFrame", (.06, .17, .12), 34)
+seat = model("chairSeat", (.85, .83, .68), 34)
+for y in (-.39, .39):
+    rail(legs, [(-.63, 0), (-.56, 0), (-.13, 1.87), (-.2, 1.87)], .055, y)
+    rail(legs, [(.48, 0), (.55, 0), (.31, 1.92), (.24, 1.92)], .055, y)
+    board(legs, .035, 1.87, .64, .07, .06, at=y)
+    board(legs, .05, 2.13, .75, .055, .055, at=y)
+    board(legs, -.27, 2, .05, .30, .055, at=y)
+    board(legs, .34, 2.15, .055, .59, .055, -.12, at=y)
+for n in range(6):
+    board(seat, -.595 + .066*(n+1), .285*(n+1), .14, .045, .83)
+for n in range(4):
+    board(seat, -.145 + .13*n, 1.935, .117, .063, .84)
+for n in range(3):
+    board(seat, .31+.016*n, 2.12+.13*n, .112, .05, .78, 1.45)
+board(seat, -.28, 2.185, .2, .05, .91)
+board(legs, .45, .57, .06, .08, .8)
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

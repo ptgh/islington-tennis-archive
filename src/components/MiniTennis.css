@@ -70,3 +70,16 @@
 .map-play-launchers{display:flex;align-items:center;gap:8px;pointer-events:auto}.app .mini-tennis-footer{border-radius:9px;white-space:nowrap}.app .mini-tennis-footer[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .mini-tennis-open .map-layers,.mini-tennis-open .map-note,.mini-tennis-open .mobile-panel-toggle{visibility:hidden}
 @media(max-width:760px){.map-play-launchers{position:fixed;left:calc(var(--app-visible-left,0px) + 19px);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh) - 20px - env(safe-area-inset-bottom));transform:translateY(-100%);gap:7px}.map-play-launchers .map-courts{position:relative;left:auto;top:auto;transform:none}.app.panel-open .map-play-launchers,.app.court-visit:not(.mini-tennis-open) .map-play-launchers{display:none}.app .mini-tennis-footer{min-height:44px}.app.panel-closed:not(.court-visit) .mobile-panel-toggle{bottom:calc(80px + env(safe-area-inset-bottom))}}
+.app .visit-bar .visit-booking {
+  min-height: 28px;
+  gap: 4px;
+  padding: 2px 0;
+  border: 0;
+  justify-content: flex-start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media(max-width:760px) {
+  .app .visit-bar > div:has(.visit-booking) { flex-flow: row wrap; align-items: center; justify-content: space-between; }
+  .app .visit-bar .visit-booking { min-height: 36px; }
+}

@@ -21,6 +21,7 @@ export type VenuePrimitives = {
   tree: (x:number,z:number,size:number,shade:string)=>void
   parkedCar: (colour:string,variation:number)=>void
   court: (x:number,z:number,width?:number,depth?:number,apron?:number,surface?:ClubCourtSurface)=>void
+  extractor: (x:number,y:number,z:number)=>void
   bowl: (x:number,z:number,tiers:number)=>void
   centreStand: (x:number,z:number,tiers:number)=>void
   smallerStand: (x:number,z:number,tiers:number)=>void
@@ -350,6 +351,10 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
           occupiedRoof.push({x,z,width:3,depth:2.2})
           // Illustrative servicing detail, kept within the original roof outline.
           box(x,height+.16,z,3,.18,2.2,'#53645d')
+          if(unit%2===0){
+            api.extractor(x,height+.25,z)
+            continue
+          }
           box(x,height+.72,z,2.7,.95,1.9,'#b3b8b0')
           box(x,height+1.23,z,2.95,.12,2.1,'#d8ddd7')
           for(let fin=-.65;fin<=.65;fin+=.26)box(x,height+.72,z+fin,2.76,.08,.07,'#66736c',false)

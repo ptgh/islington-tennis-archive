@@ -6,7 +6,7 @@ import { courtApproaches, walkingDirections } from '../data/courtApproaches';
 import { Icon } from './Icon';
 import './CourtApproach.css';
 
-export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false}:{initialBooking?:boolean;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
+export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false,onBookingClose}:{initialBooking?:boolean;onBookingClose?:()=>void;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   const [booking,setBooking]=useState(initialBooking);
   useLayoutEffect(()=>{document.getElementById('court-browser')?.scrollTo({top:0});},[venue.id,booking]);
@@ -14,7 +14,7 @@ export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoachi
   useEffect(()=>{if(!booking)heading.current?.focus({preventScroll:true});},[venue.id,booking]);
   const directions=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(venue.name+' '+venue.address)}&travelmode=transit`;
   const approach=courtApproaches[venue.id];
-  if(booking) return <CourtBooking venue={venue} onBack={()=>setBooking(false)}/>;
+  if(booking) return <CourtBooking venue={venue} onBack={()=>{setBooking(false);onBookingClose?.();}}/>;
   const watch=venue.access==='public'||venue.id==='barbican';
   const bookingLabel=venue.action==='book'?'Hours, prices & booking':venue.action==='visit'?'Hours & free play':'Hours & access';
   const isCentre=venue.id==='islington-tennis-centre';
