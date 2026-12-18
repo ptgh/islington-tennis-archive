@@ -102,6 +102,13 @@ sweep(post, [(0, 0, .16, 0), (0, .12, .16, 0), (0, .19, .125, 0),
 sweep(post, [(1, 4.908, .32, 0), (1, 4.96, .32, 0), (1, 5.06, .09, 0)])
 sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
 
+# A socketed net post with a brass cap above the tape. The shoulder is
+# 1.06 m above the painted court, where the existing net cable ends.
+net_post = model("netPost", (.04, .15, .12), 4.25)
+sweep(net_post, [(0, 0, .092, 0), (0, .045, .092, 0), (0, .075, .055, 0),
+                 (0, 1.035, .055, 0), (0, 1.047, .064, 0),
+                 (0, 1.088, .064, 0), (0, 1.11, .042, 0)], 8)
+
 # Clay pot, flared rim and inset flue, seated on the existing stack cap.
 pot = model("pot", (.57, .23, .11), 3.5)
 sweep(pot, [(0, 0, .145, 0), (0, .434, .117, 0), (0, .474, .15, 0),

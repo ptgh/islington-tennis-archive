@@ -567,14 +567,22 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
  const lit=boroughCourts.filter(c=>c.lit)
  const furniture=batches.filter(m=>m.geometry!==materials.box)
  const bench=furniture.find(m=>m.geometry===materials.bench.geometry)!
+ const posts=furniture.find(m=>m.geometry.name==='Mapped net post')!
+ const glow=furniture.find(m=>m.name==='Mapped court lamp glow')!
+ const tapes=courts.root.children.filter(o=>o.name==='Mapped court net tape') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]
+ const nets=courts.root.children.filter(o=>o instanceof THREE.Mesh&&o.material===materials.finishes.net)
  let disposed=0
  try{
   assert.equal(lines.length,2)
-  assert.equal(furniture.length,3,'one bench, one housing and one lens batch for the borough')
+  assert.equal(furniture.length,5,'one borough batch each for benches, posts, housings, lenses and glow')
+  assert.equal(posts.count,boroughCourts.length*2)
+  assert.equal(tapes.length,boroughCourts.length)
+  assert.equal(nets.length,boroughCourts.length)
+  assert.equal(glow.visible,false)
   for(const mesh of furniture){
    mesh.geometry.addEventListener('dispose',()=>disposed++)
    assert.ok(Array.from(mesh.geometry.getAttribute('normal').array).every(Number.isFinite))
-   if(mesh!==bench)assert.equal(mesh.count,lit.length*4)
+   if(mesh!==bench&&mesh!==posts)assert.equal(mesh.count,lit.length*4)
   }
   assert.ok(bench.count>0)
   const pick=courtPicker(venues)
@@ -585,6 +593,17 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   const layers=batches.filter(m=>m.material.customProgramCacheKey().startsWith('club-surface-')&&m.count!==boroughCourts.length)
   const seen=new Map<number,number>()
   courts.setNight(true)
+  assert.equal(glow.visible,true)
+  for(const [i,c] of boroughCourts.entries()){
+   const {emissive,emissiveIntensity}=tapes[i].material
+   assert.equal(emissiveIntensity>0&&emissive.getHex()!==0,c.lit)
+   for(const side of [-1,1]){
+    posts.getMatrixAt(2*i+(side===1?1:0),matrix)
+    const cable=new THREE.Vector3(0,1.06,0).applyMatrix4(matrix)
+    assert.ok(cable.distanceTo(new THREE.Vector3(side*.5,0,0).applyMatrix4(tapes[i].matrix))<.00005,'tape meets the post')
+    assert.ok(cable.distanceTo(new THREE.Vector3(side*.5,.5,0).applyMatrix4(nets[i].matrix))<.00005,'net meets the post')
+   }
+  }
   for(const mesh of layers){
    for(let i=0;i<mesh.count;i++){
     mesh.getMatrixAt(i,matrix)
@@ -597,13 +616,20 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   for(const c of boroughCourts)assert.equal(seen.get(c.id),2,'one playing area and one surround')
   assert.equal(lines.find(m=>m.material.emissiveIntensity>.1)?.count,lit.length*11)
   courts.setNight(false)
-  for(const m of [...lines,...layers])assert.ok(m.material.emissiveIntensity===0||m.material.emissive.getHex()===0)
+  assert.equal(glow.visible,false)
+  for(const m of [...lines,...layers,...tapes])assert.ok(m.material.emissiveIntensity===0||m.material.emissive.getHex()===0)
   for(const zoom of [2,30]){
    courts.setView(camera,zoom,390)
-   for(const m of [...lines,...furniture])assert.equal(m.visible,zoom===30)
+   for(const m of [...lines,...furniture])assert.equal(m.visible,zoom===30&&m!==glow)
+   courts.setNight(true)
+   assert.equal(glow.visible,zoom===30)
+   courts.setNight(false)
   }
+  courts.setNight(true)
+  courts.setView(camera,2,390)
+  assert.equal(glow.visible,false)
  }finally{courts.dispose();materials.dispose()}
- assert.equal(disposed,3,'shared furniture is released once')
+ assert.equal(disposed,5,'shared furniture is released once')
 })
 
 test('courtside branching reaches other venues, is capped per cell and leaves distant trunks alone',()=>{

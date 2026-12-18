@@ -108,6 +108,20 @@ export function bayCornersFit(ring:number[][]) {
 
 export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(parts.lens)})
 
+/** One shared post with a painted shaft, dark socket and brass cable cap. */
+export function createMapNetPost(){
+  const geometry=model(parts.netPost)
+  geometry.name='Mapped net post'
+  const p=geometry.getAttribute('position'),colors=new Float32Array(p.count*3)
+  const socket=new THREE.Color('#273c39'),shaft=new THREE.Color('#24554a'),cap=new THREE.Color('#c9ab72')
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),paint=y>1.04?cap:y<.07?socket:shaft
+    paint.toArray(colors,i*3)
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  return geometry
+}
+
 // A 1.84 m seat fits inside a 1.02 m radius. Keep it outside every enclosure,
 // including rotated neighbours, and leave the gap empty on crowded rows.
 const enclosures=boroughCourts.map(c=>{

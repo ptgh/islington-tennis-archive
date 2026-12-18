@@ -119,11 +119,22 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
   })
   let previousActivityTime=0
 
+  // In the dedicated court batch only floodlit matches remain visible at
+  // night. Tint the fill by each instance's existing shirt, skin or racket.
+  const courtOnly = !transport && !walkers.length && matches.length > 0
+  if (courtOnly) {
+    material.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\n totalEmissiveRadiance *= diffuseColor.rgb;')
+    }
+    material.customProgramCacheKey = () => 'mapped-rally-light-v1'
+  }
+  const ballMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .8, emissive: '#b2b842', emissiveIntensity: .15 })
   const batches = [
     { parts: blockParts, geometry: box, material },
     { parts: roundParts, geometry: sphere, material },
     { parts: racketParts, geometry: new THREE.TorusGeometry(.19, .025, 4, 12), material },
-    { parts: ballParts, geometry: sphere, material: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .8, emissive: '#b2b842', emissiveIntensity: .15 }) },
+    { parts: ballParts, geometry: sphere, material: ballMaterial },
   ].map((batch) => {
     const mesh = new THREE.InstancedMesh(batch.geometry, batch.material, batch.parts.length)
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -224,6 +235,10 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
     setNight(night: boolean) {
       if (night === venueNight) return
       venueNight = night
+      if (courtOnly) {
+        material.emissive.setScalar(night ? .40 : 0)
+        ballMaterial.emissiveIntensity = night ? .58 : .15
+      }
       for (const match of matches) {
         const scale = night && !match.nightPlayable ? 0 : match.scale
         match.players.forEach(player => player.root.scale.setScalar(scale))

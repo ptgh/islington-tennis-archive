@@ -27,12 +27,20 @@ test('unlit venue courts stop showing night play and restore their paused daytim
   const snapshot = () => meshes.map(mesh => Array.from(mesh.instanceMatrix.array))
   life.animate(.8,true,false)
   const day = snapshot()
-  life.setNight(true)
+  const players = meshes.find(mesh => mesh.geometry.type==='BoxGeometry')!.material as THREE.MeshStandardMaterial
   const balls = meshes.find(mesh => mesh.count===2)!
+  const ball = balls.material as THREE.MeshStandardMaterial
+  const daytimeBall = ball.emissiveIntensity
+  assert.equal(players.emissive.getHex(),0)
+  life.setNight(true)
+  assert.ok(players.emissive.getHex()>0)
+  assert.ok(ball.emissiveIntensity>daytimeBall)
   const matrix = new THREE.Matrix4()
   balls.getMatrixAt(0,matrix); assert.equal(matrix.determinant(),0)
   balls.getMatrixAt(1,matrix); assert.ok(matrix.determinant()>0)
   life.animate(10,false,false)
   life.setNight(false)
+  assert.equal(players.emissive.getHex(),0)
+  assert.equal(ball.emissiveIntensity,daytimeBall)
   assert.deepEqual(snapshot(),day)
 })

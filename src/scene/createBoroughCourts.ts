@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { boroughCourts, boroughCourtDimensions } from './boroughGeometry.ts'
 import { createClubSurfaces, cloneCourtFinish, courtFenceGeometry, townCourtSurface } from './clubSurfaces.ts'
-import { courtBenchFits, createMapFloodlight } from './mapFurniture.ts'
+import { courtBenchFits, createMapFloodlight, createMapNetPost } from './mapFurniture.ts'
 import { createCourtNetGeometries } from './courtNet.ts'
 import { createTownLife } from './createTownLife.ts'
 import type { BoroughMaterials } from './createBoroughTile.ts'
@@ -13,6 +13,37 @@ export const courtLineWidth=(worldPerPixel:number)=>Math.min(worldPerPixel*COURT
 /** Below this the court is a few pixels across and reads best as plain colour. */
 export const courtLinesVisible=(zoom:number)=>zoom>=COURT_LINE_MIN_ZOOM
 
+// The downward-facing lenses disappear at steep viewing angles. Draw their
+// soft spill as one depth-tested batch, using the actual Blender lens centres.
+function floodlightGlow(lens:THREE.BufferGeometry,masts:THREE.Matrix4[]){
+ lens.computeBoundingBox()
+ const head=lens.boundingBox!.getCenter(new THREE.Vector3())
+ const geometry=new THREE.PlaneGeometry(3.8,3.8)
+ const material=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,
+  vertexShader:`varying vec2 offset;
+   void main(){
+    vec4 centre=modelViewMatrix*instanceMatrix[3];
+    // Put the spill just in front of the hood, still occluded by trees and walls.
+    centre.xyz+=vec3(position.xy,0.75)*length(instanceMatrix[0].xyz);
+    offset=uv*2.0-1.0;
+    gl_Position=projectionMatrix*centre;
+   }`,
+  fragmentShader:`varying vec2 offset;
+   void main(){
+    float r2=dot(offset,offset);
+    float spill=0.105*exp(-5.0*r2)+0.60*exp(-38.0*r2);
+    gl_FragColor=vec4(1.0,0.89,0.65,spill);
+   }`,
+ })
+ const glow=new THREE.InstancedMesh(geometry,material,masts.length)
+ glow.name='Mapped court lamp glow'
+ const matrix=new THREE.Matrix4()
+ masts.forEach((mast,i)=>glow.setMatrixAt(i,matrix.makeTranslation(head).premultiply(mast)))
+ glow.visible=false
+ return glow
+}
+
 /** Real court dimensions/orientations. Indoor courts remain inside their mapped halls. */
 export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>void) {
  const root=new THREE.Group();root.name='Islington mapped tennis courts'
@@ -23,7 +54,11 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  surfaces.synthetic.color.multiply(new THREE.Color(.45,1.8,3.6))
  outer.color.multiply(new THREE.Color(.45,1.35,.65))
  const {housing,lens}=createMapFloodlight()
- const seats:THREE.Matrix4[]=[],masts:THREE.Matrix4[]=[]
+ const seats:THREE.Matrix4[]=[],masts:THREE.Matrix4[]=[],posts:THREE.Matrix4[]=[]
+ const post=createMapNetPost(),postFinish=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.59,metalness:.26})
+ const litBinding=materials.white.clone()
+ litBinding.emissive.copy(litBinding.color)
+ litBinding.emissiveIntensity=0
  const lamp=new THREE.MeshStandardMaterial({color:'#e0dfcc',emissive:'#fff3ca',emissiveIntensity:0})
  const line=materials.white.clone(),lineWidth={value:.008}
  line.emissive.copy(line.color)
@@ -59,7 +94,8 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   return finish
  }
  const detailMeshes:THREE.InstancedMesh[]=[]
- const courtNets=createCourtNetGeometries(1.07,.045),owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens]
+ const tapeHeight=.055,courtNets=createCourtNetGeometries(1.07,tapeHeight)
+ const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post]
  const fenceEdges:{a:THREE.Vector3;b:THREE.Vector3}[]=[]
  const animated:Parameters<typeof createTownLife>[0]=[]
  const batches=new Map<THREE.Material,THREE.Matrix4[]>(),transform=new THREE.Object3D()
@@ -71,6 +107,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  for(const c of boroughCourts){
   const g=new THREE.Group();g.position.set(c.x,0,c.z);g.rotation.y=c.rotation;g.scale.setScalar(.1);g.updateMatrixWorld(true)
   const {w,d,ow,od}=boroughCourtDimensions(c)
+  const postOffset=w*.57,binding=c.lit?litBinding:materials.white
   const playing=surfaces[townCourtSurface(c.surface)],paint=c.lit?litLine:line
   part(g,surfaces.concrete,0,.06,0,ow+.28,.08,od+.28)
   part(g,c.lit?withLights(outer):outer,0,.12,0,ow,.04,od)
@@ -81,7 +118,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
    part(g,paint,0,.19,side*d/2,w,.012,.10)
    part(g,paint,0,.19,side*(d/2-.10),.08,.012,.20)
    part(g,paint,0,.19,side*d*.27,w*.75,.012,.08)
-   part(g,surfaces.steel,side*w*.57,.685,0,.08,1.07,.08)
+   posts.push(new THREE.Matrix4().makeTranslation(side*postOffset,.16,0).premultiply(g.matrixWorld))
    for(const along of [false,true]){
     const a=new THREE.Vector3(along?side*ow/2:-ow/2,0,along?-od/2:side*od/2).applyMatrix4(g.matrixWorld),b=new THREE.Vector3(along?side*ow/2:ow/2,0,along?od/2:side*od/2).applyMatrix4(g.matrixWorld)
     if(fenceEdges.some(edge=>(edge.a.distanceTo(a)<.02&&edge.b.distanceTo(b)<.02)||(edge.a.distanceTo(b)<.02&&edge.b.distanceTo(a)<.02)))continue
@@ -93,10 +130,10 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
    }
   }
   part(g,paint,0,.19,0,.08,.012,d*.54)
-  const net=new THREE.Mesh(courtNets.net,materials.finishes.net);net.position.set(0,.685,0);net.scale.set(w*1.12,1.07,1);net.updateMatrix();net.applyMatrix4(g.matrixWorld);root.add(net)
-  const tape=new THREE.Mesh(courtNets.tape,materials.white);tape.position.set(0,1.22,0);tape.scale.set(w*1.12,.045,.04);tape.updateMatrix();tape.applyMatrix4(g.matrixWorld);root.add(tape)
+  const net=new THREE.Mesh(courtNets.net,materials.finishes.net);net.position.set(0,.685,0);net.scale.set(postOffset*2,1.07,1);net.updateMatrix();net.applyMatrix4(g.matrixWorld);root.add(net)
+  const tape=new THREE.Mesh(courtNets.tape,binding);tape.name='Mapped court net tape';tape.position.set(0,1.22,0);tape.scale.set(postOffset*2,tapeHeight,.04);tape.updateMatrix();tape.applyMatrix4(g.matrixWorld);root.add(tape)
   const strapBase=.16,strapTop=1.22-courtNets.sag
-  part(g,materials.white,0,(strapBase+strapTop)/2,0,.045,strapTop-strapBase,.065)
+  part(g,binding,0,(strapBase+strapTop)/2,0,.045,strapTop-strapBase,.065)
   // Both models face local -X. Turn them towards the net on the left.
   for(const side of [1,-1]){
    const seat=new THREE.Matrix4().makeRotationY(side===1?0:Math.PI)
@@ -116,22 +153,34 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   if(!matrices.length)return
   const mesh=new THREE.InstancedMesh(geometry,material,matrices.length)
   matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
-  mesh.receiveShadow=true;mesh.castShadow=material===materials.bench.material||material===surfaces.steel
+  mesh.receiveShadow=true;mesh.castShadow=material===materials.bench.material||material===surfaces.steel||material===postFinish
   mesh.computeBoundingSphere();root.add(mesh)
   if(material===line||material===litLine||geometry!==materials.box)detailMeshes.push(mesh)
  }
  for(const [material,matrices] of batches)batch(materials.box,material,matrices)
  batch(materials.bench.geometry,materials.bench.material,seats)
+ batch(post,postFinish,posts)
  batch(housing,surfaces.steel,masts)
  batch(lens,lamp,masts)
+ const glow=floodlightGlow(lens,masts)
+ owned.push(glow.geometry);root.add(glow)
+ let close=true
  const life=createTownLife(animated,[],()=>new THREE.Vector3(),[],false);root.add(life.root)
- return {root,setView(camera:THREE.OrthographicCamera,zoom:number,cssWidth:number){lineWidth.value=courtLineWidth((camera.right-camera.left)/zoom/cssWidth);for(const mesh of detailMeshes)mesh.visible=courtLinesVisible(zoom)},setNight(value:boolean){
+ return {root,setView(camera:THREE.OrthographicCamera,zoom:number,cssWidth:number){
+  lineWidth.value=courtLineWidth((camera.right-camera.left)/zoom/cssWidth)
+  close=courtLinesVisible(zoom)
+  for(const mesh of detailMeshes)mesh.visible=close
+  glow.visible=close&&lamp.emissiveIntensity>0
+ },setNight(value:boolean){
   life.setNight(value);lamp.emissiveIntensity=value?2:0
+  glow.visible=close&&value
+  litBinding.emissiveIntensity=value?.48:0
   line.emissiveIntensity=value?.045:0
   litLine.emissiveIntensity=value?.5:0
   for(const [base,finish] of floodlit)finish.emissiveIntensity=value?(base===outer?.25:.44):0
  },setActivity:life.setActivity,animate:life.animate,dispose(){
   owned.forEach(g=>g.dispose());line.dispose();litLine.dispose();outer.dispose();lamp.dispose()
+  postFinish.dispose();litBinding.dispose();glow.material.dispose()
   floodlit.forEach(f=>f.dispose());surfaces.dispose()
   const geometries=new Set<THREE.BufferGeometry>(),mats=new Set<THREE.Material>()
   life.root.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>mats.add(m))}})
