@@ -109,10 +109,40 @@ sweep(net_post, [(0, 0, .092, 0), (0, .045, .092, 0), (0, .075, .055, 0),
                  (0, 1.035, .055, 0), (0, 1.047, .064, 0),
                  (0, 1.088, .064, 0), (0, 1.11, .042, 0)], 8)
 
-# Clay pot, flared rim and inset flue, seated on the existing stack cap.
+# The ridge is 45 cm above the base. Model the cap and both pots together
+# so a complete chimney can be instanced at each checked ridge position.
+stack = model("chimney", (.51, .26, .17), 3.5)
+rail(stack, [(-.65, 0), (.65, 0), (.65, 1.5), (-.65, 1.5)], .75)
+cap = model("capstone", (.60, .50, .39), 3.5)
+rail(cap, [(-.775, 1.5), (.775, 1.5), (.775, 1.7), (-.775, 1.7)], .95)
 pot = model("pot", (.57, .23, .11), 3.5)
-sweep(pot, [(0, 0, .145, 0), (0, .434, .117, 0), (0, .474, .15, 0),
-            (0, .58, .15, 0), (0, .58, .096, 0), (0, .45, .096, 0)], 7)
+for x in (-.38, .38):
+    start = len(pot.verts)
+    sweep(pot, [(0, 1.7, .145, 0), (0, 2.134, .117, 0), (0, 2.174, .15, 0),
+                (0, 2.28, .15, 0), (0, 2.28, .096, 0), (0, 2.15, .096, 0)], 7)
+    bmesh.ops.translate(pot, vec=Vector((x, 0, 0)), verts=list(pot.verts)[start:])
+
+# A little pedestal table and two facing chairs. Keep the feet inside a
+# 0.8 x 1.8 m patch. Blender Y runs along the depth of the patio.
+table = model("bistroTop", (.72, .62, .43), 17)
+chairs = model("bistroSlats", (.47, .24, .11), 17)
+legs = model("bistroFrame", (.055, .085, .07), 17)
+sweep(table, [(0, .705, .395, 0), (0, .75, .395, 0)], 10)
+sweep(legs, [(0, 0, .235, 0), (0, .08, .048, 0), (0, .705, .048, 0)], 6)
+for side in (-1, 1):
+    rail(chairs, [(-.235, .425), (.235, .425), (.235, .468), (-.235, .468)],
+         .41, side*.655)
+    for z in (.67, .80):
+        rail(chairs, [(-.24, z), (.24, z), (.24, z+.091), (-.24, z+.091)],
+             .034, side*(.83+(z-.67)*.18))
+    for x in (-.184, .184):
+        # Slender splayed legs, the rear member continues up to the backrest.
+        for profile in [[(.455, 0), (.514, .45)], [(.808, 0), (.851, .89)]]:
+            a, b = profile
+            rail(legs, [(side*d+offset, h) for (d, h), offset in
+                        [(a, -.019), (a, .019), (b, .019), (b, -.019)]], .039, -x)
+bmesh.ops.rotate(legs, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(radians(90), 3, 'Z'),
+                 verts=list(legs.verts))
 
 # A 3.2 m terrace bay, viewed from -Y. Four mitred brick faces run to the
 # opening and four returns close it against the recessed glass. No back wall.
@@ -283,6 +313,12 @@ export = {}
 for name, (mesh, bm) in parts.items():
     if bm not in (window, bay, surround, inlay, plate, flashing, light):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if bm is stack or bm is pot:
+        # Hidden ends against the roof and capstone never reach the camera.
+        for face in list(bm.faces):
+            if (bm is stack and abs(face.normal.z) > .99) or (
+                    bm is pot and all(v.co.z < 1.701 for v in face.verts)):
+                bm.faces.remove(face)
     if bm is case or bm is kerb:
         # Omit the buried base, faces against the wall and hidden jamb ends.
         bm.normal_update()

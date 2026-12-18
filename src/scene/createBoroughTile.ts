@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {bayCornersFit,createGardenIron,createGardenWall,createMapBay,createMapBench,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRooflight} from './mapFurniture.ts'
+import {bayCornersFit,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRooflight} from './mapFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
@@ -29,6 +29,7 @@ export const BOROUGH_SILL_THICKNESS=.012
 const treesInsideBuildings=new Set(treeOverlaps)
 const treeColours=['#628461','#8fa360','#567c5e','#879853','#729562','#658440']
 const terraceColours=['#789263','#819b65','#688655','#90a574']
+const tableTints=['#f1ebd7','#94b6a6','#abc2ce','#d9a68b'].map(c=>new THREE.Color(c))
 // Clipped evergreens, looser sage and gold foliage, occasional copper leaves.
 // Each habit stays within the bed radius, including the wider low plants.
 const shrubHabits=([
@@ -156,12 +157,13 @@ export function createBoroughMaterials() {
  const finishes=createMiniatureMaterials(.1)
  const highbury=createHighburyFinishes(finishes.brick,finishes.stucco)
  // Paired stock, red and buff brick tones let adjacent bays age differently.
- const brick=['#c29b72','#d0ad82','#b36f53','#c18765','#d3c2a1','#bba080'].map(c=>cloneWorldArchitecturalFinish(finishes.brick,c,false,.1))
+ const brick=['#ba8c60','#d5b078','#a95d49','#c8845e','#d4c4a5','#a8947d'].map(c=>cloneWorldArchitecturalFinish(finishes.brick,c,false,.1))
  const roofs=[cloneWorldArchitecturalFinish(finishes.slate,'#788691',true,.1),boroughSlate(finishes.slate)]
  const iron=createGardenIron(),rooflight=createRooflight()
- const bay=createMapBay(),plane=new THREE.PlaneGeometry(),pots=createMapPot(),gardenWall=createGardenWall()
+ const bay=createMapBay(),plane=new THREE.PlaneGeometry(),gardenTable=createGardenTable(),gardenWall=createGardenWall()
  const masonry=cloneWorldArchitecturalFinish(finishes.brick,'#ffffff',false,.1)
  masonry.vertexColors=true
+ const pots=createMapPot(masonry)
  plane.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(plane.getAttribute('position').count*3).fill(1),3))
  // Keep the lighter roof palette, with seams and weathering scaled to the borough.
  const flatRoofs=['#c7c9bd','#cecdc1','#a4aca7','#b8b5ac'].map(c=>cloneArchitecturalFinish(finishes.mappedMembrane,c))
@@ -207,10 +209,14 @@ export function createBoroughMaterials() {
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
  return {bench,windowFrame,highbury,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
- animateSurfaces,treeShade,bay,plane,masonry,pots,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,surround,
- setNight(night:boolean){glass.emissiveIntensity=night?.65:0;for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0},
+ animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,surround,
+ setNight(night:boolean){
+  glass.emissiveIntensity=night?.65:0
+  doorcase.material.emissiveIntensity=night?.76:0
+  for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0
+ },
  dispose(){
-  pots.dispose();plane.dispose();bay.geometry.dispose();masonry.dispose();gardenWall.dispose()
+  pots.dispose();plane.dispose();bay.geometry.dispose();masonry.dispose();gardenTable.dispose();gardenWall.dispose()
   stem.dispose();kerb.dispose();doorcase.dispose();paint.dispose()
   iron.dispose();rooflight.dispose();surround.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
@@ -330,8 +336,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    roof.setAttribute('color',new THREE.BufferAttribute(colors,3))
    collect(roofs[1],roof)
    collect(brick[palette],createFootprintGables(f.points,bounds,eaves,rise))
-   // Seat each stack in the actual slope. Rotate both pots with the ridge.
-   const stacks=ridgeStackSites(f,bounds,extraStacks),c=Math.cos(bounds.angle),s=Math.sin(bounds.angle)
+   // The Blender stack includes its cap and both pots, aligned to the ridge.
+   const stacks=ridgeStackSites(f,bounds,extraStacks)
    extraStacks-=Math.max(0,stacks.length-1)
    const ridge=eaves+rise
    if(rooflights<48&&floors>=2&&(seed>>>13)%3===0){
@@ -341,11 +347,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      rooflights++
     }
    }
-   for(const {x,z} of stacks){
-    part(wall,x,ridge+.03,z,.13,.15,.075,bounds.angle,stacksByTint)
-    part(trim,x,ridge+.115,z,.155,.02,.095,bounds.angle)
-    for(const side of [-1,1])part(materials.pots.material,x+side*.038*c,ridge+.125,z-side*.038*s,.1,.1,.1,bounds.angle)
-   }
+   for(const {x,z} of stacks)part(wall,x,ridge-.045,z,.1,.1,.1,bounds.angle,stacksByTint)
   }else polygon(f,flatRoofs[(seed>>>8)%flatRoofs.length],height+.015,0,bounds)
   const parapet=!pitched&&modern
   const cornice=parapet||(!modern&&(seed>>>11)%3===0)?stone:trim
@@ -503,6 +505,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const yards=cellId?(courtyardSites as Record<string,number[][]>)[cellId]??[]:[]
  const walls=new Map<THREE.Material,THREE.Matrix4[]>()
  const wallTints:THREE.Color[]=[]
+ const tables:THREE.Matrix4[]=[],tableColours:THREE.Color[]=[]
  const gardenLeaves:THREE.Matrix4[]=[],gardenShadows:THREE.Matrix4[]=[],shrubTints:THREE.Color[]=[]
  let frontPlanting=0,courtyardPlanting=0,borderPlanting=0
  function plantShrub(x:number,base:number,z:number,r:number,angle:number,seed:number){
@@ -522,7 +525,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const wallTones=['#ffffff','#dfdbd4','#fcf0e8','#edeffc'].map(hex=>new THREE.Color(hex))
   for(const [id,edge,depth,omitHedges] of plots){
    const house=houses.get(id),lawn=house&&terraceLawn(house,edge,depth)
-   if(!lawn)continue
+   if(!house||!lawn)continue
    const {x:cx,z:cz,width,nx,nz,angle,depth:run}=lawn
    part(finishes.grass,cx,-.011,cz,width,.01,run,angle)
    // Some source footprints have negative IDs. Keep the signed lookup above.
@@ -530,6 +533,18 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    if(id%3!==0){
     const patio=.16+(id%5)*.025
     part(paving,cx-nx*(run-patio)/2,-.006,cz-nz*(run-patio)/2,width-.14,.004,patio,angle)
+    // A 0.8 x 1.8 m table set fits on the paving opposite the door.
+    // Keep a 1.4 m exit lane and leave small or planted patios empty.
+    if(tables.length<10&&patio>=.18&&run>patio+.08){
+     const entry=frontGarden(house,edge,depth)!.entry
+     const u=(entry>0?-1:1)*(width/2-.123),v=(patio-run)/2
+     const x=cx+nz*u+nx*v,z=cz-nx*u+nz*v
+     if(Math.abs(u-entry)>=.11&&!gardens.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<.46)
+        &&!trees.some(t=>Math.hypot(x-t.points[0][0],z-t.points[0][1])<.17)){
+      tables.push(new THREE.Matrix4().makeRotationY(angle).scale(new THREE.Vector3(.1,.1,.1)).setPosition(x,-.004,z))
+      tableColours.push(tableTints[(houseSeed(id)>>>12)%tableTints.length])
+     }
+    }
    }
    if(omitHedges)continue
    const side=width/2-.025,seed=houseSeed(id),hedge=hedges[(seed>>>8)%hedges.length]
@@ -678,6 +693,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[],shadows=false){if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);return mesh}
  yield
  batch(materials.bench.geometry,materials.bench.material,benchMatrices)
+ const patioSets=batch(materials.gardenTable.geometry,materials.gardenTable.material,tables,true)
+ tableColours.forEach((tint,i)=>patioSets?.setColorAt(i,tint))
  // Share one draw per shape across finishes that differ only by colour.
  function tintedBatch(geometry:THREE.BufferGeometry,parts:typeof instances,cast:boolean,finish=masonry){
   const mesh=batch(geometry,finish,Array.from(parts.values()).flat(),cast)
@@ -688,7 +705,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  tintedBatch(bay.geometry,bays,true)
  tintedBatch(plane,solid,true)
- tintedBatch(box,stacksByTint,false)
+ tintedBatch(materials.pots.geometry,stacksByTint,false,materials.pots.material)
  const gardenWalls=batch(materials.gardenWall,masonry,walls.get(masonry)??[],true)
  wallTints.forEach((tint,i)=>gardenWalls?.setColorAt(i,tint))
  batch(plane,glass,panes.get(glass)??[])
@@ -707,7 +724,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  yield
  const shapes=new Map<THREE.Material,THREE.BufferGeometry>([
   [materials.rooflight.material,materials.rooflight.geometry],[materials.iron.material,materials.iron.geometry],
-  [materials.pots.material,materials.pots.geometry],[kerb.material,kerb.geometry],
+  [kerb.material,kerb.geometry],
   [doorcase.material,doorcase.geometry],[trunk,stem],[fineTrim,materials.windowFrame],[surround.material,surround.geometry],
  ])
  for(const [material,matrices] of instances){
@@ -735,6 +752,6 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic);root.add(life.root)
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting:planted,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,recordedBusStops:stops.length}
+  courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,gardenTables:tables.length,recordedBusStops:stops.length}
  return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
 }

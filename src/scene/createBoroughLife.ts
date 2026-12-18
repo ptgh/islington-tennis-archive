@@ -131,13 +131,30 @@ export function createBoroughLifeAssets() {
  model('lamp',p=>p('#ffffff',0,0,0,.045,.045,.018,true))
  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8})
  const lamps=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
- const poolGeometry=new THREE.CircleGeometry(.22,16);poolGeometry.rotateX(-Math.PI/2)
- const poolMaterial=new THREE.MeshBasicMaterial({color:'#edd393',transparent:true,opacity:.16,depthWrite:false})
+ // An oval along the kerb and a small halo at the swan neck share one draw.
+ // The local Z axis points into the street. Both pieces remain depth tested.
+ const pool=new THREE.CircleGeometry(1,16).rotateX(-Math.PI/2).scale(.52,1,.36)
+ const halo=new THREE.PlaneGeometry(.39,.39).translate(0,.479,0)
+ const poolGeometry=mergeGeometries([pool,halo])!
+ pool.dispose();halo.dispose()
+ const poolMaterial=new THREE.MeshBasicMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})
  poolMaterial.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec2 lampPoolUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nlampPoolUv = uv;')
-  shader.fragmentShader='varying vec2 lampPoolUv;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>','#include <alphamap_fragment>\nvec2 poolRadius = (lampPoolUv - 0.5) * 2.0;\ndiffuseColor.a *= pow(max(0.0, 1.0 - dot(poolRadius, poolRadius)), 2.0);')
+  shader.vertexShader='varying vec3 lampPool;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   lampPool=vec3(uv*2.-1.,step(.2,position.y));
+   if(lampPool.z>.5){
+    vec4 head=modelViewMatrix*instanceMatrix*vec4(0.,.479,0.,1.);
+    head.xyz+=vec3(position.x,position.y-.479,.034);
+    gl_Position=projectionMatrix*head;
+   }`)
+  shader.fragmentShader='varying vec3 lampPool;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
+   #include <alphamap_fragment>
+   float r2=dot(lampPool.xy,lampPool.xy);
+   float halo=.115*exp(-5.*r2)+.72*exp(-47.*r2);
+   float spill=.15*exp(-4.8*r2)+.082*exp(-14.*r2);
+   diffuseColor.a*=mix(spill,halo,lampPool.z)*max(0.,1.-r2);`)
  }
- poolMaterial.customProgramCacheKey=()=> 'borough-soft-lamp-pool-v1'
+ poolMaterial.customProgramCacheKey=()=> 'borough-lantern-spill-v2'
  return {geometry,material,lamps,poolGeometry,poolMaterial,dispose(){Object.values(geometry).forEach(g=>g.dispose());material.dispose();lamps.dispose();poolGeometry.dispose();poolMaterial.dispose()}}
 }
 export type BoroughLifeAssets=ReturnType<typeof createBoroughLifeAssets>
@@ -186,12 +203,17 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  }
  // These fittings never move. Upload their transforms once when the cell loads.
  const movingMeshes=meshes.filter(mesh=>mesh!==streetlights&&mesh!==bulbs&&mesh!==pools)
+ const softWhite=new THREE.Color('#fff0c8')
  lampSites.forEach((p,i)=>{
   const x=p.x+Math.sin(p.heading)*.1,z=p.z+Math.cos(p.heading)*.1
   put(streetlights,i,p.x,.015,p.z,p.heading)
   put(bulbs,i,x,.495,z,p.heading)
-  bulbs?.setColorAt(i,color.set('#f7dda1'))
-  put(pools,i,x,.016,z)
+  // Slightly different lamp temperatures without any flicker at rest.
+  const warmth=Math.abs(Math.sin(p.x*3.1+p.z*1.8))
+  color.set('#ffda98').lerp(softWhite,warmth)
+  bulbs?.setColorAt(i,color)
+  pools?.setColorAt(i,color)
+  put(pools,i,x,.016,z,p.heading)
  })
  function heading(key:string,wanted:number,delta:number){const old=headings.get(key)??wanted,next=old+Math.atan2(Math.sin(wanted-old),Math.cos(wanted-old))*Math.min(1,delta*6);headings.set(key,next);return next}
  function run(mesh:THREE.InstancedMesh|null,path:LifeRoute,index:number,speed:number,y:number,key:string,delta:number,stop=0){

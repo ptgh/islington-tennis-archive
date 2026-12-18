@@ -54,9 +54,11 @@ test('borough window clones retain pane detail and light selected rooms without 
   assert.match(shader.fragmentShader,/totalEmissiveRadiance \*= mix\(.36, roomGlow, paneDetail\)/,'subpixel panes blend to an average glow')
   materials.setNight(true)
   assert.equal(materials.glass.emissiveIntensity,.65)
+  assert.ok(materials.doorcase.material.emissiveIntensity>0)
   assert.equal(materials.glass.color.getHex(),color,'unlit panes retain their daytime glass finish')
   materials.setNight(false)
   assert.equal(materials.glass.emissiveIntensity,0)
+  assert.equal(materials.doorcase.material.emissiveIntensity,0)
  }finally{materials.dispose()}
 })
 test('borough ground keeps horizontal texture projection and shared weather after cloning',()=>{
@@ -89,7 +91,7 @@ test('bevelled kerbs preserve the clipped edges at a crossing and share their me
  const m=createBoroughMaterials()
  let disposed=0
  const shared=[m.stem,m.kerb.geometry,m.kerb.material,m.doorcase.geometry,m.doorcase.material,
-  m.iron.geometry,m.iron.material,m.rooflight.geometry,m.rooflight.material]
+  m.iron.geometry,m.iron.material,m.rooflight.geometry,m.rooflight.material,m.gardenTable.geometry,m.gardenTable.material]
  for(const resource of shared)resource.addEventListener('dispose',()=>disposed++)
  try{
   const tile=createBoroughTile({buildings:[],roads,parks:[],trees:[],railways:[],water:[]},m)
@@ -122,6 +124,9 @@ test('terrace doorways stay clear of window panes and sills on rotated walls',()
   assert.ok(bounds.max.y>2.42&&bounds.max.y<2.50,'hood clears the shortest regular storey')
   assert.ok(frame.getAttribute('color').array.every(Number.isFinite))
   assert.equal(frame.getAttribute('color').count,frame.getAttribute('position').count)
+  const hallLight=frame.getAttribute('hallLight')
+  assert.ok(hallLight.array.includes(1),'fanlight glass can glow')
+  for(let i=0;i<hallLight.count;i++)if(frame.getAttribute('position').getY(i)<2)assert.equal(hallLight.getX(i),0)
   for(const angle of [0,.63])for(const reverse of [false,true]){
    const points=[[0,0],[1.2,0],[1.2,.64],[0,.64],[0,0]].map(([x,z])=>[x*Math.cos(angle)-z*Math.sin(angle),x*Math.sin(angle)+z*Math.cos(angle)])
    if(reverse)points.reverse()
@@ -200,6 +205,13 @@ test('terrace bays keep the wall on its source edge and the glass behind real br
     assert.ok(Math.abs(jamb.distance/Math.SQRT2-.508)<.00001)
     const pots=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===m.pots.geometry)
     assert.equal(pots.length,1)
+    const stacks=pots[0] as THREE.InstancedMesh
+    assert.equal(stacks.instanceColor?.count,stacks.count)
+    const coating=stacks.geometry.getAttribute('coating'),position=stacks.geometry.getAttribute('position')
+    for(let i=0;i<position.count;i++){
+     if(position.getY(i)<1.5)assert.equal(coating.getX(i),0,'brick follows the house tint')
+     if(position.getY(i)>1.5)assert.equal(coating.getX(i),1,'capstone and clay retain their own finish')
+    }
    }finally{tile.dispose()}
   }
   assert.equal(disposed,0,'eviction must leave shared meshes available to later cells')
@@ -344,6 +356,23 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   assert.equal(walls.length,1,'all wall spans and piers share a single batch')
   assert.ok(walls[0].count>=fronts.length*2)
   const plotsByHouse=new Map(data.buildings.map(b=>[b.id,b]))
+  const tables=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.gardenTable.geometry) as THREE.InstancedMesh[]
+  assert.equal(tables.length,1,'garden tables and chairs share one draw')
+  assert.ok(tables[0].count>0&&tables[0].count<=10)
+  assert.equal(tables[0].count,tile.root.userData.coverage.gardenTables)
+  const patios=plots.filter(([id])=>id%3!==0).map(([id,e,d])=>{
+   const house=plotsByHouse.get(id)!
+   return {...terraceLawn(house,e,d)!,entry:frontGarden(house,e,d)!.entry,paving:.16+(id%5)*.025}
+  })
+  const placement=new THREE.Matrix4(),points=tables[0].geometry.getAttribute('position')
+  for(let i=0;i<tables[0].count;i++){
+   tables[0].getMatrixAt(i,placement)
+   const set=Array.from({length:points.count},(_,j)=>new THREE.Vector3().fromBufferAttribute(points,j).applyMatrix4(placement))
+   assert.ok(patios.some(p=>set.every(({x,z})=>{
+    const u=(x-p.x)*p.nz-(z-p.z)*p.nx,v=(x-p.x)*p.nx+(z-p.z)*p.nz+p.depth/2
+    return Math.abs(u)<=p.width/2-.07&&Math.abs(u-p.entry)>=.07&&v>=0&&v<=p.paving
+   })),'entire set stays on its patio with a clear route to the door')
+  }
   const frontPlots=fronts.map(([id,edge,depth])=>frontGarden(plotsByHouse.get(id)!,edge,depth)!)
   const iron=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.iron.geometry) as THREE.InstancedMesh
   assert.ok(iron.count>0)

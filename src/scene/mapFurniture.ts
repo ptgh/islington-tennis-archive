@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import parts from './map-furniture.json' with {type:'json'}
 import {boroughCourts, boroughCourtDimensions} from './boroughGeometry.ts'
+import {cloneArchitecturalFinish} from './miniatureMaterials.ts'
 
 // scripts/build-map-furniture.py exports millimetres. Expand the small indexed
 // meshes once per world so each chamfer has a crisp, flat-shaded normal.
@@ -97,7 +98,27 @@ export function createMapDoorcase(){
     colors.set([stone.r*light,stone.g*light,stone.b*light],i*3)
   }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
-  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.83})
+  // Light selected fanlights with a faint bounce down their stone reveals.
+  // One static attribute leaves the brass and the base of each door dark.
+  const glow=new Float32Array(p.count)
+  for(let i=0;i<parts.doorcase.indices.length;i++){
+    // From above, the projecting hood hides most of the transom. Carry
+    // some of its light onto the inner edges, fading to zero at the step.
+    if(p.getY(i)>2.2&&p.getY(i)<2.3)glow[i]=Math.abs(p.getX(i))<.43?.65:.17
+  }
+  glow.fill(1,parts.doorcase.indices.length,parts.doorcase.indices.length+parts.transom.indices.length)
+  geometry.setAttribute('hallLight',new THREE.BufferAttribute(glow,1))
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.83,emissive:'#ffca80',emissiveIntensity:0})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float hallLight; varying float entranceGlow;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float house=fract(dot(instanceMatrix[3].xz,vec2(.713,1.741)));
+      entranceGlow=hallLight*smoothstep(.48,.82,house);`)
+    shader.fragmentShader='varying float entranceGlow;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      totalEmissiveRadiance*=entranceGlow;`)
+  }
+  material.customProgramCacheKey=()=>'borough-hall-light-v1'
   return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
 }
 
@@ -149,19 +170,57 @@ export function createRooflight(){
   return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
 }
 
-/** Keep the lip sunlit and the inside sooty without a separate flue material. */
-export function createMapPot() {
-  const geometry=model(parts.pot)
+/** A whole chimney in one instance. Keep the facade brick courses on the
+ * stack and let the stone and clay age separately from the house colour. */
+export function createMapPot(masonry:THREE.MeshStandardMaterial) {
+  const geometry=model(parts.chimney,parts.capstone,parts.pot)
   const p=geometry.getAttribute('position'),n=geometry.getAttribute('normal')
-  const clay=new THREE.Color('#b16140'),lip=new THREE.Color('#cf8b61'),soot=new THREE.Color('#3f3934')
-  const colors=new Float32Array(p.count*3)
+  const stone=new THREE.Color('#b4a58c'),clay=new THREE.Color('#af5f3e'),lip=new THREE.Color('#ce855e'),soot=new THREE.Color('#302c29')
+  const colors=new Float32Array(p.count*3),coating=new Float32Array(p.count)
   for(let i=0;i<p.count;i++){
-    const inside=Math.hypot(p.getX(i),p.getZ(i))<.1
-    const colour=n.getY(i)>.99&&p.getY(i)>.55?lip:inside?soot:clay
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    if(i<parts.chimney.indices.length){
+      // Soot beneath the projecting cap, with lighter brick near the roof.
+      colors.fill(y>1.49?.54:.97,3*i,3*i+3)
+      continue
+    }
+    coating[i]=1
+    const radius=Math.hypot(Math.abs(x)-.38,z)
+    const cap=i<parts.chimney.indices.length+parts.capstone.indices.length
+    const colour=cap?stone:radius<.1?soot:n.getY(i)>.99?lip:clay
+    const shade=cap?(y>1.6?1:.62):(.86+.14*Math.sin(34*x+21*z))*(y<1.71?.68:1)
+    colors.set([colour.r*shade,colour.g*shade,colour.b*shade],3*i)
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  geometry.setAttribute('coating',new THREE.BufferAttribute(coating,1))
+  const material=cloneArchitecturalFinish(masonry,'#ffffff'),prepare=material.onBeforeCompile,key=material.customProgramCacheKey()
+  material.onBeforeCompile=(shader,renderer)=>{
+    prepare.call(material,shader,renderer)
+    shader.vertexShader='attribute float coating; varying vec4 firedClay;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      firedClay=vec4(color,coating);
+      #include <project_vertex>`)
+    shader.fragmentShader='varying vec4 firedClay;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      // Narrow rain streaks and soot deposits fixed in metres, including on
+      // neighbouring stacks of the same house.
+      float stain=masonryNoise(masonryWorld.xz*3.2+masonryWorld.y*.36);
+      diffuseColor.rgb=mix(diffuseColor.rgb,firedClay.rgb,firedClay.a)*mix(.55,1.12,stain);`)
+  }
+  material.customProgramCacheKey=()=>key+'-chimney-soot-v1'
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
+/** One table, two chairs. Keep the iron dark under each patio's paint tint. */
+export function createGardenTable(){
+  const geometry=model(parts.bistroTop,parts.bistroSlats,parts.bistroFrame)
+  const p=geometry.getAttribute('position'),colors=new Float32Array(p.count*3)
+  const top=new THREE.Color('#f1e3c0'),seat=new THREE.Color('#cf9764'),iron=new THREE.Color('#445246')
+  for(let i=0;i<p.count;i++){
+    const colour=i<parts.bistroTop.indices.length?top:i<parts.bistroTop.indices.length+parts.bistroSlats.indices.length?seat:iron
     colour.toArray(colors,i*3)
   }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
-  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.93})
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.79})
   return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
 }
 

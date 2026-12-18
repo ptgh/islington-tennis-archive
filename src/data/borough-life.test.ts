@@ -95,6 +95,15 @@ test('Blender streetlights face the road and share a fixed centre with their bul
   const pools=life.root.getObjectByName('Borough streetlight pools') as THREE.InstancedMesh
   assert.ok(posts.count>0)
   assert.equal(posts.count,bulbs.count);assert.equal(posts.count,pools.count)
+  assert.deepEqual(pools.instanceColor!.array,bulbs.instanceColor!.array)
+  assert.equal(assets.poolMaterial.depthWrite,false)
+  const p=pools.geometry.getAttribute('position'),ground=new THREE.Box3(),halo=new THREE.Box3()
+  for(let i=0;i<p.count;i++){
+   const v=new THREE.Vector3().fromBufferAttribute(p,i)
+   if(v.y>.2)halo.expandByPoint(v)
+   else ground.expandByPoint(v)
+  }
+  assert.ok(ground.max.x>ground.max.z,'oval spread runs along the kerb')
   const matrix=new THREE.Matrix4(),point=new THREE.Vector3()
   const roads=life.routes.cars.flatMap(r=>[.25,.75].map(t=>sampleRoadRun(r,r.length*t)))
   for(let i=0;i<posts.count;i++){
@@ -105,6 +114,8 @@ test('Blender streetlights face the road and share a fixed centre with their bul
    assert.ok(point.setFromMatrixPosition(matrix).distanceTo(centre)<.00005)
    pools.getMatrixAt(i,matrix);point.setFromMatrixPosition(matrix)
    assert.ok(Math.hypot(point.x-centre.x,point.z-centre.z)<.00005)
+   assert.ok(halo.getCenter(new THREE.Vector3()).applyMatrix4(matrix).distanceTo(centre)<.00005)
+   assert.ok(new THREE.Vector3(0,0,1).transformDirection(matrix).dot(centre.clone().sub(foot))>.099)
    const nearest=(v:THREE.Vector3)=>Math.min(...roads.map(p=>Math.hypot(p.x-v.x,p.z-v.z)))
    assert.ok(nearest(point)<nearest(foot))
   }

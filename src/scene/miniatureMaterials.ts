@@ -125,7 +125,11 @@ function architecturalUV(material: THREE.MeshStandardMaterial, roof: boolean, sp
           // World coordinates keep the colour continuous across instanced bays.
           float runoff=masonryNoise(masonryWorld.xz/1.35 + masonryWorld.y/13.0);
           float brickBase=(1.0-smoothstep(.12,1.65,masonryWorld.y))*mix(.48,1.0,runoff);
-          diffuseColor.rgb*=mix(vec3(.90,.87,.84),vec3(1.07,1.075,1.10),brickWeather);
+          // Uneven firing leaves warmer bands across the wall and cooler,
+          // smoky patches. Avoid a colour jump at the edge of each bay.
+          float clay=masonryNoise(masonryWorld.xz/6.5+vec2(0.,masonryWorld.y/1.9));
+          diffuseColor.rgb*=mix(vec3(.80,.83,.88),vec3(1.14,1.10,1.03),brickWeather);
+          diffuseColor.rgb*=mix(vec3(.94,.91,.88),vec3(1.02,1.055,1.12),clay);
           diffuseColor.rgb*=mix(.93,1.035,runoff)*(1.0-brickBase*.21);
         `}
       `)
@@ -244,9 +248,9 @@ function brickPixel(x: number, y: number, relief: boolean): Pixel {
     return [height, height, height]
   }
   const warmth=noise(index,row,7)-.5
-  const fired=header&&noise(index,row,61)>.75
-  const value=THREE.MathUtils.lerp(181,238+kiln*47-(fired?39:header?7:0),face)+grain*17
-  return [value+warmth*13*face,value-1,value+(1-face)*19-face*(6+warmth*30)]
+  const fired=header&&noise(index,row,61)>.69
+  const value=THREE.MathUtils.lerp(185,239+kiln*56-(fired?48:header?7:0),face)+grain*17
+  return [value+warmth*22*face,value-1,value+(1-face)*19-face*(6+warmth*42)]
 }
 
 function slatePixel(x: number, y: number, relief: boolean, roughness = false): Pixel {
