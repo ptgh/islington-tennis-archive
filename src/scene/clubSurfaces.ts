@@ -95,8 +95,12 @@ export function createClubSurfaces(fallback: THREE.MeshStandardMaterial, invalid
         #include <color_fragment>
         ${kind === 'synthetic' ? 'diffuseColor.rgb = mix(vec3(.14,.36,.41), diffuseColor.rgb, .5);' : ''}
         float edge = 1.0 - smoothstep(0.0, 0.055, min(min(courtUv.x, 1.0-courtUv.x), min(courtUv.y, 1.0-courtUv.y)));
-        float baseline = exp(-pow((abs(courtUv.y-.5)-.44)/.024, 2.0));
-        float footfall = exp(-pow((courtUv.x-.5)/.27, 2.0));
+        // Squaring explicitly keeps both halves defined on GPUs where
+        // pow(negative, 2.0) returns NaN. Feather wear at overview scale.
+        float dy = (abs(courtUv.y-.5)-.44)/.024;
+        float dx = (courtUv.x-.5)/.27;
+        float baseline = exp(-dy*dy)*(1.0-smoothstep(.016,.06,fwidth(courtUv.y)));
+        float footfall = exp(-dx*dx);
         float irregular = .65 + .35*sin(courtUv.x*51.0 + sin(courtUv.y*33.0)*2.0);
         ${kind === 'grass' ? `
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.18,.27,.075), .28);
@@ -110,11 +114,11 @@ export function createClubSurfaces(fallback: THREE.MeshStandardMaterial, invalid
           float contrast = 1.0-smoothstep(.12,.50,footprint);
           diffuseColor.rgb *= mix(.9975,mix(.95,1.045,bands),contrast);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.25,.22,.12), baseline*footfall*irregular*.20);
-        ` : 'diffuseColor.rgb *= 1.0 - baseline*footfall*irregular*.06;'}
+        ` : 'diffuseColor.rgb *= 1.0 - baseline*footfall*irregular*.12;'}
         diffuseColor.rgb *= 1.0-edge*irregular*.10;
       `)
     }
-    material.customProgramCacheKey = () => `club-surface-${kind}-v4`
+    material.customProgramCacheKey = () => `club-surface-${kind}-v5`
   }
   const meshBytes = new Uint8Array(128 * 128 * 4)
   for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {

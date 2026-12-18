@@ -15,16 +15,23 @@ export function SelectField({label,value,options,onChange,placeholder='Choose an
   function choose(index:number){if(options[index])onChange(options[index].value);close(true);}
   useEffect(()=>{
     if(!open)return;
-    const update=()=>{const r=trigger.current?.getBoundingClientRect();if(!r)return;const below=window.innerHeight-r.bottom-16,above=r.top-16;const height=Math.min(264,Math.max(below,above),options.length*42+12);const down=below>=height||below>=above;setPosition({left:Math.max(12,Math.min(r.left,window.innerWidth-r.width-12)),top:down?r.bottom+8:r.top-height-8,width:r.width,maxHeight:height});};
+    let anchor:DOMRect|undefined;
+    const update=()=>{const r=trigger.current?.getBoundingClientRect();if(!r)return;anchor=r;const below=window.innerHeight-r.bottom-16,above=r.top-16;const height=Math.min(264,Math.max(below,above),options.length*42+12);const down=below>=height||below>=above;setPosition({left:Math.max(12,Math.min(r.left,window.innerWidth-r.width-12)),top:down?r.bottom+8:r.top-height-8,width:r.width,maxHeight:height});};
     update();menu.current?.focus({preventScroll:true});
     const outside=(event:PointerEvent)=>{if(!menu.current?.contains(event.target as Node)&&!trigger.current?.contains(event.target as Node))close();};
-    const scroll=(event:Event)=>{if(!menu.current?.contains(event.target as Node))close();};
+    const scroll=(event:Event)=>{
+      if(menu.current?.contains(event.target as Node))return;
+      // Focusing an offscreen trigger can queue a scroll before the popup
+      // opens. Dismiss only when the trigger has actually moved since layout.
+      const rect=trigger.current?.getBoundingClientRect();
+      if(!rect||!anchor||rect.top!==anchor.top||rect.left!==anchor.left)close();
+    };
     document.addEventListener('pointerdown',outside);window.addEventListener('resize',update);document.addEventListener('scroll',scroll,true);
     return()=>{document.removeEventListener('pointerdown',outside);window.removeEventListener('resize',update);document.removeEventListener('scroll',scroll,true);};
   },[open,options.length]);
   useEffect(()=>{if(!open)return;const list=menu.current,option=list?.querySelector<HTMLElement>(`#${CSS.escape(id)}-option-${active}`);if(!list||!option)return;const top=option.offsetTop,bottom=top+option.offsetHeight;if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;},[active,open,id]);
   function keys(event:KeyboardEvent){
-    if(event.key==='Escape'){event.preventDefault();close(true);return;}
+    if(event.key==='Escape'&&open){event.preventDefault();event.stopPropagation();close(true);return;}
     if(event.key==='Tab'){close();trigger.current?.focus({preventScroll:true});return;}
     if(event.key==='Enter'||event.key===' '){event.preventDefault();if(open)choose(active);else show();return;}
     const navigation=['ArrowDown','ArrowUp','Home','End'];

@@ -289,6 +289,22 @@ export function bayCornersFit(ring:number[][]) {
 
 export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(parts.lens)})
 
+/** One accessory mesh per existing court seat, in the same local frame.
+ * The paving, two-tone holdall and handle share one instanced draw. */
+export function createMapCourtKit(){
+  const geometry=model(parts.benchFlags,parts.courtBag,parts.bagStraps,parts.bagPiping)
+  geometry.name='Mapped courtside kit'
+  const colors=new Float32Array(geometry.getAttribute('position').count*3)
+  let index=0
+  for(const [piece,hex] of [[parts.benchFlags,'#afa797'],[parts.courtBag,'#c25a36'],
+                           [parts.bagStraps,'#243a42'],[parts.bagPiping,'#f0d8ac']] as const){
+    const color=new THREE.Color(hex)
+    for(let i=0;i<piece.indices.length;i++)color.toArray(colors,index++*3)
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  return geometry
+}
+
 /** One shared post with a painted shaft, dark socket and brass cable cap. */
 export function createMapNetPost(){
   const geometry=model(parts.netPost)

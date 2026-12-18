@@ -341,6 +341,30 @@ for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]
     bm.faces.new([bm.verts.new((x, -.365, z)) for x, z in
                   [(-width, bottom), (width, bottom), (width, top), (-width, top)]])
 
+# Bench accessories share its origin. Three paving flags fit inside the
+# existing 1.02 m clearance radius. Their surface sits at the foot of the seat.
+flags = model("benchFlags", (.4, .38, .33), 20)
+for y in (-.62, 0, .62):
+    board(flags, 0, -.038, .8, .076, .614, at=y, bevel=.016)
+
+# A soft-sided holdall, contrasting end panels, webbing and one folded handle.
+# Rest the base on the slats and keep the back clear of the inclined backrest.
+bag = model("courtBag", (.6, .16, .07), 20)
+straps = model("bagStraps", (.06, .11, .13), 20)
+piping = model("bagPiping", (.9, .76, .45), 20)
+board(bag, -.035, .64, .34, .314, .69, at=-.48, bevel=.085)
+for y in (-.835, -.125):
+    board(straps, -.035, .635, .335, .30, .024, at=y, bevel=.08)
+for y in (-.645, -.315):
+    board(piping, -.035, .642, .352, .32, .046, at=y, bevel=.088)
+    board(straps, -.035, .644, .358, .322, .027, at=y, bevel=.09)
+board(piping, -.035, .799, .018, .009, .68, at=-.48, bevel=.003)
+ends = set(straps.verts)
+sweep(straps, [(.315, .79, .017, 0), (.38, .905, .018, 55),
+               (.58, .905, .018, 125), (.645, .79, .017, 180)], 6)
+bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)),
+                    verts=[v for v in straps.verts if v not in ends])
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

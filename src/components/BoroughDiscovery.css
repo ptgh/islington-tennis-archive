@@ -108,16 +108,6 @@
   .app .app-header .places-panel { padding-top: 6px; }
   .places-head, .places-search { margin-bottom: 5px; }
 }
-/* Reserve the toolbar and bottom actions, even when the results fill the panel. */
-@media(min-width:761px) {
-  .app .app-header .places-widget .places-panel {
-    max-height: calc(var(--app-visible-height, 100dvh) - 170px);
-    right: 58px;
-  }
-}
-@media(min-width:761px) and (max-height:600px) {
-  .app .app-header .places-widget .places-panel { right: 0; }
-}
 @media(max-width:499px) {
   .app .app-header .places-widget .places-panel { width: 100%; }
 }

@@ -83,10 +83,16 @@
 .app .app-header .lighting-control .lighting-popover {
   position: absolute;
   top: calc(100% + 10px);
-  right: 0;
+  right: 58px;
   width: min(340px, calc(var(--app-visible-width, 100vw) - 38px));
-  max-height: calc(var(--app-visible-height, 100dvh) - 110px);
+  max-height: calc(var(--app-visible-height, 100dvh) - 170px);
   border-radius: 18px;
+}
+
+/* Keep the zoom rail beside tall cards. On short screens it moves below them. */
+@media(min-width:761px) and (max-height:600px) {
+  .app .app-header :is(.places-panel,.weather-panel),
+  .app .app-header .lighting-control .lighting-popover { right: 0; }
 }
 
 .app-header:has(.places-panel, .weather-panel, .lighting-popover) { z-index: 9; }
@@ -128,6 +134,11 @@
   /* The existing phone layers sit below the new navigation row. */
   .app .map-footer { top: 132px; }
   .app .traffic-cameras { top: 180px; }
+}
+
+@media(max-width:499px) {
+  .app .app-header :is(.places-panel,.weather-panel),
+  .app .app-header .lighting-control .lighting-popover { width: 100%; }
 }
 
 @media (max-width: 360px) {
@@ -246,4 +257,64 @@
   .app .app-header .map-header-group .pill { padding-inline: 3px; font-size: 11px; }
   .app.panel-closed:not(.court-visit) .traffic-cameras { left: auto; right: 19px; }
   .app.panel-closed .map-footer { top: 73px; left: 17px; right: auto; }
+}
+
+.app-header :is(.lighting-popover,.weather-panel) { padding: 14px 18px; color: var(--ink); font-size: 13px; }
+.app-header .lighting-heading { margin-bottom: 10px; }
+.app-header .lighting-heading strong { font: 27px/1.15 var(--serif); }
+.app-header .lighting-popover label, .app-header .lighting-control .lighting-date { font-size: 13px; }
+.app-header .lighting-control .lighting-date { min-height: 44px; background: #fffdf6; border-radius: 10px; }
+.app-header .lighting-control input[type=range] { height: 34px; margin: 2px 0 5px; }
+.app-header .lighting-control .lighting-presets button { min-height: 44px; padding: 5px 2px; font-size: 12px; border-radius: 10px; }
+.app-header .lighting-almanac dt, .app-header .lighting-moon small,
+.app-header .lighting-control .lighting-estimate { font-size: 12px; color: #506654; line-height: 1.5; }
+.app-header .lighting-control .lighting-almanac button { min-height: 40px; }
+.app-header .lighting-control .lighting-reset { min-height: 44px; font-size: 13px; }
+.app-header .weather-panel .weather-check { min-height: 42px; margin: 0; font-size: 13px; }
+.app-header .weather-panel :is(strong, dl) { margin: 12px 0; }
+.app-header .weather-panel p { color: #506654; margin: 7px 0; }
+.app-header .weather-panel p:empty { display: none; }
+.forecast-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.app-header .forecast-actions .text-button {
+  text-align: center; flex: 1 1 auto; min-height: 44px; padding: 7px; font-size: 13px;
+  background: #eef0e6; border: 1px solid #d9dfcf; border-radius: 10px;
+}
+.app-header .forecast-actions .text-button:is(:hover,:focus-visible) { background: #e0e7d7; }
+.app-header .forecast-actions .text-button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+
+/* Desktop tools opened from Layers have the same clearance as the header cards. */
+@media(min-width:761px){
+  .app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) {
+    top: calc(var(--app-visible-top,0px) + 84px);
+    right: calc(100vw - var(--app-visible-left,0px) - var(--app-visible-width,100vw) + 88px);
+    max-height: calc(var(--app-visible-height,100dvh) - 170px);
+    width: 340px; transform: none;
+  }
+}
+.app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) {
+  background: var(--paper); color: var(--ink); border-radius: 18px; padding: 14px 18px; font-size: 13px;
+}
+.app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) h2 { font: 27px/1.15 var(--serif); }
+.app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) :is(p, small, legend) { font-size: 12px; color: #506654; }
+.app .traffic-cameras-panel .camera-browser { padding: 0; }
+.app .camera-browser summary { padding-block: 12px; min-height: 44px; }
+.app .camera-scope label, .app .camera-search input { min-height: 44px; }
+@media(max-width:760px){
+  .app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) {
+    transform: none;
+    top: calc(var(--app-visible-top,0px) + 132px);
+    right: calc(100vw - var(--app-visible-left,0px) - var(--app-visible-width,100vw) + 19px);
+    width: min(352px,calc(var(--app-visible-width,100vw) - 38px));
+    max-height: calc(var(--app-visible-height,100dvh) - 158px - env(safe-area-inset-bottom));
+  }
+  .app:has(.traffic-cameras-panel) :is(.map-footer,.map-toolbar,.map-bottom-actions,.traffic-cameras > .pill) { visibility: hidden; }
+  .app:has(.map-toolbar .quality-panel) :is(.map-footer,.traffic-cameras,.map-bottom-actions,.map-toolbar) { visibility: hidden; }
+  .app .map-toolbar .quality-panel { visibility: visible; }
+  .app .camera-search input { font-size: 16px; }
+}
+@media(min-width:500px) and (max-width:760px) and (max-height:539px){
+  .app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) { top: calc(var(--app-visible-top,0px) + 70px); max-height: calc(var(--app-visible-height,100dvh) - 92px); }
+}
+@media(max-width:1000px) and (max-height:600px) {
+  .app:has(.map-view-panel) .map-bottom-actions { visibility: hidden; }
 }

@@ -100,8 +100,28 @@
 .app .directory-panel .court-heading h1{font-size:35px}
 .app .directory-panel .directory-refinements{padding:0}
 .app .directory-panel .directory-refinements[open]{padding-bottom:12px}
-.app .directory-panel .directory-refinements>summary{line-height:44px}
-.app .directory-panel .directory-refinements>summary small{display:inline;line-height:1.5;margin:0 0 0 8px}
+.app .directory-panel .directory-refinements>summary{
+  display:flex;align-items:center;gap:9px;padding:7px 0;line-height:1.4;list-style:none;
+}
+.directory-refinements>summary::-webkit-details-marker{display:none}
+.app .directory-panel .directory-refinements>summary small{flex:1;margin:0;line-height:1.45}
+.directory-refinements>summary::after{content:"+";font-size:19px;font-weight:400}
+.directory-refinements[open]>summary::after{content:"−"}
+.app .directory-panel .saved-court-row .court-row{border:0}
+.app .directory-panel .saved-court-row:first-child{border-top:1px solid var(--line)}
+.app .directory-panel .court-row-tools .save-court{min-width:44px;min-height:44px}
+.app .directory-panel :is(.play-detail,.service-detail) .back-button{padding-block:13px;min-height:46px}
+.app .directory-panel :is(.play-detail,.service-detail) h1{font-size:clamp(29px,4vw,34px);line-height:1.08;text-wrap:balance;margin:0}
+.app .directory-panel :is(.play-detail,.service-detail) .detail-area{font-size:13px;margin:6px 0 14px;color:#526950}
+.app .directory-panel :is(.play-detail,.service-detail) .detail-description{font-size:13px;line-height:1.65;margin:13px 0}
+.app .play-detail .access-label{font-size:12px;margin:0 0 7px;color:#51694f}
+.app .play-facts dt{color:#526750;font-size:12px}
+.app .play-facts dd,.app .service-map-link,.app .coach-phone{font-size:13px}
+.app .service-summary,.app .play-welcome{
+  display:flex;align-items:center;gap:10px;line-height:1.55;font-size:13px;border-radius:10px;
+  background:#e7eddf;color:#315844;padding:12px;
+}
+.service-summary svg,.app .play-welcome svg{flex:none;width:20px;height:20px}
 
 /* Venue details use the same paper, rule and type as the directory. */
 .venue-detail .detail-scroll{padding-bottom:14px}

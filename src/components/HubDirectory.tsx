@@ -1,6 +1,7 @@
+import { DirectorySearch } from './DirectorySearch';
 import { SelectField } from './SelectField';
 import { CentreProgramme } from './CentreProgramme';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { hubServices, HUB_VERIFIED_DATE, type HubSection, type HubService } from '../data/hub';
 import { busRoutes, supportsBusTour, BUS_ROUTES_VERIFIED_DATE, type BusRoute } from '../data/busRoutes';
 import { Icon } from './Icon';
@@ -31,33 +32,63 @@ export function HubNavigation({section,onChange}:{section:HubSection;onChange:(v
   </nav>;
 }
 
-export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onClearVenue}:{venueId?:string|null;onClearVenue?:()=>void;section:Exclude<HubSection,'courts'|'play'>;onService:(id:string)=>void;onRoute:(id:string)=>void;onRacquets:()=>void}) {
-  const [search,setSearch]=useState('');
-  const [level,setLevel]=useState('');
-  const matchesLevel=(s:HubService)=>!level||new RegExp(level,'i').test(s.description+' '+s.summary);
+export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onClearVenue,filters,onFilters}:{
+  venueId?:string|null; onClearVenue:()=>void; section:Exclude<HubSection,'courts'|'play'>;
+  onService:(id:string)=>void; onRoute:(id:string)=>void; onRacquets:()=>void;
+  filters:{search:string;level:string}; onFilters:(filters:{search:string;level:string})=>void;
+}) {
   if(section==='buses')return <BusDirectory onRoute={onRoute}/>;
   const coaching=section==='coaching';
+  const query=filters.search.trim().toLowerCase();
+  const level=coaching&&filters.level?new RegExp(filters.level,'i'):null;
+  const matches=hubServices.filter(s=>s.kind===section
+    && (!coaching||!venueId||s.venueId===venueId)
+    && (!level||level.test(s.description+' '+s.summary))
+    && [s.name,s.area,s.summary,s.description].join(' ').toLowerCase().includes(query));
+  const inputId=coaching?'coach-search':'gear-search';
   return <>
-    <div className="directory-heading hub-heading"><h1 tabIndex={-1}>{coaching?<>Find your <br/>next level.</>:<>Ready <br/>for the court.</>}</h1><p>{coaching?'Good guidance. More confidence. More play.':'Rackets, restringing and the little essentials.'}</p></div>
-    <p className="hub-intro">{coaching?'Find a coach or programme, then explore its court and joining details.':'Select a shop to find it on the map, or arrange a local racket collection.'}</p>
-    {coaching&&<div className="coaching-search"><label htmlFor="coach-search">Find a coach or programme</label><input id="coach-search" type="search" placeholder="Name, court or specialism" value={search} onChange={e=>setSearch(e.target.value)}/></div>}
-    {coaching&&<div className="coaching-search"><SelectField label="Coaching level" value={level} onChange={setLevel} options={[{value:'',label:'All levels'},{value:'beginner|all levels|all standards',label:'Beginner'},{value:'intermediate|improver|all levels|all standards',label:'Improver / intermediate'},{value:'advanced|performance|all levels|all standards',label:'Advanced'}]}/></div>}
-    {coaching&&venueId&&<button className="text-button coaching-search" onClick={onClearVenue}>Showing this court · Show all coaching →</button>}
-    {section==='gear'&&<button className="gear-racquet-entry" onClick={onRacquets} aria-haspopup="dialog"><span className="gear-racquet-mark" aria-hidden="true">◉</span><span><strong>The racquet room</strong><small>Wilson frames, their stories & your own setup</small></span><Icon name="arrow" size={16}/></button>}
-    <div className="court-list hub-list" aria-label={coaching?'Coaching providers':'Tennis shops and services'}>
-      {hubServices.filter(s=>s.kind===section&&(!coaching||matchesLevel(s))&&(!coaching||!venueId||s.venueId===venueId)&&(!coaching||`${s.name} ${s.area} ${s.summary} ${s.description}`.toLowerCase().includes(search.toLowerCase().trim()))).map(service=><button className="court-row" data-service-id={service.id} key={service.id} onClick={()=>onService(service.id)}><span className="court-icon"><Icon name={coaching?'ball':'bag'} size={24}/></span><span className="court-row-copy"><span className="court-name">{service.name}</span><span className="court-summary">{service.summary}</span><span className="outside-label">{service.area}</span></span><Icon name="arrow" size={16}/></button>)}
+    <div className="directory-heading court-heading"><h1 tabIndex={-1}>{coaching?'Find coaching':'Tennis gear'}</h1></div>
+    <div className="directory-tools service-tools">
+      <DirectorySearch id={inputId} label={coaching?'Search coaches, courts or skills':'Search shops, services or areas'}
+        value={filters.search} onChange={search=>onFilters({...filters,search})}/>
+      {coaching&&<SelectField label="Coaching level" value={filters.level} onChange={level=>onFilters({...filters,level})}
+        options={[{value:'',label:'All levels'},{value:'beginner|all levels|all standards',label:'Beginner'},{value:'intermediate|improver|all levels|all standards',label:'Improver / intermediate'},{value:'advanced|performance|all levels|all standards',label:'Advanced'}]}/>}
+      {coaching&&venueId&&<button className="text-button" onClick={onClearVenue}>Showing this court · Show all coaching <Icon name="arrow" size={14}/></button>}
+      {!coaching&&<button className="gear-racquet-entry" onClick={onRacquets} aria-haspopup="dialog">
+        <Icon name="ball" size={23}/><span><strong>The racquet room</strong><small>Explore Wilson frames and save your setup</small></span><Icon name="arrow" size={16}/>
+      </button>}
     </div>
-    {coaching&&!hubServices.some(s=>s.kind==='coaching'&&matchesLevel(s)&&(!venueId||s.venueId===venueId)&&`${s.name} ${s.area} ${s.summary} ${s.description}`.toLowerCase().includes(search.toLowerCase().trim()))&&<p className="hub-intro" role="status">No matching coaches. Try a name or court.</p>}
+    <div className="results-heading">
+      <span role="status">{matches.length} {coaching?(matches.length===1?'coaching option':'coaching options'):(matches.length===1?'shop or service':'shops & services')}</span>
+      {(query||level||venueId)&&<button className="text-button" onClick={()=>{
+        onFilters({search:'',level:''});
+        onClearVenue();
+        document.getElementById(inputId)?.focus();
+      }}>Clear filters</button>}
+    </div>
+    <div className="court-list hub-list" aria-label={coaching?'Coaching providers':'Tennis shops and services'}>
+      {matches.map(service=><button className="court-row" data-service-id={service.id} key={service.id} onClick={()=>onService(service.id)}>
+        <span className="court-icon"><Icon name={coaching?'ball':'bag'} size={24}/></span>
+        <span className="court-row-copy"><span className="court-name">{service.name}</span><span className="court-summary">{service.summary}</span><span className="outside-label">{service.area}</span></span>
+        <Icon name="arrow" size={16}/>
+      </button>)}
+      {!matches.length&&<p className="hub-intro">{coaching?'No matching coaches. Try another name, court or level.':'No matching shops or services. Try another area or service.'}</p>}
+    </div>
     <div className="hub-footnote">{coaching?'Centre coaches · Checked 22 September 2026':`Independent local guide · Checked ${HUB_VERIFIED_DATE}`}</div>
   </>;
 }
 
 export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=false,onFollowVan}:{followingVan?:boolean;onFollowVan?:()=>void;service:HubService;onBack:()=>void;onCourt:(id:string)=>void;onLocate:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
-  useEffect(()=>{heading.current?.focus({preventScroll:true});},[service.id]);
-  return <div className="court-detail"><button className="back-button" onClick={onBack}><Icon name="back" size={17}/> {service.kind==='coaching'?'All coaching':'Gear'}</button><div className="detail-scroll">
-    <div className="access-label"><span/>{service.summary}</div><h1 ref={heading} tabIndex={-1}>{service.name}</h1><p className="detail-area">{service.area}</p>
-    <div className="service-art" aria-hidden="true"><Icon name={service.kind==='coaching'?'ball':'bag'} size={57}/><span>{service.kind==='coaching'?'A little help goes a long way.':'A fresh start for your racket.'}</span></div>
+  useEffect(()=>{
+    heading.current?.closest('.directory-panel')?.scrollTo({top:0});
+    heading.current?.focus({preventScroll:true});
+  },[service.id]);
+  return <div className="court-detail service-detail">
+    <button className="back-button" onClick={onBack}><Icon name="back" size={17}/> {service.kind==='coaching'?'Back to coaching':'Back to gear'}</button>
+    <div className="detail-scroll">
+    <h1 ref={heading} tabIndex={-1}>{service.name}</h1><p className="detail-area">{service.area}</p>
+    <div className="service-summary"><Icon name={service.kind==='coaching'?'ball':'bag'} size={20}/>{service.summary}</div>
     <p className="detail-description">{service.description}</p>
     {service.id==='wigmore-sports'&&<p className="access-note">Nearby rail: Bond Street · Central, Jubilee and Elizabeth lines. Bus 139 serves Selfridges, followed by a walk to Wigmore Street. <a href="https://tfl.gov.uk/bus/route/139/" target="_blank" rel="noreferrer">View route 139</a></p>}
     {service.id==='hackney-tennis-shop'&&<p className="access-note">Manor House · Piccadilly line, followed by a walk or onward bus. Route 393 serves Clissold Road on the south side of the park; walk through the park to the pavilion. <a href="https://tfl.gov.uk/bus/route/393/" target="_blank" rel="noreferrer">View route 393</a></p>}{service.phone&&<a className="coach-phone" href={`tel:+44${service.phone.replace(/\s/g,'').slice(1)}`}>Call {service.name} · {service.phone}</a>}{service.id==='better-courses'&&<CentreProgramme/>}

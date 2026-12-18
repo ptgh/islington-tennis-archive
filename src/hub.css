@@ -22,9 +22,6 @@
   .app .directory-panel .court-detail,.app .directory-panel .detail-scroll{overflow:visible}
   .app .directory-panel .detail-actions{position:relative}
 }
-.coaching-search #coach-search,.coaching-search #coach-search:focus,.coaching-search #coach-search:focus-visible{border:0;outline:none;box-shadow:none;border-radius:0;background:transparent;padding-left:0}
-.coaching-search:has(#coach-search:focus-visible)>label{color:var(--ink);font-weight:600}
-
 /* Bus destinations stay readable within the hub's shared scroll surface. */
 .bus-directory { padding: 0 25px 10px; }
 .app .directory-panel .bus-directory .directory-heading { padding: 18px 0 0; }
@@ -104,4 +101,63 @@
   .bus-detail .route-banner { min-height: 44px; gap: 9px; padding-left: 30px; margin: 5px 0; }
   .app .directory-panel .bus-detail .route-banner h1 { font-family: inherit; font-size: 14px; line-height: 1.3; font-weight: 550; letter-spacing: 0; }
   .bus-detail button.primary-button { min-height: 44px; padding-block: 10px; }
+}
+
+/* The same spacing and control sizes across all five hub directories. */
+.app .directory-panel { --hub-edge: 27px; }
+.app .directory-panel .court-heading { padding: 18px var(--hub-edge) 0; }
+.app .directory-panel .court-heading h1 { margin: 0; }
+.app .directory-panel .directory-tools { padding: 14px var(--hub-edge) 0; }
+.app .directory-panel .search-box { padding: 0 0 0 12px; background: #fffdf6; gap: 8px; }
+.app .directory-panel .search-box input { flex: 1; height: 100%; padding: 0 8px 0 0; }
+.app .directory-panel .search-box input::-webkit-search-cancel-button { display: none; }
+.search-box .clear-search { flex: none; width: 42px; height: 42px; align-items: center; justify-content: center; }
+.app .directory-panel .service-tools .gear-racquet-entry {
+  width: 100%; margin: 12px 0 0; padding: 12px; gap: 10px;
+}
+.app .directory-panel .gear-racquet-entry small { color: #506654; font-size: 12px; line-height: 1.45; }
+.app .directory-panel .service-tools .text-button { min-height: 44px; }
+.app .directory-panel :is(.play-tools, .service-tools) .select-field {
+  display: flex; align-items: center; gap: 10px; margin: 10px 0 0;
+}
+.app .directory-panel :is(.play-tools, .service-tools) .select-field__label {
+  margin: 0; color: #506654; font-size: 13px; flex: none;
+}
+.app .directory-panel :is(.play-tools, .service-tools) .select-field__trigger {
+  min-width: 0; min-height: 44px; text-align: left; gap: 6px; padding: 8px 11px; font-size: 13px;
+}
+.app .directory-panel .partner-entry {
+  margin: 14px var(--hub-edge) 0; width: calc(100% - 2 * var(--hub-edge)); padding: 10px 12px;
+  font-size: 14px; border-radius: 11px; justify-content: flex-start;
+}
+.app .directory-panel .partner-entry small { margin-top: 1px; }
+.app .directory-panel .play-tools { padding: 0 var(--hub-edge); }
+.app .directory-panel .play-filters {
+  display: grid; grid-template-columns: .78fr 1fr 1.25fr 1fr; gap: 5px; margin: 12px 0 0;
+}
+.app .directory-panel .play-filters button { padding-inline: 2px; min-height: 44px; }
+.app .directory-panel .week-toggle {
+  display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; min-height: 44px;
+  margin: 6px var(--hub-edge) 0; width: calc(100% - 2 * var(--hub-edge)); padding: 0;
+  border-bottom: 1px solid var(--line);
+}
+.week-toggle svg:last-child { margin-left: auto; }
+.app .directory-panel .weekly-calendar { margin: 6px var(--hub-edge) 0; }
+.app .directory-panel .weekly-calendar summary { min-height: 44px; font-size: 13px; }
+.app .directory-panel .court-row { scroll-margin-bottom: 8px; }
+.app .directory-panel :is(.hub-list, .play-list) .outside-label { color: #785828; font-size: 12px; }
+.app .directory-panel .results-heading > .text-button { font-size: 13px; text-transform: none; letter-spacing: 0; }
+@media(min-width:1500px) { .app .directory-panel { --hub-edge: 31px; } }
+@media(max-width:760px) {
+  .app .directory-panel { --hub-edge: 23px; }
+  .app .directory-panel .court-heading { padding-top: 7px; }
+}
+@media(max-width:365px) {
+  .app .directory-panel { --hub-edge: 16px; }
+  .app .directory-panel .service-tools .select-field { display: block; }
+  .app .directory-panel .service-tools .select-field__label { margin-bottom: 5px; }
+  .app .directory-panel .play-filters { grid-template-columns: 1fr 1fr; }
+}
+@media(max-height:540px) {
+  .app .directory-panel .court-heading { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; }
 }

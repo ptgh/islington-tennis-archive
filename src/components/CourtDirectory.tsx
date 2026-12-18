@@ -1,3 +1,4 @@
+import { DirectorySearch } from './DirectorySearch';
 import { Icon } from './Icon';
 import type { Filter, Venue } from '../data/venues';
 import { CourtPlanner, CourtComparison, listedTimeLabel } from './CourtPlanner';
@@ -22,8 +23,8 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
       <h1 tabIndex={-1}>Find a court</h1>
     </div>
     <div className="directory-tools">
-      <label className="search-box"><Icon name="search" size={19}/><input aria-label="Search courts or neighbourhoods" placeholder="Search courts or neighbourhoods" value={query} onChange={e=>onQuery(e.target.value)}/>{query && <button aria-label="Clear search" className="clear-search" onClick={()=>onQuery('')}><Icon name="close" size={15}/></button>}</label>
-      <div className="filters" aria-label="Court access filters">
+      <DirectorySearch id="court-search" label="Search courts or neighbourhoods" value={query} onChange={onQuery}/>
+      <div className="filters" role="group" aria-label="Court access filters">
         {([['all','All courts'],['public','Public'],['restricted','Other access']] as const).map(([id,label])=><button key={id} aria-pressed={filter===id} onClick={()=>onFilter(id)}>{label}</button>)}
       </div>
 
@@ -35,7 +36,7 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
       </details>
     </div>
     <CourtComparison venues={allVenues.filter(venue=>compareIds.includes(venue.id))} availability={availability} onClear={onClearCompare} onDetails={onSelect} onAvailability={onAvailability}/>
-    <div className="results-heading"><span>{results.length} {results.length===1?'place':'places'} to play</span><span>{hasFilters&&<button className="text-button" onClick={clearFilters}>Clear filters</button>}{compareIds.length>0?<button className="text-button" onClick={()=>document.querySelector('.court-comparison')?.scrollIntoView({block:'start'})}>View comparison ({compareIds.length})</button>:null}</span></div>
+    <div className="results-heading"><span role="status">{results.length} {results.length===1?'place':'places'} to play</span><span>{hasFilters&&<button className="text-button" onClick={clearFilters}>Clear filters</button>}{compareIds.length>0?<button className="text-button" onClick={()=>document.querySelector('.court-comparison')?.scrollIntoView({block:'start'})}>View comparison ({compareIds.length})</button>:null}</span></div>
     <div className="court-list" aria-label="Tennis court results" aria-live="polite">
       {results.map(venue=><div className="saved-court-row" key={venue.id}><button className="court-row" key={venue.id} data-venue-id={venue.id} onClick={()=>onSelect(venue.id)}>
         <span className={`court-icon ${venue.access!=='public'?'restricted':''}`}><Icon name="court" size={27}/></span>

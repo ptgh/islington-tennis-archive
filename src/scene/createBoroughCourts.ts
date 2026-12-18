@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { boroughCourts, boroughCourtDimensions } from './boroughGeometry.ts'
 import { createClubSurfaces, cloneCourtFinish, courtFenceGeometry, townCourtSurface } from './clubSurfaces.ts'
-import { courtBenchFits, createMapFloodlight, createMapNetPost } from './mapFurniture.ts'
+import { courtBenchFits, createMapCourtKit, createMapFloodlight, createMapNetPost } from './mapFurniture.ts'
 import { createCourtNetGeometries } from './courtNet.ts'
 import { createTownLife } from './createTownLife.ts'
 import type { BoroughMaterials } from './createBoroughTile.ts'
@@ -44,10 +44,38 @@ function floodlightGlow(lens:THREE.BufferGeometry,masts:THREE.Matrix4[]){
  return glow
 }
 
+// A breathable windbreak on the short ends. Shade it on the existing mesh
+// so there is no second transparent plane, extra draw or change to picking.
+function endFenceFinish(wire:THREE.MeshStandardMaterial) {
+ const finish=wire.clone()
+ finish.name='Mapped court windbreak'
+ finish.customProgramCacheKey=()=>'borough-end-fence-v1'
+ finish.onBeforeCompile=shader=>{
+  // courtFenceGeometry tiles its UVs every eight metres along the fence.
+  shader.vertexShader='varying vec3 fencePoint;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+   #include <uv_vertex>
+   fencePoint=vec3(position.xy,uv.x*8.0-position.x);`)
+  shader.fragmentShader='varying vec3 fencePoint;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
+   #include <alphamap_fragment>
+   float pixel=max(fwidth(fencePoint.y),0.001);
+   float side=fencePoint.z-abs(fencePoint.x)-0.12;
+   float edge=min(side,0.78-abs(fencePoint.y+0.15));
+   float cover=smoothstep(-pixel,pixel,edge)*(1.0-smoothstep(0.13,0.42,pixel));
+   float hem=1.0-smoothstep(0.05,0.05+pixel,edge);
+   float fold=cos(fencePoint.x*3.6+fencePoint.y*0.8);
+   vec3 canvas=vec3(0.021,0.113,0.088)*(1.0+0.06*fold-0.24*hem);
+   diffuseColor.rgb=mix(diffuseColor.rgb,canvas,cover);
+   diffuseColor.a=mix(diffuseColor.a,0.56+0.25*hem+0.17*diffuseColor.a,cover);`)
+ }
+ return finish
+}
+
 /** Real court dimensions/orientations. Indoor courts remain inside their mapped halls. */
 export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>void) {
  const root=new THREE.Group();root.name='Islington mapped tennis courts'
  const surfaces=createClubSurfaces(materials.finishes.hardCourt,invalidate)
+ const windbreak=endFenceFinish(surfaces.fence)
+ const kit=createMapCourtKit(),kitFinish=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86})
  const outer=cloneCourtFinish(surfaces.synthetic);outer.color.set('#42787a')
  // Keep the source surface and shared wear textures. Only the hard-court
  // illustration takes the blue paint, with a green run-off at every site.
@@ -95,7 +123,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  }
  const detailMeshes:THREE.InstancedMesh[]=[]
  const tapeHeight=.055,courtNets=createCourtNetGeometries(1.07,tapeHeight)
- const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post]
+ const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post,kit]
  const fenceEdges:{a:THREE.Vector3;b:THREE.Vector3}[]=[]
  const animated:Parameters<typeof createTownLife>[0]=[]
  const batches=new Map<THREE.Material,THREE.Matrix4[]>(),transform=new THREE.Object3D()
@@ -124,7 +152,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
     if(fenceEdges.some(edge=>(edge.a.distanceTo(a)<.02&&edge.b.distanceTo(b)<.02)||(edge.a.distanceTo(b)<.02&&edge.b.distanceTo(a)<.02)))continue
     fenceEdges.push({a,b})
     const width=along?od:ow,fg=courtFenceGeometry(width,2.4);owned.push(fg)
-    const fence=new THREE.Mesh(fg,surfaces.fence);fence.name='Mapped court fence';fence.position.set(along?side*ow/2:0,1.35,along?0:side*od/2);fence.rotation.y=along?Math.PI/2:0;fence.updateMatrix();fence.applyMatrix4(g.matrixWorld);fence.receiveShadow=true;root.add(fence)
+    const fence=new THREE.Mesh(fg,along?surfaces.fence:windbreak);fence.name='Mapped court fence';fence.position.set(along?side*ow/2:0,1.35,along?0:side*od/2);fence.rotation.y=along?Math.PI/2:0;fence.updateMatrix();fence.applyMatrix4(g.matrixWorld);fence.receiveShadow=true;root.add(fence)
     for(let at=-width/2;at<=width/2+.001;at+=width/Math.ceil(width/3.6))part(g,surfaces.steel,along?side*ow/2:at,1.35,along?at:side*od/2,.055,2.4,.055)
     part(g,surfaces.steel,along?side*ow/2:0,2.55,along?0:side*od/2,along?.05:width,.05,along?width:.05)
    }
@@ -137,7 +165,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   // Both models face local -X. Turn them towards the net on the left.
   for(const side of [1,-1]){
    const seat=new THREE.Matrix4().makeRotationY(side===1?0:Math.PI)
-    .setPosition(side*(ow/2+1.4),0,0).premultiply(g.matrixWorld)
+    .setPosition(side*(ow/2+1.4),.076,0).premultiply(g.matrixWorld)
    const x=seat.elements[12],z=seat.elements[14]
    if(!courtBenchFits(x,z)||seats.some(m=>Math.hypot(m.elements[12]-x,m.elements[14]-z)<.205))continue
    seats.push(seat)
@@ -153,12 +181,13 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   if(!matrices.length)return
   const mesh=new THREE.InstancedMesh(geometry,material,matrices.length)
   matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
-  mesh.receiveShadow=true;mesh.castShadow=material===materials.bench.material||material===surfaces.steel||material===postFinish
+  mesh.receiveShadow=true;mesh.castShadow=material===materials.bench.material||material===surfaces.steel||material===postFinish||material===kitFinish
   mesh.computeBoundingSphere();root.add(mesh)
   if(material===line||material===litLine||geometry!==materials.box)detailMeshes.push(mesh)
  }
  for(const [material,matrices] of batches)batch(materials.box,material,matrices)
  batch(materials.bench.geometry,materials.bench.material,seats)
+ batch(kit,kitFinish,seats)
  batch(post,postFinish,posts)
  batch(housing,surfaces.steel,masts)
  batch(lens,lamp,masts)
@@ -180,6 +209,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   for(const [base,finish] of floodlit)finish.emissiveIntensity=value?(base===outer?.25:.44):0
  },setActivity:life.setActivity,animate:life.animate,dispose(){
   owned.forEach(g=>g.dispose());line.dispose();litLine.dispose();outer.dispose();lamp.dispose()
+  kitFinish.dispose();windbreak.dispose()
   postFinish.dispose();litBinding.dispose();glow.material.dispose()
   floodlit.forEach(f=>f.dispose());surfaces.dispose()
   const geometries=new Set<THREE.BufferGeometry>(),mats=new Set<THREE.Material>()

@@ -729,14 +729,21 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
  const lit=boroughCourts.filter(c=>c.lit)
  const furniture=batches.filter(m=>m.geometry!==materials.box)
  const bench=furniture.find(m=>m.geometry===materials.bench.geometry)!
+ const kit=furniture.find(m=>m.geometry.name==='Mapped courtside kit')!
+ const fences=courts.root.children.filter(o=>o.name==='Mapped court fence') as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshStandardMaterial>[]
+ const screens=fences.filter(m=>m.material.name==='Mapped court windbreak')
  const posts=furniture.find(m=>m.geometry.name==='Mapped net post')!
  const glow=furniture.find(m=>m.name==='Mapped court lamp glow')!
  const tapes=courts.root.children.filter(o=>o.name==='Mapped court net tape') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]
  const nets=courts.root.children.filter(o=>o instanceof THREE.Mesh&&o.material===materials.finishes.net)
- let disposed=0
+ let disposed=0,screenDisposals=0
  try{
   assert.equal(lines.length,2)
-  assert.equal(furniture.length,5,'one borough batch each for benches, posts, housings, lenses and glow')
+  assert.equal(furniture.length,6,'one borough batch each for benches, kit, posts, housings, lenses and glow')
+  assert.ok(screens.length>0&&screens.length<fences.length)
+  assert.equal(new Set(screens.map(m=>m.material)).size,1,'end panels share their finish')
+  assert.equal(new Set(fences.map(m=>m.material.alphaMap)).size,1,'all panels reuse the same wire texture')
+  screens[0].material.addEventListener('dispose',()=>screenDisposals++)
   assert.equal(posts.count,boroughCourts.length*2)
   assert.equal(tapes.length,boroughCourts.length)
   assert.equal(nets.length,boroughCourts.length)
@@ -744,12 +751,22 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   for(const mesh of furniture){
    mesh.geometry.addEventListener('dispose',()=>disposed++)
    assert.ok(Array.from(mesh.geometry.getAttribute('normal').array).every(Number.isFinite))
-   if(mesh!==bench&&mesh!==posts)assert.equal(mesh.count,lit.length*4)
+   if(mesh!==bench&&mesh!==kit&&mesh!==posts)assert.equal(mesh.count,lit.length*4)
   }
   assert.ok(bench.count>0)
+  assert.equal(kit.count,bench.count)
+  const positions=kit.geometry.getAttribute('position'),accessory=new THREE.Matrix4()
+  assert.ok(positions.count<=300*3,'bounded triangle count per kit')
+  for(let i=0;i<positions.count;i++){
+   assert.ok(Math.hypot(positions.getX(i),positions.getZ(i))<=1.02,'inside the checked bench footprint')
+  }
+  kit.geometry.computeBoundingBox()
   const pick=courtPicker(venues)
   for(let i=0;i<bench.count;i++){
    bench.getMatrixAt(i,matrix)
+   kit.getMatrixAt(i,accessory)
+   assert.ok(accessory.equals(matrix),'seat and kit share position and orientation')
+   assert.ok(Math.abs(kit.geometry.boundingBox!.clone().applyMatrix4(accessory).min.y)<1e-6,'flags meet the ground')
    assert.equal(pick(matrix.elements[12],matrix.elements[14]),null,'no seat in a neighbouring enclosure')
   }
   const layers=batches.filter(m=>m.material.customProgramCacheKey().startsWith('club-surface-')&&m.count!==boroughCourts.length)
@@ -791,7 +808,8 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   courts.setView(camera,2,390)
   assert.equal(glow.visible,false)
  }finally{courts.dispose();materials.dispose()}
- assert.equal(disposed,5,'shared furniture is released once')
+ assert.equal(disposed,6,'shared furniture is released once')
+ assert.equal(screenDisposals,1,'shared end panel finish is released once')
 })
 
 test('permanent courtside forks are capped and other trees gain limbs only at street zoom',()=>{
