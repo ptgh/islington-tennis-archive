@@ -50,6 +50,42 @@ export function createMapStreetlight() {
 
 export const createMapWindow=()=>model(parts.window)
 
+// Centre the stem on the same axis as the original trunk and branch instances.
+export const createMapStem=()=>model(parts.stem).scale(1/.35,1/7.6,1/.35).translate(0,-.5,0)
+
+/** Keep the door paint independent of the stone, glass and brass around it. */
+export function createMapDoorcase(){
+  const geometry=model(parts.doorcase,parts.transom,parts.letterplate)
+  const stone=new THREE.Color('#dfd4bb'),glass=new THREE.Color('#46605e'),brass=new THREE.Color('#deb66b')
+  const colors:number[]=[]
+  for(const [piece,colour] of [[parts.doorcase,stone],[parts.transom,glass],[parts.letterplate,brass]] as const){
+    for(let i=0;i<piece.indices.length;i++)colour.toArray(colors,colors.length)
+  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3))
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.83})
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
+/** Each run is one mesh. Fit whole stones between the checked junction ends
+ * and soften the joints as they shrink below a pixel. */
+export function createMapKerb(){
+  const geometry=model(parts.kerb).rotateY(Math.PI/2)
+  const material=new THREE.MeshStandardMaterial({color:'#bcb9aa',roughness:.91})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float kerbBlock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      kerbBlock=(position.x+.5)*max(1.0,floor(length(instanceMatrix[0].xyz)/.09+.5));`)
+    shader.fragmentShader='varying float kerbBlock;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float footprint=max(.002,fwidth(kerbBlock));
+      float edge=abs(fract(kerbBlock+.5)-.5);
+      float joint=1.0-smoothstep(.015,.035+footprint*.5,edge);
+      diffuseColor.rgb*=1.0-.48*joint*min(1.0,.08/footprint);`)
+  }
+  material.customProgramCacheKey=()=>'borough-granite-kerb-v1'
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
 // Both profiles share the world-projected brick finish in one batch.
 export function createGardenWall(){
   const wall=model(parts.gardenWall,parts.coping)

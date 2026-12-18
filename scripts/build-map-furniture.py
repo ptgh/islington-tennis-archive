@@ -203,12 +203,48 @@ coping = model("coping", (.75, .66, .51), 7)
 rail(wall, [(-.108, 0), (.108, 0), (.108, .72), (-.108, .72)], 1)
 rail(coping, [(-.15, .72), (.15, .72), (.15, .785), (0, .835), (-.15, .785)], 1)
 
+# A flared foot, crooked stem and tapered tip. A five-sided section keeps
+# the same mesh light enough for the forks, saplings and shadow pass.
+stem = model("stem", (.28, .19, .12), 11)
+sweep(stem, [(0, 0, .30, 0), (.015, .52, .195, 0),
+             (-.068, 3.05, .155, 0), (.082, 7.6, .073, 0)], 5)
+
+# One metre of granite. The run stretches along the existing clipped kerb,
+# while the chamfer and the rise stay the same on either side of the road.
+kerb = model("kerb", (.55, .53, .48), 12)
+rail(kerb, [(-.09, 0), (.09, 0), (.09, .086), (.056, .12),
+            (-.056, .12), (-.09, .086)], 1)
+
+# A stone doorcase facing -Y. Keep the paint on the map's existing door.
+# Depth is measured outwards from the wall. The transom clears the door
+# and the top of the hood stays below the shortest regular storey.
+case = model("doorcase", (.8, .74, .61), 13.5)
+for side in (-1, 1):
+    rail(case, [(side*.425, .12), (side*.57, .12),
+                (side*.57, 2.27), (side*.425, 2.27)], .405, -.2025)
+rail(case, [(-.60, 2.27), (.60, 2.27), (.68, 2.42), (-.68, 2.42)], .55, -.275)
+rail(case, [(-.645, 0), (.645, 0), (.645, .12), (-.645, .12)], .62, -.31)
+inlay = model("transom", (.12, .20, .19), 13.5)
+plate = model("letterplate", (.74, .47, .18), 13.5)
+for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]:
+    bm.faces.new([bm.verts.new((x, -.365, z)) for x, z in
+                  [(-width, bottom), (width, bottom), (width, top), (-width, top)]])
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm is not window and bm is not bay:
+    if bm not in (window, bay, inlay, plate):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if bm is case or bm is kerb:
+        # Omit the buried base, faces against the wall and hidden jamb ends.
+        bm.normal_update()
+        for face in list(bm.faces):
+            z = face.calc_center_median().z
+            if z == 0 or (bm is case and (face.normal.y > .99 or
+                    (face.normal.z < -.99 and z < .2) or
+                    (face.normal.z > .99 and 2.2 < z < 2.3))):
+                bm.faces.remove(face)
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()

@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {bayCornersFit,createGardenWall,createMapBay,createMapBench,createMapPot,createMapWindow} from './mapFurniture.ts'
+import {bayCornersFit,createGardenWall,createMapBay,createMapBench,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapWindow} from './mapFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
@@ -27,9 +27,40 @@ import { buildingHeight, containsPoint, roofBounds, boroughCourts, boroughGeogra
 
 export const BOROUGH_SILL_THICKNESS=.012
 const treesInsideBuildings=new Set(treeOverlaps)
-const treeColours=['#708959','#879c63','#628259','#81925e','#73935e','#698852']
+const treeColours=['#628461','#8fa360','#567c5e','#879853','#729562','#658440']
 const terraceColours=['#789263','#819b65','#688655','#90a574']
 const newGrowth=new THREE.Color('#bdc580')
+// Tint only painted doors. Other uses of this shared dark finish (stations,
+// railings and landmarks) retain the neutral instance multiplier.
+const doorBase=new THREE.Color('#355449')
+const doorColours=['#30564e','#364b5b','#784238','#264134','#42424c','#526d70'].map(hex=>{
+ const c=new THREE.Color(hex)
+ return new THREE.Color(c.r/doorBase.r,c.g/doorBase.g,c.b/doorBase.b)
+})
+
+/** Lay the same bevelled slabs along each street. The original weather shader
+ * still samples world space, independent of the direction the slabs run. */
+function boroughPaving(base:THREE.MeshStandardMaterial){
+ const paving=cloneArchitecturalFinish(base,'#c5bfae'),prepare=paving.onBeforeCompile,key=paving.customProgramCacheKey()
+ paving.onBeforeCompile=(shader,renderer)=>{
+  prepare.call(paving,shader,renderer)
+  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+   #ifdef USE_INSTANCING
+    // Eight staggered slabs per tile. Fit full rows across the strip and
+    // keep a 90 cm pitch along it, including across collinear segments.
+    vec2 along=normalize(architectureModel[0].xz);
+    float rows=max(1.0,floor(length(architectureModel[2].xz)/.065+.5));
+    // Reversing the source way must not flip the bond at a join.
+    float direction=sign(abs(along.x)>=abs(along.y)?along.x:along.y);
+    vec2 slabUv=vec2(dot(architectureWorld.xz,along)*direction/.72,(position.z*direction+.5)*rows*.125);
+    vMapUv=slabUv;
+    vBumpMapUv=slabUv;
+   #endif
+   #include <project_vertex>`)
+ }
+ paving.customProgramCacheKey=()=>key+'-aligned-slabs-v1'
+ return paving
+}
 
 /** Shared, owned finishes keep streamed cells consistent with the established miniature. */
 export function createBoroughMaterials() {
@@ -43,16 +74,16 @@ export function createBoroughMaterials() {
  plane.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(plane.getAttribute('position').count*3).fill(1),3))
  // Keep the lighter roof palette, with seams and weathering scaled to the borough.
  const flatRoofs=['#c7c9bd','#d0d0c3','#bec2b5','#cacabd'].map(c=>cloneArchitecturalFinish(finishes.mappedMembrane,c))
- const plain=(color:string)=>new THREE.MeshStandardMaterial({color,roughness:.94})
+ const plain=(color:string|THREE.Color)=>new THREE.MeshStandardMaterial({color,roughness:.94})
  // Preserve the metre-calibrated pane/curtain shader on the shared glass.
  const glass=cloneArchitecturalFinish(finishes.glazing,'#46665e')
  // Ground finishes already use horizontal UVs at borough scale; retain their
  // shared wetness uniform and path margins instead of replacing the shader.
- const paving=cloneArchitecturalFinish(finishes.paving,'#c6bfab')
+ const paving=boroughPaving(finishes.paving)
  const parkPath=cloneArchitecturalFinish(finishes.parkPath,'#c6bfab')
  const road=cloneArchitecturalFinish(finishes.asphalt,'#838a7f')
  const railBallast=createBoroughRailFinish(finishes.ballast)
- const trim=plain('#e4d9c3'),stone=plain('#ada792'),door=plain('#355449'),trunk=plain('#75634e'),metal=plain('#52665b'),white=plain('#eee9d4'),stopRed=plain('#ba4d40')
+ const paint=plain('#ffffff'),trim=plain('#e4d9c3'),stone=plain('#ada792'),door=plain(doorBase),trunk=plain('#75634e'),metal=plain('#52665b'),white=plain('#eee9d4'),stopRed=plain('#ba4d40')
  const concrete=cloneWorldArchitecturalFinish(finishes.stucco,'#b6b3a3',false,.1)
  const stationBrick=cloneWorldArchitecturalFinish(finishes.brick,'#bfa981',false,.1)
  const londonBrick=cloneWorldArchitecturalFinish(finishes.brick,'#aa6750',false,.1),londonRoof=cloneWorldArchitecturalFinish(finishes.slate,'#a2aaa2',true,.1),liftRed=plain('#be3f32')
@@ -66,6 +97,9 @@ export function createBoroughMaterials() {
  const {material:water,animate:animateSurfaces}=createWaterFinish('#608d85',.1)
  const lifeAssets=createBoroughLifeAssets()
  const bench=createMapBench(finishes.timber,metal),windowFrame=createMapWindow()
+ const stem=createMapStem(),kerb=createMapKerb(),doorcase=createMapDoorcase()
+ // Keep small gaps between leaf sprays without pinholes in the sunlit faces.
+ finishes.foliage.alphaTest=.14
  // Ambient shade stays at the trunk when the directional shadow stretches
  // away at low sun. Reuse the cell's circle batch and fade before its edge.
  const treeShade=new THREE.MeshBasicMaterial({color:'#182317',transparent:true,opacity:.36,depthWrite:false})
@@ -82,10 +116,11 @@ export function createBoroughMaterials() {
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
  return {bench,windowFrame,highbury,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
- animateSurfaces,treeShade,bay,plane,masonry,pots,gardenWall,
+ animateSurfaces,treeShade,bay,plane,masonry,pots,gardenWall,stem,kerb,doorcase,paint,
  setNight(night:boolean){glass.emissiveIntensity=night?.65:0;for(const sign of stationSigns.values())sign.emissiveIntensity=night?.35:0},
  dispose(){
   pots.dispose();plane.dispose();bay.geometry.dispose();masonry.dispose();gardenWall.dispose()
+  stem.dispose();kerb.dispose();doorcase.dispose();paint.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
   for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
   box.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()
@@ -104,7 +139,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const root=new THREE.Group();root.name='Islington geographic cell'
  const {stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle}=materials
  const batches=new Map<THREE.Material,THREE.BufferGeometry[]>(),instances=new Map<THREE.Material,THREE.Matrix4[]>(),caps=new Map<THREE.Material,THREE.Matrix4[]>(),fine=new Map<THREE.Material,THREE.Matrix4[]>()
- const {bay,plane,masonry}=materials
+ const {bay,plane,masonry,stem,kerb,doorcase}=materials
  const bays=new Map<THREE.Material,THREE.Matrix4[]>(),solid=new Map<THREE.Material,THREE.Matrix4[]>(),stacksByTint=new Map<THREE.Material,THREE.Matrix4[]>(),panes=new Map<THREE.Material,THREE.Matrix4[]>()
  const transform=new THREE.Object3D()
  function part(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,target=instances,pitch=0){transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,angle,pitch);transform.updateMatrix();const list=target.get(m)??[];list.push(transform.matrix.clone());target.set(m,list)}
@@ -132,14 +167,14 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    const ground=walking&&data.parks.some(park=>containsPoint(x,z,park.points)&&!park.holes?.some(hole=>containsPoint(x,z,hole)))?parkPath:paving
    part(ground,x,.003,z,len,.004,width+(walking?.03:.28),angle)
    if(!walking)part(road,x,.007,z,len,.004,width,angle)
-   for(const p of [a,b]){const key=`${p[0]},${p[1]},${width}`;if(!junctions.has(key)){junctions.add(key);part(ground,p[0],.006,p[1],width+(walking?.03:.28),1,width+(walking?.03:.28),0,caps);if(!walking)part(road,p[0],.01,p[1],width,1,width,0,caps)}}
+   for(const p of [a,b]){const key=`${p[0]},${p[1]},${width}`;if(!junctions.has(key)){junctions.add(key);part(ground,p[0],.006,p[1],width+(walking?.03:.28),1,width+(walking?.03:.28),ground===paving?angle:0,caps);if(!walking)part(road,p[0],.01,p[1],width,1,width,0,caps)}}
   }
  }
  const {edges,markings}=boroughStreetDecorations(data.roads)
- // Use the existing stone and paint instance batches.
+ // The Blender section is 18 cm wide. Seat its foot on the paving.
  for(const {a,b,width} of edges){
   const dx=b[0]-a[0],dz=b[1]-a[1]
-  part(stone,(a[0]+b[0])/2,.015,(a[1]+b[1])/2,Math.hypot(dx,dz),.012,width,-Math.atan2(dz,dx))
+  part(kerb.material,(a[0]+b[0])/2,.005,(a[1]+b[1])/2,Math.hypot(dx,dz),.1,width/.18,-Math.atan2(dz,dx))
  }
  for(const {a,b,width} of markings){
   const dx=b[0]-a[0],dz=b[1]-a[1]
@@ -169,6 +204,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   for(const side of [-1,1])part(metal,(a[0]+b[0])/2-dz/len*side*.07,.015,(a[1]+b[1])/2+dx/len*side*.07,len,.01,.014,angle)
  }
  yield
+ const doorTints=new Map<number,THREE.Color>()
  let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64
  for(const f of data.buildings){
   if(++done%14===0)yield
@@ -216,6 +252,9 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    if(len<.3||height<.45)continue
    const columns=Math.max(1,Math.min(24,Math.floor(len/(modern?.55:.32)))),span=len/columns
    const w=recessed?span*bay.width:modern?Math.min(.32,span*.7):.102,h=recessed?storey*bay.height:modern?.17:.145
+   // A shallow string course above the ground floor, clear of the door hood.
+   if(!modern&&floors>=2&&storey>=.26&&columns>=2)
+    part(stone,(a[0]+b[0])/2+nx*.008,storey+.012,(a[1]+b[1])/2+nz*.008,len,.014,.023,angle)
    for(let col=0;col<columns;col++){
     const t=(col+.5)/columns,x=a[0]+dx*t,z=a[1]+dz*t,entrance=!modern&&col%3===0
     for(let floor=0;floor<floors;floor++){
@@ -240,9 +279,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      part(fineTrim,x+nx*.029,y,z+nz*.029,w,h,.1,outward,fine)
     }
     if(entrance){
-     part(door,x+nx*.025,.105,z+nz*.025,.085,.21,.021,angle)
-     part(trim,x+nx*.04,.219,z+nz*.04,.112,.016,.039,angle)
-     for(const side of [-1,1])part(trim,x+nx*.027+dx/len*side*.049,.105,z+nz*.027+dz/len*side*.049,.014,.21,.025,angle)
+     doorTints.set(instances.get(door)?.length??0,doorColours[(Math.abs(id)+col/3)%doorColours.length])
+     part(door,x+nx*.025,.105,z+nz*.025,.085,.21,.021,outward)
+     part(doorcase.material,x,0,z,.1,.1,.1,outward)
+     // Rainwater pipes fall between neighbouring groups of three bays.
+     if(col>0&&floors>=2)part(metal,a[0]+dx*col/columns+nx*.017,height/2,a[1]+dz*col/columns+nz*.017,.009,height-.03,.009,angle,fine)
     }
    }
   }
@@ -295,30 +336,31 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const greens=pilot?terraceColours:treeColours
   const colour=greens[Math.abs(index)%greens.length]
   const shape=Math.abs(Math.sin(index*8.73+7)*135.19)%1
-  part(trunk,x,size*.38,z,.035,size*.76,.035)
+  part(trunk,x,size*.38,z,.039,size*.76,.039,index*2.399)
   // Above grass and the overview, below paths, water and playing surfaces.
   const spread=size*breadth*(courtside?1.75:source?1.36:1.18)
   part(materials.treeShade,x,-.002,z,spread,1,spread,0,caps)
   // Layered, offset lobes retain the softer established tree silhouette.
   for(let lobe=0;lobe<3;lobe++){
-   const angle=lobe*2.399+index,spread=courtside?.24+seed*.07:source?.20+seed*.08:.15
-   // Fork the existing trunk into its three crown lobes, keeping the same
-   // tree positions, shadow proxies and instanced timber batch.
-   if(courtside){
-    const run=size*spread,rise=size*(.4+lobe*.09)
-    part(trunk,x+Math.cos(angle)*run/2,size*.27+rise/2,z+Math.sin(angle)*run/2,.022,Math.hypot(run,rise),.022,-angle,instances,-Math.atan2(run,rise))
+   const angle=lobe*2.399+index,leader=lobe===2
+   const spread=(courtside?.24+seed*.07:source?.20+seed*.08:.15)*(leader?.58:1)
+   // Keep the three permanent courtside forks. Elsewhere two lighter limbs
+   // follow the lower lobes only when street-scale detail is visible.
+   if(courtside||lobe<2){
+    const fork=size*(.25+shape*.06+lobe*.04),run=size*spread,rise=size*(.67+lobe*.09)-fork
+    part(trunk,x+Math.cos(angle)*run/2,fork+rise/2,z+Math.sin(angle)*run/2,.022,Math.hypot(run,rise),.022,-angle,courtside?instances:fine,-Math.atan2(run,rise))
    }
    // Lower limbs spread, with a narrower leader above them. Break the
    // repeated round silhouette without adding more lobes or shadow proxies.
-   const leader=lobe===2,lean=Math.sin(angle*1.53+shape*7)
+   const lean=Math.sin(angle*1.53+shape*7)
    const broad=(source?.92+seed*.32:1)*(.84+shape*.16)*(leader?.78+.18*shape:1)
    const tall=(source?1.15-seed*.29:1)*(1-shape*.19)*(leader?1.08:.84+.11*lean)
-   const lift=.78+lobe*(source?.085:.11)+(leader?.04:.06*lean)
+   const lift=.78+lobe*(source?.085:.11)+(leader?.01:.06*lean)
    transform.position.set(x+Math.cos(angle)*size*spread,size*lift,z+Math.sin(angle)*size*spread)
    transform.scale.set(size*.38*breadth*broad,size*.46*tall,size*.38*breadth*(source?1.12-seed*.18:1))
    transform.rotation.set(0,index*2.399+lobe*1.79,0);transform.updateMatrix();crowns.push(transform.matrix.clone())
-   const tint=new THREE.Color(colour).multiplyScalar(.80+lobe*.16+seed*.10)
-   if(lobe===2)tint.lerp(newGrowth,courtside?.12:.075)
+   const tint=new THREE.Color(colour).multiplyScalar(.74+lobe*.20+seed*.10)
+   if(lobe===2)tint.lerp(newGrowth,courtside?.16:.125)
    crownTints.push(tint)
   }
  }
@@ -480,28 +522,40 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[],shadows=false){if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);return mesh}
  yield
  batch(materials.bench.geometry,materials.bench.material,benchMatrices)
- // Share one draw per shape across all six brick colours, including stacks.
- function brickBatch(geometry:THREE.BufferGeometry,parts:typeof instances,cast:boolean){
-  const mesh=batch(geometry,masonry,Array.from(parts.values()).flat(),cast)
+ // Share one draw per shape across finishes that differ only by colour.
+ function tintedBatch(geometry:THREE.BufferGeometry,parts:typeof instances,cast:boolean,finish=masonry){
+  const mesh=batch(geometry,finish,Array.from(parts.values()).flat(),cast)
   if(!mesh)return
   let i=0
   for(const [material,matrices] of parts)for(let j=0;j<matrices.length;j++)mesh.setColorAt(i++,(material as THREE.MeshStandardMaterial).color)
  }
- brickBatch(bay.geometry,bays,true)
- brickBatch(plane,solid,true)
- brickBatch(box,stacksByTint,false)
+ tintedBatch(bay.geometry,bays,true)
+ tintedBatch(plane,solid,true)
+ tintedBatch(box,stacksByTint,false)
  batch(materials.gardenWall,masonry,walls.get(masonry)??[],true)
  batch(plane,glass,panes.get(glass)??[])
  yield
+ const painted=new Map<THREE.Material,THREE.Matrix4[]>()
+ for(const material of [trim,stone,metal,white,stopRed]){
+  const parts=instances.get(material)
+  if(parts){painted.set(material,parts);instances.delete(material)}
+ }
+ tintedBatch(box,painted,false,materials.paint)
+ yield
+ const shapes=new Map<THREE.Material,THREE.BufferGeometry>([
+  [materials.pots.material,materials.pots.geometry],[kerb.material,kerb.geometry],
+  [doorcase.material,doorcase.geometry],[trunk,stem],[fineTrim,materials.windowFrame],
+ ])
  for(const [material,matrices] of instances){
-  const mesh=batch(material===materials.pots.material?materials.pots.geometry:box,material,matrices,material===trunk)
+  const mesh=batch(shapes.get(material)??box,material,matrices,material===trunk)
+  if(material===door)doorTints.forEach((tint,i)=>mesh?.setColorAt(i,tint))
   if(material===finishes.grass)lawnTints.forEach((tint,i)=>mesh?.setColorAt(i,tint))
   yield
  }
  // Sills and glazing bars are thinner than a pixel until you are close; drawing them
  // at map scale is most of the scene's triangles for nothing you can see.
  const fineMeshes:THREE.InstancedMesh[]=[]
- for(const [material,matrices] of fine){const mesh=batch(material===fineTrim?materials.windowFrame:box,material,matrices);if(mesh)fineMeshes.push(mesh);yield}
+ for(const [material,matrices] of fine){const mesh=batch(shapes.get(material)??box,material,matrices);if(mesh)fineMeshes.push(mesh);yield}
  for(const [material,matrices] of caps)batch(circle,material,matrices)
  const leaves=batch(finishes.foliageGeometry,finishes.foliage,crowns)
  crownTints.forEach((tint,i)=>leaves?.setColorAt(i,tint))

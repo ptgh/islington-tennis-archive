@@ -10,7 +10,7 @@ import courtyards from '../scene/borough-courtyards.json' with {type:'json'}
 import treeOverlaps from '../scene/borough-tree-overlaps.json' with {type:'json'}
 import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
 import gardens from '../scene/borough-gardens.json' with {type:'json'}
-import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
+import { boroughRoadProfile, boroughStreetDecorations } from '../scene/boroughStreetEdges.ts'
 import { avenueTreeSites, benchSites } from '../scene/boroughFurniture.ts'
 import { BOROUGH_NEIGHBOURS, boundaryStrength, washGeometry, washStrength } from '../scene/createBoroughBoundary.ts'
 import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGeometry.ts'
@@ -68,12 +68,44 @@ test('borough ground keeps horizontal texture projection and shared weather afte
    assert.match(shader.vertexShader,/architectureWorld\.xz \/ /,'ground projects onto the horizontal plane')
    return shader
   })
+  assert.match(shaders[1].vertexShader,/dot\(architectureWorld\.xz,along\)/,'paving follows the street axis')
+  assert.match(shaders[1].vertexShader,/vMapUv=slabUv;\s*vBumpMapUv=slabUv;/,'joints align with the relief')
+  for(const i of [0,2])assert.doesNotMatch(shaders[i].vertexShader,/slabUv/)
   materials.finishes.setRain(true)
   for(const shader of shaders)assert.equal(shader.uniforms.miniatureRainWetness.value,1)
   materials.finishes.setRain(false)
   for(const shader of shaders)assert.equal(shader.uniforms.miniatureRainWetness.value,0)
   assert.equal(materials.paving.bumpScale,.0018,'borough relief retains its physical scale')
  }finally{materials.dispose()}
+})
+test('bevelled kerbs preserve the clipped edges at a crossing and share their meshes across cells',()=>{
+ const roads=[{id:1,kind:'residential',points:[[-3,-1],[3,1]]},{id:2,kind:'footway',points:[[.5,-2],[-.5,2]]}]
+ const {edges}=boroughStreetDecorations(roads)
+ assert.ok(edges.length>2)
+ const m=createBoroughMaterials()
+ let disposed=0
+ const shared=[m.stem,m.kerb.geometry,m.kerb.material,m.doorcase.geometry,m.doorcase.material]
+ for(const resource of shared)resource.addEventListener('dispose',()=>disposed++)
+ try{
+  const tile=createBoroughTile({buildings:[],roads,parks:[],trees:[],railways:[],water:[]},m)
+  try{
+   const mesh=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.geometry===m.kerb.geometry) as THREE.InstancedMesh
+   assert.equal(mesh.count,edges.length)
+   mesh.geometry.computeBoundingBox()
+   const bounds=mesh.geometry.boundingBox!,matrix=new THREE.Matrix4()
+   edges.forEach(({a,b,width},i)=>{
+    mesh.getMatrixAt(i,matrix)
+    const scale=new THREE.Vector3().setFromMatrixScale(matrix)
+    assert.ok(Math.abs((bounds.max.z-bounds.min.z)*scale.z-width)<1e-6)
+    for(const [x,[px,pz]] of [[bounds.min.x,a],[bounds.max.x,b]] as const){
+     const end=new THREE.Vector3(x,bounds.min.y,0).applyMatrix4(matrix)
+     assert.ok(end.distanceTo(new THREE.Vector3(px,.005,pz))<1e-5)
+    }
+   })
+  }finally{tile.dispose()}
+  assert.equal(disposed,0,'evicting a cell retains the shared furniture')
+ }finally{m.dispose()}
+ assert.equal(disposed,shared.length)
 })
 test('terrace doorways stay clear of window panes and sills on rotated walls',()=>{
  const materials=createBoroughMaterials()
@@ -87,6 +119,15 @@ test('terrace doorways stay clear of window panes and sills on rotated walls',()
     const doors=matrices(materials.door),panes=matrices(materials.glass),frames=matrices(materials.fineTrim)
     const windows=[...panes,...frames]
     assert.ok(doors.length>0&&panes.length>0)
+    const cases=matrices(materials.doorcase.material)
+    assert.equal(cases.length,doors.length)
+    cases.forEach((frame,i)=>{
+     const wall=new THREE.Vector3().setFromMatrixPosition(frame)
+     const facing=new THREE.Vector3(0,0,1).transformDirection(frame)
+     assert.ok(!containsPoint(wall.x+facing.x*.04,wall.z+facing.z*.04,points),'stonework faces outside')
+     const centre=wall.addScaledVector(facing,.025).setY(.105)
+     assert.ok(centre.distanceTo(new THREE.Vector3().setFromMatrixPosition(doors[i]))<1e-5)
+    })
     assert.equal(frames.length,panes.length)
     const trim=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.fineTrim) as THREE.InstancedMesh
     assert.equal(trim.geometry,materials.windowFrame)
@@ -632,7 +673,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
  assert.equal(disposed,5,'shared furniture is released once')
 })
 
-test('courtside branching reaches other venues, is capped per cell and leaves distant trunks alone',()=>{
+test('permanent courtside forks are capped and other trees gain limbs only at street zoom',()=>{
  const venue=venues.find(v=>v.id==='tufnell-park')!
  const [court]=courtsNearVenue(venue.lat,venue.lng)
  const materials=createBoroughMaterials()
@@ -640,7 +681,12 @@ test('courtside branching reaches other venues, is capped per cell and leaves di
   const trees=Array.from({length:40},(_,id)=>({id,points:[[court.x+distance,court.z+id*.01]]}))
   const tile=createBoroughTile({buildings:[],roads:[],parks:[],trees,railways:[],water:[]},materials)
   try{
-   const trunks=tile.root.children.find(m=>m instanceof THREE.InstancedMesh&&m.material===materials.trunk) as THREE.InstancedMesh
+   const [trunks,limbs]=tile.root.children.filter(m=>m instanceof THREE.InstancedMesh&&m.material===materials.trunk) as THREE.InstancedMesh[]
+   assert.equal(trunks.geometry,materials.stem)
+   assert.equal(limbs.geometry,materials.stem)
+   assert.equal(limbs.count,distance===3?8*2:40*2)
+   tile.setFineDetail(false);assert.ok(trunks.visible&&!limbs.visible)
+   tile.setFineDetail(true);assert.ok(limbs.visible)
    return trunks.count
   }finally{tile.dispose()}
  }
