@@ -1,5 +1,29 @@
 import * as THREE from 'three';
 
+export type MapLabelBox = { left:number; right:number; top:number; bottom:number };
+type StationAnchor = { x:number; y:number; labelWidth:number };
+
+/** Keep the geography fixed. Reserve pins first, then roundels, then names.
+ * The margins include the overhangs of the larger interchange signs. */
+export function stationLabelLayout(width:number, pins:MapLabelBox[], stations:StationAnchor[]) {
+  const occupied = [...pins];
+  function reserve(box:MapLabelBox) {
+    if (box.left < 2 || box.right > width-2 || occupied.some(other =>
+      box.left < other.right && box.right > other.left &&
+      box.top < other.bottom && box.bottom > other.top)) return false;
+    occupied.push(box);
+    return true;
+  }
+  const marks = stations.map(({x,y}) => reserve({left:x-17,right:x+17,top:y-14,bottom:y+14}));
+  return stations.map(({x,y,labelWidth},i) => {
+    if (!marks[i]) return 'hidden';
+    const span = {top:y-13,bottom:y+19};
+    if (reserve({...span,left:x+17,right:x+labelWidth+20})) return 'right';
+    if (reserve({...span,left:x-labelWidth-20,right:x-17})) return 'left';
+    return 'symbol';
+  });
+}
+
 /** Long trips rise to a height where the flat map is sharp, then descend onto 3D that
  * has already loaded; flying low would stretch the overview across the whole screen. */
 export function flightPlan(distance: number, fromZoom: number, toZoom: number, viewWidth: number, minZoom: number) {

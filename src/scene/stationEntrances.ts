@@ -33,20 +33,18 @@ export function createStationSignMaterials(){
 
 /** Recessed-looking street portals sit on the recorded host wall, never its roof.
  * Their exact proportions are miniature detail, not surveyed station architecture. */
-export function addStationEntrance(f:GeoFeature,api:{stone:THREE.Material;dark:THREE.Material;trim:THREE.Material;red:THREE.Material;orange:THREE.Material;signs:Map<string,THREE.MeshStandardMaterial>;part:(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle?:number)=>void;collect:(m:THREE.Material,g:THREE.BufferGeometry)=>void}){
+export function addStationEntrance(f:GeoFeature,api:{front:THREE.Material;dark:THREE.Material;trim:THREE.Material;red:THREE.Material;orange:THREE.Material;signs:Map<string,THREE.MeshStandardMaterial>;part:(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle?:number)=>void;collect:(m:THREE.Material,g:THREE.BufferGeometry)=>void}){
  const entry=stationEntrances.find(e=>e.building===Number(f.id));if(!entry)return false;
  const a=f.points[entry.edge],b=f.points[entry.edge+1];if(!a||!b)return false;
  const x=(entry.lng+.115)*6900,z=-(entry.lat-51.549)*11100,dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
  if(length<.001)return false;
  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(length*length))),px=a[0]+dx*t,pz=a[1]+dz*t,angle=-Math.atan2(dz,dx),nx=Math.sin(entry.facing),nz=Math.cos(entry.facing);
- const {part,collect,stone,dark,trim,red,orange,signs}=api;
+ const {part,collect,front,dark,trim,red,orange,signs}=api;
  const piece=(m:THREE.Material,u:number,y:number,out:number,w:number,h:number,d:number)=>part(m,px+dx/length*u+nx*out,y,pz+dz/length*u+nz*out,w,h,d,angle);
  const width=entranceWidth(entry);
- piece(stone,0,.024,.065,width+.08,.025,.18);
- piece(dark,0,.16,.027,width,.29,.018);
- for(const side of [-1,1])piece(trim,side*(width/2+.018),.17,.037,.035,.32,.055);
- piece(trim,0,.325,.055,width+.10,.045,.12);
- piece(trim,0,.13,.041,.018,.24,.012);
+ // Map the six-metre Blender entrance to the host wall, leaving the
+ // threshold depth and the height of the fascia unchanged.
+ part(front,px,0,pz,width/6,.1,.1,entry.facing)
  // Name fascia and network symbol use the station's actual name and network.
  piece(dark,0,.39,.035,width+.10,.13,.045);
  const name=new THREE.PlaneGeometry(width+.08,.115);name.rotateY(entry.facing);name.translate(px+nx*.060,.39,pz+nz*.060);collect(signs.get(entry.name)!,name);

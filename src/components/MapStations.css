@@ -5,37 +5,59 @@
 .map-stations{position:relative}
 .map-stations>.pill[aria-expanded=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .app:has(.map-stations__panel) .map-bottom-actions{z-index:9}
-.map-stations__panel{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);width:min(350px,calc(var(--app-visible-width,100vw) - 38px));max-height:min(580px,calc(var(--app-visible-height,100dvh) - 190px));display:flex;flex-direction:column;overflow:hidden;background:var(--paper);border:1px solid #fff9;border-radius:18px;box-shadow:0 12px 40px #18342d40;white-space:normal;text-align:left}
-.map-stations__header{flex-shrink:0;padding:15px 16px 8px;border-bottom:1px solid var(--line)}
-.map-stations__header>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.map-stations h2{font:400 28px/1.15 var(--serif);margin:0}
-.map-stations p{font-size:12px;line-height:1.6;color:#61735e;margin:8px 0 12px}
-.map-stations__search{display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#fffdf6}
-.map-stations__search:focus-within{border-color:#53725a}
-.map-stations input{width:100%;min-width:0;min-height:44px;background:transparent;border:0;outline:none;color:var(--ink);font-size:16px}
-.map-stations__labels{display:flex;align-items:center;justify-content:space-between;min-height:44px;width:100%;font-size:12px;padding:8px 0}
-.map-stations__labels span{padding:4px 10px;border-radius:12px;background:#e9ecdf}
+.map-stations__panel{
+ position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);
+ width:min(360px,calc(var(--app-visible-width,100vw) - 38px));
+ max-height:min(580px,calc(var(--app-visible-height,100dvh) - 184px));
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto;
+ overflow:hidden;background:var(--paper);border:1px solid #fff9;border-radius:18px;
+ box-shadow:0 12px 40px #18342d40;white-space:normal;text-align:left
+}
+.map-stations__header{grid-column:1/-1;padding:12px 14px 0;border-bottom:1px solid var(--line)}
+.map-stations__heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.map-stations h2{font:400 27px/1.15 var(--serif);margin:0}
+.map-stations__results{grid-column:1/-1;overflow-y:auto;overscroll-behavior:contain}
+.map-stations__scope{display:flex;gap:4px;padding:8px 0}
+.map-stations__scope button{flex:1;display:flex;gap:7px;justify-content:center;align-items:center;min-height:44px;font-size:12px;font-weight:550;border-radius:10px}
+.map-stations__scope button[aria-pressed=true]{background:#e1e9d9;color:#214537}
+.map-stations__scope button:hover{box-shadow:inset 0 0 0 1px #78967861}
+.map-stations__scope button>span:last-child{font-size:11px;color:#536954;font-variant-numeric:tabular-nums}
+.map-stations ul{list-style:none;margin:0;padding:2px 9px 8px}
+.map-stations li button{display:flex;align-items:center;gap:11px;min-height:54px;width:100%;text-align:left;border-radius:9px;padding:10px 9px}
+.map-stations li button:hover,.map-stations li button:focus-visible{background:#e6ebde}
+.map-stations li+li{border-top:1px solid #244b3d14}
+.map-stations__symbol{position:relative;flex:none;width:22px;transform:scale(.8) translateX(12px)}
+.map-stations li strong{display:block;font-size:14px;font-weight:550;line-height:1.35}
+.map-stations li em{display:inline-block;margin-left:7px;padding:1px 4px;border-radius:4px;background:#e1e9d9;color:#38533f;font-size:10px;font-style:normal;vertical-align:1px}
+.map-stations li small{display:block;margin-top:3px;font-size:12px;line-height:1.45;color:#546853}
+.map-stations li button>svg{flex-shrink:0;margin-left:auto;color:#57705c}
+.map-stations__empty{margin:0;padding:18px;font-size:13px;line-height:1.5}
+.map-stations__labels,.map-stations__journey{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;font-size:12px;border-top:1px solid var(--line);text-decoration:none}
+.map-stations__labels span{padding:3px 8px;border-radius:10px;background:#e1e9d9}
 .map-stations__labels[aria-pressed=true] span{background:var(--ink);color:var(--paper)}
-.map-stations ul{list-style:none;margin:0;padding:6px 8px;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.map-stations li button{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;width:100%;text-align:left;border-radius:9px;padding:10px}
-.map-stations li button:hover{background:#edefe3}
-.map-stations li span{min-width:0}.map-stations li strong{display:block;font-size:13px;font-weight:550;line-height:1.4}
-.map-stations li small{display:block;margin-top:4px;font-size:11px;line-height:1.5;color:#61735e}
-.map-stations li svg{flex-shrink:0}.map-stations__empty{padding:16px 10px;font-size:13px}
-.map-stations__journey{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--line);font-size:12px;text-decoration:none}
+.map-stations__journey{border-left:1px solid var(--line)}
+.map-stations__journey:hover,.map-stations__labels:hover{background:#e6ebde}
 /* The extra play launcher needs its own lane in narrow desktop/zoomed views. */
 @media(min-width:761px){
  html[data-map-controls-stacked] .app .mobile-panel-toggle.map-bottom-actions{left:auto;right:84px;bottom:80px;transform:none}
  html[data-map-controls-stacked] .app .mobile-panel-toggle.map-bottom-actions:active{transform:none}
  html[data-map-controls-stacked=tight] .app .mobile-panel-toggle.map-bottom-actions{right:24px;bottom:23px}
  html[data-map-controls-stacked] .map-stations__panel{left:auto;right:0;transform:none}
+ html[data-map-controls-stacked=""]:not([data-map-short]) .map-stations__panel{max-height:min(580px,calc(var(--app-visible-height,100dvh) - 238px))}
  html[data-map-controls-stacked=tight] .map-stations__panel{max-height:calc(var(--app-visible-height,100dvh) - 130px)}
- html[data-map-controls-stacked=tight] .map-stations__header p{display:none}
  html[data-map-controls-stacked] .map-stream-status{bottom:140px}
 }
 @media(max-width:760px){
- .map-stations__panel{position:fixed;left:50%;transform:translateX(-50%)}
+ .map-stations__panel{position:fixed;left:50%;transform:translateX(-50%);max-height:min(580px,calc(var(--app-visible-height,100dvh) - 272px - env(safe-area-inset-bottom)))}
  .app:has(.map-stations__panel) .map-courts{visibility:hidden}
+}
+/* Give short portrait screens a second visible row without losing the filters. */
+@media(max-width:760px) and (min-height:540px) and (max-height:680px){
+ html:not([data-map-short]) .map-stations__header{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;padding:9px 10px 0}
+ .map-stations__heading{grid-column:2;grid-row:1}
+ .map-stations__heading h2{display:none}
+ .map-stations__search{grid-column:1;grid-row:1;margin-top:0}
+ .map-stations__scope{grid-column:1/-1}
 }
 /* On narrow phones, leave a separate lane for the existing Rallies launcher. */
 @media(max-width:360px){

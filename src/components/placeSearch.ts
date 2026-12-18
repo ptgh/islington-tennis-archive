@@ -14,13 +14,13 @@ type Destination = {
   url?: string;
 };
 
-function normalise(text: string) {
+export function normalisePlace(text: string) {
   return text.toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function indexPlace({name, label = name, lat, lng, detail, group, zoom, url}: Destination) {
-  const title = normalise(name);
-  return {name, label, lat, lng, detail, group, zoom, url, title, terms: title + ' ' + normalise(detail)};
+  const title = normalisePlace(name);
+  return {name, label, lat, lng, detail, group, zoom, url, title, terms: title + ' ' + normalisePlace(detail)};
 }
 
 // Prepare the text index on first opening Places, outside the map startup path.
@@ -42,8 +42,15 @@ let index: ReturnType<typeof makeIndex> | undefined;
 export function searchPlaces(query: string, group?: PlaceGroup, featured = false) {
   index ??= makeIndex();
   const records = index[group ?? 'all'];
-  const term = normalise(query);
+  const text = normalisePlace(query);
+  const term = group === 'stations' ? text.replace(/ (?:tube |underground )?station$/, '') : text;
   if (!term) return group === 'parks' && featured ? index.featured : records;
+  if (group === 'stations' && term.endsWith(' line')) {
+    // A named line is a service, so "Northern line" excludes Great Northern.
+    const line = term.slice(0, -5);
+    return records.filter(p => p.detail.split('·').some(service =>
+      normalisePlace(service).replace(/ (line|overground)$/, '') === line));
+  }
   const words = term.split(' ');
   // Keep source order within each rank, with exact names ahead of adjacent stops.
   const rank = (title: string) => title === term ? 0 : title.startsWith(term) ? 1 : title.includes(term) ? 2 : 3;

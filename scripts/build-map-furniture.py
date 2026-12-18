@@ -365,6 +365,34 @@ sweep(straps, [(.315, .79, .017, 0), (.38, .905, .018, 55),
 bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)),
                     verts=[v for v in straps.verts if v not in ends])
 
+# Six-metre station shopfront, fitted to the width of each recorded entrance.
+# The three shallow treads stay inside the original landing. Negative Y faces
+# the street. Leave the fascia and network mark to the station sign renderer.
+stone = model("stationStone", (.65, .59, .49), 25)
+frame = model("stationFrame", (.065, .115, .12), 25)
+panes = model("stationPanes", (.16, .29, .30), 25)
+light_strip = model("stationStrip", (.99, .81, .52), 25)
+for i in range(3):
+    depth = 1.55 - .30 * i
+    board(stone, 0, .172 + .077 * i, 6.42, .077, depth, at=-depth/2, bevel=.025)
+for side in (-1, 1):
+    x = side * 3.15
+    board(stone, x, 1.695, .30, 2.66, .62, at=-.38, bevel=.035)
+    board(stone, x, .65, .41, .57, .78, at=-.435, bevel=.055)
+    board(stone, x, 2.93, .41, .19, .78, at=-.435, bevel=.035)
+    board(frame, x, 1.88, .065, 1.84, .04, at=-.70)
+for i in range(4):
+    x = (i - 1.5) * 1.5
+    board(panes, x, 1.47, 1.48, 2.17, .05, at=-.39)
+    board(light_strip, x, 2.80, 1.48, .40, .05, at=-.39)
+for i in range(5):
+    board(frame, (i - 2) * 1.5, 1.69, .10, 2.65, .16, at=-.48)
+for height, thickness in ((.505, .28), (1.37, .06), (2.58, .12)):
+    board(frame, 0, height, 6, thickness, .12, at=-.49)
+board(frame, 0, 3.10, 6.75, .15, 1.10, at=-.55)
+board(light_strip, 0, 3.13, 6.68, .075, .06, at=-1.11)
+board(stone, 0, 3.24, 6.82, .13, 1.18, at=-.59, bevel=.045)
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

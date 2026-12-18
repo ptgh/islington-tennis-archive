@@ -30,28 +30,28 @@
 .app:has(.map-courts__panel) .map-footer{z-index:9}
 .map-courts{position:relative;pointer-events:auto}
 .map-courts__trigger[aria-expanded=true]{background:#244b3d;color:#faf8f0;border-color:#244b3d}
-.map-courts__panel{position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;width:min(340px,calc(var(--app-visible-width,100vw) - 60px));max-height:min(560px,calc(var(--app-visible-height,100dvh) - 130px));border:1px solid #fff9;border-radius:18px;background:var(--paper);box-shadow:0 12px 40px #18342d40;overflow:hidden}
+.map-courts__panel{position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;width:min(340px,calc(var(--app-visible-width,100vw) - 60px));max-height:min(560px,calc(var(--app-visible-height,100dvh) - 178px));border:1px solid #fff9;border-radius:18px;background:var(--paper);box-shadow:0 12px 40px #18342d40;overflow:hidden}
 .map-courts__header{padding:12px 14px;border-bottom:1px solid var(--line)}
 .map-courts__heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .map-courts__panel h2{margin:0;font:400 27px/1.15 var(--serif);color:var(--ink)}
-.map-courts__search{display:flex;align-items:center;gap:8px;margin-top:8px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#fffdf6}
-.map-courts__search:focus-within{border-color:#53725a}
-.map-courts__search input{width:100%;min-width:0;min-height:44px;border:0;background:transparent;color:var(--ink);font-size:16px}
 .map-courts__results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 10px}
 .map-courts__results p{padding:0 8px;font-size:13px}
-.map-courts__panel h3{margin:12px 8px 5px;font:600 10px/1.2 var(--sans,sans-serif);letter-spacing:.09em;text-transform:uppercase;color:#5e705c}
+.map-courts__panel h3{display:flex;align-items:center;gap:7px;margin:14px 8px 5px;font:600 11px/1.2 var(--sans,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#526950}
+.map-courts__panel h3 span{font-weight:500;letter-spacing:0}
+.map-courts__panel h3::after{content:"";flex:1;height:1px;background:var(--line)}
+.map-courts__panel li button span{line-height:1.35;font-weight:500}
 .map-courts__panel ul{margin:0;padding:0;list-style:none}
-.map-courts__panel li button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:7px 8px;border-radius:9px;color:var(--ink);font-size:13px;text-align:left;transition:background .15s}
+.map-courts__panel li button{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:7px 8px;border-radius:9px;color:var(--ink);font-size:14px;text-align:left;transition:background .15s}
 .map-courts__panel li button:hover,.map-courts__panel li button:focus-visible{background:#edefe3}
-.map-courts__panel li small{margin-left:auto;white-space:nowrap;font-size:11px;color:#5e705c}
-.map-courts__panel li svg{flex:none;color:#56725f}
-.map-courts__panel li span+svg{margin-left:auto}
+.map-courts__panel li small{margin-left:auto;white-space:nowrap;font-size:12px;color:#546853}
+.map-courts__panel li svg{flex:none;box-sizing:content-box;padding:6px;background:#e1e9d9;border-radius:50%;color:#315d4c}
+.map-courts__panel li button:is(:hover,:focus-visible) svg{color:var(--paper);background:var(--ink)}
 @media(max-width:760px){
  .map-footer__left{display:contents}
  .map-courts{position:fixed;left:calc(var(--app-visible-left,0px) + 19px);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh) - 20px - env(safe-area-inset-bottom));transform:translateY(-100%)}
  .app.panel-open .map-courts,.app.court-visit .map-courts{display:none}
  .app .map-courts__trigger{min-height:44px}
- .map-courts__panel{width:min(370px,calc(var(--app-visible-width,100vw) - 38px));max-height:min(540px,calc(var(--app-visible-height,100dvh) - 180px))}
+ .map-courts__panel{width:min(370px,calc(var(--app-visible-width,100vw) - 38px));max-height:min(540px,calc(var(--app-visible-height,100dvh) - 210px - env(safe-area-inset-bottom)))}
  .app:has(.map-courts__panel) .mobile-panel-toggle{visibility:hidden}
 }
 

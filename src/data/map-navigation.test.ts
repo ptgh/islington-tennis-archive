@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { orbitMapCamera,flightPlan,flightZoom,wheelBelongsToMap } from '../scene/mapNavigation.ts';
+import { orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
+
+test('station names yield to court pins, neighbouring signs and the viewport edge',()=>{
+ const stop=(x:number,y=80)=>({x,y,labelWidth:72})
+ const pin={left:144,right:240,top:60,bottom:100}
+ assert.deepEqual(stationLabelLayout(390,[pin],[stop(120),stop(206),stop(278)]),['left','hidden','right'])
+ assert.deepEqual(stationLabelLayout(390,[],[stop(50),stop(110),stop(115)]),['symbol','right','hidden'])
+ assert.deepEqual(stationLabelLayout(390,[],[stop(346),stop(346,150)]),['left','left'])
+ assert.deepEqual(stationLabelLayout(390,[],[stop(50),stop(205),stop(350)]),['right','right','symbol'])
+ assert.deepEqual(stationLabelLayout(390,[],[stop(110)]),['right'],'zooming in leaves room to restore a name')
+})
 
 test('map orbit preserves geographic focus, distance and zoom and clamps tilt',()=>{
  const camera=new THREE.OrthographicCamera(-10,10,10,-10,1,1000),target=new THREE.Vector3(35,0,-62);

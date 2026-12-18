@@ -11,6 +11,18 @@ const source=(id:string):BoroughCell=>JSON.parse(fs.readFileSync('public/'+borou
 
 test('station street arrivals match source hosts and outward facade signs; cells release their own geometry',()=>{
  const materials=createBoroughMaterials();let sharedReleased=0;
+ const {geometry,material}=materials.stationFront;
+ let frontReleased=0;
+ for(const resource of [geometry,material])resource.addEventListener('dispose',()=>frontReleased++);
+ geometry.computeBoundingBox();
+ assert.ok(geometry.boundingBox!.max.z<=1.551,'stay within the original landing depth');
+ assert.ok(geometry.boundingBox!.max.y<3.32,'leave the station name and network symbol clear');
+ const light=geometry.getAttribute('stationLight');
+ assert.equal(light.count,geometry.getAttribute('position').count);
+ assert.equal(Math.min(...light.array),0);
+ assert.equal(Math.max(...light.array),1);
+ materials.setNight(true);assert.ok(material.emissiveIntensity>0);
+ materials.setNight(false);assert.equal(material.emissiveIntensity,0);
  for(const sign of materials.stationSigns.values())sign.addEventListener('dispose',()=>sharedReleased++);
  try{for(const [i,id] of ['1_4','1_7','6_0','1_0','0_-2','1_-3','3_0','3_2'].entries()){
   const entry=stationEntrances[i],data=source(id),host=data.buildings.find(f=>Number(f.id)===entry.building)!;
@@ -22,6 +34,12 @@ test('station street arrivals match source hosts and outward facade signs; cells
   const tile=createBoroughTile(data,materials,undefined,id);
   try{
    assert.equal(tile.root.userData.coverage.stationEntrances,1);
+   const front=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===material) as THREE.InstancedMesh;
+   assert.ok(front);assert.equal(front.count,1);assert.equal(front.geometry,geometry);
+   const transform=new THREE.Matrix4();front.getMatrixAt(0,transform);
+   const outward=new THREE.Vector3(0,0,1).transformDirection(transform);
+   assert.ok(Math.abs(outward.x-Math.sin(entry.facing))<1e-5&&Math.abs(outward.z-Math.cos(entry.facing))<1e-5);
+   assert.ok(Math.abs(transform.elements[12]-(a[0]+t*dx))<.0001&&Math.abs(transform.elements[14]-(a[1]+t*dz))<.0001);
    const name=tile.root.children.find(o=>o instanceof THREE.Mesh&&o.material===materials.stationSigns.get(entry.name)) as THREE.Mesh;
    assert.ok(name);const p=name.geometry.getAttribute('position'),n=name.geometry.getAttribute('normal');
    for(let j=0;j<p.count;j++){assert.ok(Math.abs(p.getY(j)-.39)<.06);assert.ok(Math.abs(n.getX(j)-Math.sin(entry.facing))<1e-5&&Math.abs(n.getZ(j)-Math.cos(entry.facing))<1e-5);}
@@ -41,7 +59,9 @@ test('station street arrivals match source hosts and outward facade signs; cells
    const arrival=stationArrival(entry.name,0,0);assert.deepEqual(arrival,{lat:entry.lat,lng:entry.lng,zoom:45});assert.ok(destinationLabelHeight({...entry,...arrival})>.7);
    let disposed=false;name.geometry.addEventListener('dispose',()=>disposed=true);tile.dispose();assert.ok(disposed);assert.equal(sharedReleased,0);
   }catch(error){tile.dispose();throw error;}
+   assert.equal(frontReleased,0);
  }}finally{materials.dispose();}
+ assert.equal(frontReleased,2);
  assert.equal(sharedReleased,materials.stationSigns.size);assert.deepEqual(stationArrival('Unverified station',51,-.1,18),{lat:51,lng:-.1,zoom:18});
 });
 

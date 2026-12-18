@@ -1,17 +1,34 @@
-import { useRef } from 'react';
+import { useRef, type KeyboardEvent } from 'react';
 import { Icon } from './Icon';
 
-export function DirectorySearch({id, label, value, onChange}: {
-  id: string; label: string; value: string; onChange: (value: string) => void;
+export function DirectorySearch({id, label, value, onChange, className = 'search-box', placeholder = label}: {
+  id: string; label: string; className?: string; placeholder?: string; value: string; onChange: (value: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  return <div className="search-box">
+  return <div className={className}>
     <Icon name="search" size={18}/>
-    <input id={id} ref={input} type="search" aria-label={label} placeholder={label}
+    <input id={id} ref={input} type="search" aria-label={label} placeholder={placeholder}
       value={value} onChange={event => onChange(event.target.value)}/>
     {value && <button aria-label="Clear search" className="clear-search" onClick={() => {
       onChange('');
       input.current?.focus({preventScroll:true});
     }}><Icon name="close" size={16}/></button>}
   </div>;
+}
+
+// These map lists use native buttons, so Tab and activation still work normally.
+export function mapResultKeys(event: KeyboardEvent<HTMLElement>) {
+  if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+  const {target,key,currentTarget} = event;
+  const searching = target instanceof HTMLInputElement;
+  if (key !== 'ArrowDown' && key !== 'ArrowUp' && !(searching && key === 'Enter')) return;
+  const rows = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('li button'));
+  const index = rows.findIndex(row => row === target);
+  if (!rows.length || (!searching && index < 0)) return;
+  event.preventDefault();
+  if (key === 'Enter') rows[0].click();
+  else if (key === 'ArrowDown') rows[index+1]?.focus();
+  else if (index > 0) rows[index-1].focus();
+  else if (searching) rows[rows.length-1].focus();
+  else currentTarget.querySelector('input')?.focus();
 }

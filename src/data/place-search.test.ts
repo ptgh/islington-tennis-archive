@@ -25,3 +25,12 @@ test('Places prioritises exact names and matches stop letters, lines and common 
   assert.ok(matches.some(p => p.url === stop.url && p.lat === stop.lat && p.lng === stop.lng && p.zoom === 40));
   assert.deepEqual(searchPlaces('no such street xyz'), []);
 });
+
+test('station search recognises station suffixes and matches named lines to entire services', () => {
+  assert.equal(searchPlaces('Highbury and Islington station','stations')[0].name,'Highbury & Islington');
+  const northern = searchPlaces('Northern line','stations');
+  assert.ok(northern.some(s => s.name === 'Angel'));
+  assert.ok(!northern.some(s => s.name === 'Highbury & Islington'));
+  assert.ok(searchPlaces('Elizabeth line','stations').some(s => s.name === 'Farringdon'));
+  assert.ok(searchPlaces('Windrush line','stations').some(s => s.name === 'Canonbury'));
+});

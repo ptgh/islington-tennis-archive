@@ -16,6 +16,44 @@ function model(...pieces: (typeof parts.timber)[]) {
   return geometry
 }
 
+/** One fitted instance per recorded station wall. Vertex lighting keeps the
+ * transom bright and the metalwork dark without adding any scene lights. */
+export function createStationFront() {
+  const geometry=model(parts.stationStone,parts.stationFrame,parts.stationPanes,parts.stationStrip)
+  const p=geometry.getAttribute('position')
+  const colors=new Float32Array(p.count*3),light=new Float32Array(p.count)
+  let i=0
+  for(const [piece,hex] of [[parts.stationStone,'#ded1b6'],[parts.stationFrame,'#36504b'],
+    [parts.stationPanes,'#537878'],[parts.stationStrip,'#ffebbe']] as const) {
+    const color=new THREE.Color(hex)
+    for(let j=0;j<piece.indices.length;j++,i++){
+      const y=p.getY(i),z=p.getZ(i)
+      color.toArray(colors,i*3)
+      if(piece===parts.stationStrip)light[i]=1
+      if(piece===parts.stationPanes){
+        // Alternate the brightness of the side panes and central doorway.
+        const centre=Math.abs(p.getX(i))<1.5
+        light[i]=(centre?.31:.17)*y
+      }
+      if(piece===parts.stationStone){
+        // Reflected light falls away towards the outer edge of the landing.
+        light[i]=y<.37 ? .18*Math.max(0,1-z/1.55) : .025*y
+      }
+    }
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  geometry.setAttribute('stationLight',new THREE.BufferAttribute(light,1))
+  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.67,emissive:'#ffda98',emissiveIntensity:0})
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float stationLight; varying float lightLevel;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nlightLevel=stationLight;')
+    shader.fragmentShader='varying float lightLevel;\n'+shader.fragmentShader
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=lightLevel;')
+  }
+  material.customProgramCacheKey=()=> 'borough-station-front-v1'
+  return {geometry,material,dispose(){geometry.dispose();material.dispose()}}
+}
+
 /** Shared by streamed pavements and courts. One draw per batch, including ironwork. */
 export function createMapBench(timber:THREE.MeshStandardMaterial,iron:THREE.MeshStandardMaterial) {
   const geometry=model(parts.timber,parts.frame)

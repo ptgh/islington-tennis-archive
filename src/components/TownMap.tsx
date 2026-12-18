@@ -1,5 +1,6 @@
+import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
-import { attachMapOrbitGesture, flightPlan, flightZoom, orbitMapCamera, wheelBelongsToMap } from '../scene/mapNavigation';
+import { attachMapOrbitGesture, flightPlan, flightZoom, orbitMapCamera, stationLabelLayout, type MapLabelBox, wheelBelongsToMap } from '../scene/mapNavigation';
 import { CloseButton } from './CloseButton';
 import { destinationLabelHeight } from '../scene/destinationHighlight';
 import type { ViewSettings } from '../data/viewQuality'
@@ -103,6 +104,7 @@ interface SceneHandle {
 }
 
 
+const majorStation = (name:string) => name === 'Highbury & Islington' || name === 'Angel'
 const STATIONS = mapStations.map(s=>({...s,network:stationNetwork(s.lines)}))
 const CAMERA_OFFSET = new THREE.Vector3(275, 480, 475)
 const DAY_BACKGROUND = '#b8bca8'
@@ -287,7 +289,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     composer.addPass(beauty);composer.addPass(occlusion);composer.addPass(output);composer.addPass(antialias);composer.addPass(lens)
     let width = host.clientWidth, height = host.clientHeight
     let directoryRight = 0
+    const stationOrder=[...world.stations].sort((a,b)=>Number(majorStation(b.name))-Number(majorStation(a.name)))
     const stationLabelWidths=new Map<string,number>()
+    const phoneLayout=window.matchMedia('(max-width:760px)')
+    const pinSpace:MapLabelBox[]=[]
+    const stationPoints:{x:number;y:number;labelWidth:number;element:HTMLDivElement}[]=[]
     let animation = 0
     let lastDraw = 0
     let destroyed = false
@@ -515,7 +521,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
           element.toggleAttribute('data-tight-right', right < 110 && left > right)
         }
         if(element===placeRef.current){element.style.setProperty('--label-x',`${x}px`);element.style.setProperty('--label-width',`${width}px`)}
-        return x
+        return {x,y}
       }
     }
     let lightClock = new Date()
@@ -547,28 +553,49 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       setMapStatus(previous=>previous===mapMessage?previous:mapMessage)
       composer.render()
       const runtime = runtimeRef.current
-      for (const venue of venues) project(world.anchors.get(venue.id)!,markerRefs.current.get(venue.id),runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
+      pinSpace.length=0
+      for (const venue of venues) {
+        const pin=markerRefs.current.get(venue.id)
+        const point=project(world.anchors.get(venue.id)!,pin,runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
+        if (point && pin && runtime.showTransit) {
+          const {x,y}=point
+          // Include the next-free chip on whichever side the pin actually uses.
+          const chip=pin.querySelector('.town-pin__free') ? 104 : 0
+          const left=pin.hasAttribute('data-tight-right') || (phoneLayout.matches && !pin.hasAttribute('data-tight-left'))
+          pinSpace.push({left:x-24-(left?chip:0),right:x+29+(left?0:chip),top:y-48,bottom:y+4})
+        }
+      }
       if(runtime.locatedPlace)project(geoPosition(runtime.locatedPlace.lat,runtime.locatedPlace.lng).setY(destinationLabelHeight(runtime.locatedPlace)),placeRef.current,true,8)
       for (const place of BOROUGH_NEIGHBOURS) project(new THREE.Vector3(place.x,0,place.z),neighbourRefs.current.get(place.name),camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
-      for (const site of otherCourtPins) project(new THREE.Vector3(site.x,.15,site.z),siteRefs.current.get(site.id),!!runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2),0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
+      for (const site of otherCourtPins) {
+        const point=project(new THREE.Vector3(site.x,.15,site.z),siteRefs.current.get(site.id),!!runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2),0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
+        if (point && runtime.showTransit) pinSpace.push({left:point.x-9,right:point.x+9,top:point.y-9,bottom:point.y+9})
+      }
       // React rewrites the host class when a drag ends, even if the paused map won't draw again.
       host.toggleAttribute('data-far',camera.zoom<1.4)
-      for (const station of world.stations) {
+      stationPoints.length=0
+      for (const station of stationOrder) {
         const element=stationRefs.current.get(station.name)
         // The selected destination card already names this station.
         const selected=runtime.locatedPlace?.name===station.name&&!runtime.locatedPlace.wildlife
-        const x=project(station.position,element,runtime.showTransit&&!selected)
-        if(x===undefined||!element)continue
+        const point=project(station.position,element,runtime.showTransit&&!selected,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
+        if(!point||!element)continue
         const label=element.lastElementChild as HTMLElement
         let labelWidth=stationLabelWidths.get(station.name)
         if(labelWidth===undefined){
           // Measure once per viewport size, rather than reading layout while panning.
-          label.style.maxWidth='none';labelWidth=label.offsetWidth;label.style.maxWidth=''
+          labelWidth=label.offsetWidth
           if(labelWidth)stationLabelWidths.set(station.name,labelWidth)
         }
-        const right=width-x-25,left=x-25,faceLeft=labelWidth>right&&left>right
-        element.classList.toggle('town-station--left',faceLeft)
-        element.style.setProperty('--station-label-space',`${Math.max(1,faceLeft?left:right)}px`)
+        stationPoints.push({...point,labelWidth,element})
+      }
+      if (stationPoints.length) {
+        const layout=stationLabelLayout(width,pinSpace,stationPoints)
+        stationPoints.forEach(({element},i)=>{
+          element.style.visibility=layout[i]==='hidden'?'hidden':''
+          element.classList.toggle('town-station--left',layout[i]==='left')
+          element.classList.toggle('town-station--symbol',layout[i]==='symbol')
+        })
       }
       for (const camera of runtime.cameras) project(geoPosition(camera.lat,camera.lng).setY(.15),cameraRefs.current.get(camera.id),runtime.showCameras,3)
       project(world.vanPosition.clone().setY(.3),vanRef.current,runtime.showShops)
@@ -864,8 +891,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         {otherCourtPins.map(site=><button className="court-site" key={site.id} ref={element=>{if(element)siteRefs.current.set(site.id,element);else siteRefs.current.delete(site.id)}} style={{display:'none'}} aria-label={`${site.name}, ${site.courts.length} tennis ${site.courts.length===1?'court':'courts'}${site.note?`. ${site.note}`:''}. Watch a rally`} onClick={()=>onVisitSite?.(site.id)}><span className="court-site__dot" aria-hidden="true"/><span className="court-site__label" aria-hidden="true">{site.name}<small>{site.courts.length}{site.note?` · ${site.note}`:''}</small></span></button>)}
         {locatedPlace&&<div className={`map-destination${locatedPlace.wildlife?' map-destination--wildlife':''}`} ref={placeRef} style={{display:'none'}}><span><Icon name="pin" size={13}/><span role="status">{locatedPlace.name}</span><button type="button" className="map-destination__dismiss" onClick={onClearPlace} aria-label="Clear map selection" title="Clear map selection"><Icon name="close" size={14}/></button></span></div>}
         {STATIONS.map(({name,network}) => (
-          <div className={`town-station town-station--${network}${name === 'Highbury & Islington' || name === 'Angel' ? ' town-station--major' : ''}`} key={name} ref={(element) => { if (element) stationRefs.current.set(name, element); else stationRefs.current.delete(name) }} style={{ display: 'none' }}>
-            <span className="town-station__roundel" aria-hidden="true">{network==='rail'&&<svg width="23" height="18" viewBox="0 0 32 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinejoin="miter"><path d="M2 8h28M2 16h28M9 1l14 7-14 7m14-6L9 16l14 7"/></svg>}</span><span hidden={!showTransit}>{name}</span>
+          <div className={`town-station town-station--${network}${majorStation(name) ? ' town-station--major' : ''}`} key={name} ref={(element) => { if (element) stationRefs.current.set(name, element); else stationRefs.current.delete(name) }} style={{ display: 'none' }}>
+            <StationSymbol network={network}/><span hidden={!showTransit}>{name}</span>
           </div>
         ))}
         <button className="town-pin town-pin--shop" ref={vanRef} style={{display:'none'}} aria-label="Sweet Spot Stringer van. Follow the miniature" onClick={()=>{onSelectService('sweet-spot-stringer');const e=engineRef.current;if(e)e.travel(e.world.vanPosition.clone(),55);}}><span className="town-pin__number"><Icon name="bus" size={17}/></span><span className="town-pin__label">Sweet Spot Stringer<span>Follow the miniature van</span></span></button>
