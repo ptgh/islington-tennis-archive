@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Match createIslington's viewport choice and TextureLoader's anonymous image request. -->
+    <link rel="preload" as="image" type="image/webp" href="/map/islington-overview-phone.webp" crossorigin="anonymous" media="(max-width: 760px)" fetchpriority="low" />
+    <link rel="preload" as="image" type="image/webp" href="/map/islington-overview.webp" crossorigin="anonymous" media="not all and (max-width: 760px)" fetchpriority="low" />
     <meta name="theme-color" content="#f7f6ee" />
     <meta name="description" content="Explore a miniature Islington, discover public and restricted-access tennis courts, and find official booking links." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

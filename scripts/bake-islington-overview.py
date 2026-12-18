@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bake the distant overview from the same OSM cells used for 3D close-ups.
-Requires Pillow in the authoring environment only; app builds use the saved PNG.
+Requires Pillow in the authoring environment only. App builds use the saved WebPs.
 Re-run after scripts/import-islington-geography.py. North is image top.
 """
 from PIL import Image,ImageDraw
@@ -42,6 +42,9 @@ if '--highbury-pilot-only' in sys.argv:
  old.paste(im,mask=mask);im=old
 im.save('public/map/islington-overview.png',optimize=True)
 print(W,H,Path('public/map/islington-overview.png').stat().st_size)
+# Keep the PNG for local patches and serve the same pixels in a smaller file.
+im.save('public/map/islington-overview.webp',lossless=True,quality=100,method=6)
+print(W,H,Path('public/map/islington-overview.webp').stat().st_size)
 # Phones get a quarter of the pixels: less to download, a quarter of the GPU memory.
 phone=im.resize((PHONE_WIDTH,round(PHONE_WIDTH*H/W)),Image.LANCZOS);phone.save('public/map/islington-overview-phone.webp',quality=82,method=6)
 print(phone.size,Path('public/map/islington-overview-phone.webp').stat().st_size)

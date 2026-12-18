@@ -18,7 +18,7 @@ type Tile=ReturnType<typeof createBoroughTile>
 type Cell=typeof boroughGeography.cells[number]
 const OVERVIEW_EDGE_FADE=16
 /** Decoded, the full overview is about 90 MB of GPU memory: too much to spend on a phone. */
-const overviewPath=typeof window!=='undefined'&&window.matchMedia?.('(max-width:760px)').matches?'map/islington-overview-phone.webp':'map/islington-overview.png'
+const overviewPath=typeof window!=='undefined'&&window.matchMedia?.('(max-width:760px)').matches?'map/islington-overview-phone.webp':'map/islington-overview.webp'
 const buildingsRise=typeof window!=='undefined'&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const RISE_SECONDS=.45,SINK_SECONDS=.3,RISE_FROM=.02,FLIGHT_CELLS=10
 /** A flat map is cheap to draw, so more of the frame can go on building what comes next. */

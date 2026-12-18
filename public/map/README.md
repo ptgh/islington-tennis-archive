@@ -13,4 +13,4 @@ The source rectangle includes all of the stored borough boundary and context for
 
 Regenerate with `scripts/import-islington-geography.py` followed by `scripts/bake-islington-overview.py`. Pillow is needed only for authoring the saved overview, not for application builds. Keep the source date and attribution visible when redistributing.
 
-`islington-overview-phone.webp` is the same overview at 2048 px wide, written by `scripts/bake-islington-overview.py`. Phones load it instead of the PNG.
+The bake keeps the PNG for local patches and exports two WebPs. Desktop loads `islington-overview.webp`, a lossless copy at full resolution. Viewports up to 760 CSS pixels wide load `islington-overview-phone.webp` at 2048 px wide. Keep the preload conditions in `index.html` aligned with `createIslington.ts` so each visit requests only one size.

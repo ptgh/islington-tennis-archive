@@ -510,9 +510,17 @@ test('every park walk tree stays in its park and clear of courts',()=>{
  }
 })
 
-test('phones get a smaller overview with the same proportions as the full map',()=>{
- for(const file of ['map/islington-overview.png','map/islington-overview-phone.webp'])assert.ok(fs.statSync(path.join(dir,file)).size>100000,file)
- assert.ok(fs.statSync(path.join(dir,'map/islington-overview-phone.webp')).size<fs.statSync(path.join(dir,'map/islington-overview.png')).size/3)
+test('the desktop overview preserves full resolution losslessly and phones get a smaller map',()=>{
+ const png=fs.readFileSync(path.join(dir,'map/islington-overview.png'))
+ const desktop=fs.readFileSync(path.join(dir,'map/islington-overview.webp'))
+ const phone=fs.readFileSync(path.join(dir,'map/islington-overview-phone.webp'))
+ assert.equal(desktop.toString('ascii',12,16),'VP8L')
+ // Lossless WebP packs width and height minus one into two 14-bit fields.
+ const dimensions=desktop.readUInt32LE(21)
+ assert.equal((dimensions&0x3fff)+1,png.readUInt32BE(16))
+ assert.equal(((dimensions>>>14)&0x3fff)+1,png.readUInt32BE(20))
+ assert.ok(desktop.length<png.length/2)
+ assert.ok(phone.length>100000&&phone.length<desktop.length&&phone.length<png.length/3)
 })
 
 test('every mapped court belongs to a listed venue or a named site, never both or neither',()=>{
