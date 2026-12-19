@@ -39,11 +39,15 @@
 .map-courts__panel h3{display:flex;align-items:center;gap:7px;margin:14px 8px 5px;font:600 11px/1.2 var(--sans,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#526950}
 .map-courts__panel h3 span{font-weight:500;letter-spacing:0}
 .map-courts__panel h3::after{content:"";flex:1;height:1px;background:var(--line)}
-.map-courts__panel li button span{line-height:1.35;font-weight:500}
+.map-courts__panel li{display:flex;align-items:center}
+.map-courts__panel li+li{border-top:1px solid var(--line)}
+.map-courts__panel li button span{line-height:1.35;font-weight:500;overflow-wrap:anywhere}
 .map-courts__panel ul{margin:0;padding:0;list-style:none}
 .map-courts__panel li button{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:7px 8px;border-radius:9px;color:var(--ink);font-size:14px;text-align:left;transition:background .15s}
 .map-courts__panel li button:hover,.map-courts__panel li button:focus-visible{background:#edefe3}
-.map-courts__panel li small{margin-left:auto;white-space:nowrap;font-size:12px;color:#546853}
+.map-courts__panel li small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:#546853}
+.map-courts__panel li .map-courts__plan{width:auto;flex:none;font-size:12px;gap:5px;font-weight:500}
+.map-courts__panel li .map-courts__plan svg{padding:0;background:none;color:inherit}
 .map-courts__panel li svg{flex:none;box-sizing:content-box;padding:6px;background:#e1e9d9;border-radius:50%;color:#315d4c}
 .map-courts__panel li button:is(:hover,:focus-visible) svg{color:var(--paper);background:var(--ink)}
 @media(max-width:760px){

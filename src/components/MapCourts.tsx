@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { DirectorySearch, mapResultKeys } from './DirectorySearch';
 import { normalisePlace } from './placeSearch';
+import { bookableVenues } from '../data/venues';
+import { parkGuide } from '../data/parkGuides';
 import { Icon } from './Icon';
 import { CloseButton } from './CloseButton';
 import './MapLayers.css';
 import type { WatchableCourt } from '../scene/boroughGeometry';
 
 /** Every court on the map in one list. Choosing one goes straight to its rally. */
-export function MapCourts({ open, onOpenChange, groups, onWatch }: { open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; onWatch: (id: string) => void }) {
+export function MapCourts({ open, onOpenChange, groups, onWatch, onPlan }: { open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; onWatch: (id: string) => void; onPlan: (id: string) => void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -23,9 +25,19 @@ export function MapCourts({ open, onOpenChange, groups, onWatch }: { open: boole
   }, [open, onOpenChange]);
   const list = (label: string, courts: WatchableCourt[]) => courts.length > 0 && <section aria-label={label}>
     <h3>{label} <span>{courts.length}</span></h3>
-    <ul>{courts.map(court => <li key={court.id}><button onClick={() => onWatch(court.id)}>
-      <span>{court.name}</span><small>{court.courts === null ? 'Shared court' : `${court.courts} ${court.courts === 1 ? 'court' : 'courts'}`}</small><Icon name="play" size={15}/>
-    </button></li>)}</ul>
+    <ul>{courts.map(court => {
+      const planning = parkGuide(court.id) || bookableVenues.some(v => v.id === court.id);
+      return <li key={court.id}>
+        <button onClick={() => onWatch(court.id)}>
+          <Icon name="play" size={15}/>
+          <span>{court.name}<small>{court.courts === null ? 'Shared court' : `${court.courts} ${court.courts === 1 ? 'court' : 'courts'}`}</small></span>
+        </button>
+        {planning && <button className="map-courts__plan" aria-label={`Booking options at ${court.name}`} aria-haspopup="dialog"
+          onClick={() => { trigger.current?.focus({preventScroll:true}); onPlan(court.id); }}>
+          <Icon name="calendar" size={15}/> Booking
+        </button>}
+      </li>;
+    })}</ul>
   </section>;
   return <div ref={root} className="map-courts" onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); } }}>
     <button ref={trigger} className="pill map-courts__trigger" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!open) setQuery(''); onOpenChange(!open); }}><Icon name="play" size={14}/> Rallies</button>

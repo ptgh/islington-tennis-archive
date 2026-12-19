@@ -6,6 +6,7 @@ import { borough } from '../src/data/borough';
 import { courtApproaches } from '../src/data/courtApproaches';
 import { iconicClubs } from '../src/data/tennisAtlas';
 import { centreCoaches, centreSessions } from '../src/data/centre';
+import { parkGuide } from '../src/data/parkGuides';
 import { otherCourtSites } from '../src/data/otherCourts';
 const data = {
   borough: borough.name,
@@ -16,7 +17,7 @@ const data = {
   parksAndBusStops: borough.amenities,
   busRoutes: borough.busRoutes, stations: borough.stations, tour: borough.tour,
   iconicLondonClubs: iconicClubs,
-  otherMappedCourts: { note: 'Named from OpenStreetMap and shown on the map. Not checked for public use; many are private or for schools.', sites: otherCourtSites.map(({ name, note, courtIds }) => ({ name, courts: courtIds.length, ...(note ? { note } : {}) })) },
+  otherMappedCourts: { note: 'Named from OpenStreetMap and shown on the map. Only sites with a guide have verified public booking links. Other courts may be private or for schools.', sites: otherCourtSites.map(({ id, name, note, courtIds }) => ({ name, guide: parkGuide(id), courts: courtIds.length, ...(note ? { note } : {}) })) },
   tennisCentre: { coaches: centreCoaches, sessions: centreSessions },
 };
 writeFileSync('supabase/functions/ask-islington/scene-data.json', JSON.stringify(data));

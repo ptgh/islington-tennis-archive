@@ -1,3 +1,4 @@
+import { parkGuides } from '../data/parkGuides';
 import { DirectorySearch } from './DirectorySearch';
 import { SelectField } from './SelectField';
 import { COACHES_CHECKED, coachTel } from '../data/centre';
@@ -75,13 +76,14 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
   </>;
 }
 
-export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=false,onFollowVan}:{followingVan?:boolean;onFollowVan?:()=>void;service:HubService;onBack:()=>void;onCourt:(id:string)=>void;onLocate:()=>void}) {
+export function ServiceDetail({service,onBack,onCourt,onPark,onLocate,followingVan=false,onFollowVan}:{followingVan?:boolean;onFollowVan?:()=>void;service:HubService;onBack:()=>void;onCourt:(id:string)=>void;onPark:(id:string)=>void;onLocate:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
     heading.current?.closest('.directory-panel')?.scrollTo({top:0});
     heading.current?.focus({preventScroll:true});
   },[service.id]);
   const hire=service.id==='centre-racquet-hire';
+  const park=parkGuides.find(p=>p.shopId===service.id);
   const courtId=hire?'islington-tennis-centre':service.venueId;
   const restring=service.sources.find(s=>s.url==='https://www.hackneytennis.co.uk/racket-stringing/');
   return <div className="court-detail service-detail">
@@ -98,6 +100,9 @@ export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=fals
       Stringing prices & turnaround <Icon name="external" size={15}/>
     </a>}
     {service.id==='hackney-tennis-shop'&&<p className="access-note">Manor House · Piccadilly line, followed by a walk or onward bus. Route 393 serves Clissold Road on the south side of the park; walk through the park to the pavilion. <a href="https://tfl.gov.uk/bus/route/393/" target="_blank" rel="noreferrer">View route 393</a></p>}{service.id==='better-courses'&&<CentreProgramme/>}
+    {park&&<button className="service-map-link" aria-haspopup="dialog" onClick={()=>onPark(park.id)}>
+      <Icon name="court" size={19}/><span>{park.name}<small>Book a court, play doubles or find a course</small></span><Icon name="arrow" size={15}/>
+    </button>}
     {courtId&&<button className="service-map-link" onClick={()=>onCourt(courtId)}><Icon name="court" size={19}/><span>{hire?'Islington Tennis Centre':'Explore the court'}<small>{hire?'Court times, prices and booking':'Take a closer look at this venue'}</small></span><Icon name="arrow" size={17}/></button>}
     {(service.lat!==undefined||service.id==='sweet-spot-stringer')&&<button className="service-map-link" aria-pressed={service.id==='sweet-spot-stringer'?followingVan:undefined} onClick={service.id==='sweet-spot-stringer'&&onFollowVan?onFollowVan:onLocate}><Icon name="pin" size={19}/><span>{service.id==='sweet-spot-stringer'?'Follow the miniature van':hire?'Find the centre on the map':service.kind==='gear'?'Visit the shop on the map':'Find on the map'}<small>{service.id==='sweet-spot-stringer'?followingVan?'Following the van · Tap to explore freely':'Camera stays here · Tap to follow the van':service.kind==='gear'&&!hire?'Fly to the shop’s approximate position':service.area}</small></span><Icon name="arrow" size={17}/></button>}
     {service.address&&<p className="address-line"><Icon name="pin" size={16}/>{service.address}</p>}

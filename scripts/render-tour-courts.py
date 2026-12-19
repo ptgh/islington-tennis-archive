@@ -1,4 +1,4 @@
-"""Blender miniatures for tournament surfaces. Optional -- /path/to/tour.blend."""
+"""Blender miniatures for tournament surfaces. Optional -- /path/to/tour.blend [parks|south|gulf]."""
 from math import cos, sin, tau
 from pathlib import Path
 import sys
@@ -147,14 +147,93 @@ def gulf_stand():
         scene.collection.objects.link(bpy.data.objects.new('Sail', mesh))
 
 
+def southern_stand():
+    """Terraced clay court with a scalloped canopy and a string of pennants."""
+    ochre = paint('Ochre', 'f2b540')
+    blue = paint('River blue', '49a3bc')
+    for i in range(7):
+        x = (i-3)*4.15
+        for side in (-1,1):
+            block('Steel post', (x+side*2.04,12.15,4.34), (.13,.15,4.5), dark)
+        verts = []
+        for j in range(11):
+            t = j/10
+            for y in (8.55,12.85):
+                verts.append((x+4.15*(t-.5),y,6.17+sin(t*tau/2)*1.18+(12.85-y)*.1))
+        mesh = bpy.data.meshes.new('Arched awning')
+        mesh.from_pydata(verts, [], [(j,j+2,j+3,j+1) for j in range(0,20,2)])
+        mesh.materials.append(ochre if i%2 else ivory)
+        scene.collection.objects.link(bpy.data.objects.new('Canvas bay',mesh))
+    for side in (-1,1):
+        x = side*15.1
+        for y in (-7,7):
+            block('Flag pole',(x,y,4),(.13,.13,5.45),brass)
+        for j in range(12):
+            y = -7+(j+.5)*14/12
+            h = 5.3+1.3*(y/7)**2
+            mesh = bpy.data.meshes.new('Pennant')
+            mesh.from_pydata([(x,y-.58,h-.58*y*.053),(x,y+.58,h+.58*y*.053),
+                              (x+.28,y+.18,h-1.46)],[],[(0,1,2)])
+            mesh.materials.append((blue,ivory,ochre)[j%3])
+            scene.collection.objects.link(bpy.data.objects.new('Pennant',mesh))
+
+
+def park_pavilion():
+    """A generic brick pavilion, striped awning and a pair of London plane trees."""
+    brick = paint('Terracotta', 'b96242')
+    slate = paint('Slate', '385056')
+    leaves = [paint('Foliage',c) for c in ('42683b','7d9c41','658e45','97ad57')]
+    block('Pavilion base',(0,10,-.86),(30,5,1.12),wood,.26)
+    block('Pavilion',(0,10.5,2.32),(17,4.3,5.35),brick,.1)
+    for side in (-1,1):
+        roof = block('Pitch',(0,10.5+side*1.32,5.54),(18,3.02,.32),slate,.08)
+        roof.rotation_euler.x = -side*.44
+    for x in range(-6,7,3):
+        block('White surround',(x,8.29,2.15),(2.4,.24,4.27),ivory)
+        block('Glazing',(x,8.12,2.15),(2.10,.14,3.88),dark)
+        block('Mullion',(x,8.02,2.15),(.1,.16,4.1),ivory)
+        block('Transom',(x,8.02,2.95),(2.2,.16,.11),ivory)
+    for j in range(-10,11):
+        block('Striped awning',(j*.84,7.65,4.52),(.84,1.72,.14),
+              ivory if j%2 else dark).rotation_euler.x = .3
+    for side in (-1,1):
+        x = 12*side
+        block('Trunk',(x,10,2.1),(.54,.54,4.8),wood,.08)
+        for i in range(9):
+            a = i*tau/8
+            pos = (x+1.58*cos(a),10+1.3*sin(a),5.1+i%3*.91) if i<8 else (x,10,8)
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=2.2,location=pos)
+            bpy.context.object.data.materials.append(leaves[(i+side)%4])
+            bpy.context.object.scale.z = 1.19
+
+
+args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+target = args[1] if len(args)>1 else None
 surfaces = (
     ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
     ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778'),
+    ('south','aa4b30','e18051','df7446','1e8090'),
+    ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
 )
+if target and target not in {s[0] for s in surfaces}:
+    raise ValueError('Unknown miniature '+target)
+base = set(scene.objects)
 for name, outside, court, stripe, trim in surfaces:
+    if target and target != name:
+        continue
+    for obj in set(scene.objects)-base:
+        bpy.data.objects.remove(obj,do_unlink=True)
+    for obj in base:
+        if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
+            obj.hide_render = obj.hide_viewport = name == 'parks'
+    if name == 'south':
+        southern_stand()
+    if name == 'parks':
+        park_pavilion()
     if name == 'gulf':
         gulf_stand()
+    if name in ('gulf','south','parks'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)
@@ -168,4 +247,4 @@ for name, outside, court, stripe, trim in surfaces:
     bpy.ops.render.render(write_still=True)
 if '--' in sys.argv:
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
+    bpy.ops.wm.save_as_mainfile(filepath=args[0])

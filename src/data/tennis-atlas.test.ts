@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -63,9 +63,12 @@ test('the Sunshine Double links both US events and rolls past the final local da
   assert.deepEqual(upcomingTournaments('2026-12-18','london').map(t=>tournamentRegion(t)),['europe','europe']);
 });
 
-test('the clay season covers Charleston and the European swing through Paris', () => {
+test('the clay season runs from South America through Charleston to Paris', () => {
   const clay=upcomingTournaments('2026-12-19','clay');
   assert.deepEqual(clay.map(t=>[t.id,t.start,t.end]),[
+    ['buenos-aires-2027','2027-02-06','2027-02-14'],
+    ['rio-2027','2027-02-13','2027-02-21'],
+    ['santiago-2027','2027-02-20','2027-02-28'],
     ['charleston-2027','2027-03-27','2027-04-04'],
     ['monte-carlo-2027','2027-04-03','2027-04-11'],
     ['madrid-2027','2027-04-19','2027-05-02'],
@@ -73,7 +76,7 @@ test('the clay season covers Charleston and the European swing through Paris', (
     ['roland-garros-2027','2027-05-23','2027-06-06'],
   ]);
   assert.ok(clay.every(t=>t.status==='published'));
-  assert.deepEqual(clay.map(tournamentRegion),['usa','europe','europe','europe','europe']);
+  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','usa','europe','europe','europe','europe']);
   assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Paris']);
 });
 
@@ -153,4 +156,20 @@ test('Gulf stops include both Dubai draws and use each host clock',()=>{
   assert.match(sessionInLondon(gulf[1],'2027-02-08','19:00')!,/16:00/);
   assert.match(sessionInLondon(gulf[2],'2027-02-15','19:00')!,/15:00/);
   assert.deepEqual(upcomingTournaments('2027-02-21','gulf').map(t=>t.id),['dubai-atp-2027']);
+});
+
+test('published venue starts fall inside the draw and convert to London time',()=>{
+  const events=tournaments.filter(t=>t.sessions);
+  assert.deepEqual(events.map(t=>t.id).sort(),['dubai-atp-2027','dubai-wta-2027','rio-2027']);
+  for(const event of events){
+    assert.ok(event.start && event.end);
+    for(const [day,times] of Object.entries(event.sessions!)){
+      assert.ok(day>=event.start && day<=event.end);
+      assert.deepEqual(times,[...new Set(times)].sort());
+      for(const time of times)assert.ok(sessionInLondon(event,day,time));
+    }
+  }
+  const rio=events.find(t=>t.id==='rio-2027')!;
+  assert.ok(rio.end);
+  assert.match(sessionInLondon(rio,rio.end,rio.sessions![rio.end][0])!,/21 Feb.*20:30/);
 });

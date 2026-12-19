@@ -295,3 +295,27 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .local-week a:hover span{text-decoration:underline;text-underline-offset:3px}
 .local-week>summary:hover,.week-days button[aria-pressed=false]:hover{color:#102e23;background:#dde6d5}
 @media(max-width:390px){.local-week{padding-inline:8px}.week-days{gap:2px}}
+.atlas-tour-map.south .atlas-world-canvas{aspect-ratio:110/74;margin:72px 0 100px}
+.atlas-tour-map.south .atlas-city{transform:translate(-50%,-18px)}
+.atlas-starts small{display:block;color:#526952;font-size:12px}
+.atlas-starts .atlas-filters{margin:6px 0 10px}
+.atlas-starts .atlas-filters button{flex:1;min-height:44px;font-variant-numeric:tabular-nums}
+
+.atlas-local-switch{display:flex;justify-content:center;gap:5px;padding:6px;border-bottom:1px solid var(--line)}
+.atlas-local-switch button{min-height:40px;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:500}
+.atlas-local-switch button:hover{background:#e9eedf}
+.atlas-local-switch button[aria-pressed=true]{background:var(--ink);color:#f9f8ed}
+.atlas-local-switch span{padding:1px 6px;border-radius:10px;background:#8b9f8133;font-size:11px;margin-left:4px}
+.park-scene{display:flex;align-items:center;justify-content:space-evenly;background:linear-gradient(120deg,#e0ead7,#f2f3e6);border:1px solid var(--line);border-radius:12px;padding:6px 10px;gap:8px}
+.park-scene img{width:43%;height:auto;max-width:200px;filter:drop-shadow(0 5px 4px #39533720)}
+.park-scene .text-button{font-weight:500;text-align:left;line-height:1.35}
+.park-scene svg{flex:none}
+.park-access{margin:18px 0}
+.park-access strong{font:25px/1.15 var(--serif)}
+.park-access p{margin:6px 0}
+.atlas-parks a.atlas-local-row{color:inherit;text-decoration:none}
+.atlas-parks .court-message{border-block:1px solid var(--line);margin:0;padding-block:8px}
+@media(max-width:760px){
+  .atlas-local-switch button{min-height:44px}
+  .park-scene img{max-width:155px}
+}

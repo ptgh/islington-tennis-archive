@@ -12,7 +12,7 @@ export function CourtMessage({kind, venue, choice, service}: {kind: MessageKind;
   return <MessageDraft kind={kind} venue={venue} service={service} initial={courtMessage(kind,venue,choice)}/>;
 }
 
-export function MessageDraft({kind,venue,service,initial}:{kind:MessageKind;venue:Venue;service?:HubService;initial:string}) {
+export function MessageDraft({kind,venue,service,initial}:{kind:MessageKind;venue:Pick<Venue,'id'>;service?:HubService;initial:string}) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState('');
   const [setup, setSetup] = useState('');

@@ -30,9 +30,11 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 250' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
   surface: 'Hard' | 'Clay' | 'Grass'; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
+  /** Selected session starts from the event's official page, in local time. */
+  sessions?: Record<string,string[]>;
   dateNote: string; source: string; url: string; clubId?: IconicClubId;
 };
 
@@ -78,6 +80,24 @@ export const tournaments: Tournament[] = [
     category:'WTA 500', surface:'Hard', year:2027, start:'2027-01-30', end:'2027-02-06', status:'published',
     dateNote:'The Gulf swing starts at the International Tennis Centre. The opening weekend overlaps with the singles finals in Melbourne.',
     source:'https://www.mubadalaabudhabiopen.com/faqs/', url:'https://www.mubadalaabudhabiopen.com/' },
+  { id:'buenos-aires-2027', name:'Argentina Open', city:'Buenos Aires', country:'Argentina', venue:'Buenos Aires Lawn Tennis Club', lat:-34.569, lng:-58.425,
+    category:'ATP 250', surface:'Clay', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
+    dateNote:'The South American clay swing opens at the Lawn Tennis Club in Palermo. Dates include the opening weekend.',
+    source:'https://iebmasargentinaopen.com/about/', url:'https://iebmasargentinaopen.com/' },
+  { id:'rio-2027', name:'Rio Open', city:'Rio de Janeiro', country:'Brazil', venue:'Jockey Club Brasileiro', lat:-22.973, lng:-43.224,
+    category:'ATP 500', surface:'Clay', year:2027, start:'2027-02-13', end:'2027-02-21', status:'published',
+    dateNote:'Qualifying opens on 13 February. The main draw begins on Monday, with the singles final on Sunday 21 February.',
+    source:'https://www.rioopen.com/pt-br/informacoes/faq', url:'https://www.rioopen.com/pt-br/informacoes/faq',
+    sessions:{
+      '2027-02-13':['16:00'],'2027-02-14':['16:00'],
+      '2027-02-15':['16:30','19:00'],'2027-02-16':['16:30','19:00'],
+      '2027-02-17':['16:30','19:00'],'2027-02-18':['16:30','19:00'],
+      '2027-02-19':['16:00','17:00'],'2027-02-20':['17:00'],'2027-02-21':['17:30'],
+    } },
+  { id:'santiago-2027', name:'Chile Open', city:'Santiago', country:'Chile', venue:'San Carlos de Apoquindo', lat:-33.397, lng:-70.502,
+    category:'ATP 250', surface:'Clay', year:2027, start:'2027-02-20', end:'2027-02-28', status:'published',
+    dateNote:'The final stop of the clay swing is on the eastern side of Santiago, in the foothills of the Andes.',
+    source:'https://www.chileopen.cl/torneo', url:'https://www.chileopen.cl/' },
   { id:'doha-wta-2027', name:'Qatar Doha Bank Open', city:'Doha', country:'Qatar', venue:'Khalifa International Tennis & Squash Complex', lat:25.312, lng:51.515,
     category:'WTA 1000', surface:'Hard', year:2027, start:'2027-02-07', end:'2027-02-13', status:'published',
     dateNote:'The women move from Abu Dhabi to Doha for a week on outdoor hard courts. Qatar is one hour behind the UAE.',
@@ -85,11 +105,18 @@ export const tournaments: Tournament[] = [
   { id:'dubai-wta-2027', name:'Dubai Duty Free Tennis Championships · WTA', city:'Dubai', country:'UAE', venue:'Dubai Duty Free Tennis Stadium', lat:25.243, lng:55.342,
     category:'WTA 1000', surface:'Hard', year:2027, start:'2027-02-14', end:'2027-02-20', status:'published',
     dateNote:'The women open the fortnight in Garhoud. Qualifying takes place on 12 and 13 February before the main draw starts on Sunday.',
-    source:dubaiDates, url:dubaiSchedule },
+    source:dubaiDates, url:dubaiSchedule, sessions:{
+      '2027-02-14':['11:00','19:00'],'2027-02-15':['11:00','19:00'],
+      '2027-02-16':['11:00','19:00'],'2027-02-17':['11:00','19:00'],
+      '2027-02-18':['14:00','19:00'],'2027-02-19':['13:30','19:00'],'2027-02-20':['16:30','19:00'],
+    } },
   { id:'dubai-atp-2027', name:'Dubai Duty Free Tennis Championships · ATP', city:'Dubai', country:'UAE', venue:'Dubai Duty Free Tennis Stadium', lat:25.243, lng:55.342,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-22', end:'2027-02-27', status:'published',
     dateNote:'The men play the second week in Dubai. Qualifying starts on 20 February, the same day as the women’s final.',
-    source:dubaiDates, url:dubaiSchedule },
+    source:dubaiDates, url:dubaiSchedule, sessions:{
+      '2027-02-22':['14:00','19:00'],'2027-02-23':['14:00','19:00'],'2027-02-24':['14:00','19:00'],
+      '2027-02-25':['14:00','19:00'],'2027-02-26':['13:30','19:00'],'2027-02-27':['16:30','19:00'],
+    } },
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
@@ -143,7 +170,7 @@ export const tournaments: Tournament[] = [
     dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'oceania' | 'gulf';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'oceania' | 'gulf' | 'south';
 
 export function readTourFavourites(raw:string|null):string[] {
   try {
@@ -152,7 +179,8 @@ export function readTourFavourites(raw:string|null):string[] {
   } catch { return []; }
 }
 
-export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' | 'oceania' | 'gulf' {
+export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' | 'oceania' | 'gulf' | 'south' {
+  if(['Argentina','Brazil','Chile'].includes(event.country)) return 'south';
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
   if(event.country==='USA') return 'usa';
@@ -160,6 +188,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' |
 }
 
 const tourZones: Record<string,string> = {
+  'Buenos Aires':'America/Argentina/Buenos_Aires','Rio de Janeiro':'America/Sao_Paulo',Santiago:'America/Santiago',
   'Abu Dhabi':'Asia/Dubai', Doha:'Asia/Qatar', Dubai:'Asia/Dubai',
   Perth:'Australia/Perth', Sydney:'Australia/Sydney', Brisbane:'Australia/Brisbane', Auckland:'Pacific/Auckland',
   Canberra:'Australia/Sydney', Hobart:'Australia/Hobart', Adelaide:'Australia/Adelaide',
@@ -223,7 +252,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      ((filter==='oceania'||filter==='gulf') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
+      ((filter==='oceania'||filter==='gulf'||filter==='south') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

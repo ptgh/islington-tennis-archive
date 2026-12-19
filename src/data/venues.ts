@@ -123,6 +123,8 @@ export const venues: Venue[] = [
   },
 ];
 
+export const bookableVenues=venues.filter(v=>v.access==='public' && v.action==='book');
+
 export function filterVenues(items: Venue[], query: string, filter: Filter, includeNearby: boolean): Venue[] {
   const words=query.toLocaleLowerCase('en-GB').trim().split(/\s+/).filter(Boolean);
   return items.filter(v => (includeNearby || !v.nearby)

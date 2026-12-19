@@ -26,7 +26,7 @@ export function CourtBooking({venue,availability,plan,onBack}:{venue:Venue;avail
       {venue.timetables && <nav className="court-approach" aria-label="Better tennis timetables">
         <span className="court-approach__eyebrow">BETTER TIMETABLES</span>
         <div className="court-timetables">{venue.timetables.map(({label,url})=>
-          <a key={url} href={label.endsWith('courts')?timetable(url):url} target="_blank" rel="noreferrer">{label}<Icon name="external" size={13}/></a>
+          <a key={url} href={timetable(url)} target="_blank" rel="noreferrer">{label}<Icon name="external" size={13}/></a>
         )}</div>
       </nav>}
       <LiveCourtTimes venue={venue} plan={plan} availability={availability}/>

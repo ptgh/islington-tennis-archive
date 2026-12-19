@@ -49,7 +49,7 @@ test('bus paths can be rendered without invalid coordinates or duplicate segment
 
 test('map services and directory narrow together by name, venue and skill',()=>{
   const hire=matchingServices('gear',{search:'  HIRE ',level:''});
-  assert.deepEqual(hire.map(s=>s.id),['centre-racquet-hire']);
+  assert.deepEqual(hire.map(s=>s.id),['centre-racquet-hire','hackney-tennis-shop']);
   assert.ok(mappedServices.some(s=>s.id===hire[0].id));
   const filter={search:'Gorman',level:'beginner'};
   assert.equal(matchingServices('coaching',filter).length,1);

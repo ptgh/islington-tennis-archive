@@ -60,7 +60,7 @@ export function sessionCalendar(event:Tournament, day:string, time:string, now=n
     `DTSTAMP:${utc(now)}`, `DTSTART:${stamp}`,
     `SUMMARY:${escapeText(event.name)}`,
     `LOCATION:${escapeText(event.venue+', '+event.city)}`,
-    `DESCRIPTION:${escapeText(time+' in '+event.city+'. You entered this time. Check the official order of play for changes.')}`,
+    `DESCRIPTION:${escapeText(time+' in '+event.city+'. Check the official order of play for changes.')}`,
     `URL:${event.url}`, 'TRANSP:TRANSPARENT',
     'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT15M',`DESCRIPTION:${escapeText(event.name)}`,
     'END:VALARM','END:VEVENT','END:VCALENDAR',

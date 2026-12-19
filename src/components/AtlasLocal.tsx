@@ -2,7 +2,7 @@ import { localWindow, type CourtPlan } from './useCourtPlan';
 import { courtStarts, timetableForDay } from '../data/courtInvites';
 import { servicesForVenue } from '../data/hub';
 import { playOpportunities } from '../data/play';
-import { venues } from '../data/venues';
+import { bookableVenues as courts } from '../data/venues';
 import { courtsNearVenue } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 import { listedTimeLabel } from './CourtPlanner';
@@ -10,8 +10,7 @@ import { LocalWeek } from './LocalWeek';
 import { LiveCourtTimes } from './LiveCourtTimes';
 import { LIVE_TIME_VENUES, useCourtAvailability } from './useCourtAvailability';
 
-const courts=venues.filter(v=>v.access==='public' && v.action==='book');
-export type LocalDestination = 'courts'|'map'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing'|'hire';
+export type LocalDestination = 'courts'|'map'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing'|'hire'|'park-shop';
 export type LocalActions = {
   initialVenueId?:string;
   plan:CourtPlan;
