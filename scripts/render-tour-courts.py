@@ -1,4 +1,5 @@
 """Blender miniatures for tournament surfaces. Optional -- /path/to/tour.blend."""
+from math import cos, sin, tau
 from pathlib import Path
 import sys
 
@@ -110,9 +111,52 @@ bpy.ops.object.light_add(type='SUN', location=(-25,-7,29))
 sun = bpy.context.object
 sun.rotation_euler = (-sun.location).to_track_quat('-Z','Y').to_euler()
 sun.data.energy, sun.data.angle = 2.8, .12
-for name, outside, court, stripe, trim in (
+def gulf_stand():
+    """A palm-lined, sail-shaded stand for the illustrated Gulf hard courts."""
+    sand = paint('Sandstone', 'e4b772')
+    leaf = [paint('Palm', '317153'), paint('Palm tips', '72a249')]
+    for x in (-14, 14):
+        block('Planter', (x, 10, 3.47), (1.64, 1.6, 1.26), sand, .15)
+        bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=.32, radius2=.21,
+                                        depth=4.6, location=(x, 10, 6.15))
+        bpy.context.object.data.materials.append(wood)
+        for i in range(13):
+            a = i*tau/13
+            length = 3.1 if i%2 else 2.4
+            verts, faces = [], []
+            for j in range(7):
+                t = j/6
+                z = 8.42 + 3.6*t*(1-t) + (.72 if i%2 else -.83)*t
+                for k in (-1, 0, 1):
+                    w = k*(.02+.5*sin(t*3.14159))
+                    verts.append((x+length*t*cos(a)-w*sin(a), 10+length*t*sin(a)+w*cos(a), z-abs(w)*.43))
+                if j:
+                    for m in (3*j, 3*j+1):
+                        faces.append((m-3, m, m+1, m-2))
+            mesh = bpy.data.meshes.new('Arched frond')
+            mesh.from_pydata(verts, [], faces)
+            mesh.materials.append(leaf[i%2])
+            scene.collection.objects.link(bpy.data.objects.new('Frond', mesh))
+    for x in (-8, 0, 8):
+        # Saddle roof, swept upwards at opposite corners above the back rows.
+        block('Mast', (x,11.9,3.21), (.18,.18,6.6), brass)
+        verts = [(x+4*u,10.9+2.35*v,6.15+1.14*u*v+.37*v) for v in (-1,0,1) for u in (-1,0,1)]
+        mesh = bpy.data.meshes.new('Shade sail')
+        mesh.from_pydata(verts, [], [(i,i+1,i+4,i+3) for i in (0,1,3,4)])
+        mesh.materials.append(ivory)
+        scene.collection.objects.link(bpy.data.objects.new('Sail', mesh))
+
+
+surfaces = (
     ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
-    ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778')):
+    ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778'),
+    ('gulf','30647a','398ccc','398ccc','942f4b'),
+)
+for name, outside, court, stripe, trim in surfaces:
+    if name == 'gulf':
+        gulf_stand()
+        camera.data.ortho_scale = 48
+        camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)
     edge.data.materials[0] = paint(name+' surround', outside)
     colours = [paint(name+' field', court), paint(name+' return', stripe)]

@@ -30,12 +30,14 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 500' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
   surface: 'Hard' | 'Clay' | 'Grass'; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   dateNote: string; source: string; url: string; clubId?: IconicClubId;
 };
 
+const dubaiDates = 'https://dubaidutyfreetennischampionships.com/tickets/available-tickets/ticketing-info/';
+const dubaiSchedule = 'https://dubaidutyfreetennischampionships.com/tournament/schedule/';
 const summerCalendar = 'https://www.tennis.com.au/fan-zone/features-and-media/media-releases/2026/12/03/australian-2027-summer-of-tennis-calendar-locked-in-and-the-countdown-is-on';
 const unitedCup = 'https://www.unitedcup.com/en/about/overview';
 export const tournaments: Tournament[] = [
@@ -72,6 +74,22 @@ export const tournaments: Tournament[] = [
   { id:'australian-open-2027', name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
     dateNote:'Opening Week starts on 10 January. The main draw runs from 17 January, with singles finals on 30 and 31 January.', source:summerCalendar, url:'https://ausopen.com/' },
+  { id:'abu-dhabi-2027', name:'Mubadala Abu Dhabi Open', city:'Abu Dhabi', country:'UAE', venue:'Zayed Sports City', lat:24.411, lng:54.458,
+    category:'WTA 500', surface:'Hard', year:2027, start:'2027-01-30', end:'2027-02-06', status:'published',
+    dateNote:'The Gulf swing starts at the International Tennis Centre. The opening weekend overlaps with the singles finals in Melbourne.',
+    source:'https://www.mubadalaabudhabiopen.com/faqs/', url:'https://www.mubadalaabudhabiopen.com/' },
+  { id:'doha-wta-2027', name:'Qatar Doha Bank Open', city:'Doha', country:'Qatar', venue:'Khalifa International Tennis & Squash Complex', lat:25.312, lng:51.515,
+    category:'WTA 1000', surface:'Hard', year:2027, start:'2027-02-07', end:'2027-02-13', status:'published',
+    dateNote:'The women move from Abu Dhabi to Doha for a week on outdoor hard courts. Qatar is one hour behind the UAE.',
+    source:'https://www.wtatennis.com/tournaments/doha', url:'https://www.wtatennis.com/tournaments/doha' },
+  { id:'dubai-wta-2027', name:'Dubai Duty Free Tennis Championships · WTA', city:'Dubai', country:'UAE', venue:'Dubai Duty Free Tennis Stadium', lat:25.243, lng:55.342,
+    category:'WTA 1000', surface:'Hard', year:2027, start:'2027-02-14', end:'2027-02-20', status:'published',
+    dateNote:'The women open the fortnight in Garhoud. Qualifying takes place on 12 and 13 February before the main draw starts on Sunday.',
+    source:dubaiDates, url:dubaiSchedule },
+  { id:'dubai-atp-2027', name:'Dubai Duty Free Tennis Championships · ATP', city:'Dubai', country:'UAE', venue:'Dubai Duty Free Tennis Stadium', lat:25.243, lng:55.342,
+    category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-22', end:'2027-02-27', status:'published',
+    dateNote:'The men play the second week in Dubai. Qualifying starts on 20 February, the same day as the women’s final.',
+    source:dubaiDates, url:dubaiSchedule },
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
@@ -125,7 +143,7 @@ export const tournaments: Tournament[] = [
     dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'oceania';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'oceania' | 'gulf';
 
 export function readTourFavourites(raw:string|null):string[] {
   try {
@@ -134,13 +152,15 @@ export function readTourFavourites(raw:string|null):string[] {
   } catch { return []; }
 }
 
-export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' | 'oceania' {
+export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' | 'oceania' | 'gulf' {
+  if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
   if(event.country==='USA') return 'usa';
   return ['UK','France','Italy','Spain'].includes(event.country)?'europe':'world';
 }
 
 const tourZones: Record<string,string> = {
+  'Abu Dhabi':'Asia/Dubai', Doha:'Asia/Qatar', Dubai:'Asia/Dubai',
   Perth:'Australia/Perth', Sydney:'Australia/Sydney', Brisbane:'Australia/Brisbane', Auckland:'Pacific/Auckland',
   Canberra:'Australia/Sydney', Hobart:'Australia/Hobart', Adelaide:'Australia/Adelaide',
   Birmingham:'Europe/London', Ilkley:'Europe/London', Nottingham:'Europe/London', Eastbourne:'Europe/London',
@@ -157,7 +177,7 @@ export function tourClock(city:string, now:number) {
 
 /** Convert a visitor-entered venue time, using offsets on the match date.
  * A skipped or repeated clock time on a DST change has no unique answer. */
-export function sessionInLondon(event:Tournament, date:string, time:string) {
+export function sessionInstant(event:Tournament, date:string, time:string):number|null {
   if (!event.start || !event.end || date<event.start || date>event.end ||
       !/^\d{4}-\d\d-\d\d$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
   const zone=tourZones[event.city];
@@ -171,9 +191,14 @@ export function sessionInLondon(event:Tournament, date:string, time:string) {
     const instant=wall-offset;
     if(local(instant)===date+'T'+time) candidates.add(instant);
   }
-  if(candidates.size!==1)return null;
+  return candidates.size===1 ? [...candidates][0] : null;
+}
+
+export function sessionInLondon(event:Tournament, date:string, time:string) {
+  const instant=sessionInstant(event,date,time);
+  if(instant===null)return null;
   return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short',
-    day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format([...candidates][0]);
+    day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(instant);
 }
 
 const days = new Map<string,Intl.DateTimeFormat>();
@@ -198,7 +223,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      (filter==='oceania' && tournamentRegion(t)==='oceania') || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
+      ((filter==='oceania'||filter==='gulf') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

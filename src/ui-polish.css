@@ -129,6 +129,8 @@
 .venue-top{justify-content:space-between;margin:6px 0}
 .venue-top .back-button{min-height:44px;padding:0}
 .venue-top .access-label{margin:0;font-size:12px}
+.venue-name-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.venue-name-line .save-court{width:44px;height:44px;padding:0;line-height:1}
 .venue-detail h1{font-size:34px;line-height:1.06;text-wrap:balance}
 .venue-detail .detail-area{font-size:13px;color:#61735d;margin:6px 0 16px}
 .venue-actions{align-items:stretch;flex-wrap:wrap;margin-bottom:16px}
@@ -166,3 +168,4 @@
  .venue-detail .detail-area{margin-bottom:12px}
  .venue-actions{margin-bottom:12px}
 }
+.centre-programme>a{display:flex;gap:6px;align-items:center;min-height:44px;text-underline-offset:3px}

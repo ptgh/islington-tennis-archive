@@ -16,6 +16,17 @@ export const centreCoaches = [
   ['David Vellala',3,'07770 626 970','Beginners, intermediate, juniors and disability tennis'],
   ['Wesley Samuel',3,'07715 902 287','Beginners and intermediate'],
 ].map(([name,level,phone,specialism])=>({name:String(name),level:Number(level),phone:String(phone),specialism:String(specialism)}));
+// Better’s usual weekly programme, separate from dated availability.
+export const centreDoubles = [
+  {days:['Mon'], time:'14:00–16:00', seniors:true},
+  {days:['Tue'], time:'10:00–12:00'},
+  {days:['Wed'], time:'12:00–14:00', seniors:true},
+  {days:['Fri'], time:'13:00–15:00'},
+  {days:['Sat','Sun'], time:'19:00–22:00'},
+];
+export const casualCoaching = [
+  ['Advanced','12:00–13:30'],['Beginners / improvers','13:30–15:00']
+];
 export const centreSessions = [
   {name:'Adult courses',note:'Levels 1–4. Sunday’s level 3 is labelled “Advanced” by Better; confirm placement. Published course times, subject to change.',rows:[
     ['Mon','08–09 Beginner · 19–20 Beginner · 20–21 Intermediate'],
@@ -29,6 +40,6 @@ export const centreSessions = [
     ['Orange','Mon 16–17; Tue / Thu 17–18; Sat 11–12'],
     ['Green','Tue / Thu 18–19; Sat 09–10'],
     ['Teen · 11+','Fri 17–18 beginners; Sat 12–13; Sun 10–11']]},
-  {name:'Social doubles',note:'Pay as you go. Intermediate play recommended. Balls supplied; ask to borrow a racket. Check spaces and prices with Better.',rows:[['Mon · 50+','14–16'],['Tue','10–12'],['Wed · 50+','12–14'],['Fri','13–15'],['Sat / Sun','19–22']]},
-  {name:'Casual coaching',note:'Thursday pay-as-you-go coaching. Confirm current prices and availability with Better.',rows:[['Advanced','Thu 12:00–13:30'],['Beginners / improvers','Thu 13:30–15:00']]},
+  {name:'Social doubles',note:'Pay as you go. Intermediate play recommended. Balls supplied; ask to borrow a racket. Check spaces and prices with Better.',rows:centreDoubles.map(s=>[s.days.join(' / ')+(s.seniors?' · 50+':''),s.time])},
+  {name:'Casual coaching',note:'Thursday pay-as-you-go coaching. Confirm current prices and availability with Better.',rows:casualCoaching.map(([level,time])=>[level,'Thu '+time])},
 ];

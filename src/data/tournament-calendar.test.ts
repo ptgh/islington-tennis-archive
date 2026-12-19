@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tournaments, type Tournament } from './tennisAtlas.ts';
-import { tournamentCalendar } from './tournamentCalendar.ts';
+import { tournamentCalendar, sessionCalendar } from './tournamentCalendar.ts';
 
 const wimbledon = tournaments.find(event => event.id === 'wimbledon-2027')!;
 const now = new Date('2026-11-02T13:00:00Z');
@@ -51,4 +51,16 @@ test('tour downloads keep only confirmed events in the chosen list', () => {
   assert.equal(calendar.match(/BEGIN:VEVENT/g)?.length, 2);
   assert.ok(!calendar.includes(queens.id));
   assert.ok(calendar.includes('DTEND;VALUE=DATE:20270913'));
+});
+
+test('session reminders represent one future local start with a relative alarm',()=>{
+  const event=tournaments.find(t=>t.id==='dubai-atp-2027')!;
+  const reminder=unfold(sessionCalendar(event,'2027-02-22','19:00',now)!);
+  assert.match(reminder,/DTSTART:20270222T150000Z\r\n/);
+  assert.match(reminder,/TRIGGER:-PT15M\r\n/);
+  assert.doesNotMatch(reminder,/DTEND|VALUE=DATE/);
+  assert.equal(sessionCalendar(event,'2027-02-22','19:00',new Date('2027-02-22T15:00Z')),null);
+  assert.equal(sessionCalendar(event,'2027-02-21','19:00',now),null);
+  assert.equal(sessionCalendar(event,'2027-02-22','24:00',now),null);
+  assert.equal(sessionCalendar({...event,status:'provisional'},'2027-02-22','19:00',now),null);
 });

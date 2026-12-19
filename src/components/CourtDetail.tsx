@@ -8,7 +8,7 @@ import { courtApproaches, walkingDirections } from '../data/courtApproaches';
 import { Icon } from './Icon';
 import './CourtApproach.css';
 
-export function CourtDetail({venue,availability,plan,onPlan,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false,onBookingClose}:{availability:CourtAvailability;plan:CourtPlan;onPlan:()=>void;initialBooking?:boolean;onBookingClose?:()=>void;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
+export function CourtDetail({venue,saved,saveError,onSave,availability,plan,onPlan,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false,onBookingClose}:{saved:boolean;saveError:boolean;onSave:()=>void;availability:CourtAvailability;plan:CourtPlan;onPlan:()=>void;initialBooking?:boolean;onBookingClose?:()=>void;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   const [booking,setBooking]=useState(initialBooking);
   useLayoutEffect(()=>{document.getElementById('court-browser')?.scrollTo({top:0});},[venue.id,booking]);
@@ -26,7 +26,11 @@ export function CourtDetail({venue,availability,plan,onPlan,onBack,onVisit,onMin
         <button className="back-button" onClick={onBack}><Icon name="back" size={16}/> All courts</button>
         <div className={`access-label ${venue.access!=='public'?'restricted':''}`}><span/>{venue.action==='visit'?'Free play':accessLabels[venue.access]}</div>
       </div>
-      <h1 ref={heading} tabIndex={-1}>{venue.name}</h1>
+      <div className="venue-name-line">
+        <h1 ref={heading} tabIndex={-1}>{venue.name}</h1>
+        <button className="save-court" aria-pressed={saved} aria-label={`${saved?'Unsave':'Save'} ${venue.name}`} onClick={onSave}>{saved?'★':'☆'}</button>
+      </div>
+      {saveError&&<small role="status">Favourite changes apply to this visit only.</small>}
       <p className="detail-area">{venue.area}{venue.nearby?' · Outside Islington':''}</p>
       <div className="venue-actions">
         <button className="primary-button" onClick={()=>setBooking(true)}>{bookingLabel}<Icon name="arrow" size={16}/></button>

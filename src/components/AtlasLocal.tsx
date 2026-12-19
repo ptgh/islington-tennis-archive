@@ -6,11 +6,12 @@ import { venues } from '../data/venues';
 import { courtsNearVenue } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 import { listedTimeLabel } from './CourtPlanner';
+import { LocalWeek } from './LocalWeek';
 import { LiveCourtTimes } from './LiveCourtTimes';
 import { LIVE_TIME_VENUES, useCourtAvailability } from './useCourtAvailability';
 
 const courts=venues.filter(v=>v.access==='public' && v.action==='book');
-export type LocalDestination = 'courts'|'map'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing';
+export type LocalDestination = 'courts'|'map'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing'|'hire';
 export type LocalActions = {
   initialVenueId?:string;
   plan:CourtPlan;
@@ -81,6 +82,7 @@ export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions 
         <button className="text-button" onClick={()=>onHub('map',venueId,rally?.id)}><Icon name="pin" size={16}/> {rally?'Watch a rally here':'See the courts on the map'} <Icon name="arrow" size={14}/></button>
       </>}
       {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}
+      <LocalWeek now={now} venues={venue?[venue]:courts}/>
       <button className="primary-button" onClick={()=>onHub('courts')}>Browse the court directory <Icon name="arrow" size={17}/></button>
     </section>
     <section aria-labelledby="local-people">
@@ -93,6 +95,7 @@ export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions 
         <img src="/atlas-kit.webp" width="660" height="420" alt=""/>
         <div>
           <button onClick={()=>onHub('frame')}>My racquet setup <Icon name="arrow" size={15}/></button>
+          <button onClick={()=>onHub('hire')}>Hire a racquet <Icon name="arrow" size={15}/></button>
           <button onClick={()=>onHub('stringing')}>Find a stringer <Icon name="arrow" size={15}/></button>
         </div>
       </div>

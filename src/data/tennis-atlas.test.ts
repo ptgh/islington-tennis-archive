@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -145,4 +145,12 @@ test('venue sessions respect date changes, half hours and invalid or ambiguous t
   assert.equal(sessionInLondon(us,'2027-02-29','10:00'),null);
   assert.equal(sessionInLondon(us,'2027-03-14','02:30'),null);
   assert.equal(sessionInLondon(us,'2027-11-07','01:30'),null);
+});
+
+test('Gulf stops include both Dubai draws and use each host clock',()=>{
+  const gulf=upcomingTournaments('2026-12-19','gulf');
+  assert.deepEqual(gulf.map(t=>t.id),['abu-dhabi-2027','doha-wta-2027','dubai-wta-2027','dubai-atp-2027']);
+  assert.match(sessionInLondon(gulf[1],'2027-02-08','19:00')!,/16:00/);
+  assert.match(sessionInLondon(gulf[2],'2027-02-15','19:00')!,/15:00/);
+  assert.deepEqual(upcomingTournaments('2027-02-21','gulf').map(t=>t.id),['dubai-atp-2027']);
 });

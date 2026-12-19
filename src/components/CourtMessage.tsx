@@ -9,7 +9,11 @@ import { Icon } from './Icon';
 const titles = { play: 'Invite a player', coaching: 'Ask about a lesson', gear: 'Ask about restringing' };
 
 export function CourtMessage({kind, venue, choice, service}: {kind: MessageKind; venue: Venue; choice: CourtStart; service?:HubService}) {
-  const [draft, setDraft] = useState(() => courtMessage(kind, venue, choice));
+  return <MessageDraft kind={kind} venue={venue} service={service} initial={courtMessage(kind,venue,choice)}/>;
+}
+
+export function MessageDraft({kind,venue,service,initial}:{kind:MessageKind;venue:Venue;service?:HubService;initial:string}) {
+  const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState('');
   const [setup, setSetup] = useState('');
   const [manual, setManual] = useState(false);

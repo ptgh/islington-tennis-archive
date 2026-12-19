@@ -13,7 +13,7 @@ import { AboutDialog } from './components/AboutDialog';
 import { HubDirectory, HubNavigation, ServiceDetail, BusRouteDetail } from './components/HubDirectory';
 import { Icon } from './components/Icon';
 import { filterVenues, type Filter } from './data/venues';
-import { hubServices, servicesForVenue, type HubSection } from './data/hub';
+import { hubServices, matchingServices, servicesForVenue, type HubSection } from './data/hub';
 import { busRoutes } from './data/busRoutes';
 import { PlayDirectory, PlayDetail } from './components/PlayTogether';
 import { playOpportunities, filterPlayOpportunities, playVenueCounts, type PlayFilter } from './data/play';
@@ -80,7 +80,13 @@ export default function App() {
   // Keep a filtered list intact when returning from a provider's details.
   const [serviceFilters,setServiceFilters]=useState({search:'',level:''});
   const [coachVenue,setCoachVenue]=useState<string|null>(null);
-  const coachCounts=Object.fromEntries(venues.map(v=>[v.id,hubServices.filter(s=>s.kind==='coaching'&&s.venueId===v.id).length]));
+  const coachCounts=useMemo(()=>{
+    const counts:Record<string,number>={};
+    for(const {venueId} of matchingServices('coaching',serviceFilters)) {
+      if(venueId) counts[venueId]=(counts[venueId]??0)+1;
+    }
+    return counts;
+  },[serviceFilters]);
   const [playId,setPlayId]=useState<string|null>(null);
   const [playFilter,setPlayFilter]=useState<PlayFilter>('all');
   const [playVenueId,setPlayVenueId]=useState<string|null>(null);
@@ -195,7 +201,8 @@ export default function App() {
   const playResults=useMemo(()=>filterPlayOpportunities(playOpportunities,playFilter,playVenueId,todayClock),[playFilter,playVenueId,todayClock]);
   const playCounts=useMemo(()=>playVenueCounts(filterPlayOpportunities(playOpportunities,playFilter,null,todayClock)),[playFilter,todayClock]);
   const opportunity=playOpportunities.find(item=>item.id===playId);
-  const visibleIds=useMemo(()=>section==='play'?Object.keys(playCounts):section==='gear'?[]:section==='coaching'?[...new Set(hubServices.flatMap(s=>s.venueId?[s.venueId]:[]))]:results.map(v=>v.id),[results,section,playCounts]);
+  const visibleIds=useMemo(()=>section==='play'?Object.keys(playCounts):section==='gear'?matchingServices('gear',serviceFilters).map(s=>s.id)
+    :section==='coaching'?Object.keys(coachCounts):results.map(v=>v.id),[results,section,playCounts,coachCounts,serviceFilters]);
   const selected=venues.find(v=>v.id===selectedId);
   const service=hubServices.find(s=>s.id===serviceId);
   const canEnquire=!service||(service.kind==='gear'?service.restringing:service.venueId===plannedVenue?.id);
@@ -229,13 +236,14 @@ export default function App() {
     }else if(destination==='coaching'){
       changeSection('coaching');
       setCoachVenue(venueId??null);
-    }else if(destination==='gear'||destination==='stringing'){
+    }else if(destination==='gear'||destination==='stringing'||destination==='hire'){
       changeSection('gear');
+      if(destination==='hire')selectService('centre-racquet-hire');
       if(destination==='stringing')setServiceFilters({search:'stringing',level:''});
     }
     requestAnimationFrame(()=>document.querySelector<HTMLElement>('#court-browser h1')?.focus({preventScroll:true}));
   }
-  function selectService(id:string){const item=hubServices.find(s=>s.id===id);if(!item)return;if(id==='sweet-spot-stringer')setFollowVan(true);setPlayId(null);setSection(item.kind);setServiceId(id);setSelectedId(null);setRouteId(null);setVisitId(null);setPanelOpen(true);}
+  function selectService(id:string){const item=hubServices.find(s=>s.id===id);if(!item)return;if(section!==item.kind)setServiceFilters({search:'',level:''});if(id==='sweet-spot-stringer')setFollowVan(true);setPlayId(null);setSection(item.kind);setServiceId(id);setSelectedId(null);setRouteId(null);setVisitId(null);setPanelOpen(true);}
   const [rideUnavailable,setRideUnavailable]=useState(false);
   function rideRoute(id:string){setShowBuses(true);setMotionRunning(true);setCard(null);setPanelOpen(false);setRideUnavailable(false);setRideRequest({id});}
   function selectRoute(id:string){setRideRequest(null);setRideUnavailable(false);setSelectedId(null);setServiceId(null);setPlayId(null);setRouteId(id);setShowBuses(true);setVisitId(null);setPanelOpen(true);}
@@ -348,7 +356,7 @@ export default function App() {
             <CourtMessage key={`${section}-${plannedVenue.id}-${plannedStart.id}`} kind={section} service={service} venue={plannedVenue} choice={plannedStart}/>}
         </>}
 
-      {selected?<CourtDetail plan={courtPlan} key={selected.id} availability={availability} onPlan={()=>openAtlas(selected.id)} initialBooking={bookingId===selected.id} onBookingClose={()=>setBookingId(null)} onMappedHighbury={selected.id==='highbury-fields'?openMappedHighbury:undefined} venue={selected} onBack={()=>setSelectedId(null)} onMiniTennis={()=>openMiniTennis(selected.id)} onVisit={()=>visitCourt(selected.id)} coaching={servicesForVenue(selected.id)} onCoaching={selectService} onPlay={playOpportunities.some(item=>item.venueIds.includes(selected.id))?()=>browsePlayAtVenue(selected.id):undefined}/>:service?<ServiceDetail followingVan={followVan} onFollowVan={()=>{if(!followVan)map.current?.visitVan();setFollowVan(!followVan);}} service={service} onBack={()=>setServiceId(null)} onCourt={select} onLocate={()=>{if(service.id==='sweet-spot-stringer')map.current?.visitVan();if(service.lat!==undefined&&service.lng!==undefined)locateMap(service.lat,service.lng);}}/>:route?<BusRouteDetail rideUnavailable={rideUnavailable} route={route} onBack={()=>setRouteId(null)} onView={()=>rideRoute(route.id)}/>:opportunity?<PlayDetail venueId={playVenueId} opportunity={opportunity} onBack={()=>setPlayId(null)} onCourt={select} onLocate={locatePlayCourt} venues={venues}/>:section==='play'?<PlayDirectory results={playResults} filter={playFilter} onFilter={setPlayFilter} venueId={playVenueId} onVenue={browsePlayAtVenue} venues={venues} onSelect={selectPlay} onRacquets={openMyFrame} partners={partnersOpen} onPartners={setPartnersOpen}/>:section==='courts'?<CourtDirectory onAvailability={openBooking} planner={planner} onPlanner={setPlanner} plannerError={plannerError} availability={availability} compareIds={compareIds} onCompare={toggleCompare} onClearCompare={()=>setCompareIds([])} facility={facility} onFacility={setFacility} favourites={favourites} onFavourite={toggleFavourite} savedOnly={savedOnly} onSavedOnly={setSavedOnly} saveError={saveError} results={results} allVenues={venues} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} onSelect={select} onAbout={openAbout}/>:<HubDirectory filters={serviceFilters} onFilters={setServiceFilters} venueId={coachVenue} onClearVenue={()=>setCoachVenue(null)} section={section} onService={selectService} onRoute={selectRoute} onRacquets={()=>{clearForDialog();setRacquetView('collection');setRacquetRoom(true);}}/>}
+      {selected?<CourtDetail saved={favourites.includes(selected.id)} saveError={saveError} onSave={()=>toggleFavourite(selected.id)} plan={courtPlan} key={selected.id} availability={availability} onPlan={()=>openAtlas(selected.id)} initialBooking={bookingId===selected.id} onBookingClose={()=>setBookingId(null)} onMappedHighbury={selected.id==='highbury-fields'?openMappedHighbury:undefined} venue={selected} onBack={()=>setSelectedId(null)} onMiniTennis={()=>openMiniTennis(selected.id)} onVisit={()=>visitCourt(selected.id)} coaching={servicesForVenue(selected.id)} onCoaching={selectService} onPlay={playOpportunities.some(item=>item.venueIds.includes(selected.id))?()=>browsePlayAtVenue(selected.id):undefined}/>:service?<ServiceDetail followingVan={followVan} onFollowVan={()=>{if(!followVan)map.current?.visitVan();setFollowVan(!followVan);}} service={service} onBack={()=>setServiceId(null)} onCourt={select} onLocate={()=>{if(service.id==='sweet-spot-stringer')map.current?.visitVan();if(service.lat!==undefined&&service.lng!==undefined)locateMap(service.lat,service.lng);}}/>:route?<BusRouteDetail rideUnavailable={rideUnavailable} route={route} onBack={()=>setRouteId(null)} onView={()=>rideRoute(route.id)}/>:opportunity?<PlayDetail venueId={playVenueId} opportunity={opportunity} onBack={()=>setPlayId(null)} onCourt={select} onLocate={locatePlayCourt} venues={venues}/>:section==='play'?<PlayDirectory results={playResults} filter={playFilter} onFilter={setPlayFilter} venueId={playVenueId} onVenue={browsePlayAtVenue} venues={venues} onSelect={selectPlay} onRacquets={openMyFrame} partners={partnersOpen} onPartners={setPartnersOpen}/>:section==='courts'?<CourtDirectory onAvailability={openBooking} planner={planner} onPlanner={setPlanner} plannerError={plannerError} availability={availability} compareIds={compareIds} onCompare={toggleCompare} onClearCompare={()=>setCompareIds([])} facility={facility} onFacility={setFacility} favourites={favourites} onFavourite={toggleFavourite} savedOnly={savedOnly} onSavedOnly={setSavedOnly} saveError={saveError} results={results} allVenues={venues} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} onSelect={select} onAbout={openAbout}/>:<HubDirectory filters={serviceFilters} onFilters={setServiceFilters} venueId={coachVenue} onClearVenue={()=>setCoachVenue(null)} section={section} onService={selectService} onRoute={selectRoute} onRacquets={()=>{clearForDialog();setRacquetView('collection');setRacquetRoom(true);}}/>}
     </aside>
     {!visitId&&<div className="mobile-panel-toggle map-bottom-actions"><button className="pill" onClick={()=>setPanelOpen(!panelOpen)} aria-controls="court-browser" aria-expanded={panelOpen}><Icon name={panelOpen?'layers':'court'} size={18}/>{panelOpen?'Explore map':'Tennis hub'}</button><MapStations {...cardProps('stations')} labels={stations} onLabels={()=>setStations(!stations)} onLocate={(lat,lng,name)=>{clearTimeout(restoreTimer.current);restoreSheet.current=false;setCard(null);setPanelOpen(false);setServiceId(null);setRouteId(null);setStations(true);const arrival=stationArrival(name,lat,lng,30);locateMap(arrival.lat,arrival.lng,arrival.zoom);setLocatedPlace({...arrival,name});}}/></div>}
     {visited&&<div className="visit-bar"><div><strong>{visited.name}</strong>{'action' in visited && visited.action==='book'

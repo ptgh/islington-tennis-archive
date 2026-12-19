@@ -268,3 +268,30 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
  .atlas-tour-map.oceania .atlas-world-canvas{margin:115px 0 140px}
  .atlas-session input{font-size:16px}
 }
+.atlas-tour-map.gulf .atlas-world-canvas{aspect-ratio:29/19;margin:72px 0 114px}
+.atlas-tour-map.gulf .atlas-city{transform:translate(-50%,-18px)}
+.atlas-session>.atlas-session-save{display:block;margin-bottom:0}
+.atlas-session-save a{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-weight:500;text-underline-offset:4px}
+.atlas-session-save small,.atlas-session>small{display:block;font-size:12px;line-height:1.5;color:#546950}
+@media(max-width:760px){.atlas-tour-map.gulf .atlas-world-canvas{margin-bottom:137px}}
+.local-week{margin:12px 0;background:#ebf0e3;border-radius:12px;padding:0 14px;font-size:13px}
+.local-week[open]{padding-bottom:10px}
+.local-week>summary,.local-week>a{display:flex;align-items:center;gap:10px;min-height:48px}
+.local-week>summary{padding:10px 0;list-style:none;cursor:pointer;font-weight:500}
+.local-week>summary::-webkit-details-marker{display:none}
+.local-week>summary::after{content:'+';font-size:18px;margin-left:auto}
+.local-week[open]>summary::after{content:'−'}
+.local-week .court-message{margin:6px 0 0}
+.local-week .court-message summary{padding:0 4px}
+.local-week>summary small{font-weight:400}
+.week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-bottom:14px}
+.week-days button{padding:7px 0;border-radius:8px;font-size:11px;background:#faf9f1}
+.week-days strong{display:block;font-size:15px;margin-top:3px;font-weight:500}
+.week-days button[aria-pressed=true]{background:var(--ink);color:#fff}
+.local-week h4{font:21px/1.2 var(--serif);margin:16px 0 6px}
+.local-week a{justify-content:space-between;padding:8px 2px;text-decoration:none;border-top:1px solid #ced9c4;color:inherit}
+.local-week a svg{flex:none}
+.local-week small{display:block;white-space:pre-line;margin-top:3px}
+.local-week a:hover span{text-decoration:underline;text-underline-offset:3px}
+.local-week>summary:hover,.week-days button[aria-pressed=false]:hover{color:#102e23;background:#dde6d5}
+@media(max-width:390px){.local-week{padding-inline:8px}.week-days{gap:2px}}

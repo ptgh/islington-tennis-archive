@@ -1,6 +1,6 @@
 import type { CourtStart } from './courtInvites.ts';
 import type { Venue } from './venues.ts';
-import type { Tournament } from './tennisAtlas.ts';
+import { sessionInstant, type Tournament } from './tennisAtlas.ts';
 
 const escapeText = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
 
@@ -46,6 +46,25 @@ function calendarEntry(event: Tournament, now: Date): string[] | null {
     `DESCRIPTION:${escapeText(`${event.dateNote}\nTournament dates only; check the official site for session times.\nDate source: ${event.source}\nSaved copy from Islington Tennis; does not update automatically.`)}`,
     `URL:${event.url}`, 'TRANSP:TRANSPARENT', 'END:VEVENT',
   ];
+}
+
+/** An individual session entered by the visitor. Keep it distinct from the all-day diary. */
+export function sessionCalendar(event:Tournament, day:string, time:string, now=new Date()) {
+  const start=sessionInstant(event,day,time);
+  if(event.status!=='published'||start===null||start<=now.getTime())return null;
+  const utc=(date:Date)=>date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/, 'Z');
+  const stamp=utc(new Date(start));
+  return [
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Islington Tennis//Session reminder//EN','BEGIN:VEVENT',
+    `UID:session-${event.id}-${stamp}@court-visions-archive.lovable.app`,
+    `DTSTAMP:${utc(now)}`, `DTSTART:${stamp}`,
+    `SUMMARY:${escapeText(event.name)}`,
+    `LOCATION:${escapeText(event.venue+', '+event.city)}`,
+    `DESCRIPTION:${escapeText(time+' in '+event.city+'. You entered this time. Check the official order of play for changes.')}`,
+    `URL:${event.url}`, 'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT15M',`DESCRIPTION:${escapeText(event.name)}`,
+    'END:VALARM','END:VEVENT','END:VCALENDAR',
+  ].map(foldLine).join('\r\n')+'\r\n';
 }
 
 /** A suggestion only. UTC timestamps keep the London slot intact across time zones. */

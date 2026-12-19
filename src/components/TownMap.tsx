@@ -604,10 +604,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         })
       }
       for (const camera of runtime.cameras) project(geoPosition(camera.lat,camera.lng).setY(.15),cameraRefs.current.get(camera.id),runtime.showCameras,3)
-      project(world.vanPosition.clone().setY(.3),vanRef.current,runtime.showShops)
+      project(world.vanPosition.clone().setY(.3),vanRef.current,runtime.showShops&&runtime.visibleIds.includes('sweet-spot-stringer'))
       const ride=world.busRideStatus()
       if(ride&&world.busPosition(ride.id,followedPosition))project(followedPosition.clone().setY(.65),busPinRef.current,!!followedRoute&&runtime.showBuses&&ride.progress<1)
-      for(const service of mappedServices)project(geoPosition(service.lat,service.lng).setY(.3),shopRefs.current.get(service.id),runtime.showShops)
+      for(const service of mappedServices)project(geoPosition(service.lat,service.lng).setY(.3),shopRefs.current.get(service.id),runtime.showShops&&runtime.visibleIds.includes(service.id))
 
     }
     const engine: SceneHandle = { camera, controls, world, scene, sunlight, ambient, renderer, reset, resize, frame, focus, travel, cancelTravel, followRoute, visitCourt }
@@ -907,7 +907,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
           </div>
         ))}
         <button className="town-pin town-pin--shop" ref={vanRef} style={{display:'none'}} aria-label="Sweet Spot Stringer van. Follow the miniature" onClick={()=>{onSelectService('sweet-spot-stringer');const e=engineRef.current;if(e)e.travel(e.world.vanPosition.clone(),55);}}><span className="town-pin__number"><Icon name="bus" size={17}/></span><span className="town-pin__label">Sweet Spot Stringer<span>Follow the miniature van</span></span></button>
-        {mappedServices.map(service=><button className={`town-pin town-pin--shop${selectedServiceId===service.id?' town-pin--selected':''}`} key={service.id} ref={element=>{if(element)shopRefs.current.set(service.id,element);else shopRefs.current.delete(service.id)}} style={{display:'none'}} aria-label={`${service.name}. Show shop details`} onClick={()=>onSelectService(service.id)}><span className="town-pin__number"><Icon name="bag" size={16}/></span><span className="town-pin__label">{service.name}</span></button>)}
+        {mappedServices.map(service=><button className={`town-pin town-pin--shop${selectedServiceId===service.id?' town-pin--selected':''}`} key={service.id} ref={element=>{if(element)shopRefs.current.set(service.id,element);else shopRefs.current.delete(service.id)}} style={{display:'none'}} aria-label={`${service.name}. Show gear details`} onClick={()=>onSelectService(service.id)}><span className="town-pin__number"><Icon name="bag" size={16}/></span><span className="town-pin__label">{service.name}</span></button>)}
       </div>
       {mapStatus&&<div className="map-stream-status" role="status"><span>{mapStatus}<small>Base map still available</small></span><button onClick={()=>{engineRef.current?.world.retry();engineRef.current?.frame()}}>Retry</button></div>}
       <div className="town-map__vignette" aria-hidden="true" />

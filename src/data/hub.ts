@@ -8,9 +8,16 @@ export interface HubService {
 export const HUB_VERIFIED_DATE='21 September 2026';
 export const hubServices:HubService[]=[
   {id:'karen-highbury',email:'tennis.coaching@hotmail.com',kind:'coaching',name:'Tennis Coaching with Karen',summary:'Adult & junior coaching',area:'Highbury Fields',venueId:'highbury-fields',description:'Supportive coaching for beginners, returning players and improvers at Highbury Fields, with Karen Dawson. Explore private lessons and group coaching.',note:'Enquire with the coach about the right level, current sessions and prices.',url:'https://clubspark.lta.org.uk/KarenDawsonCoaching',actionLabel:'Explore coaching',sources:[{label:'Karen Dawson — coaching',url:'https://clubspark.lta.org.uk/KarenDawsonCoaching'}]},
-  {id:'better-courses',kind:'coaching',name:'Better tennis courses',summary:`${centreCoaches.length} coaches · Courses & social sessions`,area:'Islington Tennis Centre',venueId:'islington-tennis-centre',description:'Adult courses from beginner to advanced, plus junior tennis from tots to teens. Find the right level and check spaces with Better.',note:'Course registration is separate from casual court hire. Current timetables and availability are held by Better.',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/tennis',actionLabel:'View lessons & courses',sources:[{label:'Better — tennis courses',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/tennis'}]},
+  {id:'better-courses',kind:'coaching',name:'Better tennis courses',summary:`${centreCoaches.length} coaches · Courses & social sessions`,area:'Islington Tennis Centre',venueId:'islington-tennis-centre',description:'Adult courses for beginner, intermediate and advanced players, plus junior tennis from tots to teens. Find the right level and check spaces with Better.',note:'Course registration is separate from casual court hire. Current timetables and availability are held by Better.',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/tennis',actionLabel:'View lessons & courses',sources:[{label:'Better — tennis courses',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/tennis'}]},
   {id:'james-wells',phone:centreCoaches.find(c=>c.name==='James Wells')?.phone,registeredCoach:true,kind:'coaching',name:'James Wells Tennis',summary:'Private lessons · All levels',area:'Islington Tennis Centre',venueId:'islington-tennis-centre',description:'Private lessons for juniors, adults and seniors on Islington Tennis Centre’s indoor and outdoor courts, from beginner to competitive level.',note:'Arrange lessons directly with the coach. Equipment lending for a first lesson is described on his website.',url:'https://jameswellstennis.com/',actionLabel:'Enquire about lessons',sources:[{label:'James Wells — private coaching',url:'https://jameswellstennis.com/'},{label:'Better — registered coaches',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/tennis'}]},
   {id:'tennis-for-all',kind:'coaching',name:'Tennis for All',summary:'Community coaching · Equipment provided',area:'Rosemary Gardens',venueId:'rosemary-gardens',description:'Year-round community coaching for adults and juniors at Rosemary Gardens, with equipment provided. Explore beginner-friendly lessons and the current programme.',note:'The programme includes free and low-cost activities, with different eligibility and booking rules. Check each session with the provider.',url:'https://clubspark.lta.org.uk/TennisforAll1',actionLabel:'Explore the programme',sources:[{label:'Tennis for All — official programme',url:'https://clubspark.lta.org.uk/TennisforAll1'}]},
+  {id:'centre-racquet-hire',kind:'gear',name:'Racquet hire',area:'Islington Tennis Centre',
+    address:'Islington Tennis Centre, Market Road, London N7 9PL',lat:51.5462388,lng:-0.1211113,
+    summary:'£3.40 · Ask at reception',checked:'19 December 2026',
+    description:'Hire a tennis racket for your court booking at Market Road. If you’re joining social doubles, ask about borrowing one. Balls are provided for those sessions.',
+    note:'Check the current price and availability with the centre before travelling.',
+    url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/prices',actionLabel:'Check Better prices',
+    sources:[{label:'Better — racquet hire',url:'https://www.better.org.uk/leisure-centre/london/islington/islingtontc/prices'},{label:'Better — social doubles',url:CENTRE_SOURCE}]},
   {id:'wigmore-sports',kind:'gear',restringing:true,name:'Wigmore Sports',summary:'Racket specialists · Restringing & demos',area:'Marylebone · Outside Islington',address:'39 Wigmore Street, London W1U 1PD',lat:51.5166,lng:-.1493,description:'A specialist racket-sports shop with adult and junior tennis rackets, footwear, clothing and accessories. In-store services include restringing, regripping and racket customisation; ask the team about demo rackets.',note:'Check opening hours, demo terms and stringing turnaround directly before travelling. Shop details checked 25 September 2026; map position is approximate.',url:'https://wigmoresports.co.uk/',actionLabel:'Visit shop website',sources:[{label:'Wigmore Sports — official shop & services',url:'https://wigmoresports.co.uk/'}]},
   {id:'hackney-tennis-shop',kind:'gear',restringing:true,name:'Hackney Tennis Shop',summary:'Rackets, balls & restringing',area:'Clissold Park · Nearby in Hackney',address:'Clissold Park Tennis Pavilion, 3 Queen Elizabeth’s Walk, London N16 0BF',lat:51.5639721,lng:-0.0866534,description:'A specialist tennis shop at Clissold Park for adult and junior rackets, balls, grips and racket stringing. Just outside Islington in Hackney.',note:'Check opening hours, current stock and stringing turnaround with the shop before travelling.',url:'https://www.hackneytennis.co.uk/tennis-shop/',actionLabel:'Visit shop website',sources:[{label:'Hackney Tennis — shop',url:'https://www.hackneytennis.co.uk/tennis-shop/'},{label:'Hackney Tennis — stringing',url:'https://www.hackneytennis.co.uk/racket-stringing/'}]},
   {id:'all-things-tennis-regents',kind:'gear',name:'All Things Tennis · Regent’s Park',summary:'Tennis equipment · Park shop',area:'Regent’s Park · Outside Islington',address:'The Regents Park, York Bridge, London NW1 4NU',description:'A nearby option for tennis equipment at Regent’s Park, listed among All Things Tennis’s London shop locations.',note:'Confirm stock, services and opening hours directly before travelling. This shop is outside the stored map coverage.',checked:'5 November 2026',url:'https://allthingstennis.co.uk/pages/where-to-find-us',actionLabel:'View shop details',sources:[{label:'All Things Tennis — store locations',url:'https://allthingstennis.co.uk/pages/where-to-find-us'}]},
@@ -22,3 +29,29 @@ hubServices.push(...centreCoaches.filter(coach=>coach.name!=='James Wells').map(
 })));
 export const mappedServices=hubServices.filter((s):s is HubService & {lat:number;lng:number}=>typeof s.lat==='number'&&typeof s.lng==='number');
 export function servicesForVenue(venueId:string){return hubServices.filter(s=>s.venueId===venueId);}
+
+export const coachingOptions=[
+  {value:'',label:'All levels'},
+  {value:'beginner',label:'Beginner'},
+  {value:'intermediate',label:'Improver / intermediate'},
+  {value:'advanced',label:'Advanced'},
+  {value:'junior',label:'Juniors'},
+  {value:'disability',label:'Disability tennis'},
+];
+const coachingFocus:Record<string,RegExp>={
+  beginner:/beginner|all (ages and )?levels|all standards/i,
+  intermediate:/intermediate|improver|all (ages and )?levels|all standards/i,
+  advanced:/advanced|performance|all (ages and )?levels|all standards/i,
+  junior:/junior|all ages/i,
+  disability:/disability tennis/i,
+};
+
+export function matchingServices(section:HubService['kind'], filters:{search:string;level:string}, venueId?:string|null) {
+  const coaching=section==='coaching';
+  const query=filters.search.trim().toLowerCase();
+  const level=coaching&&coachingFocus[filters.level];
+  return hubServices.filter(s=>s.kind===section
+    && (!coaching||!venueId||s.venueId===venueId)
+    && (!level||level.test(s.description+' '+s.summary))
+    && [s.name,s.area,s.summary,s.description].join(' ').toLowerCase().includes(query));
+}

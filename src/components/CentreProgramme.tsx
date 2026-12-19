@@ -13,6 +13,7 @@ export function CentreProgramme({profiles,onCoaching}:{profiles?:{id:string;phon
       </article>;
     })}{!matches.length&&<p>No coaches match. Try a name or a different specialism.</p>}</details>
     {centreSessions.map(group=><details key={group.name}><summary>{group.name}</summary><dl>{group.rows.map(([label,time])=><div key={label}><dt>{label}</dt><dd>{time}</dd></div>)}</dl><p>{group.note}</p></details>)}
+    <a href="https://betterflow.courseprogress.co.uk/" target="_blank" rel="noreferrer">Find a course on Better <Icon name="external" size={12}/></a>
     <a href={CENTRE_SOURCE} target="_blank" rel="noreferrer">Current programme, prices & booking <Icon name="external" size={12}/></a>
   </section>;
 }

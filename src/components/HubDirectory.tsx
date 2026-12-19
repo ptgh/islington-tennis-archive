@@ -3,7 +3,7 @@ import { SelectField } from './SelectField';
 import { COACHES_CHECKED, coachTel } from '../data/centre';
 import { CentreProgramme } from './CentreProgramme';
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { hubServices, HUB_VERIFIED_DATE, type HubSection, type HubService } from '../data/hub';
+import { coachingOptions, matchingServices, HUB_VERIFIED_DATE, type HubSection, type HubService } from '../data/hub';
 import { busRoutes, supportsBusTour, BUS_ROUTES_VERIFIED_DATE, type BusRoute } from '../data/busRoutes';
 import { venues } from '../data/venues';
 import { Icon } from './Icon';
@@ -41,20 +41,15 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
 }) {
   if(section==='buses')return <BusDirectory onRoute={onRoute}/>;
   const coaching=section==='coaching';
-  const query=filters.search.trim().toLowerCase();
-  const level=coaching&&filters.level?new RegExp(filters.level,'i'):null;
-  const matches=hubServices.filter(s=>s.kind===section
-    && (!coaching||!venueId||s.venueId===venueId)
-    && (!level||level.test(s.description+' '+s.summary))
-    && [s.name,s.area,s.summary,s.description].join(' ').toLowerCase().includes(query));
+  const matches=matchingServices(section,filters,venueId);
   const inputId=coaching?'coach-search':'gear-search';
   return <>
     <div className="directory-heading court-heading"><h1 tabIndex={-1}>{coaching?'Find coaching':'Tennis gear'}</h1></div>
     <div className="directory-tools service-tools">
       <DirectorySearch id={inputId} label={coaching?'Search coaches, courts or skills':'Search shops, services or areas'}
         value={filters.search} onChange={search=>onFilters({...filters,search})}/>
-      {coaching&&<SelectField label="Coaching level" value={filters.level} onChange={level=>onFilters({...filters,level})}
-        options={[{value:'',label:'All levels'},{value:'beginner|all levels|all standards',label:'Beginner'},{value:'intermediate|improver|all levels|all standards',label:'Improver / intermediate'},{value:'advanced|performance|all levels|all standards',label:'Advanced'}]}/>}
+      {coaching&&<SelectField label="Coaching focus" value={filters.level} onChange={level=>onFilters({...filters,level})}
+        options={coachingOptions}/>}
       {coaching&&venueId&&<button className="text-button" onClick={onClearVenue}>{venues.find(v=>v.id===venueId)?.name} · Show all coaching <Icon name="arrow" size={14}/></button>}
       {!coaching&&<button className="gear-racquet-entry" onClick={onRacquets} aria-haspopup="dialog">
         <Icon name="ball" size={23}/><span><strong>The racquet room</strong><small>Explore Wilson frames and save your setup</small></span><Icon name="arrow" size={16}/>
@@ -62,7 +57,7 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
     </div>
     <div className="results-heading">
       <span role="status">{matches.length} {coaching?(matches.length===1?'coaching option':'coaching options'):(matches.length===1?'shop or service':'shops & services')}</span>
-      {(query||level||venueId)&&<button className="text-button" onClick={()=>{
+      {(filters.search.trim()||filters.level||venueId)&&<button className="text-button" onClick={()=>{
         onFilters({search:'',level:''});
         onClearVenue();
         document.getElementById(inputId)?.focus();
@@ -86,6 +81,8 @@ export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=fals
     heading.current?.closest('.directory-panel')?.scrollTo({top:0});
     heading.current?.focus({preventScroll:true});
   },[service.id]);
+  const hire=service.id==='centre-racquet-hire';
+  const courtId=hire?'islington-tennis-centre':service.venueId;
   const restring=service.sources.find(s=>s.url==='https://www.hackneytennis.co.uk/racket-stringing/');
   return <div className="court-detail service-detail">
     <button className="back-button" onClick={onBack}><Icon name="back" size={17}/> {service.kind==='coaching'?'Back to coaching':'Back to gear'}</button>
@@ -101,8 +98,8 @@ export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=fals
       Stringing prices & turnaround <Icon name="external" size={15}/>
     </a>}
     {service.id==='hackney-tennis-shop'&&<p className="access-note">Manor House · Piccadilly line, followed by a walk or onward bus. Route 393 serves Clissold Road on the south side of the park; walk through the park to the pavilion. <a href="https://tfl.gov.uk/bus/route/393/" target="_blank" rel="noreferrer">View route 393</a></p>}{service.id==='better-courses'&&<CentreProgramme/>}
-    {service.venueId&&<button className="service-map-link" onClick={()=>onCourt(service.venueId!)}><Icon name="court" size={19}/><span>Explore the court<small>Take a closer look at this venue</small></span><Icon name="arrow" size={17}/></button>}
-    {(service.lat!==undefined||service.id==='sweet-spot-stringer')&&<button className="service-map-link" aria-pressed={service.id==='sweet-spot-stringer'?followingVan:undefined} onClick={service.id==='sweet-spot-stringer'&&onFollowVan?onFollowVan:onLocate}><Icon name="pin" size={19}/><span>{service.id==='sweet-spot-stringer'?'Follow the miniature van':service.kind==='gear'?'Visit the shop on the map':'Find on the map'}<small>{service.id==='sweet-spot-stringer'?followingVan?'Following the van · Tap to explore freely':'Camera stays here · Tap to follow the van':service.kind==='gear'?'Fly to the shop’s approximate position':service.area}</small></span><Icon name="arrow" size={17}/></button>}
+    {courtId&&<button className="service-map-link" onClick={()=>onCourt(courtId)}><Icon name="court" size={19}/><span>{hire?'Islington Tennis Centre':'Explore the court'}<small>{hire?'Court times, prices and booking':'Take a closer look at this venue'}</small></span><Icon name="arrow" size={17}/></button>}
+    {(service.lat!==undefined||service.id==='sweet-spot-stringer')&&<button className="service-map-link" aria-pressed={service.id==='sweet-spot-stringer'?followingVan:undefined} onClick={service.id==='sweet-spot-stringer'&&onFollowVan?onFollowVan:onLocate}><Icon name="pin" size={19}/><span>{service.id==='sweet-spot-stringer'?'Follow the miniature van':hire?'Find the centre on the map':service.kind==='gear'?'Visit the shop on the map':'Find on the map'}<small>{service.id==='sweet-spot-stringer'?followingVan?'Following the van · Tap to explore freely':'Camera stays here · Tap to follow the van':service.kind==='gear'&&!hire?'Fly to the shop’s approximate position':service.area}</small></span><Icon name="arrow" size={17}/></button>}
     {service.address&&<p className="address-line"><Icon name="pin" size={16}/>{service.address}</p>}
     <p className="access-note">{service.note}</p><details className="sources"><summary>Sources & details</summary><p>Checked {service.checked??(service.registeredCoach?COACHES_CHECKED:service.id==='better-courses'?'22 September 2026':HUB_VERIFIED_DATE)}. Confirm current services and arrangements with the provider.</p>{service.sources.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label}<Icon name="external" size={12}/></a>)}</details>
   </div><div className="detail-actions"><a className="primary-button" href={service.url} target="_blank" rel="noreferrer">{service.actionLabel}<Icon name="external" size={17}/></a>{service.address&&<a className="directions-button" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(service.address)}&travelmode=transit`} target="_blank" rel="noreferrer"><Icon name="pin" size={16}/> Get directions <Icon name="external" size={13}/></a>}<span>Opens the provider’s website</span></div></div>;
