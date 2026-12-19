@@ -74,6 +74,7 @@ interface TownMapProps {
   selectedServiceId: string | null
   followVan?: boolean
   activeVisitId: string | null
+  activeCourtId?: number
   onSelectService: (id: string) => void
   onReset?: () => void
   onReady?: () => void
@@ -82,7 +83,7 @@ interface TownMapProps {
   showOtherCourts?: boolean
   selectedCameraId?: string
   onSelectCamera?: (camera: TrafficCamera) => void
-  onVisitSite?: (id: string) => void
+  onVisitSite?: (id: string, courtId?: number) => void
 }
 
 interface SceneHandle {
@@ -115,7 +116,7 @@ const RALLY_MAX_ZOOM = 44
 /** Quiet map labels hide before they reach the header and the bottom row of buttons. */
 const LABEL_CLEAR_TOP = 110, LABEL_CLEAR_BOTTOM = 90
 
-export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ viewSettings, suspended = false, venues, selectedId, playCounts, nextFree, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
+export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ viewSettings, suspended = false, venues, selectedId, playCounts, nextFree, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, activeCourtId, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
   const hostRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<SceneHandle | null>(null)
   const markerRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -129,9 +130,9 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   const siteRefs = useRef(new Map<string, HTMLButtonElement>())
   const courtHoverRef = useRef<HTMLDivElement>(null)
   const courtHoverNameRef = useRef<HTMLElement>(null)
-  const runtimeRef = useRef({ viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, visibleIds, onReset, onReady, onVisitSite })
+  const runtimeRef = useRef({ viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, activeCourtId, visibleIds, onReset, onReady, onVisitSite })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
-  runtimeRef.current = { viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, visibleIds, onReset, onReady, onVisitSite,
+  runtimeRef.current = { viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, activeCourtId, visibleIds, onReset, onReady, onVisitSite,
     ...(import.meta.env.DEV ? (window as { __townOverride?: object }).__townOverride : undefined) }
   const [failed, setFailed] = useState(false)
   const [mapStatus,setMapStatus]=useState('')
@@ -369,7 +370,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if(!venue&&!site)return
       const points:THREE.Vector3[]=[]
       const sourceCourts=site?site.courts:courtsNearVenue(venue!.lat,venue!.lng)
-      for(const court of sourceCourts)for(const [x,z] of court.points)for(const y of [0,1.2])points.push(new THREE.Vector3(x,y,z))
+      // A direct tap follows the exact enclosure. Directory visits still frame the site.
+      const {activeVisitId,activeCourtId}=runtimeRef.current
+      const focus=activeVisitId===id?sourceCourts.find(c=>c.id===activeCourtId):undefined
+      for(const court of focus?[focus]:sourceCourts)for(const [x,z] of court.points)for(const y of [0,1.2])points.push(new THREE.Vector3(x,y,z))
       if(!points.length){const point=geoPosition(venue!.lat,venue!.lng);for(const x of [-5,5])for(const z of [-5,5])points.push(point.clone().add(new THREE.Vector3(x,0,z)))}
       frameCourts(points,immediate)
     }
@@ -726,7 +730,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const start=press;press=null
       if(!start||start.id!==event.pointerId||Math.hypot(event.clientX-start.x,event.clientY-start.y)>6||performance.now()-start.time>500)return
       const court=courtUnder(event)
-      if(court)runtimeRef.current.onVisitSite?.(court.id)
+      if(court)runtimeRef.current.onVisitSite?.(court.id,court.courtId)
     }
     // The tag carries the name while hovering, so the court's own label steps aside.
     let coveredLabel:HTMLElement|null=null
@@ -853,7 +857,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   const pinSubline = (id: string) => {
     if (playCounts) return `${playCounts[id]??0} ${coachingPins?(playCounts[id]===1?'coaching option':'coaches & programmes'):playCounts[id]===1?'way to play together':'ways to play together'}`
     const free = nextFree?.[id]
-    if (free) return `${free.courts} ${free.courts===1?'court':'courts'} free at ${freeLabel(free.start)} · Better`
+    if (free) return `${free.courts} ${free.courts===1?'court':'courts'} listed for ${freeLabel(free.start)} · Better`
     return selectedId === id ? null : 'View court details'
   }
 
@@ -879,7 +883,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
             ref={(element) => { if (element) markerRefs.current.set(venue.id, element); else markerRefs.current.delete(venue.id) }}
             style={{ display: 'none' }}
             onClick={() => onSelect(venue.id)}
-            aria-label={playCounts?`${venue.name}. ${playCounts[venue.id]??0} ${coachingPins?(playCounts[venue.id]===1?'coaching option':'coaches & programmes'):playCounts[venue.id]===1?'way to play together':'ways to play together'}`:`${index + 1}. ${venue.name}.${nextFree?.[venue.id]?` Next free court ${freeLabel(nextFree[venue.id].start)}.`:''} View court details`}
+            aria-label={playCounts?`${venue.name}. ${playCounts[venue.id]??0} ${coachingPins?(playCounts[venue.id]===1?'coaching option':'coaches & programmes'):playCounts[venue.id]===1?'way to play together':'ways to play together'}`:`${index + 1}. ${venue.name}.${nextFree?.[venue.id]?` Next listed start ${freeLabel(nextFree[venue.id].start)}.`:''} View court details`}
             aria-pressed={selectedId === venue.id}
           >
             <span className="town-pin__number">{playCounts?<Icon name={coachingPins?'ball':'people'} size={18}/>:index + 1}</span>{playCounts&&<span className="town-pin__count" aria-hidden="true">{playCounts[venue.id]??0}</span>}{!playCounts&&nextFree?.[venue.id]&&<span className="town-pin__free" aria-hidden="true">Free {freeLabel(nextFree[venue.id].start)}</span>}

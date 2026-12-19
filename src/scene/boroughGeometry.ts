@@ -45,7 +45,7 @@ export function courtPicker(venues:{id:string;name:string;lat:number;lng:number}
  const footprints=boroughCourts.flatMap(court=>{
   const owner=owners.get(court.id);if(!owner)return []
   const {ow,od}=boroughCourtDimensions(court)
-  return [{court,owner,halfWidth:ow*.05+.06,halfDepth:od*.05+.06,cos:Math.cos(court.rotation),sin:Math.sin(court.rotation)}]
+  return [{court,owner:{...owner,courtId:court.id},halfWidth:ow*.05+.06,halfDepth:od*.05+.06,cos:Math.cos(court.rotation),sin:Math.sin(court.rotation)}]
  })
  return (x:number,z:number)=>{
   for(const f of footprints){const dx=x-f.court.x,dz=z-f.court.z;if(Math.abs(dx*f.cos-dz*f.sin)<=f.halfWidth&&Math.abs(dx*f.sin+dz*f.cos)<=f.halfDepth)return f.owner}

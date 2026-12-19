@@ -4,6 +4,7 @@ import { CentreProgramme } from './CentreProgramme';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { hubServices, HUB_VERIFIED_DATE, type HubSection, type HubService } from '../data/hub';
 import { busRoutes, supportsBusTour, BUS_ROUTES_VERIFIED_DATE, type BusRoute } from '../data/busRoutes';
+import { venues } from '../data/venues';
 import { Icon } from './Icon';
 
 const sections = [
@@ -53,7 +54,7 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
         value={filters.search} onChange={search=>onFilters({...filters,search})}/>
       {coaching&&<SelectField label="Coaching level" value={filters.level} onChange={level=>onFilters({...filters,level})}
         options={[{value:'',label:'All levels'},{value:'beginner|all levels|all standards',label:'Beginner'},{value:'intermediate|improver|all levels|all standards',label:'Improver / intermediate'},{value:'advanced|performance|all levels|all standards',label:'Advanced'}]}/>}
-      {coaching&&venueId&&<button className="text-button" onClick={onClearVenue}>Showing this court · Show all coaching <Icon name="arrow" size={14}/></button>}
+      {coaching&&venueId&&<button className="text-button" onClick={onClearVenue}>{venues.find(v=>v.id===venueId)?.name} · Show all coaching <Icon name="arrow" size={14}/></button>}
       {!coaching&&<button className="gear-racquet-entry" onClick={onRacquets} aria-haspopup="dialog">
         <Icon name="ball" size={23}/><span><strong>The racquet room</strong><small>Explore Wilson frames and save your setup</small></span><Icon name="arrow" size={16}/>
       </button>}

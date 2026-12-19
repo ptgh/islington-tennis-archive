@@ -709,7 +709,7 @@ test('map labels placed by transform opt out of the global button transition',()
 test('every court drawn on the map can be picked, across its whole enclosure and nowhere else',()=>{
  const pick=courtPicker(venues)
  for(const court of boroughCourts){
-  assert.ok(pick(court.x,court.z),`court ${court.id}`)
+  assert.equal(pick(court.x,court.z)?.courtId,court.id,`court ${court.id}`)
   const {ow,od}=boroughCourtDimensions(court),half=[ow*.05*.9,od*.05*.9]
   for(const [sx,sz] of [[1,1],[1,-1],[-1,1],[-1,-1]]){
    const lx=sx*half[0],lz=sz*half[1],c=Math.cos(court.rotation),s=Math.sin(court.rotation)
@@ -717,7 +717,7 @@ test('every court drawn on the map can be picked, across its whole enclosure and
   }
  }
  const site=otherCourtPins.find(s=>s.id==='parliament-hill')!
- assert.deepEqual(pick(site.courts[0].x,site.courts[0].z),{id:'parliament-hill',name:site.name})
+ assert.deepEqual(pick(site.courts[0].x,site.courts[0].z),{id:'parliament-hill',name:site.name,courtId:site.courts[0].id})
  assert.equal(pick(boroughBounds.minX,boroughBounds.minZ),null)
 })
 

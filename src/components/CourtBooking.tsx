@@ -1,10 +1,11 @@
+import type { CourtAvailability } from './useCourtAvailability';
 import { useEffect, useRef } from 'react';
 import { accessLabels, type Venue } from '../data/venues';
 import { Icon } from './Icon';
 import { LiveCourtTimes } from './LiveCourtTimes';
 
 /** Hours, prices and the official booking link for one court, in the court panel style. */
-export function CourtBooking({venue,onBack}:{venue:Venue;onBack:()=>void}) {
+export function CourtBooking({venue,availability,onBack}:{venue:Venue;availability:CourtAvailability;onBack:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[venue.id]);
   const url=venue.bookingUrl??venue.actionUrl;
@@ -20,6 +21,7 @@ export function CourtBooking({venue,onBack}:{venue:Venue;onBack:()=>void}) {
           <a key={url} href={url} target="_blank" rel="noreferrer">{label}<Icon name="external" size={13}/></a>
         )}</div>
       </nav>}
+      <LiveCourtTimes venue={venue} availability={availability}/>
       <section className="court-approach" aria-label="Opening hours">
         <span className="court-approach__eyebrow">OPENING HOURS</span>
         <p>{venue.hours??'Opening hours are not published. Check the official site.'}</p>
@@ -29,7 +31,6 @@ export function CourtBooking({venue,onBack}:{venue:Venue;onBack:()=>void}) {
         <p>{venue.fees??'Prices are not published. Check the official site.'}</p>
         {venue.pricesUrl&&<a className="court-approach__source" href={venue.pricesUrl} target="_blank" rel="noreferrer">{venue.action==='visit'?'Park opening times':'Official prices'}{venue.pricesChecked?` · checked ${venue.pricesChecked}`:''} <Icon name="external" size={12}/></a>}
       </section>
-      <LiveCourtTimes venueId={venue.id}/>
       <p className="access-note">{venue.accessNote}</p>
     </div>
     <div className="detail-actions"><a className="primary-button" href={url} target="_blank" rel="noreferrer">{venue.bookingLabel??venue.actionLabel}<Icon name="external" size={17}/></a>{venue.action==='book'&&<span>Bookings and live availability are handled on the official site</span>}</div>

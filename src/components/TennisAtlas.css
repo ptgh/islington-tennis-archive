@@ -86,6 +86,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-tour-map.europe .atlas-world-canvas{aspect-ratio:5/3}
 .atlas-city-anchor{position:absolute;width:4px;height:4px;margin:-2px;border-radius:50%;background:#688065;pointer-events:none}
 .atlas-city-anchor i{position:absolute;left:2px;top:2px;height:1px;background:#92a285;transform-origin:left center}
+@media(min-width:761px){.atlas-tour-map .atlas-map-caption{right:124px}}
 .atlas-geography-credit{position:absolute;right:14px;bottom:10px;font-size:11px;color:#5b725f;text-underline-offset:3px}
 .atlas-surface{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#587253}
 .atlas-surface>span{display:block;width:8px;height:8px;border-radius:50%;background:#648c9b}.atlas-surface.clay>span{background:#b37f63}.atlas-surface.grass>span{background:#79905c}
@@ -138,8 +139,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-court-station{display:flex;align-items:flex-start;gap:9px;padding:12px 0;border-top:1px solid #dce2d1;color:#355943;text-decoration:none;margin-bottom:10px}.atlas-court-station>svg{flex-shrink:0;margin-top:2px}.atlas-court-station>span{flex:1;min-width:0}.atlas-court-station strong{display:block;font-size:13px}.atlas-court-station small{display:block;font-size:11px;line-height:1.5;margin-top:4px;color:#657962}
 
 .atlas-local{display:grid;grid-template-columns:1fr 1fr}
-.atlas-local section{padding:26px 30px}
-.atlas-local section+section{background:#f1f2e7;border-left:1px solid var(--line)}
+.atlas-local>section{padding:26px 30px}
+.atlas-local>section+section{background:#f1f2e7;border-left:1px solid var(--line)}
 .atlas-local h3{font:33px/1.1 var(--serif);margin:7px 0 18px}
 .atlas-local p,.atlas-local small{font-size:12px;line-height:1.55;color:#526952}
 .atlas-local p{margin:14px 0}
@@ -155,7 +156,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 @container (max-width:920px){
   .atlas-view-options button{font-size:12px;padding-inline:9px;gap:5px}
   .atlas-view-options button>span{display:none}
-  .atlas-local section{padding:22px 18px}
+  .atlas-local>section{padding:22px 18px}
 }
 @container (max-width:790px){
   .tennis-atlas[open] .atlas-header{flex-wrap:wrap;gap:5px 10px;padding:7px 10px 10px}
@@ -164,7 +165,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-view-options{order:1;width:100%}
   .atlas-view-options button{flex:1;white-space:nowrap;padding:4px 2px;min-height:40px}
   .atlas-local{grid-template-columns:1fr}
-  .atlas-local section+section{border:0;border-top:1px solid var(--line)}
+  .atlas-local>section+section{border:0;border-top:1px solid var(--line)}
   .atlas-filters button{font-size:11.5px;min-height:39px;padding:7px 9px}
   .atlas-local-links a{min-height:44px}
 }
@@ -178,7 +179,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .tennis-atlas[open] .atlas-header{padding-inline:5px}
   .atlas-view-options button{font-size:10.5px}
   .atlas-map-tools button{padding:6px 4px}
-  .atlas-local section{padding:18px 12px}
+  .atlas-local>section{padding:18px 12px}
   .atlas-local .atlas-filters button{font-size:11px;padding-inline:6px}
 }
 @media(max-height:530px){
@@ -197,4 +198,35 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-map-tools button{min-height:38px}
   .atlas-tour-map.europe .atlas-world-canvas{margin-top:78px}
   .atlas-london .atlas-club-place strong,.atlas-london .atlas-home-place strong{font-size:18px;padding-inline:6px}
+}
+
+.atlas-tour-clock{display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;font-size:12px;color:#506450;margin-top:14px}
+.atlas-tour-clock strong{color:var(--ink);font-weight:550;display:block;font-variant-numeric:tabular-nums}
+.atlas-scores{display:flex;align-items:center;gap:0 24px;flex-wrap:wrap;padding:6px 30px;background:#ebefe1;border-top:1px solid var(--line)}
+.atlas-scores a{display:flex;align-items:center;gap:7px;font-size:13px;min-height:42px;text-underline-offset:4px}
+.atlas-scores .atlas-eyebrow{margin-right:auto}
+.atlas-scores a:hover,.atlas-local-links a:hover{text-decoration-thickness:2px}
+@container(max-width:540px){
+  .atlas-scores{padding:9px 14px 3px;gap:0 14px}
+  .atlas-scores .atlas-eyebrow{width:100%}
+  .atlas-scores a{font-size:12px}
+}
+
+.atlas-local>section{min-width:0}
+.atlas-local>section>.tennis-choice{margin-bottom:12px}
+.atlas-local .live-times{padding:14px;margin:4px 0 12px;background:#ebf0e3}
+.atlas-local .live-times>small{font-size:11px}
+.atlas-local .text-button{min-height:44px;gap:7px}
+.atlas-local .atlas-local-row{min-height:68px;padding-block:11px}
+.atlas-racquet{display:flex;gap:15px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.atlas-racquet img{width:35%;max-width:160px;height:auto;filter:drop-shadow(2px 5px 3px #25463430)}
+.atlas-racquet>div{flex:1}
+.atlas-racquet button{min-height:42px;display:flex;align-items:center;justify-content:space-between;width:100%;font-size:13px;text-align:left;gap:6px;padding:6px}
+.atlas-racquet button+button{border-top:1px solid var(--line)}
+.atlas-racquet button:hover{background:#dde6d5}
+@container(max-width:480px){
+  .atlas-racquet{gap:7px}
+  .atlas-racquet button{min-height:44px;font-size:12px}
+  .atlas-racquet img{width:31%}
+  .atlas-local .live-times{padding:11px}
 }

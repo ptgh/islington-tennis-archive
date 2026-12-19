@@ -10,7 +10,7 @@ import { parseRacquetProfile, RACQUET_PROFILE_KEY, racquets } from '../data/racq
 type CourtChoice = { id: string; name: string };
 const empty: PlayerProfile = { display_name: '', level: 'Improver', utr_rating: null, preferred_courts: [], contact: '', visible: false };
 
-export function HittingPartners({ venues, onBack, onRacquets, account = false, initialMode = 'in', onPartners }: { venues: CourtChoice[]; onBack: () => void; onRacquets: () => void; account?: boolean; initialMode?: 'in' | 'up'; onPartners?: () => void }) {
+export function HittingPartners({ venues, initialCourt, onBack, onRacquets, account = false, initialMode = 'in', onPartners }: { venues: CourtChoice[]; initialCourt?: string; onBack: () => void; onRacquets: () => void; account?: boolean; initialMode?: 'in' | 'up'; onPartners?: () => void }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -23,9 +23,10 @@ export function HittingPartners({ venues, onBack, onRacquets, account = false, i
     <div className="detail-scroll">
       <div className="access-label"><span/>{account ? 'Your account' : 'Hitting partners'}</div>
       <h1 tabIndex={-1}>{account ? session ? 'Your player profile' : 'Join the court.' : 'Find a hitting partner'}</h1>
+      {!account && !session && initialCourt && <p className="play-context">Sign in to find players who chose {venues.find(v=>v.id===initialCourt)?.name}.</p>}
       {!account && <p className="detail-description">Add a short player card, then see other players at your level and courts. Signing in is optional and only needed for this.</p>}
       {account ? <nav className="account-links" aria-label="Player shortcuts"><button className="text-button" onClick={onRacquets}><Icon name="bag" size={18}/>Racquet room</button><button className="text-button" onClick={onPartners}><Icon name="people" size={18}/>Connect with players</button></nav> : <button className="service-map-link" onClick={onRacquets} aria-haspopup="dialog"><Icon name="bag" size={20}/><span>My frame<small>Your setup in the racquet room</small></span><Icon name="arrow" size={16}/></button>}
-      {!ready ? <p role="status">Loading your account…</p> : session ? <Signed session={session} venues={venues} account={account}/> : <SignIn initialMode={initialMode}/>}
+      {!ready ? <p role="status">Loading your account…</p> : session ? <Signed initialCourt={initialCourt} session={session} venues={venues} account={account}/> : <SignIn initialMode={initialMode}/>}
     </div>
   </div>;
 }
@@ -62,10 +63,10 @@ function SignIn({ initialMode }: { initialMode: 'in' | 'up' }) {
   </form>;
 }
 
-function Signed({ session, venues, account = false }: { session: Session; venues: CourtChoice[]; account?: boolean }) {
+function Signed({ session, venues, initialCourt, account = false }: { session: Session; venues: CourtChoice[]; initialCourt?: string; account?: boolean }) {
   const [me, setMe] = useState<PlayerProfile>(empty);
   const [others, setOthers] = useState<(PlayerProfile & { id: string })[]>([]);
-  const [court, setCourt] = useState(''); const [msg, setMsg] = useState(''); const [editing, setEditing] = useState(account);
+  const [court, setCourt] = useState(initialCourt??''); const [msg, setMsg] = useState(''); const [editing, setEditing] = useState(account);
   const uid = session.user.id;
   const [frame, setFrame] = useState(() => { try { return parseRacquetProfile(localStorage.getItem(RACQUET_PROFILE_KEY)); } catch { return parseRacquetProfile(null); } });
   useEffect(() => {

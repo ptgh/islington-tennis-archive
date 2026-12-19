@@ -1,53 +1,87 @@
 import { useState } from 'react';
 import { DEFAULT_PLANNER, playWindow, type PlayPeriod } from '../data/courtPlanner';
+import { timetableForDay } from '../data/courtInvites';
+import { servicesForVenue } from '../data/hub';
+import { playOpportunities } from '../data/play';
 import { venues } from '../data/venues';
+import { courtsNearVenue } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 import { listedTimeLabel } from './CourtPlanner';
+import { LiveCourtTimes } from './LiveCourtTimes';
 import { LIVE_TIME_VENUES, useCourtAvailability } from './useCourtAvailability';
 
-const destinations = [
-  ['partners','people','Find a hitting partner','Meet players through the player directory'],
-  ['play','ball','Social tennis','Browse sessions, leagues and meet-ups'],
-  ['coaching','person','Find a coach','Lessons and programmes by venue'],
-  ['gear','bag','Gear & stringing','Shops, stringers and your racquet collection'],
-] as const;
-export type LocalDestination = typeof destinations[number][0] | 'courts';
+const courts=venues.filter(v=>v.access==='public' && v.action==='book');
+export type LocalDestination = 'courts'|'map'|'partners'|'play'|'coaching'|'gear'|'frame'|'stringing';
 export type LocalActions = {
-  onHub: (destination: LocalDestination) => void;
-  onBooking: (id: string) => void;
+  initialVenueId?:string;
+  onHub: (destination:LocalDestination,venueId?:string,courtId?:number) => void;
+  onBooking: (id:string) => void;
 };
 
-// The map suspends its read while the atlas is open. Reuse the planner's
-// snapshot and freshness checks here, keeping these choices temporary.
-export function AtlasLocal({ now, onHub, onBooking }: LocalActions & { now: number }) {
+// Scope the session finder and the open times together, without changing saved planner preferences.
+export function AtlasLocal({ now, night, initialVenueId, onHub, onBooking }: LocalActions & { now: number; night: boolean }) {
   const [period,setPeriod] = useState<PlayPeriod>('next24');
+  const [venueId,setVenueId]=useState(initialVenueId??'');
+  const venue=courts.find(v=>v.id===venueId);
+  // The scene is illustrative. Never map a Better slot to a numbered enclosure.
+  const rally=venue && courtsNearVenue(venue.lat,venue.lng).find(c=>!night||c.lit);
   const range = playWindow({...DEFAULT_PLANNER,period},now);
   const times = useCourtAvailability(true,range.start,range.end,now);
+  const social=venue && playOpportunities.filter(o=>o.kind==='social'&&o.venueIds.includes(venue.id));
+  const coaches=venue && servicesForVenue(venue.id).filter(s=>s.kind==='coaching');
+  const destinations = [
+    ['partners','people','Find a hitting partner',venue?'Players who chose '+venue.name:'Meet players through the player directory',venue?.id],
+    ['play','ball','Social tennis',social?.length?social.map(o=>o.name).join(' · '):venue?'Browse sessions across Islington':'Browse local sessions and meet-ups',social?.length?venueId:undefined],
+    ['coaching','person','Find a coach',venue&&coaches?.length?coaches.length+' coaching '+(coaches.length===1?'option':'options')+' at '+venue.name:venue?'Browse coaching across Islington':'Lessons and programmes by venue',coaches?.length?venueId:undefined],
+    ['gear','bag','Gear & stringing','Browse tennis shops and services',undefined],
+  ] as const;
   return <div className="atlas-local">
     <section aria-labelledby="local-book">
       <span className="atlas-eyebrow">ISLINGTON · LONDON TIME</span>
       <h3 id="local-book">Court times</h3>
+      <select className="tennis-choice" aria-label="Choose a venue for times and local tennis" value={venueId} onChange={e=>setVenueId(e.target.value)}>
+        <option value="">All bookable venues</option>
+        {courts.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
+      </select>
       <div className="atlas-filters" role="group" aria-label="When to play">
         {([['next24','Next 24 hours'],['tonight','This evening'],['tomorrow','Tomorrow']] as const).map(([id,name])=>
           <button key={id} aria-pressed={period===id} onClick={()=>setPeriod(id)}>{name}</button>)}
       </div>
       <div aria-live="polite">
-        {venues.filter(v=>v.access==='public' && v.action==='book').map(venue=>
-          <button key={venue.id} className="atlas-local-row" onClick={()=>onBooking(venue.id)}>
+        {(venue?[venue]:courts).map(v=>
+          <button key={v.id} className="atlas-local-row" onClick={()=>onBooking(v.id)}>
             <Icon name="court" size={20}/>
-            <span><strong>{venue.name}</strong><small>{LIVE_TIME_VENUES.includes(venue.id)?listedTimeLabel(venue,times):'Check times with Better'}</small></span>
+            <span><strong>{v.name}</strong><small>{venue&&times.next[v.id]?'Prices & booking':LIVE_TIME_VENUES.includes(v.id)?listedTimeLabel(v,times):'Check times with Better'}</small></span>
             <Icon name="arrow" size={17}/>
           </button>)}
       </div>
-      <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>
+      {venue && <>
+        <LiveCourtTimes key={venueId+period} venue={venue} availability={times} range={range}/>
+        {!times.next[venueId] && <div className="atlas-local-links">
+          {(venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{url:venue.bookingUrl??venue.actionUrl,label:'Better timetable'}]).map(t=>
+            <a key={t.url} href={timetableForDay(t.url,range.start)} target="_blank" rel="noreferrer">
+              {t.label} · {period==='tomorrow'?'tomorrow':'today'} <Icon name="external" size={13}/>
+            </a>)}
+        </div>}
+        {LIVE_TIME_VENUES.includes(venueId)&&times.fresh&&!times.next[venueId]&&<p>Better open data (CC BY 4.0). Other times may be available on Better.</p>}
+        <button className="text-button" onClick={()=>onHub('map',venueId,rally?.id)}><Icon name="pin" size={16}/> {rally?'Watch a rally here':'See the courts on the map'} <Icon name="arrow" size={14}/></button>
+      </>}
+      {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}
       <button className="primary-button" onClick={()=>onHub('courts')}>Browse the court directory <Icon name="arrow" size={17}/></button>
     </section>
     <section aria-labelledby="local-people">
       <span className="atlas-eyebrow">TENNIS HUB</span>
       <h3 id="local-people">People & services</h3>
-      {destinations.map(([id,icon,name,note])=><button key={id} className="atlas-local-row" onClick={()=>onHub(id)}>
+      {destinations.map(([id,icon,name,note,at])=><button key={id} className="atlas-local-row" onClick={()=>onHub(id,at)}>
         <Icon name={icon} size={20}/><span><strong>{name}</strong><small>{note}</small></span><Icon name="arrow" size={17}/>
       </button>)}
+      <div className="atlas-racquet">
+        <img src="/atlas-kit.webp" width="660" height="420" alt=""/>
+        <div>
+          <button onClick={()=>onHub('frame')}>My racquet setup <Icon name="arrow" size={15}/></button>
+          <button onClick={()=>onHub('stringing')}>Find a stringer <Icon name="arrow" size={15}/></button>
+        </div>
+      </div>
       <div className="atlas-local-links">
         <a href="https://www.lta.org.uk/play/book-a-tennis-court/" target="_blank" rel="noreferrer">Book with the LTA <Icon name="external" size={14}/></a>
         <a href="https://www.lta.org.uk/play/find-a-coach/" target="_blank" rel="noreferrer">LTA coach finder <Icon name="external" size={14}/></a>

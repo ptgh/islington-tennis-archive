@@ -22,7 +22,7 @@ export function PlayDirectory({results,filter,onFilter,venueId,onVenue,venues,on
     }
     wasInPartners.current=partners;
   },[partners]);
-  if(partners) return <HittingPartners venues={venues} onBack={()=>onPartners(false)} onRacquets={onRacquets}/>;
+  if(partners) return <HittingPartners venues={venues} initialCourt={venueId??undefined} onBack={()=>onPartners(false)} onRacquets={onRacquets}/>;
   return <>
     <div className="directory-heading court-heading"><h1 tabIndex={-1}>Play together</h1></div>
     <button ref={partnerButton} className="primary-button partner-entry" onClick={()=>onPartners(true)}><Icon name="people" size={20}/><span>Find a hitting partner<small>Browse player cards by court and level</small></span><Icon name="arrow" size={17}/></button>

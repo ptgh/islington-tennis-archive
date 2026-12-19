@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../integrations/supabase/client';
 import { feedIsFresh, nextFreeByVenue, LIVE_TIME_VENUES, type NextFree } from '../data/freeCourts';
 
-/** Venues whose individual courts appear in Better's open slot feed. */
-export { LIVE_TIME_VENUES } from '../data/freeCourts';
+import { courtInvitation, courtStarts, type CourtStart } from '../data/courtInvites';
+import type { Venue } from '../data/venues';
+import type { CourtAvailability } from './useCourtAvailability';
+import { Icon } from './Icon';
 
-type Slot = { start_at: string; court_name: string; remaining_uses: number };
-const day = (d: Date) => d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/London' });
+export { LIVE_TIME_VENUES } from '../data/freeCourts';
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' });
 
 /** Next free start per live venue for the map pins; empty unless Better's feed is fresh.
@@ -33,39 +34,59 @@ export function useNextFreeCourts(enabled: boolean) {
   return next;
 }
 
-export function LiveCourtTimes({ venueId }: { venueId: string }) {
-  const [state, setState] = useState<{ slots: Slot[]; checked: string | null; ok: boolean } | null>(null);
-  useEffect(() => {
-    let live = true;
-    const until = new Date(Date.now() + 2 * 86400_000);
-    Promise.all([
-      supabase.from('court_slots').select('start_at,court_name,remaining_uses').eq('venue_id', venueId).gt('remaining_uses', 0)
-        .gte('start_at', new Date().toISOString()).lt('start_at', until.toISOString()).order('start_at').limit(600),
-      supabase.from('feed_state').select('last_success,caught_up').eq('id', 'better-slots').maybeSingle(),
-    ]).then(([slots, feed]) => {
-      if (!live) return;
-      setState({ slots: slots.data ?? [], checked: feed.data?.last_success ?? null, ok: !slots.error && feedIsFresh(feed.data) });
-    });
-    return () => { live = false; };
-  }, [venueId]);
-
-  if (!LIVE_TIME_VENUES.includes(venueId)) return null;
-  const groups = new Map<string, Map<string, number>>();
-  for (const s of state?.slots ?? []) {
-    const d = day(new Date(s.start_at));
-    if (!groups.has(d)) groups.set(d, new Map());
-    const g = groups.get(d)!;
-    g.set(time(s.start_at), (g.get(time(s.start_at)) ?? 0) + 1);
+function InviteActions({venue, choice}:{venue:Venue;choice:CourtStart}) {
+  const [result,setResult]=useState<'idle'|'copied'|'manual'>('idle');
+  const message=courtInvitation(venue,choice);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(message);
+      setResult('copied');
+    } catch { setResult('manual'); }
   }
-  return <section className="court-approach live-times" aria-label="Free court times">
-    <span className="court-approach__eyebrow">FREE TIMES · NEXT 2 DAYS</span>
-    {!state && <p>Checking Better’s court times…</p>}
-    {state && !state.ok && <p>Live court times aren’t available right now. Check Better’s booking page for current times.</p>}
-    {state?.ok && !groups.size && <p>Better’s feed lists no free times in the next two days. It may still have cancellations, so check the booking page.</p>}
-    {state?.ok && [...groups].map(([d, times]) => <div key={d} className="live-times__day">
-      <strong>{d}</strong>
-      <div className="live-times__list">{[...times].map(([t, n]) => <span key={t}>{t}<small>{n} {n === 1 ? 'court' : 'courts'}</small></span>)}</div>
-    </div>)}
-    {state?.checked && <small>Listed as available in Better’s open data (CC-BY 4.0) · updated {time(state.checked)}. Times can go quickly, so confirm when you book.</small>}
+  return <div className="court-invite">
+    <a href={choice.url} target="_blank" rel="noreferrer">Check on Better <Icon name="external" size={13}/></a>
+    <button onClick={copy}>{result==='copied'&&<Icon name="check" size={14}/>}<span aria-live="polite">{result==='copied'?'Invite copied':'Copy invite'}</span></button>
+    {result==='manual'&&<textarea aria-label="Copy this proposed time" readOnly value={message} onFocus={e=>e.target.select()}/>}
+  </div>;
+}
+
+/** The same fresh snapshot powers map pins, the two-day list and Play locally. */
+export function LiveCourtTimes({venue,availability,range}:{venue:Venue;availability:CourtAvailability;range?:{start:number;end:number}}) {
+  const [selected,setSelected]=useState('');
+  if (!LIVE_TIME_VENUES.includes(venue.id)) return null;
+  const {now}=availability;
+  const options=courtStarts(venue,availability.slots,Math.max(now,range?.start??0),range?.end??now+2*86400000);
+  // If a selected start disappears on refresh, never silently invite someone to a different time.
+  const choice=selected?options.find(option=>option.id===selected):options[0];
+  const days=[...new Set(options.map(option=>option.day))];
+  const label=(s:CourtStart)=>[s.time,s.setting,`${s.courts} ${s.courts===1?'court':'courts'}`].filter(Boolean).join(' · ');
+  if (range && !options.length) return null;
+  return <section className="court-approach live-times" aria-label="Listed court times">
+    <span className="court-approach__eyebrow">{range?'PLAN A HIT':'LISTED TIMES · NEXT 2 DAYS'}</span>
+    {availability.loading ? <p>Checking Better’s court times…</p>
+      : !availability.fresh ? <p>Live times are unavailable. Check the timetable on Better.</p>
+      : !options.length ? <p>No times listed. Check Better for availability and cancellations.</p>
+      : <>
+        {!choice&&<p role="status">Your time is no longer listed. Choose another start.</p>}
+        <select className="tennis-choice" aria-label="Choose a listed time" value={choice?.id??''} onChange={event=>setSelected(event.target.value)}>
+          {!choice&&<option value="" disabled>Choose a new time</option>}
+          {options.map(s=><option key={s.id} value={s.id}>{s.day} · {label(s)}</option>)}
+        </select>
+        {choice&&<InviteActions key={choice.id} choice={choice} venue={venue}/>}
+        <small>Times are in London. An invite proposes a time. Book separately on Better.</small>
+        {!range && days.map(day=><div key={day} className="live-times__day">
+          <strong>{day}</strong>
+          <div className="live-times__list">{options.filter(s=>s.day===day).map(s=>
+            <button key={s.id} aria-pressed={choice?.id===s.id} aria-label={day+' · '+label(s)} onClick={event=>{
+              setSelected(s.id);
+              const field=event.currentTarget.closest('.live-times')?.querySelector('select');
+              field?.focus({preventScroll:true});
+              field?.closest('.live-times')?.scrollIntoView({block:'start'});
+            }}>{s.time}<small>{s.setting&&s.setting+' · '}{s.courts} {s.courts===1?'court':'courts'}</small></button>
+          )}</div>
+        </div>)}
+      </>}
+    {availability.fresh && !availability.complete && <p>Partial list. Check Better for other times.</p>}
+    {availability.fresh && availability.checked && <small>Better open data (CC BY 4.0) · synced at {time(availability.checked)}</small>}
   </section>;
 }

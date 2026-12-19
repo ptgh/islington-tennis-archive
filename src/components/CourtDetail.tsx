@@ -1,3 +1,4 @@
+import type { CourtAvailability } from './useCourtAvailability';
 import { CentreProgramme } from './CentreProgramme';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CourtBooking } from './CourtBooking';
@@ -6,7 +7,7 @@ import { courtApproaches, walkingDirections } from '../data/courtApproaches';
 import { Icon } from './Icon';
 import './CourtApproach.css';
 
-export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false,onBookingClose}:{initialBooking?:boolean;onBookingClose?:()=>void;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
+export function CourtDetail({venue,availability,onPlan,onBack,onVisit,onMiniTennis,coaching,onCoaching,onPlay,onMappedHighbury,initialBooking=false,onBookingClose}:{availability:CourtAvailability;onPlan:()=>void;initialBooking?:boolean;onBookingClose?:()=>void;onMappedHighbury?:(view:'north'|'all')=>void;venue:Venue;onBack:()=>void;onVisit:()=>void;onMiniTennis:()=>void;coaching:{id:string;name:string;registeredCoach?:boolean;phone?:string}[];onCoaching:(id:string)=>void;onPlay?:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   const [booking,setBooking]=useState(initialBooking);
   useLayoutEffect(()=>{document.getElementById('court-browser')?.scrollTo({top:0});},[venue.id,booking]);
@@ -14,7 +15,7 @@ export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoachi
   useEffect(()=>{if(!booking)heading.current?.focus({preventScroll:true});},[venue.id,booking]);
   const directions=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(venue.name+' '+venue.address)}&travelmode=transit`;
   const approach=courtApproaches[venue.id];
-  if(booking) return <CourtBooking venue={venue} onBack={()=>{setBooking(false);onBookingClose?.();}}/>;
+  if(booking) return <CourtBooking venue={venue} availability={availability} onBack={()=>{setBooking(false);onBookingClose?.();}}/>;
   const watch=venue.access==='public'||venue.id==='barbican';
   const bookingLabel=venue.action==='book'?'Hours, prices & booking':venue.action==='visit'?'Hours & free play':'Hours & access';
   const isCentre=venue.id==='islington-tennis-centre';
@@ -42,6 +43,7 @@ export function CourtDetail({venue,onBack,onVisit,onMiniTennis,coaching,onCoachi
         <button className="mini-tennis-launch" aria-haspopup="dialog" onClick={onMiniTennis}><Icon name="ball" size={17}/>Play mini tennis</button>
       </div>
       {onMappedHighbury&&<button className="mapped-highbury-open" onClick={()=>onMappedHighbury('all')}><Icon name="pin" size={16}/> Focus court groups on map <Icon name="arrow" size={15}/></button>}
+      {venue.action==='book'&&venue.access==='public'&&<button className="venue-partners" aria-haspopup="dialog" onClick={event=>{event.currentTarget.focus({preventScroll:true});onPlan();}}><Icon name="atlas" size={17}/> Plan a hit here <Icon name="arrow" size={16}/></button>}
       {onPlay&&<button className="venue-partners" onClick={onPlay}><Icon name="people" size={17}/> Find people to play with <Icon name="arrow" size={16}/></button>}
       <details className="venue-section">
         <summary>Getting there</summary>

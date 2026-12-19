@@ -365,6 +365,45 @@ sweep(straps, [(.315, .79, .017, 0), (.38, .905, .018, 55),
 bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)),
                     verts=[v for v in straps.verts if v not in ends])
 
+# The camera always looks down on these benches. Spend the triangles of
+# buried paving bases and covered bag seams on a racquet on the spare slats.
+for bm in (flags, bag, piping, straps):
+    for face in list(bm.faces):
+        c = face.calc_center_median()
+        if (bm is flags and c.z < -.075) or (bm is bag and (len(face.verts) == 6 or c.z < .49)):
+            bm.faces.remove(face)
+        elif bm is flags and len(face.verts) == 6 and abs(c.y) < .4:
+            bm.faces.remove(face)  # Narrow joins between flags.
+        elif bm in (piping, straps) and c.z < .49:
+            bm.faces.remove(face)
+        elif bm is straps and len(face.verts) == 6 and .5 < c.z < .7 and -.69 < c.y < -.27:
+            bm.faces.remove(face)
+
+hoop = model("racquetHoop", (.045, .19, .14), 20)
+cord = model("racquetCord", (.94, .81, .60), 20)
+def face_up(mesh, corners, z):
+    mesh.faces.new([mesh.verts.new((x, y, z)) for x, y in corners])
+
+# 69 cm frame, elliptical head, split throat and a contrasting wrap.
+rim = []
+for i in range(14):
+    a = tau * i / 14
+    rim.append([hoop.verts.new((w*cos(a), .53+h*sin(a), z))
+                for w, h, z in ((.112, .144, .505), (.132, .164, .51), (.132, .164, .484))])
+for i, current in enumerate(rim):
+    prev = rim[i-1]
+    for j in (0, 1):
+        hoop.faces.new((prev[j], prev[j+1], current[j+1], current[j]))
+for side in (-1, 1):
+    face_up(hoop, [(side*x, y) for x, y in ((0, .18), (.021, .18), (.10, .425), (.078, .42))], .505)
+rail(cord, [(-.021, .484), (.021, .484), (.021, .513), (-.021, .513)], .205, .1075)
+bmesh.ops.recalc_face_normals(cord, faces=list(cord.faces))
+for k in (-1, 0, 1):
+    x, y = k*.052, .53+k*.067
+    dy, dx = (.149, .116) if not k else (.134, .104)
+    face_up(cord, [(x-.003, .53-dy), (x+.003, .53-dy), (x+.003, .53+dy), (x-.003, .53+dy)], .499)
+    face_up(cord, [(-dx, y-.003), (dx, y-.003), (dx, y+.003), (-dx, y+.003)], .5)
+
 # Six-metre station shopfront, fitted to the width of each recorded entrance.
 # The three shallow treads stay inside the original landing. Negative Y faces
 # the street. Leave the fascia and network mark to the station sign renderer.
@@ -454,7 +493,12 @@ board(legs, .45, .57, .06, .08, .8)
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm not in (roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
+    if bm in (cord, hoop):
+        bm.normal_update()
+        for face in bm.faces:
+            if face.normal.z < 0 and face.calc_center_median().z > .49:
+                face.normal_flip()
+    elif bm not in (roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

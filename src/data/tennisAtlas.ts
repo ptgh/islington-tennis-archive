@@ -30,7 +30,7 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000';
   surface: 'Hard' | 'Clay' | 'Grass'; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   dateNote: string; source: string; url: string; clubId?: IconicClubId;
@@ -55,6 +55,15 @@ export const tournaments: Tournament[] = [
   { id:'miami-2027', name:'Miami Open', city:'Miami Gardens', country:'USA', venue:'Hard Rock Stadium', lat:25.958, lng:-80.239,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-03-14', end:'2027-03-28', status:'published',
     dateNote:'The second leg of the Sunshine Double. Dates include qualifying and may change.', source:'https://www.miamiopen.com/faq/', url:'https://www.miamiopen.com/tournament/schedule/' },
+  { id:'monte-carlo-2027', name:'Rolex Monte-Carlo Masters', city:'Roquebrune-Cap-Martin', country:'France', venue:'Monte-Carlo Country Club', lat:43.751, lng:7.441,
+    category:'ATP Masters 1000', surface:'Clay', year:2027, start:'2027-04-03', end:'2027-04-11', status:'published',
+    dateNote:'Qualifying opens on Saturday. The first round begins on Sunday 4 April.', source:'https://montecarlotennismasters.com/en/tournament/weeks-schedule/', url:'https://montecarlotennismasters.com/en/' },
+  { id:'madrid-2027', name:'Mutua Madrid Open', city:'Madrid', country:'Spain', venue:'Caja Mágica', lat:40.369, lng:-3.684,
+    category:'ATP & WTA 1000', surface:'Clay', year:2027, start:'2027-04-19', end:'2027-05-02', status:'published',
+    dateNote:'The full event at Caja Mágica. Check individual sessions for courts and start times.', source:'https://mutuamadridopen.com/en/', url:'https://mutuamadridopen.com/en/' },
+  { id:'rome-2027', name:'Internazionali BNL d’Italia', city:'Rome', country:'Italy', venue:'Foro Italico', lat:41.928, lng:12.456,
+    category:'ATP & WTA 1000', surface:'Clay', year:2027, start:'2027-04-27', end:'2027-05-16', status:'published',
+    dateNote:'The full festival overlaps Madrid. Central Court sessions start on 4 May.', source:'https://internazionalibnlditalia.com/en/practice-schedule', url:'https://ticketing.internazionalibnlditalia.com/en/schedule/' },
   { id:'roland-garros-2027', name:'Roland-Garros', city:'Paris', country:'France', venue:'Stade Roland-Garros', lat:48.847, lng:2.25,
     category:'Grand Slam', surface:'Clay', year:2027, start:'2027-05-23', end:'2027-06-06', status:'published',
     dateNote:'Main draw. Qualifying: 17–21 May.', source:'https://www.lta.org.uk/fan-zone/grand-slam/roland-garros/', url:'https://www.rolandgarros.com/' },
@@ -69,25 +78,49 @@ export const tournaments: Tournament[] = [
     dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay';
 
 export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' {
   if(event.country==='USA') return 'usa';
-  return ['UK','France','Italy'].includes(event.country)?'europe':'world';
+  return ['UK','France','Italy','Spain'].includes(event.country)?'europe':'world';
 }
 
-/** Fixed home timezone, regardless of the visitor’s device timezone. */
-export function londonDate(now = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+const tourZones: Record<string,string> = {
+  London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
+  'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
+  Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
+  Turin:'Europe/Rome', Bologna:'Europe/Rome',
+};
+
+export function tourClock(city:string, now:number) {
+  return new Intl.DateTimeFormat('en-GB',{timeZone:tourZones[city],weekday:'short',hour:'2-digit',minute:'2-digit'}).format(now);
+}
+
+const days = new Map<string,Intl.DateTimeFormat>();
+function civilDay(now: number, zone:string) {
+  if (!days.has(zone)) days.set(zone,new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}));
+  const parts = days.get(zone)!.formatToParts(now);
   const part = (type: string) => parts.find(p=>p.type===type)!.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export function upcomingTournaments(today: string, filter: TournamentFilter = 'all'): Tournament[] {
-  return tournaments.filter(t => (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
+export function londonDate(now = new Date()) {
+  return civilDay(now.getTime(),'Europe/London');
+}
+
+// Compare the closing day in the host city, even if London is already on Monday.
+function eventDay(t:Tournament, now:string|number) {
+  return typeof now==='string' ? now : civilDay(now,tourZones[t.city]);
+}
+
+export function upcomingTournaments(now: string | number, filter: TournamentFilter = 'all'): Tournament[] {
+  return tournaments.filter(t => {
+    const today=eventDay(t,now);
+    return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      (filter==='london' && t.city==='London') ||
-      (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000')))
+      (filter==='london' && t.city==='London') || (filter==='clay' && t.surface==='Clay') ||
+      (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
+  })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));
 }
 
@@ -97,7 +130,8 @@ export function tournamentDates(t: Tournament): string {
   return fmt.formatRange(new Date(`${t.start}T12:00:00Z`),new Date(`${t.end}T12:00:00Z`));
 }
 
-export function tournamentStatus(t: Tournament, today: string): string {
+export function tournamentStatus(t: Tournament, now: string | number): string {
+  const today=eventDay(t,now);
   if(t.status==='unconfirmed') return 'Dates to come';
   if(t.end! < today) return 'Finished';
   if(t.status==='provisional') return 'Provisional dates';
