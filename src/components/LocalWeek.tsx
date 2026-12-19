@@ -18,14 +18,20 @@ export function LocalWeek({now,venues}:{now:number;venues:Venue[]}) {
     </div>
     <strong role="status">{date.label}</strong>
     <small>Usual London times. Check holiday changes and spaces with the organiser.</small>
-    {venue&&<MessageDraft key={venue.id+date.stamp} kind="play" venue={venue}
-      initial={`Fancy a hit at ${venue.name} on ${date.label}? What time works for you? We still need to book.\n\n${hire.map(h=>h.detail+' · '+h.url).join('\n')}`}/>}
+    {venue&&<div key={venue.id+date.stamp}>
+      <MessageDraft kind="play" venue={venue}
+        initial={`Fancy a hit at ${venue.name} on ${date.label}? What time works for you? We still need to book.\n\n${hire.map(h=>h.detail+' · '+h.url).join('\n')}`}/>
+      <MessageDraft kind="coaching" venue={venue} chooseContact
+        initial={`Hi, could I arrange a tennis lesson at ${venue.name} on ${date.label}? What times do you have, what’s the fee and who books the court?`}/>
+      <MessageDraft kind="gear" venue={venue} chooseContact
+        initial={`Hi, I’m planning to play at ${venue.name} on ${date.label}. Could you restring my racquet before then? Please let me know the cost and collection options.`}/>
+    </div>}
     {sessions.length>0&&<h4>Social play & coaching</h4>}
     {sessions.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">
       <span>{s.name}<small>{s.detail}</small></span><Icon name="external" size={15}/>
     </a>)}
     <h4>Court hire with Better</h4>
-    {!venue&&<small>Choose one venue above to draft a player invitation.</small>}
+    {!venue&&<small>Choose a venue above to invite a player, ask about a lesson or arrange a restring.</small>}
     {hire.map(s=><a key={s.url} href={s.url} target="_blank" rel="noreferrer">
       <span>{s.name}{s.detail!=='Court hire'&&<small>{s.detail}</small>}</span><Icon name="external" size={15}/>
     </a>)}

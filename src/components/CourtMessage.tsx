@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { CourtStart } from '../data/courtInvites';
-import { courtMessage, providerDraft, stringingDetails, type MessageKind } from '../data/courtMessages';
-import type { HubService } from '../data/hub';
+import { contactChannel, courtMessage, providerDraft, stringingDetails, type MessageKind } from '../data/courtMessages';
+import { hubServices, type HubService } from '../data/hub';
 import { parseRacquetProfile, RACQUET_PROFILE_KEY } from '../data/racquets';
 import type { Venue } from '../data/venues';
 import { Icon } from './Icon';
@@ -12,14 +12,16 @@ export function CourtMessage({kind, venue, choice, service}: {kind: MessageKind;
   return <MessageDraft kind={kind} venue={venue} service={service} initial={courtMessage(kind,venue,choice)}/>;
 }
 
-export function MessageDraft({kind,venue,service,initial}:{kind:MessageKind;venue:Pick<Venue,'id'>;service?:HubService;initial:string}) {
+export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{kind:MessageKind;venue:Pick<Venue,'id'>;service?:HubService;initial:string;chooseContact?:boolean}) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState('');
   const [setup, setSetup] = useState('');
   const [manual, setManual] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const message = draft.trim() + (setup ? '\n\n' + setup : '');
-  const direct=providerDraft(kind,venue.id,message,service);
+  const [recipient,setRecipient]=useState('');
+  const contacts=chooseContact ? hubServices.filter(s=>contactChannel(kind,venue.id,s)) : [];
+  const direct=providerDraft(kind,venue.id,draft.trim()?message:'',service??contacts.find(s=>s.id===recipient));
 
   function toggleSetup() {
     setStatus('');
@@ -53,6 +55,11 @@ export function MessageDraft({kind,venue,service,initial}:{kind:MessageKind;venu
 
   return <details className="court-message">
     <summary><Icon name={kind==='gear'?'bag':kind==='play'?'people':'ball'} size={16}/>{titles[kind]}</summary>
+    {contacts.length>0&&<select className="tennis-choice" aria-label={kind==='gear'?'Choose a stringer':'Choose a coach'}
+      value={recipient} onChange={e=>{setRecipient(e.target.value);setStatus('');}}>
+      <option value="">{kind==='gear'?'Choose a stringer':'Choose a coach'} (optional)</option>
+      {contacts.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+    </select>}
     <textarea aria-label="Message preview" value={draft} rows={5} onChange={e=>{setDraft(e.target.value);setStatus('');}}/>
     {kind==='gear'&&<>
       <button className="text-button" aria-pressed={!!setup} onClick={toggleSetup}>{setup?'Remove equipment details':'Add equipment from My frame'}</button>

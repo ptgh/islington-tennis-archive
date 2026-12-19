@@ -33,6 +33,11 @@
 .map-courts__panel{position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;width:min(340px,calc(var(--app-visible-width,100vw) - 60px));max-height:min(560px,calc(var(--app-visible-height,100dvh) - 178px));border:1px solid #fff9;border-radius:18px;background:var(--paper);box-shadow:0 12px 40px #18342d40;overflow:hidden}
 .map-courts__header{padding:12px 14px;border-bottom:1px solid var(--line)}
 .map-courts__heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.map-courts__booking{display:flex;align-items:center;justify-content:center;gap:6px;margin-left:auto;min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:11px;font-size:12px;font-weight:550;color:var(--ink)}
+.map-courts__booking:hover{background:#e1e9d9}
+.map-courts__booking[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+html[data-map-short] .map-courts__booking span{display:none}
+html[data-map-short] .map-courts__booking{padding:0}
 .map-courts__panel h2{margin:0;font:400 27px/1.15 var(--serif);color:var(--ink)}
 .map-courts__results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 10px}
 .map-courts__results p{padding:0 8px;font-size:13px}
@@ -49,7 +54,8 @@
 .map-courts__panel li .map-courts__plan{width:auto;flex:none;font-size:12px;gap:5px;font-weight:500}
 .map-courts__panel li .map-courts__plan svg{padding:0;background:none;color:inherit}
 .map-courts__panel li svg{flex:none;box-sizing:content-box;padding:6px;background:#e1e9d9;border-radius:50%;color:#315d4c}
-.map-courts__panel li button:is(:hover,:focus-visible) svg{color:var(--paper);background:var(--ink)}
+.map-courts__panel li button:is(:hover,:focus-visible) svg:first-child{color:var(--paper);background:var(--ink)}
+.map-courts__panel li button svg:last-child{margin-left:auto;padding:0;background:transparent;color:inherit}
 @media(max-width:760px){
  .map-footer__left{display:contents}
  .map-courts{position:fixed;left:calc(var(--app-visible-left,0px) + 19px);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh) - 20px - env(safe-area-inset-bottom));transform:translateY(-100%)}

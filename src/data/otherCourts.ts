@@ -16,7 +16,8 @@ export const otherCourtSites:OtherCourtSite[]=[
  {id:"parliament-hill-school",name:"Parliament Hill School",note:"School courts",courtIds:[371353113,1417528882,1417528881]},
  {id:"broadlands-close",name:"Broadlands Close",courtIds:[848197892,1364730979]},
  {id:"stationers-park",name:"Stationers Park",courtIds:[1377238737,1377238738]},
- {id:"aske-gardens",name:"Aske Gardens",courtIds:[26980315]},
+ // Retain the site's original id, also used by ClubSpark.
+ {id:"aske-gardens",name:"Joe White Gardens",courtIds:[26980315]},
  {id:"lewis-street",name:"Lewis Street",courtIds:[416095810]},
  {id:"mecklenburgh-square",name:"Mecklenburgh Square",note:"Private garden",courtIds:[804380092]},
  {id:"maria-fidelis",name:"Maria Fidelis School",note:"School courts",courtIds:[1423690318]},

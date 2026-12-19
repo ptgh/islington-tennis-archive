@@ -31,6 +31,15 @@ export const parkGuides=[
     lessons:{label:'Find a local coach',detail:'Search the LTA directory and agree a venue with your coach',url:'https://www.lta.org.uk/play/find-a-coach/'},
   },
   {
+    id:'aske-gardens',name:'Joe White Gardens',formerName:'Aske Gardens',borough:'Hackney',operator:'Hackney Tennis',
+    booking:clubspark+'AskeGardens/Booking/BookByDate',info:hackney+'booking/joe-white-gardens/',
+    note:'Formerly Aske Gardens, near Old Street. The single hard court has no floodlights. Only authorised Hackney Tennis coaches can teach here.',
+    juniorPhone:'020 8800 0680',
+    players:{label:'Hackney Spin singles league',detail:'Find an opponent at your level and arrange a match in Hackney',url:hackney+'adult-competition/'},
+    lessons:{label:'Hackney Tennis coaches',detail:'Check individual lesson availability with the coaching team',url:hackney+'about/coaches/'},
+    shopId:'hackney-tennis-shop',shopTitle:'Hackney Tennis Shop',shopDetail:'Racquets, grips and restringing at Clissold Park, off site',
+  },
+  {
     id:'parliament-hill', name:'Parliament Hill', borough:'Camden', operator:'Parliament Hill Fields',infoLabel:'Register for Pay & Play',
     booking:hill+'Booking/bookbycourt',
     note:'Choose a free Pay & Play package before booking. It gives you one day’s advance access. Court fees apply.',

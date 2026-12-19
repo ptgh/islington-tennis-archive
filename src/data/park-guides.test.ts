@@ -9,7 +9,7 @@ import { courtCalendar } from './tournamentCalendar.ts';
 
 test('nearby park bookings use named mapped courts and stay separate from Better venues',()=>{
   assert.equal(parkGuide('parliament-hill-school'),undefined);
-  assert.equal(new Set(parkGuides.map(p=>p.id)).size,7);
+  assert.equal(new Set(parkGuides.map(p=>p.id)).size,8);
   for(const p of parkGuides){
     const site=otherCourtSites.find(s=>s.id===p.id);
     assert.equal(site?.name,p.name);
@@ -31,6 +31,15 @@ test('nearby park bookings use named mapped courts and stay separate from Better
   const shop=hubServices.find(s=>s.id===park.shopId);
   assert.equal(shop?.kind,'gear');
   assert.ok(shop?.sources.some(s=>s.url===park.info));
+});
+
+test('Joe White Gardens keeps the original ClubSpark id and links to the off-site pavilion',()=>{
+  const park=parkGuide('aske-gardens')!;
+  assert.equal(park.name,'Joe White Gardens');
+  assert.equal(park.booking,'https://clubspark.lta.org.uk/AskeGardens/Booking/BookByDate');
+  assert.equal(park.shopId,parkGuide('clissold-park')!.shopId);
+  assert.match(park.shopDetail!,/off site/);
+  assert.equal(park.juniorPhone,'020 8800 0680');
 });
 
 test('Waterlow links each court number to its own Camden Active calendar',()=>{

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hubServices } from './hub.ts';
-import { courtMessage, providerDraft, stringingDetails } from './courtMessages.ts';
+import { contactChannel, courtMessage, providerDraft, stringingDetails } from './courtMessages.ts';
 import { emptyRacquetProfile } from './racquets.ts';
 import { otherTimetables, courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
@@ -108,6 +108,15 @@ test('alternate times match the London date, activity, closest start and feed wi
   assert.ok(otherTimetables([centre],fields.id,late,[
     slot('Indoor Court 1',centre.id,midnight-minute),slot('Outdoor Court 1',centre.id,midnight+91*minute)
   ]).every(x=>!x.listed));
+});
+
+test('weekly contact choices are scoped to the chosen venue and service',()=>{
+  const coaches=hubServices.filter(s=>contactChannel('coaching',centre.id,s));
+  assert.ok(coaches.length>1);
+  assert.ok(coaches.every(s=>s.venueId===centre.id&&s.registeredCoach));
+  assert.ok(coaches.every(s=>!contactChannel('coaching',fields.id,s)));
+  assert.ok(hubServices.every(s=>!contactChannel('play',centre.id,s)));
+  assert.deepEqual(hubServices.filter(s=>contactChannel('gear',fields.id,s)).map(s=>s.id),['sweet-spot-stringer']);
 });
 
 test('draft links are limited to matching directory contacts and preserve edited text',()=>{

@@ -204,3 +204,18 @@ test('East Asia keeps simultaneous tournaments distinct and uses each venue cloc
   assert.match(sessionInLondon(events[2],'2027-10-02','19:00')!,/12:00/);
   assert.equal(upcomingTournaments('2027-10-18','asia').length,0);
 });
+
+test('indoor events have separate Paris draws and respect local clocks over the European change',()=>{
+  const indoor=upcomingTournaments('2026-12-19','indoor');
+  assert.deepEqual(indoor.map(t=>t.city),['Frisco','Inglewood','Stockholm','Basel','Vienna','Paris']);
+  const europe=indoor.filter(t=>tournamentRegion(t)==='europe');
+  assert.deepEqual(europe.map(t=>[t.start,t.end]),[
+    ['2027-10-18','2027-10-24'],['2027-10-25','2027-10-31'],
+    ['2027-10-25','2027-10-31'],['2027-11-01','2027-11-07'],
+  ]);
+  for(const stop of europe)assert.match(sessionInLondon(stop,stop.end!,'19:30')!,/18:30/);
+  assert.equal(sessionInLondon(europe[2],'2027-10-31','02:30'),null);
+  assert.deepEqual(searchTournaments(tournaments,'Paris indoor').map(t=>t.id),['paris-masters-2027']);
+  assert.deepEqual(upcomingTournaments('2027-11-01','indoor').map(t=>t.id),['paris-masters-2027']);
+  assert.deepEqual(upcomingTournaments('2027-11-08','indoor'),[]);
+});

@@ -31,7 +31,7 @@ export const iconicClubs = [
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
   lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 250' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
-  surface: 'Hard' | 'Clay' | 'Grass'; year: number;
+  surface: 'Hard' | 'Clay' | 'Grass'; indoor?: boolean; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
@@ -48,10 +48,10 @@ export const tournaments: Tournament[] = [
     category:'Tour finals', surface:'Hard', year:2026, start:'2026-11-08', end:'2026-11-15', status:'published',
     dateNote:'Dates and venue from the WTA’s current event FAQ.', source:'https://www.wtatennis.com/news/4525612/wtatenniscomwtafinals-faq', url:'https://www.wtatennis.com/tournaments/wta-finals/match-schedule' },
   { id:'atp-finals-2026', name:'Nitto ATP Finals', city:'Turin', country:'Italy', venue:'Inalpi Arena', lat:45.041, lng:7.652,
-    category:'Tour finals', surface:'Hard', year:2026, start:'2026-11-15', end:'2026-11-22', status:'published',
+    category:'Tour finals', surface:'Hard', indoor:true, year:2026, start:'2026-11-15', end:'2026-11-22', status:'published',
     dateNote:'Tournament dates; check the organiser for session times.', source:'https://www.nittoatpfinals.com/en/', url:'https://www.nittoatpfinals.com/en/' },
   { id:'davis-cup-2026', name:'Davis Cup Final 8', city:'Bologna', country:'Italy', venue:'SuperTennis Arena', lat:44.507, lng:11.367,
-    category:'Team tennis', surface:'Hard', year:2026, start:'2026-11-24', end:'2026-11-29', status:'published',
+    category:'Team tennis', surface:'Hard', indoor:true, year:2026, start:'2026-11-24', end:'2026-11-29', status:'published',
     dateNote:'Final 8 dates listed in the LTA tournament calendar.', source:LTA_CALENDAR, url:'https://www.lta.org.uk/fan-zone/davis-cup/' },
   { id:'united-cup-perth-2027', name:'United Cup · Perth', city:'Perth', country:'Australia', venue:'RAC Arena', lat:-31.949, lng:115.852,
     category:'Team tennis', surface:'Hard', year:2027, start:'2027-01-01', end:'2027-01-06', status:'published',
@@ -123,7 +123,7 @@ export const tournaments: Tournament[] = [
     dateNote:'Qualifying runs over the first weekend. Check the daily order of play for matches on the main stadium and the outer courts.',
     source:'https://abiertomexicanodetenis.com/en/fact-sheet/', url:'https://abiertomexicanodetenis.com/preguntas-frecuentes/' },
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
-    category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
+    category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
   { id:'indian-wells-2027', name:'BNP Paribas Open', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-02-28', end:'2027-03-14', status:'published',
@@ -189,7 +189,7 @@ export const tournaments: Tournament[] = [
     category:'ATP 250', surface:'Hard', year:2027, start:'2027-09-22', end:'2027-09-28', status:'published',
     dateNote:'Hangzhou opens the eastern leg of the Chinese swing. Look for the petal-shaped stadium by the Qiantang River.', source:atpCalendar, url:'https://www.hangzhouopen.com/en/tournament/venue' },
   { id:'laver-cup-2027', name:'Laver Cup', city:'Inglewood', country:'USA', venue:'Intuit Dome', lat:33.944, lng:-118.344,
-    category:'Team tennis', surface:'Hard', year:2027, start:'2027-09-24', end:'2027-09-26', status:'published',
+    category:'Team tennis', surface:'Hard', indoor:true, year:2027, start:'2027-09-24', end:'2027-09-26', status:'published',
     dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
   { id:'beijing-2027', name:'China Open', city:'Beijing', country:'China', venue:'National Tennis Center', lat:40.02, lng:116.37,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-09-29', end:'2027-10-05', status:'published',
@@ -200,9 +200,21 @@ export const tournaments: Tournament[] = [
   { id:'shanghai-2027', name:'Rolex Shanghai Masters', city:'Shanghai', country:'China', venue:'Qizhong Tennis Center', lat:31.04, lng:121.356,
     category:'ATP Masters 1000', surface:'Hard', year:2027, start:'2027-10-06', end:'2027-10-17', status:'published',
     dateNote:'The men’s draws come together in Shanghai for a twelve-day Masters. Check the order of play before setting a reminder.', source:atpCalendar, url:'https://en.rolexshanghaimasters.com/en/tournament/general-information' },
+  { id:'stockholm-2027', name:'Stockholm Open', city:'Stockholm', country:'Sweden', venue:'Kungliga Tennishallen', lat:59.35, lng:18.1,
+    category:'ATP 250', surface:'Hard', indoor:true, year:2027, start:'2027-10-18', end:'2027-10-24', status:'published',
+    dateNote:'The week after Shanghai, the tour moves indoors. Take the metro to Gärdet for the walk to the Royal Tennis Hall.', source:atpCalendar, url:'https://www.stockholmopen.se/en' },
+  { id:'basel-2027', name:'Swiss Indoors Basel', city:'Basel', country:'Switzerland', venue:'St. Jakobshalle', lat:47.54, lng:7.62,
+    category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-10-25', end:'2027-10-31', status:'published',
+    dateNote:'The ATP main draw shares a week with Vienna. The full event at St. Jakobshalle opens on Saturday 23 October.', source:atpCalendar, url:'https://www.swissindoorsbasel.ch/en/' },
+  { id:'vienna-2027', name:'Erste Bank Open', city:'Vienna', country:'Austria', venue:'Wiener Stadthalle', lat:48.202, lng:16.332,
+    category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-10-25', end:'2027-10-31', status:'published',
+    dateNote:'The full event opens on 23 October. The main draw runs through the Sunday clock change, when Vienna and London both move back an hour.', source:atpCalendar, url:'https://www.erstebank-open.com/en/' },
+  { id:'paris-masters-2027', name:'Rolex Paris Masters', city:'Paris', country:'France', venue:'Plenitude Arena, La Défense', lat:48.895, lng:2.23,
+    category:'ATP Masters 1000', surface:'Hard', indoor:true, year:2027, start:'2027-11-01', end:'2027-11-07', status:'published',
+    dateNote:'The tour returns to Paris for indoor hard courts at La Défense. The singles final falls on Sunday 7 November.', source:atpCalendar, url:'https://www.rolexparismasters.com/en/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'indoor';
 
 // Match each word independently, including unaccented city names such as Montreal.
 export function searchTournaments(events:Tournament[],query:string):Tournament[] {
@@ -210,7 +222,7 @@ export function searchTournaments(events:Tournament[],query:string):Tournament[]
   const terms=normalise(query).split(' ').filter(Boolean);
   if(!terms.length)return events;
   return events.filter(t=>{
-    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface].join(' '));
+    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,t.indoor?'indoor':''].join(' '));
     return terms.every(term=>entry.includes(term));
   });
 }
@@ -228,7 +240,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north'
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
   if(['Canada','Mexico','USA'].includes(event.country)) return 'north';
-  return ['UK','France','Italy','Spain'].includes(event.country)?'europe':'world';
+  return ['UK','France','Italy','Spain','Sweden','Switzerland','Austria'].includes(event.country)?'europe':'world';
 }
 
 const tourZones: Record<string,string> = {
@@ -243,6 +255,7 @@ const tourZones: Record<string,string> = {
   London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
   Frisco:'America/Chicago', Inglewood:'America/Los_Angeles', Charleston:'America/New_York', Mason:'America/New_York',
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
+  Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
   Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
   Turin:'Europe/Rome', Bologna:'Europe/Rome',
 };
@@ -301,7 +314,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
   return tournaments.filter(t => {
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
-    (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
+    (filter==='all' || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
       ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })

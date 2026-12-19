@@ -26,6 +26,13 @@ test('Places prioritises exact names and matches stop letters, lines and common 
   assert.deepEqual(searchPlaces('no such street xyz'), []);
 });
 
+test('both names of Joe White Gardens resolve to the same park', () => {
+  const matches=searchPlaces('Aske Gardens','parks');
+  assert.equal(matches.length,1);
+  assert.equal(matches[0].name,'Joe White Gardens');
+  assert.deepEqual(matches,searchPlaces('Joe White Gardens','parks'));
+});
+
 test('station search recognises station suffixes and matches named lines to entire services', () => {
   assert.equal(searchPlaces('Highbury and Islington station','stations')[0].name,'Highbury & Islington');
   const northern = searchPlaces('Northern line','stations');

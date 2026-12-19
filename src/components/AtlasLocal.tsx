@@ -71,7 +71,7 @@ export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions 
       </div>
       {venue && <>
         <LiveCourtTimes plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
-        {!times.next[venueId] && <div className="atlas-local-links">
+        {(!times.next[venueId] || venue.timetables) && <div className="atlas-local-links">
           {(venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{url:venue.bookingUrl??venue.actionUrl,label:'Better timetable'}]).map(t=>
             <a key={t.url} href={timetableForDay(t.url,range.start)} target="_blank" rel="noreferrer">
               {t.label} · {period==='tomorrow'?'tomorrow':'today'} <Icon name="external" size={13}/>

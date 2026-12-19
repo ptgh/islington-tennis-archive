@@ -294,12 +294,50 @@ def east_asia_stand():
             block('Pennant fringe',(x+side*2.48,11.91,3.47),(.56,.18,.15),brass)
 
 
+def indoor_stand():
+    """Section through a vaulted arena, open on the camera side."""
+    navy = paint('Arena steel', '1e3158')
+    glass = paint('Clerestory', '70adc2')
+    lamp = paint('Light bank', 'fff4da')
+    shader = lamp.node_tree.nodes['Principled BSDF']
+    shader.inputs['Emission Color'].default_value = (1, .91, .75, 1)
+    shader.inputs['Emission Strength'].default_value = 3
+    bpy.ops.object.light_add(type='AREA', location=(0,6,7))
+    fill = bpy.context.object
+    fill.data.shape, fill.data.size, fill.data.size_y = 'RECTANGLE', 25, 3
+    fill.data.energy = 1200
+    fill.rotation_euler.x = .74
+    block('Gallery', (0,12,4.94), (30,.42,4.5), navy, .1)
+    for bay in range(-4,5):
+        x = bay*3.28
+        block('Glass suite', (x,11.71,5.43), (3.03,.24,1.94), glass, .08)
+        block('Mullion', (x,11.53,5.43), (.12,.2,1.94), ivory)
+        block('Gallery trim', (x,11.48,4.36), (3.23,.27,.2), brass)
+    for x in (-15,-5,5,15):
+        block('Pier', (x,12,3.37), (.42,.65,7.5), ivory, .07)
+    # Faceted barrel vault with exposed steel ribs and lights along the cut edge.
+    for i in range(12):
+        a = (i-5.5)*.095
+        x, z = 28*sin(a), 28*cos(a)-16.7
+        for label,y,d,w,h,mat in (
+            ('Roof panel',10,0,5,.34,navy if i%2 else glass),
+            ('Trim',12.5,.24,.28,.26,ivory),
+            ('Fascia',7.5,0,.3,.59,ivory),
+            ('Track',7.4,-.55,.37,.54,navy),
+        ):
+            block(label,(x+d*sin(a),y,z+d*cos(a)),(2.68,w,h),mat,.04).rotation_euler.y = a
+        for shift in (-.72,0,.72):
+            block('Light bank',(x+shift*cos(a),7.12,z-.49-shift*sin(a)),
+                  (.54,.28,.33),lamp,.07).rotation_euler.y = a
+
+
 args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 target = args[1] if len(args)>1 else None
 surfaces = (
     ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
     ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778'),
     ('asia','145a68','317bb9','347cb8','de533c'),
+    ('indoor','1d3866','2487b4','2487b4','d75140'),
     ('canada','204275','3381b7','3381b7','cc303c'),
     ('mexico','178b96','275a99','275a99','ec6a39'),
     ('south','aa4b30','e18051','df7446','1e8090'),
@@ -315,6 +353,8 @@ for name, outside, court, stripe, trim in surfaces:
     for obj in set(scene.objects)-base:
         bpy.data.objects.remove(obj,do_unlink=True)
     for obj in base:
+        if obj.name.startswith(('Parasol pole','Striped canopy')):
+            obj.hide_render = obj.hide_viewport = name == 'indoor'
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
     if name == 'asia':
@@ -329,7 +369,9 @@ for name, outside, court, stripe, trim in surfaces:
         park_pavilion()
     if name == 'gulf':
         gulf_stand()
-    if name in ('asia','gulf','south','parks','canada','mexico'):
+    if name == 'indoor':
+        indoor_stand()
+    if name in ('asia','gulf','south','parks','canada','mexico','indoor'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

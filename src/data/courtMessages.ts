@@ -6,17 +6,24 @@ import { coachTel } from './centre.ts';
 
 export type MessageKind = 'play' | 'coaching' | 'gear';
 
-// Only public directory contacts can be recipients. Open the native composer
-// for review and keep the manual copy path for devices without a handler.
-export function providerDraft(kind:MessageKind, venueId:string, message:string, service?:HubService) {
-  if (!service || service.kind!==kind || !message.trim()) return;
+/** The picker and the draft must agree on the venue and the available channel. */
+export function contactChannel(kind:MessageKind, venueId:string, service:HubService) {
+  if (service.kind!==kind) return;
   if (kind==='coaching' ? service.venueId!==venueId : !service.restringing) return;
+  if (service.email) return 'email';
+  if (service.registeredCoach && service.phone && /^07\d{9}$/.test(service.phone.replace(/\s/g,''))) return 'sms';
+}
+
+export function providerDraft(kind:MessageKind, venueId:string, message:string, service?:HubService) {
+  if (!service || !message.trim()) return;
+  const channel=contactChannel(kind,venueId,service);
+  if (!channel) return;
   const body=encodeURIComponent(message);
-  if (service.email) {
+  if (channel==='email') {
     const subject=encodeURIComponent(kind==='gear'?'Tennis racquet restring':'Tennis lesson enquiry');
     return {label:'Email '+service.name, url:`mailto:${service.email}?subject=${subject}&body=${body}`};
   }
-  if (service.registeredCoach && service.phone && /^07\d{9}$/.test(service.phone.replace(/\s/g,''))) {
+  if (channel==='sms' && service.phone) {
     return {label:'Text '+service.name, url:`sms:${coachTel(service.phone).slice(4)}?body=${body}`};
   }
 }

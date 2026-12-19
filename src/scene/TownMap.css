@@ -82,7 +82,7 @@
 .court-site__label small{display:inline-flex;align-items:center;gap:4px;font:500 9.5px/1 'DM Sans',sans-serif;color:#6f7f70}
 .court-site[data-park] .court-site__dot{background:#286140;box-shadow:0 0 0 3px #b7cb866e,0 1px 5px #2032266b}
 .court-site[data-label-left] .court-site__label{left:auto;right:11px}
-.court-hover:not([data-has-guide]) small span{display:none}
+.court-hover small span:not(:empty){display:block;color:#315d4c;margin-top:4px}
 .court-site:hover,.court-site:focus-visible{z-index:6}
 .court-site:hover .court-site__dot,.court-site:focus-visible .court-site__dot{scale:1.25}
 .court-site:hover .court-site__label,.court-site:focus-visible .court-site__label{background:#fff}

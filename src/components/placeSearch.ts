@@ -28,7 +28,8 @@ function makeIndex() {
   const landmarks = places.filter(p => p.kind !== 'park').map(p =>
     indexPlace({...p, group:'landmarks', detail:'Landmark', zoom:p.zoom ?? 30, url:p.sourceUrl}));
   const park = (p: typeof boroughAmenities.parks[number]) =>
-    indexPlace({...p, group:'parks', detail:p.area === 'Nearby' ? 'Green space · Nearby' : 'Green space', zoom:24});
+    indexPlace({...p, group:'parks', detail:'formerName' in p ? `Formerly ${p.formerName} · Nearby` :
+      p.area === 'Nearby' ? 'Green space · Nearby' : 'Green space', zoom:24});
   const parks = boroughAmenities.parks.map(park);
   const stations = mapStations.map(s => indexPlace({...s, group:'stations', detail:s.lines, zoom:18}));
   const stops = boroughAmenities.busStops.map(s => indexPlace({

@@ -1,4 +1,5 @@
 import { parkGuide } from '../data/parkGuides'
+import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
 import { attachMapOrbitGesture, flightPlan, flightZoom, orbitMapCamera, stationLabelLayout, type MapLabelBox, wheelBelongsToMap } from '../scene/mapNavigation';
@@ -133,6 +134,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   const siteRefs = useRef(new Map<string, HTMLButtonElement>())
   const courtHoverRef = useRef<HTMLDivElement>(null)
   const courtHoverNameRef = useRef<HTMLElement>(null)
+  const courtHoverOperator = useRef<HTMLSpanElement>(null)
   const runtimeRef = useRef({ viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, activeCourtId, visibleIds, onReset, onReady, onVisitSite })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
   runtimeRef.current = { viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, activeCourtId, visibleIds, onReset, onReady, onVisitSite,
@@ -764,7 +766,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       coverLabel(siteRefs.current.get(court.id)??null)
       if(name.textContent!==court.name){
         name.textContent=court.name
-        tip.toggleAttribute('data-has-guide',!!parkGuide(court.id))
+        const operator=parkGuide(court.id)?.operator??(bookableVenues.some(v=>v.id===court.id)?'Better':null)
+        if(courtHoverOperator.current)courtHoverOperator.current.textContent=operator?'Booking via '+operator:''
       }
       const box=host.getBoundingClientRect()
       tip.style.display='flex'
@@ -897,7 +900,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       </section>}
       {busRide&&<div ref={busPinRef} className="bus-tour-marker" aria-hidden="true" style={{display:'none'}}><span><Icon name="bus" size={14}/> {busRide.id}</span></div>}
       {BOROUGH_NEIGHBOURS.map(place=><div className="borough-neighbour" aria-hidden="true" key={place.name} ref={element=>{if(element)neighbourRefs.current.set(place.name,element);else neighbourRefs.current.delete(place.name)}} style={{display:'none'}}><span>{place.name}</span></div>)}
-      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small>Watch a rally<span> · Booking &amp; play</span></small></div>
+      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small>Watch a rally<span ref={courtHoverOperator}/></small></div>
       <div className="town-map__labels" aria-label="Courts on the map">
         {venues.map((venue, index) => (
           <button

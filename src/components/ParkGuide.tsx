@@ -46,7 +46,7 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
       initial={`Fancy a hit at ${park.name}${when}?${prompt} We still need to book.\n\n${park.booking}`}/>
     <MessageDraft key={'lesson'+when} kind="coaching" venue={park}
       initial={`Hi, I’m near ${park.name}. Are you available for a tennis lesson${when}? Could you suggest a court and let me know the fee and who arranges the booking?`}/>
-    <MessageDraft key={'gear'+when} kind="gear" venue={park}
+    <MessageDraft key={'gear'+when} kind="gear" venue={park} chooseContact={park.borough==='Hackney'||park.id==='finsbury-park'}
       initial={`Hi, I’m planning to play at ${park.name}${when}. Could you restring my racquet beforehand? What would it cost and when could I collect it?`}/>
   </>;
 }
@@ -76,6 +76,9 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
         {park.bookingLabel??'Check courts on ClubSpark'} <Icon name="external" size={16}/>
       </a>
       <div className="park-links">
+        {park.juniorPhone&&<a className="text-button" href={'tel:'+park.juniorPhone.replace(/ /g,'')}>
+          <Icon name="phone" size={15}/> Junior bookings · {park.juniorPhone}
+        </a>}
         {park.info!==park.booking&&<a className="text-button" target="_blank" rel="noreferrer" href={park.info}>
           {park.infoLabel??'Venue information'} <Icon name="external" size={14}/>
         </a>}
