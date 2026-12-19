@@ -1,0 +1,97 @@
+"""Blender miniatures for tournament surfaces. Optional -- /path/to/tour.blend."""
+from pathlib import Path
+import sys
+
+import bpy
+from mathutils import Vector
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.world = bpy.data.worlds.new('Overcast sky')
+scene.world.color = (.56, .62, .68)
+scene.view_settings.view_transform = 'Khronos PBR Neutral'
+scene.render.engine = 'CYCLES'
+scene.cycles.samples = 18
+scene.cycles.use_denoising = True
+scene.render.film_transparent = True
+scene.render.resolution_x, scene.render.resolution_y = 480, 320
+scene.render.resolution_percentage = 100
+scene.render.image_settings.file_format = 'WEBP'
+scene.render.image_settings.color_mode = 'RGBA'
+scene.render.image_settings.quality = 95
+
+
+def paint(name, hex_code):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = tuple((n/255)**2.2 for n in bytes.fromhex(hex_code)) + (1,)
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True
+    shader = mat.node_tree.nodes['Principled BSDF']
+    shader.inputs['Base Color'].default_value = mat.diffuse_color
+    shader.inputs['Roughness'].default_value = .76
+    return mat
+
+
+def block(name, pos, dims, mat, bevel=0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=pos)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = dims
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(mat)
+    if bevel:
+        edge = obj.modifiers.new('Rounded corners', 'BEVEL')
+        edge.width, edge.segments = bevel, 3
+    return obj
+
+
+ivory = paint('Chalk', 'fffaec')
+dark = paint('Deep green', '153c36')
+brass = paint('Brass', 'd8ab5e')
+wood = paint('Maple', 'cfa979')
+block('Plinth', (0,0,-.86), (31.2,16.6,1.12), wood, .38)
+edge = block('Runback', (0,0,-.27), (31.04,16.44,.54), dark, .19)
+# Length and width in metres. Exaggerate the chalk for small displays.
+strips = []
+for i in range(12):
+    strips.append(block('Surface', ((i-5.5)*23.77/12,0,.008), (23.77/12,10.97,.016), dark))
+for side in (-1,1):
+    for y in (5.485,4.115):
+        block('Sideline', (0,side*y,.032), (23.91,.155,.03), ivory)
+    block('Baseline', (side*11.885,0,.036), (.20,11.09,.03), ivory)
+    block('Service line', (side*6.40,0,.036), (.15,8.23,.03), ivory)
+    block('Net post', (0,side*6.41,.71), (.31,.31,1.42), dark, .04)
+    block('Brass cap', (0,side*6.41,1.45), (.34,.34,.14), brass, .04)
+block('Centre service', (0,0,.041), (12.8,.14,.03), ivory)
+for i in range(-24,25):
+    h = 1.05+.23*(i/24)**2
+    block('Net cord', (0,i*.26,h/2), (.042,.053,h), dark)
+for i in range(4):
+    block('Mesh', (0,0,.22+i*.255), (.054,12.7,.056), dark)
+for side in (-1,1):
+    tape = block('Net tape', (0,side*3.18,1.17), (.14,6.41,.19), ivory)
+    tape.rotation_euler.x = side*.036
+
+bpy.ops.object.camera_add(location=(25,-39,35))
+camera = scene.camera = bpy.context.object
+camera.rotation_euler = (Vector((0,0,-.35))-camera.location).to_track_quat('-Z','Y').to_euler()
+camera.data.type = 'ORTHO'
+camera.data.ortho_scale = 38
+bpy.ops.object.light_add(type='SUN', location=(-25,-7,29))
+sun = bpy.context.object
+sun.rotation_euler = (-sun.location).to_track_quat('-Z','Y').to_euler()
+sun.data.energy, sun.data.angle = 2.8, .12
+for name, outside, court, stripe in (
+    ('hard','286460','397fbd','397fbd'), ('clay','ad5737','d77950','d77950'),
+    ('green-clay','365249','6c8874','6c8874'), ('grass','33634a','88ad5e','779b4e')):
+    edge.data.materials[0] = paint(name+' surround', outside)
+    colours = [paint(name+' field', court), paint(name+' return', stripe)]
+    for i, obj in enumerate(strips):
+        obj.data.materials[0] = colours[i%2]
+    for material in [*colours, edge.data.materials[0]]:
+        material.use_fake_user = True
+    scene.render.filepath = str(Path(__file__).resolve().parents[1] / f'public/tour-{name}.webp')
+    bpy.ops.render.render(write_still=True)
+if '--' in sys.argv:
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])

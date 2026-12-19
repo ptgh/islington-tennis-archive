@@ -34,3 +34,26 @@
 .court-plan-return button:hover{background:#dae4d1}
 .court-plan-return svg{flex:none}
 .court-plan-return small{display:block;margin-top:3px;color:#516652;font-size:11px;line-height:1.4}
+.court-plan-return .court-plan-book{padding:0 9px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.court-message{margin:4px 20px 12px;font-size:13px;color:var(--ink)}
+.court-message summary{display:flex;align-items:center;gap:9px;min-height:44px;padding:0 12px;cursor:pointer;border-radius:10px}
+.court-message summary::-webkit-details-marker{display:none}
+.court-message summary::after{content:'+';font-size:18px;margin-left:auto}
+.court-message[open] summary::after{content:'−'}
+.court-message summary:hover{background:#e6ecdd}
+.court-message textarea{display:block;width:100%;background:#fffdf4;color:inherit;border:1px solid #bdccb6;border-radius:10px;font:inherit;line-height:1.5;resize:vertical;padding:10px}
+.court-message small{display:block;margin:7px 2px 0;color:#52684e;line-height:1.5;font-size:12px}
+.court-message .text-button{min-height:42px}
+.court-message__setup{white-space:pre-line;overflow-wrap:anywhere;margin:0 2px;line-height:1.5}
+.court-message .court-invite button:disabled{opacity:.55;cursor:default}
+@media(max-width:720px){.court-message textarea{font-size:16px}.court-plan-return .court-plan-book{padding:0 5px}}
+.live-times .plan-time{display:flex;align-items:center;gap:6px;font-size:12px;min-height:40px;text-align:left;padding:0 4px}
+.live-times .plan-time[aria-pressed=true]{color:#285e39;font-weight:550}
+.live-times .plan-time[aria-pressed=true]::after{content:'Clear';margin-left:7px;text-decoration:underline;text-underline-offset:3px;font-weight:400}
+.live-times .plan-time+.court-invite{margin-top:0}
+.compare-day{margin-top:11px;border-top:1px solid #cfd9c4;color:var(--ink);font-size:13px}
+.compare-day summary{cursor:pointer;min-height:44px;line-height:1.45;padding:12px 0}
+.compare-day a{display:flex;align-items:center;justify-content:space-between;padding:8px 0;gap:12px;min-height:44px;border-bottom:1px solid #d9dfcf;text-decoration:none}
+.compare-day a:hover,.compare-day summary:hover,.plan-time:hover{text-decoration:underline;text-underline-offset:3px}
+.compare-day a small{display:block;margin:0}
+.compare-day summary::marker{font-size:10px}

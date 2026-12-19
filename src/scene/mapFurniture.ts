@@ -349,10 +349,11 @@ export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(p
 
 /** One accessory mesh per existing court seat, in the same local frame.
  * The paving, holdall and racquet share one instanced draw. */
-export function createMapCourtKit(){
+export function createMapCourtKit(club?:'wimbledon'|'queens'){
   const pieces = [[parts.benchFlags,'#afa797'],[parts.courtBag,'#c25a36'],
     [parts.bagStraps,'#243a42'],[parts.bagPiping,'#f0d8ac'],
-    [parts.racquetHoop,'#135442'],[parts.racquetCord,'#fff2cb']] as const
+    [parts.racquetHoop,'#135442'],[parts.racquetCord,'#fff2cb'],
+    [parts.courtTowel,'#fff6df'],[parts.towelStripe,club==='wimbledon'?'#665085':club==='queens'?'#293b68':'#176456']] as const
   return paintedModel('Mapped courtside kit',pieces)
 }
 

@@ -1,5 +1,6 @@
 import { DirectorySearch } from './DirectorySearch';
 import { SelectField } from './SelectField';
+import { COACHES_CHECKED, coachTel } from '../data/centre';
 import { CentreProgramme } from './CentreProgramme';
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { hubServices, HUB_VERIFIED_DATE, type HubSection, type HubService } from '../data/hub';
@@ -75,7 +76,7 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
       </button>)}
       {!matches.length&&<p className="hub-intro">{coaching?'No matching coaches. Try another name, court or level.':'No matching shops or services. Try another area or service.'}</p>}
     </div>
-    <div className="hub-footnote">{coaching?'Centre coaches · Checked 22 September 2026':`Independent local guide · Checked ${HUB_VERIFIED_DATE}`}</div>
+    <div className="hub-footnote">{coaching?`Centre coaches · Checked ${COACHES_CHECKED}`:`Independent local guide · Checked ${HUB_VERIFIED_DATE}`}</div>
   </>;
 }
 
@@ -91,12 +92,15 @@ export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=fals
     <h1 ref={heading} tabIndex={-1}>{service.name}</h1><p className="detail-area">{service.area}</p>
     <div className="service-summary"><Icon name={service.kind==='coaching'?'ball':'bag'} size={20}/>{service.summary}</div>
     <p className="detail-description">{service.description}</p>
+    {service.registeredCoach&&service.phone&&<a className="coach-call" href={coachTel(service.phone)} aria-label={`Call ${service.name} on ${service.phone}`}>
+      <Icon name="phone" size={17}/> Call {service.phone}
+    </a>}
     {service.id==='wigmore-sports'&&<p className="access-note">Nearby rail: Bond Street · Central, Jubilee and Elizabeth lines. Bus 139 serves Selfridges, followed by a walk to Wigmore Street. <a href="https://tfl.gov.uk/bus/route/139/" target="_blank" rel="noreferrer">View route 139</a></p>}
     {service.id==='hackney-tennis-shop'&&<p className="access-note">Manor House · Piccadilly line, followed by a walk or onward bus. Route 393 serves Clissold Road on the south side of the park; walk through the park to the pavilion. <a href="https://tfl.gov.uk/bus/route/393/" target="_blank" rel="noreferrer">View route 393</a></p>}{service.phone&&<a className="coach-phone" href={`tel:+44${service.phone.replace(/\s/g,'').slice(1)}`}>Call {service.name} · {service.phone}</a>}{service.id==='better-courses'&&<CentreProgramme/>}
     {service.venueId&&<button className="service-map-link" onClick={()=>onCourt(service.venueId!)}><Icon name="court" size={19}/><span>Explore the court<small>Take a closer look at this venue</small></span><Icon name="arrow" size={17}/></button>}
     {(service.lat!==undefined||service.id==='sweet-spot-stringer')&&<button className="service-map-link" aria-pressed={service.id==='sweet-spot-stringer'?followingVan:undefined} onClick={service.id==='sweet-spot-stringer'&&onFollowVan?onFollowVan:onLocate}><Icon name="pin" size={19}/><span>{service.id==='sweet-spot-stringer'?'Follow the miniature van':service.kind==='gear'?'Visit the shop on the map':'Find on the map'}<small>{service.id==='sweet-spot-stringer'?followingVan?'Following the van · Tap to explore freely':'Camera stays here · Tap to follow the van':service.kind==='gear'?'Fly to the shop’s approximate position':service.area}</small></span><Icon name="arrow" size={17}/></button>}
     {service.address&&<p className="address-line"><Icon name="pin" size={16}/>{service.address}</p>}
-    <p className="access-note">{service.note}</p><details className="sources"><summary>Sources & details</summary><p>Checked {service.checked??(service.registeredCoach||service.id==='better-courses'?'22 September 2026':HUB_VERIFIED_DATE)}. Confirm current services and arrangements with the provider.</p>{service.sources.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label}<Icon name="external" size={12}/></a>)}</details>
+    <p className="access-note">{service.note}</p><details className="sources"><summary>Sources & details</summary><p>Checked {service.checked??(service.registeredCoach?COACHES_CHECKED:service.id==='better-courses'?'22 September 2026':HUB_VERIFIED_DATE)}. Confirm current services and arrangements with the provider.</p>{service.sources.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label}<Icon name="external" size={12}/></a>)}</details>
   </div><div className="detail-actions"><a className="primary-button" href={service.url} target="_blank" rel="noreferrer">{service.actionLabel}<Icon name="external" size={17}/></a>{service.address&&<a className="directions-button" href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(service.address)}&travelmode=transit`} target="_blank" rel="noreferrer"><Icon name="pin" size={16}/> Get directions <Icon name="external" size={13}/></a>}<span>Opens the provider’s website</span></div></div>;
 }
 

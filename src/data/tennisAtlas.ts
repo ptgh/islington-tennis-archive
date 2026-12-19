@@ -30,7 +30,7 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 500' | 'WTA 500';
   surface: 'Hard' | 'Clay' | 'Grass'; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   dateNote: string; source: string; url: string; clubId?: IconicClubId;
@@ -49,12 +49,18 @@ export const tournaments: Tournament[] = [
   { id:'australian-open-2027', name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
     dateNote:'Main draw. Opening Week and qualifying: 11–16 January.', source:'https://www.lta.org.uk/fan-zone/grand-slam/australian-open/', url:'https://ausopen.com/' },
+  { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
+    category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
+    dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
   { id:'indian-wells-2027', name:'BNP Paribas Open', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-02-28', end:'2027-03-14', status:'published',
     dateNote:'The first stop of the Sunshine Double. Check the tournament for qualifying and session times.', source:'https://bnpparibasopen.com/visit/faqs', url:'https://bnpparibasopen.com/' },
   { id:'miami-2027', name:'Miami Open', city:'Miami Gardens', country:'USA', venue:'Hard Rock Stadium', lat:25.958, lng:-80.239,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-03-14', end:'2027-03-28', status:'published',
     dateNote:'The second leg of the Sunshine Double. Dates include qualifying and may change.', source:'https://www.miamiopen.com/faq/', url:'https://www.miamiopen.com/tournament/schedule/' },
+  { id:'charleston-2027', name:'Credit One Charleston Open', city:'Charleston', country:'USA', venue:'Credit One Stadium', lat:32.862, lng:-79.902,
+    category:'WTA 500', surface:'Clay', year:2027, start:'2027-03-27', end:'2027-04-04', status:'published',
+    dateNote:'The women’s tour moves onto green clay on Daniel Island. The opening weekend overlaps the Miami finals.', source:'https://www.creditonecharlestonopen.com/tournament/overview/', url:'https://www.creditonecharlestonopen.com/' },
   { id:'monte-carlo-2027', name:'Rolex Monte-Carlo Masters', city:'Roquebrune-Cap-Martin', country:'France', venue:'Monte-Carlo Country Club', lat:43.751, lng:7.441,
     category:'ATP Masters 1000', surface:'Clay', year:2027, start:'2027-04-03', end:'2027-04-11', status:'published',
     dateNote:'Qualifying opens on Saturday. The first round begins on Sunday 4 April.', source:'https://montecarlotennismasters.com/en/tournament/weeks-schedule/', url:'https://montecarlotennismasters.com/en/' },
@@ -85,12 +91,25 @@ export const tournaments: Tournament[] = [
   { id:'wimbledon-2027', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
+  { id:'cincinnati-2027', name:'Cincinnati Open', city:'Mason', country:'USA', venue:'Lindner Family Tennis Center', lat:39.349, lng:-84.277,
+    category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-08-10', end:'2027-08-22', status:'published',
+    dateNote:'Qualifying opens on 10 August in Ohio. Both singles finals take place on 22 August, one week before the US Open main draw.', source:'https://cincinnatiopen.com/visit/faqs/', url:'https://cincinnatiopen.com/' },
   { id:'us-open-2027', name:'US Open', city:'New York', country:'USA', venue:'USTA Billie Jean King National Tennis Center', lat:40.75, lng:-73.847,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-08-29', end:'2027-09-12', status:'published',
     dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
+  { id:'laver-cup-2027', name:'Laver Cup', city:'Inglewood', country:'USA', venue:'Intuit Dome', lat:33.944, lng:-118.344,
+    category:'Team tennis', surface:'Hard', year:2027, start:'2027-09-24', end:'2027-09-26', status:'published',
+    dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa';
+
+export function readTourFavourites(raw:string|null):string[] {
+  try {
+    const ids:unknown=JSON.parse(raw??'[]');
+    return Array.isArray(ids)?tournaments.filter(t=>ids.includes(t.id)).map(t=>t.id):[];
+  } catch { return []; }
+}
 
 export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' {
   if(event.country==='USA') return 'usa';
@@ -100,6 +119,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' {
 const tourZones: Record<string,string> = {
   Birmingham:'Europe/London', Ilkley:'Europe/London', Nottingham:'Europe/London', Eastbourne:'Europe/London',
   London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
+  Frisco:'America/Chicago', Inglewood:'America/Los_Angeles', Charleston:'America/New_York', Mason:'America/New_York',
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
   Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
   Turin:'Europe/Rome', Bologna:'Europe/Rome',
@@ -131,7 +151,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
+      (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

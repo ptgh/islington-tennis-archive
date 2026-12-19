@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hubServices, mappedServices, servicesForVenue } from './hub.ts';
+import { centreCoaches } from './centre.ts';
 import { venues } from './venues.ts';
 import { busRoutes } from './busRoutes.ts';
 
@@ -9,7 +10,8 @@ test('coaching providers resolve to existing courts, including both centre optio
     assert.ok(service.venueId);
     assert.ok(venues.some(v=>v.id===service.venueId),service.name);
   }
-  assert.equal(servicesForVenue('islington-tennis-centre').filter(s=>s.registeredCoach).length,14);
+  const profiles=servicesForVenue('islington-tennis-centre').filter(s=>s.registeredCoach);
+  assert.deepEqual(profiles.map(p=>p.phone).sort(),centreCoaches.map(c=>c.phone).sort());
   assert.ok(servicesForVenue('islington-tennis-centre').some(s=>s.id==='better-courses'));
   assert.equal(servicesForVenue('tufnell-park').length,0);
 });

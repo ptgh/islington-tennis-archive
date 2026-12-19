@@ -210,7 +210,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   // Keep the club coordinate system in metres. The existing instance batches
   // own all used geometry and materials and release them with the club.
   const bench = createMapBench(finishes.timber, surfaces.steel)
-  const kit = createMapCourtKit(), chair = createUmpireChair(), post = createMapNetPost()
+  const kit = createMapCourtKit(id), chair = createUmpireChair(), post = createMapNetPost()
   const shade = createChangeoverShade(id)
   const paintKit = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.72 })
   const prop = (geometry:THREE.BufferGeometry, x:number, y:number, z:number, angle=0, finish=paintKit, height=1) => {

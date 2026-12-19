@@ -370,7 +370,7 @@ for y in (-.645, -.315):
 board(piping, -.035, .799, .018, .009, .68, at=-.48, bevel=.003)
 ends = set(straps.verts)
 sweep(straps, [(.315, .79, .017, 0), (.38, .905, .018, 55),
-               (.58, .905, .018, 125), (.645, .79, .017, 180)], 6)
+               (.58, .905, .018, 125), (.645, .79, .017, 180)], 4)
 bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)),
                     verts=[v for v in straps.verts if v not in ends])
 
@@ -412,6 +412,26 @@ for k in (-1, 0, 1):
     dy, dx = (.149, .116) if not k else (.134, .104)
     face_up(cord, [(x-.003, .53-dy), (x+.003, .53-dy), (x+.003, .53+dy), (x-.003, .53+dy)], .499)
     face_up(cord, [(-dx, y-.003), (dx, y-.003), (dx, y+.003), (-dx, y+.003)], .5)
+
+# A folded terry towel over the back slat. Two woven stripes follow the
+# fall of the cloth. The four-sided bag handle above pays for these faces.
+towel = model("courtTowel", (.98, .93, .8), 20)
+stripe = model("towelStripe", (.09, .29, .28), 20)
+profile = [(.198, .594), (.252, .891), (.274, .934), (.337, .934),
+           (.367, .89), (.342, .705), (.349, .654), (.361, .628)]
+for mesh, a, b in ((towel, 0, 1), (stripe, 1, 2), (towel, 2, 3),
+                  (towel, 3, 4), (towel, 4, 5), (stripe, 5, 6), (towel, 6, 7)):
+    x1, z1 = profile[a]
+    x2, z2 = profile[b]
+    mesh.faces.new([mesh.verts.new(co) for co in (
+        (x1, .17, z1), (x2, .17, z2), (x2, .61, z2), (x1, .61, z1))])
+    # The back edge of each hem is visible from the opposite baseline.
+    if a in (0, 6):
+        tip = a if a == 0 else b
+        x, z = profile[tip]
+        dx = .012 if a == 0 else -.012
+        mesh.faces.new([mesh.verts.new(co) for co in (
+            (x, .17, z), (x, .61, z), (x+dx, .61, z-.01), (x+dx, .17, z-.01))])
 
 # Six-metre station shopfront, fitted to the width of each recorded entrance.
 # The three shallow treads stay inside the original landing. Negative Y faces
@@ -544,7 +564,7 @@ for name, (mesh, bm) in parts.items():
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
-    elif bm not in (shade_cloth, shade_edge, roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
+    elif bm not in (towel, stripe, shade_cloth, shade_edge, roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

@@ -4,8 +4,8 @@ import { feedIsFresh, nextFreeByVenue, LIVE_TIME_VENUES, type NextFree } from '.
 
 import type { CourtPlan } from './useCourtPlan';
 import { courtCalendar } from '../data/tournamentCalendar';
-import { courtInvitation, courtStarts, type CourtStart } from '../data/courtInvites';
-import type { Venue } from '../data/venues';
+import { courtInvitation, courtStarts, otherTimetables, type CourtStart } from '../data/courtInvites';
+import { venues, type Venue } from '../data/venues';
 import type { CourtAvailability } from './useCourtAvailability';
 import { Icon } from './Icon';
 
@@ -78,8 +78,20 @@ export function LiveCourtTimes({venue,availability,range,plan}:{venue:Venue;plan
           {!choice&&<option value="" disabled>Choose a new time</option>}
           {options.map(s=><option key={s.id} value={s.id}>{s.day} · {label(s)}</option>)}
         </select>
+        {range&&choice&&<button className="plan-time" aria-pressed={!!selected} onClick={()=>selected?plan.clearTime():plan.choose(venue.id,choice,now)}>
+          <Icon name={selected?'check':'calendar'} size={15}/>
+          {selected?'Using this time in the hub':'Use this time in the hub'}
+        </button>}
         {choice&&<InviteActions now={now} key={choice.id} choice={choice} venue={venue}/>}
         <small>London time. Book separately on Better to secure the court.</small>
+        {choice&&<details className="compare-day">
+          <summary>Other courts on {choice.day}</summary>
+          <small>Check the same date on Better. Start times vary by court.</small>
+          {otherTimetables(venues,venue.id,choice).map(t=>
+            <a key={t.url} href={t.url} target="_blank" rel="noreferrer">
+              <span>{t.name}{t.activity&&<small>{t.activity}</small>}</span><Icon name="external" size={14}/>
+            </a>)}
+        </details>}
         {!range && days.map(day=><div key={day} className="live-times__day">
           <strong>{day}</strong>
           <div className="live-times__list">{options.filter(s=>s.day===day).map(s=>

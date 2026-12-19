@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
+import { courtMessage, stringingDetails } from './courtMessages.ts';
+import { emptyRacquetProfile } from './racquets.ts';
+import { otherTimetables, courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
 import { venues } from './venues.ts';
 
@@ -62,4 +64,31 @@ test('a court reminder uses the UTC slot, links to the right day and never repre
   assert.equal(courtCalendar(centre,choice,new Date(start)),null);
   assert.equal(text.match(/BEGIN:VEVENT/g)?.length,1);
   assert.ok(!/ATTENDEE:|ORGANIZER:|METHOD:REQUEST/.test(text));
+});
+
+test('alternative timetables use the same London day and keep centre activities separate',()=>{
+  const midnight=Date.parse('2027-06-01T23:30:00Z');
+  const [choice]=courtStarts(fields,[slot('Court 1',fields.id,midnight)],midnight,midnight+1);
+  const links=otherTimetables(venues,fields.id,choice);
+  assert.equal(links.length,4);
+  assert.deepEqual(links.filter(t=>t.name===centre.name).map(t=>t.activity),['Indoor courts','Outdoor courts']);
+  assert.ok(links.every(t=>t.name!==fields.name&&t.url.endsWith('/2027-06-02/by-time')));
+  assert.equal(new Set(links.map(t=>t.url)).size,links.length);
+});
+
+test('local messages carry the chosen time and only a player invite includes the booking link',()=>{
+  const [choice]=courtStarts(centre,[{...slot('Indoor Court 1'),end_at:'2027-06-02T09:00:00Z'}],start,start+1);
+  assert.equal(courtMessage('play',centre,choice),courtInvitation(centre,choice));
+  assert.match(courtMessage('coaching',centre,choice),/Islington Tennis Centre \(indoor\).*09:00–10:00 London time/);
+  const gear=courtMessage('gear',centre,choice);
+  assert.match(gear,/before Wed 2 Jun at 09:00 London time/);
+  assert.ok(!gear.includes(centre.name)&&!gear.includes(choice.url));
+  assert.ok(!courtMessage('coaching',centre,choice).includes(choice.url));
+});
+
+test('equipment attachment omits profile details, UTR and personal notes',()=>{
+  assert.equal(stringingDetails(emptyRacquetProfile),'');
+  const info=stringingDetails({...emptyRacquetProfile,otherRacquet:'My frame',strings:'Poly',tension:'52 lb',
+    name:'Private',note:'Private',utr:'5',level:'Beginner',gripSize:'4'});
+  assert.equal(info,'Racquet: My frame\nStrings: Poly\nTension: 52 lb');
 });

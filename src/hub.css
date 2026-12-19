@@ -161,3 +161,5 @@
 @media(max-height:540px) {
   .app .directory-panel .court-heading { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; padding: 0; }
 }
+.coach-call{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 13px;margin-bottom:12px;color:var(--ink);background:#e6ecdd;font-size:14px;border-radius:10px;text-underline-offset:3px}
+.coach-call:hover{background:#dce6d3}

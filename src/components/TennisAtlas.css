@@ -90,7 +90,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-geography-credit{position:absolute;right:14px;bottom:10px;font-size:11px;color:#5b725f;text-underline-offset:3px}
 .atlas-surface{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#587253}
 .atlas-surface>span{display:block;width:8px;height:8px;border-radius:50%;background:#648c9b}.atlas-surface.clay>span{background:#b37f63}.atlas-surface.grass>span{background:#79905c}
-.atlas-event-detail .atlas-event-dates{font-size:16px;font-weight:550;color:var(--ink);margin:19px 0 8px}
+.atlas-event-detail .atlas-event-dates{font-size:16px;font-weight:550;color:var(--ink);margin:0 0 8px}
 .atlas-status{display:inline-block;border:1px solid #d3ddc6;background:#edf1e2;border-radius:20px;font-size:12px;padding:3px 10px}
 .atlas-status.provisional,.atlas-status.unconfirmed{background:#f3edde;border-color:#e5d8bb;color:#816936}
 .atlas-event-detail .text-button{margin-top:12px;min-height:36px}
@@ -239,3 +239,14 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 @container (max-width:660px){
   .atlas-local .atlas-filters button,.atlas-event-detail .atlas-filters button{min-height:42px}
 }
+.atlas-event-tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.atlas-star{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px;border-radius:10px;font-size:13px}
+.atlas-star:hover,.atlas-star[aria-pressed=true]{background:#e6ecdd}
+.atlas-star[aria-pressed=true] svg,.atlas-event-copy strong svg{fill:currentColor}
+.atlas-event-copy strong svg{display:inline-block;vertical-align:baseline;margin-right:5px}
+.atlas-tour-map.usa .atlas-world-canvas{margin-bottom:108px}
+@media(max-width:760px){
+  .atlas-tour-map.usa .atlas-world-canvas{margin:83px 0 158px}
+}
+.atlas-match-date{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:15px}
+.atlas-match-date img{width:34%;max-width:116px;height:auto;flex:none;filter:drop-shadow(0 4px 3px #19352426)}

@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react';
 
-export type IconName = 'tree' | 'landmark' | 'ball' | 'court' | 'search' | 'arrow' | 'external' | 'back' | 'close' | 'sun' | 'moon' | 'plus' | 'minus' | 'reset' | 'rotate' | 'train' | 'pin' | 'layers' | 'pause' | 'play' | 'check' | 'info' | 'bus' | 'bag' | 'people' | 'person' | 'camera' | 'atlas' | 'chat' | 'clock' | 'calendar' | 'cloud';
+export type IconName = 'tree' | 'landmark' | 'ball' | 'court' | 'search' | 'arrow' | 'external' | 'back' | 'close' | 'sun' | 'moon' | 'plus' | 'minus' | 'reset' | 'rotate' | 'train' | 'pin' | 'layers' | 'pause' | 'play' | 'check' | 'info' | 'bus' | 'bag' | 'people' | 'person' | 'camera' | 'atlas' | 'chat' | 'clock' | 'calendar' | 'cloud' | 'bookmark' | 'phone';
 const paths: Record<IconName, React.ReactNode> = {
+  phone: <path d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a16 16 0 0 1-7-7l2-2-2-5Z"/>,
+  bookmark: <path d="M5 4q0-2 2-2h10q2 0 2 2v18l-7-5-7 5Z"/>,
   tree: <path d="M12 21v-8m-3-2 3 3 3-3M9 17a5 5 0 0 1-3-9 6 6 0 0 1 12 0 5 5 0 0 1-3 9Z"/>,
   landmark: <path d="M3 9h18L12 3 3 9Zm3 3v6m6-6v6m6-6v6M3 21h18"/>,
   atlas: <path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16m6-14v16"/>,

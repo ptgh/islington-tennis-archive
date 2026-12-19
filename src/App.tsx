@@ -40,6 +40,7 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { QualityControl } from './components/QualityControl';
 import { DEFAULT_VIEW_SETTINGS } from './data/viewQuality';
 import { AccountCircle } from './components/AccountCircle';
+import { CourtMessage } from './components/CourtMessage';
 import { useCourtPlan } from './components/useCourtPlan';
 import { useCourtAvailability } from './components/useCourtAvailability';
 import { playWindow, parsePlannerPreferences } from './data/courtPlanner';
@@ -197,6 +198,7 @@ export default function App() {
   const visibleIds=useMemo(()=>section==='play'?Object.keys(playCounts):section==='gear'?[]:section==='coaching'?[...new Set(hubServices.flatMap(s=>s.venueId?[s.venueId]:[]))]:results.map(v=>v.id),[results,section,playCounts]);
   const selected=venues.find(v=>v.id===selectedId);
   const service=hubServices.find(s=>s.id===serviceId);
+  const canEnquire=!service||(service.kind==='gear'?service.restringing:service.venueId===plannedVenue?.id);
   const route=busRoutes.find(r=>r.id===routeId);
   const visited=venues.find(v=>v.id===visitId)??otherCourtPins.find(site=>site.id===visitId);
   const hasDetail=!!(selected||service||route||opportunity||(section==='play'&&partnersOpen));
@@ -301,7 +303,8 @@ export default function App() {
   },[about,atlas,racquetRoom,miniTennisOpen,visitId,practiceOpen,card,isMobile]);
   return <main className={`app ${night?'night':''} ${panelOpen?'panel-open':'panel-closed'} ${visitId?'court-visit':''} ${card?'card-open':''} ${miniTennisOpen?'mini-tennis-open':''} hub-section-${section}`}>
     <a className="skip-link" href="#court-browser" onClick={()=>setPanelOpen(true)}>Skip to tennis hub</a>
-    <TownMap locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id);else visitCourt(id,courtId);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
+    <TownMap locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id);else visitCourt(id,courtId);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined}
+      proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
     <div className="map-vignette"/>
     <TrafficCameras directory={cameraDirectory} {...cardProps('cameras')} selectedId={cameraId} onSelect={selectCamera}/>
     <header className="app-header">
@@ -331,14 +334,19 @@ export default function App() {
       <button className="mobile-handle" onClick={()=>setPanelOpen(!panelOpen)} aria-controls="court-browser" aria-expanded={panelOpen} aria-label={panelOpen?'Minimise tennis hub':'Open tennis hub'}><span/></button>
       <HubNavigation section={section} onChange={changeSection}/>
       {plannedVenue&&(section==='coaching'||section==='play'||section==='gear')&&
-        <div className="court-plan-return">
-          <button onClick={()=>openAtlas(plannedVenue.id)} aria-haspopup="dialog">
-            <Icon name="calendar" size={18}/><span>Return to {plannedVenue.name}
-              <small>{plannedStart?`Proposed · ${plannedStart.day} · ${plannedStart.time}`:availability.loading?'Checking your time…':'Review court times'}</small>
-            </span>
-          </button>
-          <button aria-label="Clear proposed time" onClick={()=>{courtPlan.clearTime();document.querySelector<HTMLElement>('#court-browser h1')?.focus({preventScroll:true});}}><Icon name="close" size={15}/></button>
-        </div>}
+        <>
+          <div className="court-plan-return">
+            <button onClick={()=>openAtlas(plannedVenue.id)} aria-haspopup="dialog">
+              <Icon name="calendar" size={18}/><span>Return to {plannedVenue.name}
+                <small>{plannedStart?`Proposed · ${plannedStart.day} · ${plannedStart.time}`:availability.loading?'Checking your time…':'Review court times'}</small>
+              </span>
+            </button>
+            {plannedStart&&<button className="court-plan-book" aria-label={`Book at ${plannedVenue.name}`} onClick={()=>openBooking(plannedVenue.id)}>Book</button>}
+            <button aria-label="Clear proposed time" onClick={()=>{courtPlan.clearTime();document.querySelector<HTMLElement>('#court-browser h1')?.focus({preventScroll:true});}}><Icon name="close" size={15}/></button>
+          </div>
+          {plannedStart&&canEnquire&&
+            <CourtMessage key={`${section}-${plannedVenue.id}-${plannedStart.id}`} kind={section} venue={plannedVenue} choice={plannedStart}/>}
+        </>}
 
       {selected?<CourtDetail plan={courtPlan} key={selected.id} availability={availability} onPlan={()=>openAtlas(selected.id)} initialBooking={bookingId===selected.id} onBookingClose={()=>setBookingId(null)} onMappedHighbury={selected.id==='highbury-fields'?openMappedHighbury:undefined} venue={selected} onBack={()=>setSelectedId(null)} onMiniTennis={()=>openMiniTennis(selected.id)} onVisit={()=>visitCourt(selected.id)} coaching={servicesForVenue(selected.id)} onCoaching={selectService} onPlay={playOpportunities.some(item=>item.venueIds.includes(selected.id))?()=>browsePlayAtVenue(selected.id):undefined}/>:service?<ServiceDetail followingVan={followVan} onFollowVan={()=>{if(!followVan)map.current?.visitVan();setFollowVan(!followVan);}} service={service} onBack={()=>setServiceId(null)} onCourt={select} onLocate={()=>{if(service.id==='sweet-spot-stringer')map.current?.visitVan();if(service.lat!==undefined&&service.lng!==undefined)locateMap(service.lat,service.lng);}}/>:route?<BusRouteDetail rideUnavailable={rideUnavailable} route={route} onBack={()=>setRouteId(null)} onView={()=>rideRoute(route.id)}/>:opportunity?<PlayDetail opportunity={opportunity} onBack={()=>setPlayId(null)} onCourt={select} onLocate={locatePlayCourt} venues={venues}/>:section==='play'?<PlayDirectory results={playResults} filter={playFilter} onFilter={setPlayFilter} venueId={playVenueId} onVenue={browsePlayAtVenue} venues={venues} onSelect={selectPlay} onRacquets={openMyFrame} partners={partnersOpen} onPartners={setPartnersOpen}/>:section==='courts'?<CourtDirectory onAvailability={openBooking} planner={planner} onPlanner={setPlanner} plannerError={plannerError} availability={availability} compareIds={compareIds} onCompare={toggleCompare} onClearCompare={()=>setCompareIds([])} facility={facility} onFacility={setFacility} favourites={favourites} onFavourite={toggleFavourite} savedOnly={savedOnly} onSavedOnly={setSavedOnly} saveError={saveError} results={results} allVenues={venues} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} onSelect={select} onAbout={openAbout}/>:<HubDirectory filters={serviceFilters} onFilters={setServiceFilters} venueId={coachVenue} onClearVenue={()=>setCoachVenue(null)} section={section} onService={selectService} onRoute={selectRoute} onRacquets={()=>{clearForDialog();setRacquetView('collection');setRacquetRoom(true);}}/>}
     </aside>

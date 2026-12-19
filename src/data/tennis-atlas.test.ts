@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, upcomingTournaments } from './tennisAtlas.ts';
+import { readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, upcomingTournaments } from './tennisAtlas.ts';
 
 test('atlas uses the London calendar day through summer midnight and winter', () => {
   assert.equal(londonDate(new Date('2026-09-27T23:30:00Z')), '2026-09-28');
@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com']);
+  const sources=new Set(['www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -63,15 +63,17 @@ test('the Sunshine Double links both US events and rolls past the final local da
   assert.deepEqual(upcomingTournaments('2026-12-18','london').map(t=>tournamentRegion(t)),['europe','europe']);
 });
 
-test('European clay season covers published tournament windows from Monte-Carlo to Paris', () => {
+test('the clay season covers Charleston and the European swing through Paris', () => {
   const clay=upcomingTournaments('2026-12-19','clay');
   assert.deepEqual(clay.map(t=>[t.id,t.start,t.end]),[
+    ['charleston-2027','2027-03-27','2027-04-04'],
     ['monte-carlo-2027','2027-04-03','2027-04-11'],
     ['madrid-2027','2027-04-19','2027-05-02'],
     ['rome-2027','2027-04-27','2027-05-16'],
     ['roland-garros-2027','2027-05-23','2027-06-06'],
   ]);
-  assert.ok(clay.every(t=>t.status==='published'&&tournamentRegion(t)==='europe'));
+  assert.ok(clay.every(t=>t.status==='published'));
+  assert.deepEqual(clay.map(tournamentRegion),['usa','europe','europe','europe','europe']);
   assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Paris']);
 });
 
@@ -80,7 +82,7 @@ test('the final day is local to the tournament even when it differs from London'
   const evening=Date.parse('2027-09-13T01:00:00Z');
   assert.equal(tournamentStatus(ny,evening),'In progress');
   assert.ok(upcomingTournaments(evening).includes(ny));
-  assert.equal(upcomingTournaments(Date.parse('2027-09-13T04:00:00Z')).length,0);
+  assert.ok(!upcomingTournaments(Date.parse('2027-09-13T04:00:00Z')).includes(ny));
   assert.ok(!upcomingTournaments(Date.parse('2027-01-31T14:00:00Z')).some(t=>t.city==='Melbourne'));
   assert.match(tourClock('London',evening),/Mon.*02:00/);
   assert.match(tourClock('New York',evening),/Sun.*21:00/);
@@ -101,4 +103,24 @@ test('the British grass season spans six events with every stop on London time',
   assert.equal(upcomingTournaments(eve,'grass').length,6);
   assert.equal(upcomingTournaments(eve+60000,'grass').length,5);
   assert.deepEqual(grass.filter(t=>t.status==='published').map(t=>t.city),['Ilkley','London']);
+});
+
+test('USA diary includes both coasts and ends at midnight in California',()=>{
+  const usa=upcomingTournaments('2026-12-19','usa');
+  assert.deepEqual(usa.map(t=>t.city),['Frisco','Indian Wells','Miami Gardens','Charleston','Mason','New York','Inglewood']);
+  assert.deepEqual(usa.filter(t=>['Frisco','Charleston','Mason','Inglewood'].includes(t.city)).map(t=>[t.start,t.end]),[
+    ['2027-02-06','2027-02-14'],['2027-03-27','2027-04-04'],['2027-08-10','2027-08-22'],['2027-09-24','2027-09-26'],
+  ]);
+  const last=Date.parse('2027-09-27T06:59:00Z');
+  assert.deepEqual(upcomingTournaments(last,'usa').map(t=>t.id),['laver-cup-2027']);
+  assert.deepEqual(upcomingTournaments(last+60000),[]);
+  assert.match(tourClock('Frisco',last),/Mon.*01:59/);
+  assert.match(tourClock('Mason',last),/Mon.*02:59/);
+  assert.match(tourClock('Charleston',last),/Mon.*02:59/);
+  assert.match(tourClock('Inglewood',last),/Sun.*23:59/);
+});
+
+test('a local tour shortlist reads only recognised tournament ids',()=>{
+  for(const input of [null,'bad','{}','[12,null,false]']) assert.deepEqual(readTourFavourites(input),[]);
+  assert.deepEqual(readTourFavourites('["charleston-2027","charleston-2027","other"]'),['charleston-2027']);
 });

@@ -1,9 +1,10 @@
 export const CENTRE_SOURCE='https://www.better.org.uk/leisure-centre/london/islington/islingtontc/tennis';
+export const COACHES_CHECKED='19 December 2026';
+export const coachTel=(number:string)=>'tel:+44'+number.replace(/\s/g,'').slice(1);
 export const centreCoaches = [
   ['Mukember Musa',4,'07908 442 711','All ages and levels'],
   ['Leon Achille',4,'07958 753 839','All ages and levels'],
   ['Stella Cayer',4,'07843 382 423','All ages and levels'],
-  ['Suzie Chapman',4,'07738 126 398','Beginners, intermediate and juniors'],
   ['Scott Gorman',4,'07950 455 950','Beginners and intermediate'],
   ['Callum Arundel-Thomson',3,'07818 398 776','All ages and levels'],
   ['Yiannakis Papapetrou',3,'07572 440 622','Beginners and intermediate'],

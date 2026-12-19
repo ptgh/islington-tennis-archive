@@ -47,3 +47,13 @@ export function courtInvitation(venue:Venue, choice:CourtStart) {
   const when=choice.end?`from ${timeFormat.format(choice.start)} to ${timeFormat.format(choice.end)}`:`at ${choice.time}`;
   return `Fancy a hit at ${where} on ${choice.day} ${when} London time? We still need to book.\n${choice.url}`;
 }
+
+/** Other public courts on the same London date. Only link known court activities. */
+export function otherTimetables(venues:Venue[], current:string, choice:CourtStart) {
+  return venues.filter(v=>v.id!==current && v.access==='public' && v.action==='book').flatMap(v=>{
+    const activities=v.timetables?.filter(t=>t.label.endsWith(' courts')) ?? [{url:v.bookingUrl??v.actionUrl,label:''}];
+    return activities.map(t=>({
+      name:v.name, activity:t.label, url:timetableForDay(t.url,choice.start),
+    }));
+  });
+}

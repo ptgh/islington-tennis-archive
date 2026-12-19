@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {centreCoaches,centreSessions} from './centre.ts';
+import {coachTel,centreCoaches,centreSessions} from './centre.ts';
 import {parseForecast,weatherKind,weatherLabel} from './weather.ts';
-test('centre directory preserves all 14 distinct registered coaches and usable UK contact numbers',()=>{
- assert.equal(centreCoaches.length,14);assert.equal(new Set(centreCoaches.map(c=>c.name)).size,14);
- for(const c of centreCoaches){assert.match(c.phone.replace(/\s/g,''),/^07\d{9}$/);assert.ok([3,4].includes(c.level));}
+test('centre directory preserves all 13 distinct registered coaches and usable UK contact numbers',()=>{
+ assert.equal(centreCoaches.length,13);assert.equal(new Set(centreCoaches.map(c=>c.name)).size,13);
+ for(const c of centreCoaches){assert.match(coachTel(c.phone),/^tel:\+447\d{9}$/);assert.match(c.phone.replace(/\s/g,''),/^07\d{9}$/);assert.ok([3,4].includes(c.level));}
  assert.equal(centreSessions.length,4);
 });
 

@@ -99,3 +99,4 @@
 .town-station--symbol>span:last-child{opacity:0}
 .town-station--left>span:last-child{left:auto;right:13px;padding-right:13px;padding-left:8px;text-align:right}
 .town-station--major.town-station--left>span:last-child{right:14px;padding-right:15px}
+.town-map .town-pin__proposal{background:#f7e7b6;color:#344d3d;box-shadow:0 0 0 1px #fff5db,0 3px 8px #142f2138}
