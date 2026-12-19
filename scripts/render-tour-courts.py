@@ -1,4 +1,4 @@
-"""Blender miniatures for tournament surfaces. Optional -- /path/to/tour.blend [parks|south|gulf]."""
+"""Blender miniatures for tournament surfaces. Optional -- /path/to/tour.blend [miniature-name]."""
 from math import cos, sin, tau
 from pathlib import Path
 import sys
@@ -207,11 +207,71 @@ def park_pavilion():
             bpy.context.object.scale.z = 1.19
 
 
+def canadian_stand():
+    """Scarlet seats under two banks of lights, with maple pennants on the terrace."""
+    red = paint('Vermilion', 'da3036')
+    steel = paint('Steel blue','355576')
+    block('Balcony', (0,12.1,3.52), (30,.4,1.65), steel, .08)
+    for side in (-1,1):
+        x = side*12.3
+        for dx in (-.45,.45):
+            block('Light mast',(x+dx,12.1,5.7),(.2,.23,6.4),steel)
+        block('Floodlight frame',(x,12.1,9.05),(4.8,.54,2.3),steel,.12)
+        for i in range(4):
+            for j in (-1,1):
+                block('Reflector',(x+(i-1.5)*1.12,11.75,9.05+j*.51),(.97,.23,.84),ivory,.1)
+        pole = side*5.6
+        block('Flagstaff',(pole,12.13,5.5),(.12,.12,6.9),brass)
+        block('Flag',(pole+1.9,12.13,7.79),(3.8,.12,2.05),ivory)
+        for offset in (.44,3.36):
+            block('Flag band',(pole+offset,12.13,7.79),(.9,.16,2.06),red)
+        outline = [(0,.73),(.19,.37),(.33,.47),(.27,.04),(.52,.27),(.55,.13),
+                   (.77,.19),(.68,-.04),(.79,-.1),(.39,-.4),(.46,-.53),(.05,-.47),(.06,-.75)]
+        mesh = bpy.data.meshes.new('Maple leaf')
+        points = [(pole+1.9+dx,12.04,7.79+dy) for dx,dy in outline+[(-a,b) for a,b in outline[:0:-1]]]
+        mesh.from_pydata(points, [], [tuple(reversed(range(len(points))))])
+        mesh.materials.append(red)
+        scene.collection.objects.link(bpy.data.objects.new('Flag leaf',mesh))
+
+
+def mexican_stand():
+    """A Pacific hard court with splayed palm fronds and terracotta sunshades."""
+    coral = paint('Hibiscus','ef5940')
+    leaf = [paint('Palm',c) for c in ('39815c','8ab548','60a540')]
+    for i in range(-2,3):
+        x = i*4.6
+        block('Canopy support',(x,12.23,4.32),(.2,.2,4.1),dark)
+        for j in range(-2,3):
+            block('Sunshade',(x+j*.92,10.7,6.1),(.92,3.9,.2),
+                  coral if abs(j)==2 else ivory,.03).rotation_euler.x = .19
+    for side in (-1,1):
+        for x,y,h in [(14*side,11.6,8.1),(14.38*side,6,5.2)]:
+            bpy.ops.mesh.primitive_cone_add(vertices=9,radius1=.41,radius2=.23,depth=h,location=(x,y,h/2))
+            bpy.context.object.data.materials.append(wood)
+            for i in range(10):
+                a = i*tau/10 + side*.27
+                length = 3.6-(i%2)*1.1
+                verts = []
+                for j in range(6):
+                    t = j/5
+                    r = length*t
+                    half = .55*sin(t*tau/2)
+                    z = h + (1.18+i%2)*sin(t*2.8)-1.1*t*t
+                    for k in (-1,0,1):
+                        verts.append((x+r*cos(a)-k*half*sin(a),y+r*sin(a)+k*half*cos(a),z-abs(k)*half*.64))
+                mesh = bpy.data.meshes.new('Palm blade')
+                mesh.from_pydata(verts, [], [(q,q+3,q+4,q+1) for j in range(5) for q in (j*3,j*3+1)])
+                mesh.materials.append(leaf[i%3])
+                scene.collection.objects.link(bpy.data.objects.new('Frond',mesh))
+
+
 args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 target = args[1] if len(args)>1 else None
 surfaces = (
     ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
     ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778'),
+    ('canada','204275','3381b7','3381b7','cc303c'),
+    ('mexico','178b96','275a99','275a99','ec6a39'),
     ('south','aa4b30','e18051','df7446','1e8090'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
@@ -227,13 +287,17 @@ for name, outside, court, stripe, trim in surfaces:
     for obj in base:
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
+    if name == 'canada':
+        canadian_stand()
+    if name == 'mexico':
+        mexican_stand()
     if name == 'south':
         southern_stand()
     if name == 'parks':
         park_pavilion()
     if name == 'gulf':
         gulf_stand()
-    if name in ('gulf','south','parks'):
+    if name in ('gulf','south','parks','canada','mexico'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

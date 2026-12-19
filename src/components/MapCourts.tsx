@@ -14,7 +14,13 @@ export function MapCourts({ open, onOpenChange, groups, onWatch, onPlan }: { ope
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const terms = normalisePlace(query).split(/\s+/);
-  const matches = (courts: WatchableCourt[]) => courts.filter(court => terms.every(term => normalisePlace(court.name).includes(term)));
+  const matches = (courts: WatchableCourt[]) => courts.filter(court => {
+    const park = parkGuide(court.id);
+    const text = normalisePlace(park
+      ? [court.name, park.borough, park.operator, park.players.label, park.lessons.label, park.shopTitle].join(' ')
+      : court.name);
+    return terms.every(term => text.includes(term));
+  });
   const local = matches(groups.islington), nearby = matches(groups.nearby);
   const close = () => { onOpenChange(false); trigger.current?.focus({ preventScroll: true }); };
   useEffect(() => {
@@ -44,7 +50,7 @@ export function MapCourts({ open, onOpenChange, groups, onWatch, onPlan }: { ope
     {open && <section id={id} className="map-courts__panel" aria-labelledby={`${id}-title`} onKeyDown={mapResultKeys}>
       <div className="map-courts__header">
         <div className="map-courts__heading"><h2 id={`${id}-title`}>Watch a rally</h2><CloseButton label="Close rallies" onClick={close}/></div>
-        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search rally venues" placeholder="Search venues"
+        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search rally venues" placeholder="Venue, park or operator"
           value={query} onChange={value => { setQuery(value); listRef.current?.scrollTo(0,0); }}/>
       </div>
       <div ref={listRef} className="map-courts__results">

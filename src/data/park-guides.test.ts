@@ -4,23 +4,52 @@ import { parkGuides, parkGuide } from './parkGuides.ts';
 import { otherCourtSites } from './otherCourts.ts';
 import { venues } from './venues.ts';
 import { hubServices } from './hub.ts';
+import { civilInstant } from './tennisAtlas.ts';
+import { courtCalendar } from './tournamentCalendar.ts';
 
 test('nearby park bookings use named mapped courts and stay separate from Better venues',()=>{
   assert.equal(parkGuide('parliament-hill-school'),undefined);
-  assert.equal(new Set(parkGuides.map(p=>p.id)).size,3);
+  assert.equal(new Set(parkGuides.map(p=>p.id)).size,6);
   for(const p of parkGuides){
     const site=otherCourtSites.find(s=>s.id===p.id);
     assert.equal(site?.name,p.name);
     assert.ok(site?.courtIds.length);
     assert.ok(!venues.some(v=>v.id===p.id));
     assert.equal(parkGuide(p.id),p);
-    assert.match(p.booking,/^https:\/\/clubspark\.lta\.org\.uk\/[^/]+\/Booking\/BookBy(Date|Court)$/i);
+    if(p.id==='waterlow-park') assert.equal(p.booking,'https://camdenactive.camden.gov.uk/sports/waterlow/');
+    else if(p.id==='regents-park') assert.equal(p.booking,'https://sportsandleisureroyalparks.bookings.flow.onl/');
+    else assert.match(p.booking,/^https:\/\/clubspark\.lta\.org\.uk\/[^/]+\/Booking\/BookBy(Date|Court)$/i);
     for(const url of [p.info,p.players.url,p.lessons.url]){
-      assert.ok(['https://clubspark.lta.org.uk','https://www.hackneytennis.co.uk'].includes(new URL(url).origin));
+      assert.ok(['https://clubspark.lta.org.uk','https://www.hackneytennis.co.uk',
+        'https://sportsandleisure.royalparks.org.uk','https://camdenactive.camden.gov.uk',
+        'https://www.lta.org.uk','https://tennhicks.co.uk'].includes(new URL(url).origin),url);
     }
+    if(p.shopId) assert.equal(hubServices.filter(s=>s.kind==='gear'&&s.id===p.shopId).length,1);
   }
   const park=parkGuide('clissold-park')!;
   const shop=hubServices.find(s=>s.id===park.shopId);
   assert.equal(shop?.kind,'gear');
   assert.ok(shop?.sources.some(s=>s.url===park.info));
+});
+
+test('Waterlow links each court number to its own Camden Active calendar',()=>{
+  const park=parkGuide('waterlow-park')!;
+  assert.deepEqual(park.calendars,[187,188,190,191,192,193].map((id,i)=>
+    'https://camdenactive.camden.gov.uk/courses/detail/'+id+'/waterlow-park-tennis-court-'+(i+1)+'/'));
+});
+
+test('park proposals reject ambiguous or missing London hours and keep the correct booking operator',()=>{
+  assert.equal(civilInstant('Europe/London','2027-03-28','01:30'),null);
+  assert.equal(civilInstant('Europe/London','2027-10-31','01:30'),null);
+  const start=civilInstant('Europe/London','2027-07-01','18:00')!;
+  assert.equal(start,Date.parse('2027-07-01T17:00:00Z'));
+  const park={...parkGuide('waterlow-park')!,address:'Tennis courts, London'};
+  const slot={id:'2027-07-01-18:00',start,end:start+3600000,setting:'',url:park.booking} as const;
+  const text=courtCalendar(park,slot,new Date(start-60000),park.operator)!.replace(/\r\n /g,'');
+  assert.match(text,/DTSTART:20270701T170000Z\r\nDTEND:20270701T180000Z/);
+  assert.match(text,/STATUS:TENTATIVE/);
+  assert.match(text,/Camden Active/);
+  assert.ok(text.includes('URL:'+park.booking));
+  assert.doesNotMatch(text,/Better/);
+  assert.equal(courtCalendar(park,slot,new Date(start+60000),park.operator),null);
 });

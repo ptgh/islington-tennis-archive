@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, sessionInLondon, upcomingTournaments } from './tennisAtlas.ts';
+import { searchTournaments, readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, sessionInLondon, upcomingTournaments } from './tennisAtlas.ts';
 
 test('atlas uses the London calendar day through summer midnight and winter', () => {
   assert.equal(londonDate(new Date('2026-09-27T23:30:00Z')), '2026-09-28');
@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -59,7 +59,7 @@ test('the Sunshine Double links both US events and rolls past the final local da
   ]);
   assert.deepEqual(upcomingTournaments('2027-03-15','sunshine').map(t=>t.city),['Miami Gardens']);
   assert.deepEqual(upcomingTournaments('2027-03-29','sunshine'),[]);
-  assert.ok(stops.every(t=>tournamentRegion(t)==='usa'));
+  assert.ok(stops.every(t=>tournamentRegion(t)==='north'));
   assert.deepEqual(upcomingTournaments('2026-12-18','london').map(t=>tournamentRegion(t)),['europe','europe']);
 });
 
@@ -76,7 +76,7 @@ test('the clay season runs from South America through Charleston to Paris', () =
     ['roland-garros-2027','2027-05-23','2027-06-06'],
   ]);
   assert.ok(clay.every(t=>t.status==='published'));
-  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','usa','europe','europe','europe','europe']);
+  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','europe','europe','europe','europe']);
   assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Paris']);
 });
 
@@ -172,4 +172,24 @@ test('published venue starts fall inside the draw and convert to London time',()
   const rio=events.find(t=>t.id==='rio-2027')!;
   assert.ok(rio.end);
   assert.match(sessionInLondon(rio,rio.end,rio.sessions![rio.end][0])!,/21 Feb.*20:30/);
+});
+
+test('North American diary covers both Canadian draws and both Mexican time zones',()=>{
+  const events=upcomingTournaments('2026-12-19','north');
+  assert.equal(events.length,11);
+  const [acapulco,cabo,montreal,toronto]=events.filter(t=>t.country!=='USA');
+  assert.deepEqual([acapulco,cabo,montreal,toronto].map(t=>[t.id,t.start,t.end]),[
+    ['acapulco-2027','2027-02-20','2027-02-27'],
+    ['los-cabos-2027','2027-07-24','2027-07-31'],
+    ['montreal-2027','2027-07-31','2027-08-12'],
+    ['toronto-2027','2027-07-31','2027-08-12'],
+  ]);
+  assert.match(sessionInLondon(acapulco,acapulco.start!,'19:30')!,/21 Feb.*01:30/);
+  assert.match(sessionInLondon(cabo,cabo.start!,'19:30')!,/25 Jul.*03:30/);
+  for(const event of [montreal,toronto])assert.match(sessionInLondon(event,event.end!,'19:30')!,/13 Aug.*00:30/);
+  assert.deepEqual(searchTournaments(events,'Montreal wta'),[montreal]);
+  assert.deepEqual(searchTournaments(events,'NATIONAL bank'),[montreal,toronto]);
+  assert.deepEqual(searchTournaments(events,'stadium Sobeys'),[toronto]);
+  assert.deepEqual(searchTournaments(events,'Grass'),[]);
+  assert.deepEqual(searchTournaments(events,' '),events);
 });

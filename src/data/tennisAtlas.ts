@@ -117,6 +117,10 @@ export const tournaments: Tournament[] = [
       '2027-02-22':['14:00','19:00'],'2027-02-23':['14:00','19:00'],'2027-02-24':['14:00','19:00'],
       '2027-02-25':['14:00','19:00'],'2027-02-26':['13:30','19:00'],'2027-02-27':['16:30','19:00'],
     } },
+  { id:'acapulco-2027', name:'Abierto Mexicano Telcel', city:'Acapulco', country:'Mexico', venue:'Arena GNP Seguros', lat:16.799, lng:-99.823,
+    category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-20', end:'2027-02-27', status:'published',
+    dateNote:'Qualifying runs over the first weekend. Check the daily order of play for matches on the main stadium and the outer courts.',
+    source:'https://abiertomexicanodetenis.com/en/fact-sheet/', url:'https://abiertomexicanodetenis.com/preguntas-frecuentes/' },
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
@@ -159,6 +163,18 @@ export const tournaments: Tournament[] = [
   { id:'wimbledon-2027', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
+  { id:'los-cabos-2027', name:'Mifel Tennis Open', city:'Los Cabos', country:'Mexico', venue:'Cabo Sports Complex', lat:22.975, lng:-109.784,
+    category:'ATP 250', surface:'Hard', year:2027, start:'2027-07-24', end:'2027-07-31', status:'published',
+    dateNote:'The summer hard-court swing reaches Baja California Sur. The final Saturday coincides with the start of play in Canada.',
+    source:'https://www.mextenis.com/mifel-tennis-open-by-telcel-oppo/', url:'https://www.mextenis.com/mifel-tennis-open-by-telcel-oppo/' },
+  { id:'montreal-2027', name:'National Bank Open · Montréal', city:'Montréal', country:'Canada', venue:'IGA Stadium', lat:45.533, lng:-73.628,
+    category:'WTA 1000', surface:'Hard', year:2027, start:'2027-07-31', end:'2027-08-12', status:'published',
+    dateNote:'The women play in Montréal this year. Qualifying opens on Saturday 31 July, with the singles final on Thursday 12 August.',
+    source:'https://nationalbankopen.com/montreal/tickets-packages/montreal-single-session-tickets', url:'https://nationalbankopen.com/montreal/tickets-packages/montreal-single-session-tickets' },
+  { id:'toronto-2027', name:'National Bank Open · Toronto', city:'Toronto', country:'Canada', venue:'Sobeys Stadium', lat:43.772, lng:-79.512,
+    category:'ATP Masters 1000', surface:'Hard', year:2027, start:'2027-07-31', end:'2027-08-12', status:'published',
+    dateNote:'Toronto hosts the men’s draw at Sobeys Stadium. The women play on the same dates in Montréal, in the same time zone.',
+    source:'https://nationalbankopen.com/toronto/tickets-packages/toronto-single-session-tickets', url:'https://nationalbankopen.com/' },
   { id:'cincinnati-2027', name:'Cincinnati Open', city:'Mason', country:'USA', venue:'Lindner Family Tennis Center', lat:39.349, lng:-84.277,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-08-10', end:'2027-08-22', status:'published',
     dateNote:'Qualifying opens on 10 August in Ohio. Both singles finals take place on 22 August, one week before the US Open main draw.', source:'https://cincinnatiopen.com/visit/faqs/', url:'https://cincinnatiopen.com/' },
@@ -170,7 +186,18 @@ export const tournaments: Tournament[] = [
     dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'oceania' | 'gulf' | 'south';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'south';
+
+// Match each word independently, including unaccented city names such as Montreal.
+export function searchTournaments(events:Tournament[],query:string):Tournament[] {
+  const normalise=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const terms=normalise(query).split(' ').filter(Boolean);
+  if(!terms.length)return events;
+  return events.filter(t=>{
+    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface].join(' '));
+    return terms.every(term=>entry.includes(term));
+  });
+}
 
 export function readTourFavourites(raw:string|null):string[] {
   try {
@@ -179,15 +206,17 @@ export function readTourFavourites(raw:string|null):string[] {
   } catch { return []; }
 }
 
-export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' | 'oceania' | 'gulf' | 'south' {
+export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north' | 'oceania' | 'gulf' | 'south' {
   if(['Argentina','Brazil','Chile'].includes(event.country)) return 'south';
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
-  if(event.country==='USA') return 'usa';
+  if(['Canada','Mexico','USA'].includes(event.country)) return 'north';
   return ['UK','France','Italy','Spain'].includes(event.country)?'europe':'world';
 }
 
 const tourZones: Record<string,string> = {
+  Acapulco:'America/Mexico_City', 'Los Cabos':'America/Mazatlan',
+  Toronto:'America/Toronto', 'Montréal':'America/Toronto',
   'Buenos Aires':'America/Argentina/Buenos_Aires','Rio de Janeiro':'America/Sao_Paulo',Santiago:'America/Santiago',
   'Abu Dhabi':'Asia/Dubai', Doha:'Asia/Qatar', Dubai:'Asia/Dubai',
   Perth:'Australia/Perth', Sydney:'Australia/Sydney', Brisbane:'Australia/Brisbane', Auckland:'Pacific/Auckland',
@@ -207,9 +236,12 @@ export function tourClock(city:string, now:number) {
 /** Convert a visitor-entered venue time, using offsets on the match date.
  * A skipped or repeated clock time on a DST change has no unique answer. */
 export function sessionInstant(event:Tournament, date:string, time:string):number|null {
-  if (!event.start || !event.end || date<event.start || date>event.end ||
-      !/^\d{4}-\d\d-\d\d$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
-  const zone=tourZones[event.city];
+  if (!event.start || !event.end || date<event.start || date>event.end) return null;
+  return civilInstant(tourZones[event.city],date,time);
+}
+
+export function civilInstant(zone:string, date:string, time:string):number|null {
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
   const wall=Date.parse(date+'T'+time+':00Z');
   if(!zone || !Number.isFinite(wall)) return null;
   const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:zone});
@@ -252,7 +284,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      ((filter==='oceania'||filter==='gulf'||filter==='south') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
+      ((filter==='oceania'||filter==='gulf'||filter==='south'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

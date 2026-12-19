@@ -1,4 +1,6 @@
 /** Operator handoffs for existing mapped parks. Keep these out of Better's slot feed. */
+const camden='https://camdenactive.camden.gov.uk/';
+const regents='https://sportsandleisure.royalparks.org.uk/';
 const clubspark='https://clubspark.lta.org.uk/';
 const hill=clubspark+'ParliamentHillFieldsTennisCourts/';
 const hackney='https://www.hackneytennis.co.uk/';
@@ -10,7 +12,7 @@ export const parkGuides=[
     info:hackney+'booking/clissold-park-courts/',
     players:{label:'Social doubles',detail:'Seasonal groups and weekly drop-ins at Clissold Park',url:hackney+'adults/social-doubles-bookings-2/'},
     lessons:{label:'Adult courses',detail:'Compare levels and find a Hackney Tennis course',url:hackney+'adults/adult-courses/'},
-    shopId:'hackney-tennis-shop',
+    shopId:'hackney-tennis-shop',shopTitle:'Clissold Park pavilion',shopDetail:'Racquet and ball hire, shop & restringing',
   },
   {
     id:'finsbury-park', name:'Finsbury Park', borough:'Haringey', operator:'Finsbury Park Tennis',
@@ -21,12 +23,37 @@ export const parkGuides=[
     lessons:{label:'Group coaching',detail:'Junior and adult programmes in Finsbury Park',url:clubspark+'FinsburyPark/Coaching'},
   },
   {
-    id:'parliament-hill', name:'Parliament Hill', borough:'Camden', operator:'Parliament Hill Fields',
+    id:'parliament-hill', name:'Parliament Hill', borough:'Camden', operator:'Parliament Hill Fields',infoLabel:'Register for Pay & Play',
     booking:hill+'Booking/bookbycourt',
     note:'Choose a free Pay & Play package before booking. It gives you one day’s advance access. Court fees apply.',
     info:hill+'Membership/Join',
     players:{label:'Singles league',detail:'Find opponents and arrange your own matches',url:hill+'TennisLeague'},
     lessons:{label:'Lessons & courses',detail:'Private coaching and group sessions for adults and juniors',url:hill+'Coaching'},
+  },
+  {
+    id:'regents-park', name:"The Regent's Park", borough:'Westminster', operator:'The Royal Parks',
+    booking:'https://sportsandleisureroyalparks.bookings.flow.onl/',bookingLabel:'Book with The Royal Parks',
+    info:regents+'regents-park/sports-activities',
+    note:'Choose The Courts at York Bridge. Times are released at 7am, up to seven days ahead. Only part of the site is visible on our map.',
+    players:{label:'Social tennis tournaments',detail:'Browse the adult programme at The Courts',url:regents+'regents-park/sports-activities/adult-tennis'},
+    lessons:{label:'Private lessons',detail:'Find a coach and enquire about a session',url:regents+'private-coaching'},
+    shopId:'all-things-tennis-regents',shopTitle:'All Things Tennis',shopDetail:'Tennis equipment at the York Bridge shop',
+  },
+  {
+    id:'stationers-park', name:'Stationers Park', borough:'Haringey', operator:'Haringey Tennis',
+    booking:clubspark+'StationersPark/Booking/BookByDate',info:clubspark+'StationersPark',
+    note:'The two courts have no floodlights. Haringey lists free play on weekdays before 4pm. Check the booking sheet for a space.',
+    players:{label:'Find a partner',detail:'Explore the LTA’s partner and league options',url:'https://www.lta.org.uk/play/how-to-find-a-tennis-partner/'},
+    lessons:{label:'Tennis for All',detail:'Group lessons, individual coaching and holiday camps',url:clubspark+'StationersPark/Coaching'},
+  },
+  {
+    id:'waterlow-park', name:'Waterlow Park', borough:'Camden', operator:'Camden Active',
+    booking:camden+'sports/waterlow/',bookingLabel:'All courts & prices',info:camden+'terms/',infoLabel:'Booking terms',
+    // Camden uses separate calendar pages. Never infer a physical court from the map order.
+    calendars:[187,188,190,191,192,193].map((id,i)=>camden+'courses/detail/'+id+'/waterlow-park-tennis-court-'+(i+1)+'/'),
+    note:'Choose one of six court calendars. The courts open at 8am and close an hour before the park. Enter from Swain’s Lane or Highgate Hill.',
+    players:{label:'Adult group sessions',detail:'Meet other players through Tennis Xpress and group coaching',url:clubspark+'TennHicksCoaching/Coaching/Adult'},
+    lessons:{label:'Lessons with Alex Hicks',detail:'Private coaching at Waterlow Park and Parliament Hill',url:'https://tennhicks.co.uk/'},
   },
 ];
 export type ParkGuide = typeof parkGuides[number];

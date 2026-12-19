@@ -1,9 +1,48 @@
+import { useState } from 'react';
+import { localWeek } from '../data/localWeek';
+import { civilInstant, londonDate } from '../data/tennisAtlas';
+import { courtCalendar } from '../data/tournamentCalendar';
 import { parkGuides, type ParkGuide } from '../data/parkGuides';
 import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-export function NearbyParks({park,choose,onHub}:{park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
+function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
+  const [stamp,setStamp]=useState<number>();
+  const [time,setTime]=useState('');
+  const week=localWeek(now);
+  const day=week.find(d=>d.stamp===stamp);
+  const date=day?londonDate(new Date(day.stamp)):'';
+  const start=day&&time?civilInstant('Europe/London',date,time):null;
+  const calendar=start===null?null:courtCalendar({...park,address:'Tennis courts, London'},
+    {id:date+'-'+time,start,end:start+3600000,setting:'',url:park.booking},new Date(now),park.operator);
+  const when=day?' on '+day.label+(calendar?' at '+time+' London time for an hour':''):'';
+  const prompt=calendar?'':day?' What time would suit you?':' What day and time would suit you?';
+  return <>
+    <details className="local-week park-proposal">
+      <summary><Icon name="calendar" size={19}/><span>Plan a hit<small>{day?day.label+(calendar?' · '+time:''):'Suggest a day and time'}</small></span></summary>
+      <div className="week-days" role="group" aria-label="Choose a day in London">
+        {week.map(d=><button key={d.stamp} aria-label={d.label} aria-pressed={d===day} onClick={()=>setStamp(d.stamp)}>
+          {d.day}<strong>{d.number}</strong>
+        </button>)}
+      </div>
+      <label>Start in London<input type="time" value={time} onChange={e=>{
+        if(!day)setStamp(week[0].stamp);
+        setTime(e.target.value);
+      }}/></label>
+      {time&&day&&!calendar&&<small role="status">Choose a future time and check for a clock change.</small>}
+      {calendar&&<a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`} download={`${park.id}-${date}.ics`}>
+        Save tentative hour (.ics) <Icon name="arrow" size={15}/>
+      </a>}
+      <small>Check the court with {park.operator} before you play. A calendar entry only saves your proposal.</small>
+      {day&&<button className="text-button" onClick={()=>{setStamp(undefined);setTime('');}}>Clear proposed time</button>}
+    </details>
+    <MessageDraft key={when} kind="play" venue={park}
+      initial={`Fancy a hit at ${park.name}${when}?${prompt} We still need to book.\n\n${park.booking}`}/>
+  </>;
+}
+
+export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
   return <div className="atlas-local atlas-parks">
     <section aria-labelledby="park-heading">
       <span className="atlas-eyebrow">NEAR ISLINGTON · {park.borough.toUpperCase()}</span>
@@ -19,12 +58,23 @@ export function NearbyParks({park,choose,onHub}:{park:ParkGuide;choose:(id:strin
         <strong>{park.operator}</strong>
         <p>{park.note}</p>
       </div>
+      {park.calendars&&<nav className="park-calendars" aria-label="Camden court calendars">
+        {park.calendars.map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer">
+          Court {i+1} <Icon name="external" size={13}/>
+        </a>)}
+      </nav>}
       <a className="primary-button" href={park.booking} target="_blank" rel="noreferrer">
-        Check courts on ClubSpark <Icon name="external" size={16}/>
+        {park.bookingLabel??'Check courts on ClubSpark'} <Icon name="external" size={16}/>
       </a>
-      <a className="text-button" target="_blank" rel="noreferrer" href={park.info}>
-        {park.id==='parliament-hill'?'Register for Pay & Play':'Venue information'} <Icon name="external" size={14}/>
-      </a>
+      <div className="park-links">
+        <a className="text-button" target="_blank" rel="noreferrer" href={park.info}>
+          {park.infoLabel??'Venue information'} <Icon name="external" size={14}/>
+        </a>
+        <a className="text-button" target="_blank" rel="noreferrer"
+          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(park.name+' tennis courts, London')}&travelmode=transit`}>
+          Directions <Icon name="external" size={14}/>
+        </a>
+      </div>
     </section>
     <section aria-labelledby="park-people">
       <span className="atlas-eyebrow">{park.name.toUpperCase()}</span>
@@ -35,13 +85,12 @@ export function NearbyParks({park,choose,onHub}:{park:ParkGuide;choose:(id:strin
       </a>)}
       <button className="atlas-local-row" onClick={()=>park.shopId?onHub('park-shop',park.id):onHub('gear')}>
         <Icon name="bag" size={20}/>
-        <span><strong>{park.shopId?'Clissold Park pavilion':'Gear & stringing'}</strong>
-          <small>{park.shopId?'Racquet and ball hire, shop & restringing':'Browse nearby tennis shops and services'}</small></span>
+        <span><strong>{park.shopTitle??'Gear & stringing'}</strong>
+          <small>{park.shopDetail??'Browse nearby tennis shops and services'}</small></span>
         <Icon name="arrow" size={15}/>
       </button>
-      <MessageDraft key={park.id} kind="play" venue={park}
-        initial={`Fancy a hit at ${park.name}? What day and time would suit you? We still need to book.\n\n${park.booking}`}/>
-      <p>Check times and prices with {park.operator}. These courts use a separate booking system from Islington’s Better venues.</p>
+      <ParkProposal key={park.id} park={park} now={now}/>
+      <p>{park.operator} handles bookings. Check current prices and availability on their site.</p>
     </section>
   </div>;
 }

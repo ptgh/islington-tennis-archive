@@ -295,6 +295,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     let directoryRight = 0
     const stationOrder=[...world.stations].sort((a,b)=>Number(majorStation(b.name))-Number(majorStation(a.name)))
     const stationLabelWidths=new Map<string,number>()
+    const siteLabelWidths=new Map<string,number>()
     const phoneLayout=window.matchMedia('(max-width:760px)')
     const pinSpace:MapLabelBox[]=[]
     const stationPoints:{x:number;y:number;labelWidth:number;element:HTMLDivElement}[]=[]
@@ -482,7 +483,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const resize = () => {
       const wasMobile = width <= 760
       const changed=width!==host.clientWidth||height!==host.clientHeight
-      if(changed)stationLabelWidths.clear()
+      if(changed){stationLabelWidths.clear();siteLabelWidths.clear()}
       width = host.clientWidth; height = host.clientHeight
       if (!width || !height) return
       // Cache the desktop sheet edge here to avoid reading layout during a pan.
@@ -574,12 +575,28 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
       if(runtime.locatedPlace)project(geoPosition(runtime.locatedPlace.lat,runtime.locatedPlace.lng).setY(destinationLabelHeight(runtime.locatedPlace)),placeRef.current,true,8)
       for (const place of BOROUGH_NEIGHBOURS) project(new THREE.Vector3(place.x,0,place.z),neighbourRefs.current.get(place.name),camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
+      const showSiteNames=camera.zoom>=1.4
+      host.toggleAttribute('data-far',!showSiteNames)
+      const inset=host.parentElement?.classList.contains('panel-open')?directoryRight:0
       for (const site of otherCourtPins) {
-        const point=project(new THREE.Vector3(site.x,.15,site.z),siteRefs.current.get(site.id),!!runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2),0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
-        if (point && runtime.showTransit) pinSpace.push({left:point.x-9,right:point.x+9,top:point.y-9,bottom:point.y+9})
+        const pin=siteRefs.current.get(site.id)
+        const visible=runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2||!!parkGuide(site.id))
+        const point=project(new THREE.Vector3(site.x,.15,site.z),pin,!!visible,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
+        if(!point||!pin)continue
+        const {x,y}=point
+        // Let the name turn inwards without moving the court. Reserve its space when laying out stations.
+        let span=0
+        if(showSiteNames){
+          span=siteLabelWidths.get(site.id)??0
+          if(!span){
+            span=pin.querySelector<HTMLElement>('.court-site__label')?.offsetWidth??0
+            if(span)siteLabelWidths.set(site.id,span)
+          }
+        }
+        const left=width-x<span+20 && x-inset>width-x
+        if(showSiteNames)pin.toggleAttribute('data-label-left',left)
+        if(runtime.showTransit)pinSpace.push({left:x-11-(left?span:0),right:x+11+(left?0:span),top:y-14,bottom:y+14})
       }
-      // React rewrites the host class when a drag ends, even if the paused map won't draw again.
-      host.toggleAttribute('data-far',camera.zoom<1.4)
       stationPoints.length=0
       for (const station of stationOrder) {
         const element=stationRefs.current.get(station.name)
@@ -745,7 +762,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if(!court||!tip||!name){hideCourtHover();return}
       host.classList.add('town-map--over-court')
       coverLabel(siteRefs.current.get(court.id)??null)
-      if(name.textContent!==court.name)name.textContent=court.name
+      if(name.textContent!==court.name){
+        name.textContent=court.name
+        tip.toggleAttribute('data-has-guide',!!parkGuide(court.id))
+      }
       const box=host.getBoundingClientRect()
       tip.style.display='flex'
       tip.style.maxWidth=''
@@ -877,7 +897,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       </section>}
       {busRide&&<div ref={busPinRef} className="bus-tour-marker" aria-hidden="true" style={{display:'none'}}><span><Icon name="bus" size={14}/> {busRide.id}</span></div>}
       {BOROUGH_NEIGHBOURS.map(place=><div className="borough-neighbour" aria-hidden="true" key={place.name} ref={element=>{if(element)neighbourRefs.current.set(place.name,element);else neighbourRefs.current.delete(place.name)}} style={{display:'none'}}><span>{place.name}</span></div>)}
-      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small>Watch a rally</small></div>
+      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small>Watch a rally<span> · Booking &amp; play</span></small></div>
       <div className="town-map__labels" aria-label="Courts on the map">
         {venues.map((venue, index) => (
           <button
@@ -900,7 +920,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         ))}
 
         {cameras.map(camera => <button className={`town-pin town-pin--camera${camera.available===false?' town-pin--camera-offline':''}${selectedCameraId === camera.id ? ' town-pin--selected' : ''}`} key={camera.id} ref={element => { if (element) cameraRefs.current.set(camera.id,element); else cameraRefs.current.delete(camera.id) }} style={{display:'none'}} aria-label={`${camera.name}. Show TfL traffic camera. ${cameraAvailability(camera)}`} aria-pressed={selectedCameraId === camera.id} onClick={() => onSelectCamera?.(camera)}><span className="town-pin__number"><Icon name="camera" size={17}/></span><span className="town-pin__label">{camera.name}<span>TfL · {cameraAvailability(camera)} · refreshed still</span></span></button>)}
-        {otherCourtPins.map(site=><button className="court-site" key={site.id} ref={element=>{if(element)siteRefs.current.set(site.id,element);else siteRefs.current.delete(site.id)}} style={{display:'none'}} aria-label={`${site.name}, ${site.courts.length} tennis ${site.courts.length===1?'court':'courts'}${site.note?`. ${site.note}`:''}. Watch a rally${parkGuide(site.id)?' and explore bookings':''}`} onClick={()=>onVisitSite?.(site.id)}><span className="court-site__dot" aria-hidden="true"/><span className="court-site__label" aria-hidden="true">{site.name}<small>{site.courts.length}{parkGuide(site.id)&&<Icon name="calendar" size={12}/>}{site.note?` · ${site.note}`:''}</small></span></button>)}
+        {otherCourtPins.map(site=><button className="court-site" data-park={parkGuide(site.id)?'':undefined} key={site.id} ref={element=>{if(element)siteRefs.current.set(site.id,element);else siteRefs.current.delete(site.id)}} style={{display:'none'}} aria-label={`${site.name}, ${site.courts.length} tennis ${site.courts.length===1?'court':'courts'}${site.note?`. ${site.note}`:''}. Watch a rally${parkGuide(site.id)?' and explore bookings':''}`} onClick={()=>onVisitSite?.(site.id)}><span className="court-site__dot" aria-hidden="true"/><span className="court-site__label" aria-hidden="true">{site.name}<small>{site.courts.length}{parkGuide(site.id)&&<Icon name="calendar" size={12}/>}{site.note?` · ${site.note}`:''}</small></span></button>)}
         {locatedPlace&&<div className={`map-destination${locatedPlace.wildlife?' map-destination--wildlife':''}`} ref={placeRef} style={{display:'none'}}><span><Icon name="pin" size={13}/><span role="status">{locatedPlace.name}</span><button type="button" className="map-destination__dismiss" onClick={onClearPlace} aria-label="Clear map selection" title="Clear map selection"><Icon name="close" size={14}/></button></span></div>}
         {STATIONS.map(({name,network}) => (
           <div className={`town-station town-station--${network}${majorStation(name) ? ' town-station--major' : ''}`} key={name} ref={(element) => { if (element) stationRefs.current.set(name, element); else stationRefs.current.delete(name) }} style={{ display: 'none' }}>
