@@ -1,7 +1,7 @@
 import { casualCoaching, centreDoubles } from './centre.ts';
 import { timetableForDay } from './courtInvites.ts';
 import { filterPlayOpportunities, playOpportunities } from './play.ts';
-import { londonDate } from './tennisAtlas.ts';
+import { civilInstant, londonDate } from './tennisAtlas.ts';
 import type { Venue } from './venues.ts';
 
 const weekday=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short'});
@@ -14,6 +14,21 @@ export function localWeek(now:number) {
     const date=new Date(today+i*86400000);
     return {stamp:date.getTime(),day:weekday.format(date),number:date.getUTCDate(),label:fullDate.format(date)};
   });
+}
+
+/** An unreserved hour, independent of the live availability feed. */
+export function proposedHour(venue:Venue, stamp:number, time:string, setting:'Indoor'|'Outdoor', now:number) {
+  if (venue.action!=='book'||venue.access!=='public') return null;
+  const day=londonDate(new Date(stamp));
+  const start=civilInstant('Europe/London',day,time);
+  if(start===null||start<=now)return null;
+  const end=start+3600000;
+  if(londonDate(new Date(end))!==day)return null;
+  const activity=venue.timetables?.find(t=>t.label===setting+' courts');
+  if(venue.timetables&&!activity)return null;
+  const url=timetableForDay(activity?.url??venue.bookingUrl??venue.actionUrl,start);
+  const courtSetting:'Indoor'|'Outdoor'=activity?setting:'Outdoor';
+  return {id:day+'-'+time+'-'+courtSetting,start,end,setting:courtSetting,url};
 }
 
 type WeekLink={name:string; detail:string; url:string};

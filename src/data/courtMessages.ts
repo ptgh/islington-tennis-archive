@@ -9,7 +9,9 @@ export type MessageKind = 'play' | 'coaching' | 'gear';
 /** The picker and the draft must agree on the venue and the available channel. */
 export function contactChannel(kind:MessageKind, venueId:string, service:HubService) {
   if (service.kind!==kind) return;
-  if (kind==='coaching' ? service.venueId!==venueId : !service.restringing) return;
+  // The same Tennis for All team also runs Finsbury Park outside Islington.
+  const partnerPark=service.id==='tennis-for-all' && venueId==='finsbury-park';
+  if (kind==='coaching' ? (service.venueId!==venueId&&!partnerPark) : !service.restringing) return;
   if (service.email) return 'email';
   if (service.registeredCoach && service.phone && /^07\d{9}$/.test(service.phone.replace(/\s/g,''))) return 'sms';
 }

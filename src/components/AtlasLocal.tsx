@@ -1,3 +1,4 @@
+import type { CourtForecast } from '../data/weather';
 import { localWindow, type CourtPlan } from './useCourtPlan';
 import { courtStarts, timetableForDay } from '../data/courtInvites';
 import { servicesForVenue } from '../data/hub';
@@ -13,13 +14,14 @@ import { LIVE_TIME_VENUES, useCourtAvailability } from './useCourtAvailability';
 export type LocalDestination = 'courts'|'map'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing'|'hire'|'park-shop';
 export type LocalActions = {
   initialVenueId?:string;
+  forecast?:CourtForecast;
   plan:CourtPlan;
   onHub: (destination:LocalDestination,venueId?:string,courtId?:number) => void;
   onBooking: (id:string) => void;
 };
 
 // Scope the session finder and the open times together, without changing saved planner preferences.
-export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions & { now: number; night: boolean }) {
+export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking }: LocalActions & { now: number; night: boolean }) {
   const {period,venueId}=plan;
   const venue=courts.find(v=>v.id===venueId);
   // The scene is illustrative. Never map a Better slot to a numbered enclosure.
@@ -70,7 +72,7 @@ export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions 
           </button>)}
       </div>
       {venue && <>
-        <LiveCourtTimes plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
+        <LiveCourtTimes forecast={forecast} plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
         {(!times.next[venueId] || venue.timetables) && <div className="atlas-local-links">
           {(venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{url:venue.bookingUrl??venue.actionUrl,label:'Better timetable'}]).map(t=>
             <a key={t.url} href={timetableForDay(t.url,range.start)} target="_blank" rel="noreferrer">
@@ -81,7 +83,7 @@ export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions 
         <button className="text-button" onClick={()=>onHub('map',venueId,rally?.id)}><Icon name="pin" size={16}/> {rally?'Watch a rally here':'See the courts on the map'} <Icon name="arrow" size={14}/></button>
       </>}
       {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}
-      <LocalWeek now={now} venues={venue?[venue]:courts}/>
+      <LocalWeek forecast={forecast} now={now} venues={venue?[venue]:courts}/>
       <button className="primary-button" onClick={()=>onHub('courts')}>Browse the court directory <Icon name="arrow" size={17}/></button>
     </section>
     <section aria-labelledby="local-people">

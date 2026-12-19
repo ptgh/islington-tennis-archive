@@ -52,6 +52,11 @@ html[data-map-short] .map-courts__booking{padding:0}
 .map-courts__panel li button:hover,.map-courts__panel li button:focus-visible{background:#edefe3}
 .map-courts__panel li small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:#546853}
 .map-courts__panel li .map-courts__plan{width:auto;flex:none;font-size:12px;gap:5px;font-weight:500}
+.map-courts__panel li .map-courts__start{background:#e1ead9;padding-inline:12px}
+.map-courts__panel li .map-courts__start:is(:hover,:focus-visible){color:var(--paper);background:var(--ink)}
+.map-courts__panel li .map-courts__forecast{font-size:11px;color:#376357}
+.map-courts__panel .map-courts__source{font-size:11px;color:#526950;line-height:1.6}
+.map-courts__panel .map-courts__source a{color:inherit;text-underline-offset:3px}
 .map-courts__panel li .map-courts__plan svg{padding:0;background:none;color:inherit}
 .map-courts__panel li svg{flex:none;box-sizing:content-box;padding:6px;background:#e1e9d9;border-radius:50%;color:#315d4c}
 .map-courts__panel li button:is(:hover,:focus-visible) svg:first-child{color:var(--paper);background:var(--ink)}

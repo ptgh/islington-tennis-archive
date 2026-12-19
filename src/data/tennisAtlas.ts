@@ -152,15 +152,32 @@ export const tournaments: Tournament[] = [
   { id:'queens-2027', name:'HSBC Championships', city:'London', country:'UK', venue:'The Queen’s Club', lat:51.4875, lng:-0.2115,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-05', end:'2027-06-20', status:'provisional', clubId:'queens',
     dateNote:'The LTA calendar marks the full window provisional. Qualifying begins 5 June; women’s week is 7–13 June and men’s week 14–20 June.', source:'https://www.lta.org.uk/fan-zone/international/hsbc-championships/residents-information/', url:'https://www.lta.org.uk/fan-zone/international/hsbc-championships/' },
+  { id:'libema-2027', name:'Libéma Open', city:'Rosmalen', country:'Netherlands', venue:'Autotron, ’s-Hertogenbosch', lat:51.713, lng:5.406,
+    category:'ATP & WTA 250', surface:'Grass', year:2027, start:'2027-06-05', end:'2027-06-13', status:'published',
+    sessions:{'2027-06-12':['11:00'],'2027-06-13':['12:00']},
+    dateNote:'Qualifying opens on 5 June. The first doubles final starts at 11am on Saturday 12 June. On Sunday the women’s final starts at noon, followed by the men’s final from 2.30pm at the earliest.',
+    source:'https://libema-open.nl/en/starting-times-%E2%94%82-game-set-match/', url:'https://libema-open.nl/en/' },
+  { id:'stuttgart-2027', name:'BOSS Open', city:'Stuttgart', country:'Germany', venue:'TC Weissenhof', lat:48.802, lng:9.171,
+    category:'ATP 250', surface:'Grass', year:2027, start:'2027-06-05', end:'2027-06-13', status:'published',
+    dateNote:'The opening weekend at the Weissenhof overlaps the finals in Paris. ATP main draw from 7 June.',
+    source:'https://bossopen.com/en/turnier/geschichte', url:'https://bossopen.com/' },
   { id:'ilkley-2027', name:'Lexus Ilkley Open', city:'Ilkley', country:'UK', venue:'Ilkley Lawn Tennis and Squash Club', lat:53.925, lng:-1.822,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-06', end:'2027-06-13', status:'published',
     dateNote:'A week on grass in West Yorkshire. The event page lists 6–13 June. Qualifying and main draw times are still to come.', source:'https://www.lta.org.uk/fan-zone/international/lexus-ilkley-open/', url:'https://www.lta.org.uk/fan-zone/international/lexus-ilkley-open/' },
   { id:'nottingham-2027', name:'Lexus Nottingham Open', city:'Nottingham', country:'UK', venue:'Nottingham Tennis Centre', lat:52.935, lng:-1.19,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-12', end:'2027-06-20', status:'provisional',
     dateNote:'The women’s tour and the men’s Challenger circuit share the grass courts in Nottingham. Check the LTA for the final schedule.', source:'https://www.lta.org.uk/fan-zone/international/lexus-nottingham-open/visitor-information', url:'https://www.lta.org.uk/fan-zone/international/lexus-nottingham-open/' },
+  { id:'halle-2027', name:'Terra Wortmann Open', city:'Halle', country:'Germany', venue:'heristo arena, Halle (Westfalen)', lat:52.064, lng:8.349,
+    category:'ATP 500', surface:'Grass', year:2027, start:'2027-06-12', end:'2027-06-20', status:'published',
+    dateNote:'The tournament opens on Saturday 12 June. The ATP main draw begins on Monday, during the second week at Queen’s.',
+    source:'https://www.terrawortmann-open.de/en/', url:'https://www.terrawortmann-open.de/en/' },
   { id:'eastbourne-2027', name:'Lexus Eastbourne Open', city:'Eastbourne', country:'UK', venue:'Devonshire Park', lat:50.764, lng:.283,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-19', end:'2027-06-26', status:'provisional',
     dateNote:'A final stop by the sea before Wimbledon. Check the visitor guide for qualifying and main draw dates.', source:'https://www.lta.org.uk/fan-zone/international/lexus-eastbourne-open/visitor-information', url:'https://www.lta.org.uk/fan-zone/international/lexus-eastbourne-open/' },
+  { id:'mallorca-2027', name:'Mallorca Championships', city:'Santa Ponça', country:'Spain', venue:'Mallorca Country Club', lat:39.515, lng:2.493,
+    category:'ATP 250', surface:'Grass', year:2027, start:'2027-06-20', end:'2027-06-26', status:'published',
+    dateNote:'Main draw on the island’s grass courts. The Saturday final leaves one day before Wimbledon begins.',
+    source:'https://www.mallorcachampionships.com/en/noticias/news/fokina-back-2027', url:'https://www.mallorcachampionships.com/en/home' },
   { id:'wimbledon-2027', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
@@ -217,6 +234,20 @@ export const tournaments: Tournament[] = [
 export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'indoor';
 
 // Match each word independently, including unaccented city names such as Montreal.
+/** A tournament spanning two months belongs to both diary pages. */
+export function tourMonths(events:Tournament[]) {
+  const months=new Set<string>();
+  for (const event of events) {
+    if (!event.start || !event.end) continue;
+    const month = new Date(event.start.slice(0,7)+'-01T00:00:00Z');
+    while (month.getTime()<=Date.parse(event.end)) {
+      months.add(month.toISOString().slice(0,7));
+      month.setUTCMonth(month.getUTCMonth()+1);
+    }
+  }
+  return [...months].sort();
+}
+
 export function searchTournaments(events:Tournament[],query:string):Tournament[] {
   const normalise=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const terms=normalise(query).split(' ').filter(Boolean);
@@ -240,7 +271,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north'
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
   if(['Canada','Mexico','USA'].includes(event.country)) return 'north';
-  return ['UK','France','Italy','Spain','Sweden','Switzerland','Austria'].includes(event.country)?'europe':'world';
+  return ['UK','France','Italy','Spain','Sweden','Switzerland','Austria','Germany','Netherlands'].includes(event.country)?'europe':'world';
 }
 
 const tourZones: Record<string,string> = {
@@ -255,6 +286,7 @@ const tourZones: Record<string,string> = {
   London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
   Frisco:'America/Chicago', Inglewood:'America/Los_Angeles', Charleston:'America/New_York', Mason:'America/New_York',
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
+  Rosmalen:'Europe/Amsterdam', Stuttgart:'Europe/Berlin', Halle:'Europe/Berlin', 'Santa Ponça':'Europe/Madrid',
   Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
   Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
   Turin:'Europe/Rome', Bologna:'Europe/Rome',

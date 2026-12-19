@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../integrations/supabase/client';
 import { feedIsFresh, nextFreeByVenue, LIVE_TIME_VENUES, type NextFree } from '../data/freeCourts';
 
+import { MessageDraft } from './CourtMessage';
+import { courtMessage } from '../data/courtMessages';
 import type { CourtPlan } from './useCourtPlan';
+import { forecastAtStart, type CourtForecast } from '../data/weather';
 import { courtCalendar } from '../data/tournamentCalendar';
 import { courtInvitation, courtStarts, otherTimetables, type CourtStart } from '../data/courtInvites';
 import { venues, type Venue } from '../data/venues';
@@ -57,13 +60,14 @@ function InviteActions({venue, choice, now}:{venue:Venue;choice:CourtStart;now:n
 }
 
 /** The same fresh snapshot powers map pins, the two-day list and Play locally. */
-export function LiveCourtTimes({venue,availability,range,plan}:{venue:Venue;plan:CourtPlan;availability:CourtAvailability;range?:{start:number;end:number}}) {
+export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:Venue;forecast?:CourtForecast;plan:CourtPlan;availability:CourtAvailability;range?:{start:number;end:number}}) {
   const selected=plan.venueId===venue.id?plan.startId:undefined;
   if (!LIVE_TIME_VENUES.includes(venue.id)) return null;
   const {now}=availability;
   const options=courtStarts(venue,availability.slots,Math.max(now,range?.start??0),range?.end??now+2*86400000);
   // If a selected start disappears on refresh, never silently invite someone to a different time.
   const choice=selected?options.find(option=>option.id===selected):options[0];
+  const outlook=choice && forecastAtStart(forecast,choice.start,now);
   const alternatives=choice?otherTimetables(venues,venue.id,choice,availability.fresh?availability.slots:[],
     Math.max(now,range?.start??0),range?.end??now+2*86400000):[];
   const days=[...new Set(options.map(option=>option.day))];
@@ -80,12 +84,16 @@ export function LiveCourtTimes({venue,availability,range,plan}:{venue:Venue;plan
           {!choice&&<option value="" disabled>Choose a new time</option>}
           {options.map(s=><option key={s.id} value={s.id}>{s.day} · {label(s)}</option>)}
         </select>
+        {outlook&&<small>Islington at start · {outlook} · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>}
         {range&&choice&&<button className="plan-time" aria-pressed={!!selected} onClick={()=>selected?plan.clearTime():plan.choose(venue.id,choice,now)}>
           <Icon name={selected?'check':'calendar'} size={15}/>
           {selected?'Using this time in the hub':'Use this time in the hub'}
         </button>}
         {choice&&<InviteActions now={now} key={choice.id} choice={choice} venue={venue}/>}
         <small>London time. Book separately on Better to secure the court.</small>
+        {range&&selected&&choice&&(['coaching','gear'] as const).map(kind=>
+          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact initial={courtMessage(kind,venue,choice)}/>
+        )}
         {choice&&<details className="compare-day">
           <summary>Other courts on {choice.day}
             {alternatives.some(t=>t.listed)&&<small>{alternatives.some(t=>t.listed?.start===choice.start)?'Same start listed nearby':'Another start within 90 minutes'}</small>}

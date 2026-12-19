@@ -116,7 +116,12 @@ test('weekly contact choices are scoped to the chosen venue and service',()=>{
   assert.ok(coaches.every(s=>s.venueId===centre.id&&s.registeredCoach));
   assert.ok(coaches.every(s=>!contactChannel('coaching',fields.id,s)));
   assert.ok(hubServices.every(s=>!contactChannel('play',centre.id,s)));
-  assert.deepEqual(hubServices.filter(s=>contactChannel('gear',fields.id,s)).map(s=>s.id),['sweet-spot-stringer']);
+  assert.deepEqual(hubServices.filter(s=>contactChannel('gear',fields.id,s)).map(s=>s.id),['wigmore-sports','sweet-spot-stringer']);
+  const team=hubServices.find(s=>s.id==='tennis-for-all')!;
+  assert.equal(contactChannel('coaching','rosemary-gardens',team),'email');
+  assert.equal(contactChannel('coaching','finsbury-park',team),'email');
+  assert.equal(contactChannel('coaching','tufnell-park',team),undefined);
+  assert.equal(new URL(providerDraft('coaching','finsbury-park','Lesson?',team)!.url).pathname,'hello@tennisforall.org.uk');
 });
 
 test('draft links are limited to matching directory contacts and preserve edited text',()=>{

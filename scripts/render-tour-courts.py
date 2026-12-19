@@ -331,6 +331,38 @@ def indoor_stand():
                   (.54,.28,.33),lamp,.07).rotation_euler.y = a
 
 
+def summer_stand():
+    """Illustrated lawn tennis pavilion for the European grass swing."""
+    clay = paint('Terracotta ridge', 'c65934')
+    sage = paint('Louvres', '477966')
+    glass = paint('Pavilion shade', '163f42')
+    ochre = paint('Sun canvas', 'efb746')
+    leaf = paint('Topiary', '568137')
+    block('Pavilion', (0,12.1,3.1), (28,2.2,6.8), ivory, .10)
+    block('Gallery', (0,10.7,4.85), (28.6,1.4,.32), sage, .06)
+    for bay in range(-5,6):
+        x = bay*2.45
+        block('French door', (x,10.96,5.85), (1.83,.12,1.93), glass)
+        block('Mullion', (x,10.85,5.85), (.10,.19,1.95), ivory)
+        block('Gallery post', (x-1.22,10.09,5.85), (.20,.22,2.05), ivory)
+        block('Box hedge', (x,10.04,5.22), (2.18,.49,.52), leaf, .10)
+    for side in (-1,1):
+        roof = block('Tile roof', (0,12+side*1.34,7.54), (29,3.08,.34), clay, .08)
+        roof.rotation_euler.x = -side*.43
+        x = side*13.2
+        block('Flagstaff', (x,11.9,9.47), (.13,.13,3.1), brass)
+        block('Pennant', (x+.86,11.9,10.56), (1.7,.09,.96), ochre, .03)
+        for y in (-6,-3,0,3,6):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=(side*15.35,y,2.56))
+            crown = bpy.context.object
+            crown.scale = (.72,.83,1.62)
+            crown.data.materials.append(leaf)
+    for i in range(-17,18):
+        awning = block('Striped awning', (i*.8,9.3,6.73), (.80,2.98,.16), ochre if i%2 else ivory)
+        awning.rotation_euler.x = .19
+    block('Ridge', (0,12,8.23), (29,.36,.32), clay, .09)
+
+
 args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 target = args[1] if len(args)>1 else None
 surfaces = (
@@ -343,6 +375,7 @@ surfaces = (
     ('south','aa4b30','e18051','df7446','1e8090'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
+    ('summer','367045','95ba55','79a64c','237275'),
 )
 if target and target not in {s[0] for s in surfaces}:
     raise ValueError('Unknown miniature '+target)
@@ -371,7 +404,9 @@ for name, outside, court, stripe, trim in surfaces:
         gulf_stand()
     if name == 'indoor':
         indoor_stand()
-    if name in ('asia','gulf','south','parks','canada','mexico','indoor'):
+    if name == 'summer':
+        summer_stand()
+    if name in ('asia','gulf','south','parks','canada','mexico','indoor','summer'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

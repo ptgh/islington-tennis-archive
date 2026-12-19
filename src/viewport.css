@@ -123,7 +123,8 @@ html[data-map-short] .app:has(.map-stations__panel,.map-courts__panel) .app-head
  .app.panel-open:has(.has-detail) .map-attribution{bottom:var(--court-sheet-height,calc(var(--app-visible-height,100dvh)*.62))}
 }
 @media(max-width:499px), (max-width:760px) and (min-height:540px){
- .app.court-visit .map-toolbar{bottom:calc(148px + env(safe-area-inset-bottom))!important}
+ /* A listed start may wrap onto a second line below the venue name. */
+ .app.court-visit .map-toolbar{bottom:calc(174px + env(safe-area-inset-bottom))!important}
 }
 @media(max-width:760px) and (min-height:500px) and (max-height:650px){
  .app .weather-widget{top:78px}
@@ -160,13 +161,13 @@ html[data-map-short] .app:has(.map-stations__panel,.map-courts__panel) .app-head
 /* In a short, narrow viewport a vertical zoom stack reaches the header.
    Put it alongside Cameras, keeping the hub and rally actions below. */
 @media(max-width:499px) and (max-height:539px){
- .app.panel-closed:not(.court-visit) .map-toolbar{top:180px;bottom:auto!important;right:12px;flex-direction:row;align-items:center}
- .app.panel-closed:not(.court-visit) .zoom-buttons{display:flex;padding:0}
- .app.panel-closed:not(.court-visit) .zoom-buttons button+button{width:37px;margin:0;border-top:0;border-left:1px solid var(--line)}
+ .app.panel-closed .map-toolbar{top:180px;bottom:auto!important;right:12px;flex-direction:row;align-items:center}
+ .app.panel-closed .zoom-buttons{display:flex;padding:0}
+ .app.panel-closed .zoom-buttons button+button{width:37px;margin:0;border-top:0;border-left:1px solid var(--line)}
 }
 @media(max-width:499px) and (max-height:354px){
  .app.panel-closed:not(.court-visit) .app-header{top:3px;row-gap:2px}
  .app.panel-closed:not(.court-visit) .ask-minimized{top:2px;padding-block:0}
  .app.panel-closed:not(.court-visit) .map-footer{top:105px}
- .app.panel-closed:not(.court-visit) :is(.map-toolbar,.traffic-cameras){top:151px}
+ .app.panel-closed :is(.map-toolbar,.traffic-cameras){top:151px}
 }

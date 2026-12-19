@@ -3,9 +3,9 @@ import { SelectField } from './SelectField';
 import { Icon } from './Icon';
 import {useEffect,useRef,useState} from 'react';
 import type {WeatherSceneKind} from '../scene/createWeather';
-import {fetchForecast,weatherKind,weatherLabel,type ForecastHour} from '../data/weather';
+import {fetchForecast,weatherKind,weatherLabel,type ForecastHour,type CourtForecast} from '../data/weather';
 const hourLabel=(time:number)=>new Intl.DateTimeFormat('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}).format(time);
-export function Weather({onWeather,open,onOpenChange:setOpen}:{onWeather:(kind:WeatherSceneKind,windMph?:number)=>void;open:boolean;onOpenChange:(open:boolean)=>void}){
+export function Weather({onWeather,onForecast,open,onOpenChange:setOpen}:{onForecast:(snapshot:CourtForecast|undefined)=>void;onWeather:(kind:WeatherSceneKind,windMph?:number)=>void;open:boolean;onOpenChange:(open:boolean)=>void}){
   const trigger=useRef<HTMLButtonElement>(null);
   const [hours,setHours]=useState<ForecastHour[]>([]),[status,setStatus]=useState(''),[refresh,setRefresh]=useState(0),[selected,setSelected]=useState(0),[effects,setEffects]=useState(true),[demo,setDemo]=useState(false),[fetched,setFetched]=useState(0);
   useEffect(()=>{
@@ -15,6 +15,7 @@ export function Weather({onWeather,open,onOpenChange:setOpen}:{onWeather:(kind:W
     fetchForecast(controller.signal).then(rows=>{
       if(!alive)return
       const fetchedAt=Date.now()
+      onForecast({hours:rows,fetchedAt})
       setHours(rows);setSelected(0);setFetched(fetchedAt);setStatus('')
       try{localStorage.setItem('islington-tennis:forecast',JSON.stringify({hours:rows,fetchedAt}))}catch{/* Forecast works without storage. */}
     }).catch(()=>{
@@ -27,11 +28,12 @@ export function Weather({onWeather,open,onOpenChange:setOpen}:{onWeather:(kind:W
           fetchedAt=value.fetchedAt
         }
       }catch{/* No usable saved forecast. */}
+      onForecast(undefined)
       setHours(cached);setSelected(0);setFetched(cached.length?fetchedAt:0)
       setStatus(cached.length?'Live refresh unavailable · Showing the last saved forecast.':'Forecast unavailable. Check your connection and refresh to try again.')
     }).finally(()=>clearTimeout(timeout))
     return()=>{alive=false;controller.abort();clearTimeout(timeout)}
-  },[refresh])
+  },[refresh,onForecast])
   useEffect(()=>{
     const update=()=>{if(!document.hidden)setRefresh(value=>value+1);};
     const timer=window.setInterval(update,15*60*1000);

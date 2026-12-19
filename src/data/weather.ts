@@ -1,4 +1,15 @@
 export interface ForecastHour {time:number;temperature:number;rain:number;wind:number;code:number}
+export type CourtForecast = { hours:ForecastHour[]; fetchedAt:number };
+
+/** Use the actual forecast hour at a proposed start, independent of the scene preview. */
+export function forecastAtStart(forecast:CourtForecast|undefined, start:number, now:number) {
+  // The shared planner clock advances once a minute, between forecast responses.
+  if (!forecast || start<=now || forecast.fetchedAt>now+60000 || now-forecast.fetchedAt>=30*60000) return;
+  const hour=forecast.hours.find(h=>start>=h.time && Math.floor(h.time/3600000)===Math.floor(start/3600000));
+  if (!hour || hour.rain<0 || hour.rain>100) return;
+  return Math.round(hour.temperature)+'°C · '+Math.round(hour.rain)+'% precip. · '+Math.round(hour.wind)+' mph';
+}
+
 export const WEATHER_URL='https://api.open-meteo.com/v1/forecast?latitude=51.54&longitude=-0.105&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&current=temperature_2m,weather_code,wind_speed_10m&forecast_days=3&timeformat=unixtime&wind_speed_unit=mph&timezone=Europe%2FLondon';
 export function parseForecast(value:unknown,now=Date.now()):ForecastHour[]{
   const h=(value as {hourly?:Record<string,unknown[]>})?.hourly;

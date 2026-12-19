@@ -44,9 +44,9 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
     </details>
     <MessageDraft key={'play'+when} kind="play" venue={park}
       initial={`Fancy a hit at ${park.name}${when}?${prompt} We still need to book.\n\n${park.booking}`}/>
-    <MessageDraft key={'lesson'+when} kind="coaching" venue={park}
+    <MessageDraft key={'lesson'+when} kind="coaching" venue={park} chooseContact={park.id==='finsbury-park'}
       initial={`Hi, I’m near ${park.name}. Are you available for a tennis lesson${when}? Could you suggest a court and let me know the fee and who arranges the booking?`}/>
-    <MessageDraft key={'gear'+when} kind="gear" venue={park} chooseContact={park.borough==='Hackney'||park.id==='finsbury-park'}
+    <MessageDraft key={'gear'+when} kind="gear" venue={park} chooseContact
       initial={`Hi, I’m planning to play at ${park.name}${when}. Could you restring my racquet beforehand? What would it cost and when could I collect it?`}/>
   </>;
 }

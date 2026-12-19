@@ -8,7 +8,7 @@ import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperti
 import { Icon } from './Icon';
 import { AtlasMiniature } from './AtlasMiniature';
 const IconicCourtView = lazy(() => import('./IconicCourtView').then(module => ({ default: module.IconicCourtView })));
-import { ATLAS_CHECKED, LTA_CALENDAR, iconicClubs, readTourFavourites, searchTournaments, sessionInLondon, upcomingTournaments, tournamentRegion, tournamentDates, tournamentStatus, tourClock, type IconicClubId, type Tournament, type TournamentFilter } from '../data/tennisAtlas';
+import { ATLAS_CHECKED, LTA_CALENDAR, iconicClubs, readTourFavourites, searchTournaments, sessionInLondon, upcomingTournaments, tournamentRegion, tournamentDates, tournamentStatus, tourClock, tourMonths, type IconicClubId, type Tournament, type TournamentFilter } from '../data/tennisAtlas';
 import type { WeatherSceneKind } from '../scene/createWeather';
 import { sessionCalendar, tournamentCalendar } from '../data/tournamentCalendar';
 import './TennisAtlas.css';
@@ -44,7 +44,7 @@ const tourStop=(t:Tournament)=>t.country==='UK'?'Britain':
   t.country==='Canada'||t.country==='Mexico'?t.country:
   t.city==='Inglewood'||t.city==='Indian Wells'?'California':t.city;
 const tourNames:Record<string,string>={
-  'Roquebrune-Cap-Martin':'Monte-Carlo', Inglewood:'Los Angeles', Mason:'Cincinnati', Frisco:'Dallas',
+  'Roquebrune-Cap-Martin':'Monte-Carlo', 'Santa Ponça':'Mallorca', Inglewood:'Los Angeles', Mason:'Cincinnati', Frisco:'Dallas',
 };
 const tourKey='islington-tennis:tour-favourites';
 const filters:Record<TournamentFilter|'saved',string>={
@@ -63,8 +63,9 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
   const cities=[...new Set(events.filter(t=>tournamentRegion(t)===region).map(tourStop))];
   const labelOffsets:Record<string,[number,number]>={
     Chengdu:[-3,12], Beijing:[-8,-35], Hangzhou:[-20,52], Shanghai:[22,-20], Tokyo:[7,18],
-    Britain:[-44,-36], Paris:[-55,20], Madrid:[-35,59], Rome:[0,67], 'Roquebrune-Cap-Martin':[-23,16],
-    Stockholm:[0,-16], Basel:[-8,-40], Vienna:[14,9], Turin:[-17,36], Bologna:[18,-18],
+    Britain:[-44,-48], Paris:[-67,0], Madrid:[-39,12], Rome:[5,60], 'Roquebrune-Cap-Martin':[-20,2],
+    Stockholm:[14,-27], Basel:[-27,-46], Vienna:[38,53], Turin:[-17,36], Bologna:[18,-18],
+    Rosmalen:[-18,-90], Halle:[20,-57], Stuttgart:[55,-7], 'Santa Ponça':[-16,66],
     California:[-6,-11], Frisco:[-7,15], Mason:[-40,-42], Charleston:[38,50],
     Canada:[4,-82], Mexico:[-12,53], 'New York':[38,-17], 'Miami Gardens':[-10,81],
     Santiago:[-17,4], 'Buenos Aires':[11,42], 'Rio de Janeiro':[7,-14],
@@ -132,15 +133,15 @@ function SessionTime({event,now}:{event:Tournament;now:number}) {
   const format=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
   for(let ms=Date.parse(event.start);ms<=Date.parse(event.end);ms+=86400000){
     const day=new Date(ms).toISOString().slice(0,10);
-    days.push(<option key={day} value={day}>{format.format(ms)}</option>);
+    days.push(<option key={day} value={day}>{format.format(ms)}{event.sessions?.[day]?' · Starts listed':''}</option>);
   }
   const starts=event.sessions?.[date];
   const london=time?sessionInLondon(event,date,time):null;
   const reminder=london?sessionCalendar(event,date,time,new Date(now)):null;
   return <details className="atlas-session">
-    <summary>{starts?'Session times & reminders':event.country==='UK'?'Set a session reminder':'Convert a start to London time'}</summary>
+    <summary>{event.sessions?'Session times & reminders':event.country==='UK'?'Set a session reminder':'Convert a start to London time'}</summary>
     <div>
-      <label>Match day<select value={date} onChange={e=>{setDate(e.target.value);if(starts)setTime('');}}>{days}</select></label>
+      <label>Match day<select value={date} onChange={e=>{setDate(e.target.value);if(event.sessions)setTime('');}}>{days}</select></label>
       <label>{tourNames[event.city]??event.city} time<input type="time" value={time} onChange={e=>setTime(e.target.value)}/></label>
     </div>
     {starts&&<section className="atlas-starts" aria-label="Scheduled local starts">
@@ -161,7 +162,7 @@ function SessionTime({event,now}:{event:Tournament;now:number}) {
 function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,saveError}:{saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void}) {
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
+  const artwork=event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
   const nearby = events.filter(t=>tourStop(t)===tourStop(event));
@@ -202,7 +203,7 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,sa
   </article>;
 }
 
-export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSettings,onViewSettings,onClose,onHome,night,motionRunning,weather,windMph,naturalTime=false,onNight,onMotion,lightingTime,onLightingTime}:LocalActions & {now:number;viewSettings:ViewSettings;onViewSettings:(settings:ViewSettings)=>void;onClose:()=>void;onHome:()=>void;naturalTime?:boolean;lightingTime:number|null;onLightingTime:(time:number|null)=>void;night:boolean;motionRunning:boolean;weather:WeatherSceneKind;windMph?:number;onNight:()=>void;onMotion:()=>void}) {
+export function TennisAtlas({plan,forecast,initialVenueId,onBooking,onHub,now,viewSettings,onViewSettings,onClose,onHome,night,motionRunning,weather,windMph,naturalTime=false,onNight,onMotion,lightingTime,onLightingTime}:LocalActions & {now:number;viewSettings:ViewSettings;onViewSettings:(settings:ViewSettings)=>void;onClose:()=>void;onHome:()=>void;naturalTime?:boolean;lightingTime:number|null;onLightingTime:(time:number|null)=>void;night:boolean;motionRunning:boolean;weather:WeatherSceneKind;windMph?:number;onNight:()=>void;onMotion:()=>void}) {
   const dialogRef=useRef<HTMLDialogElement>(null), contentRef=useRef<HTMLDivElement>(null);
   const [view,setView]=useState<AtlasView>(initialVenueId?'local':'london'),[clubId,setClubId]=useState<IconicClubId>('wimbledon');
   const [courtOpened,setCourtOpened]=useState(false);
@@ -210,6 +211,7 @@ export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSetting
   const [nearby,setNearby]=useState(!!parkGuide(initialVenueId));
   const park=nearby?parkGuide(parkId):undefined;
   const [tourQuery,setTourQuery]=useState('');
+  const [month,setMonth]=useState('');
   const [filter,setFilter]=useState<TournamentFilter|'saved'>('all');
   const [saved,setSaved]=useState<string[]>(()=>{
     try{return readTourFavourites(localStorage.getItem(tourKey));}catch{return [];}
@@ -218,6 +220,8 @@ export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSetting
   const [eventId,setEventId]=useState(()=>upcomingTournaments(now)[0]?.id??'');
   const upcoming=upcomingTournaments(now);
   const favourites=upcoming.filter(t=>saved.includes(t.id));
+  const months=view==='season'?tourMonths(upcoming):[];
+  const activeMonth=months.includes(month)?month:'';
   const events=filter==='saved'?favourites:filter==='all'?upcoming:upcomingTournaments(now,filter);
   function toggleSaved(id:string){
     const ids=saved.includes(id)?saved.filter(item=>item!==id):[...saved,id];
@@ -226,9 +230,11 @@ export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSetting
     // Keep the current tournament in view when the last saved stop is removed.
     if(filter==='saved'&&favourites.length===1){setEventId(id);setFilter('all');}
   }
-  const listed=view==='season'?searchTournaments(events,tourQuery):[];
+  const inMonth=activeMonth?events.filter(t=>t.start&&t.end&&t.start.slice(0,7)<=activeMonth&&t.end.slice(0,7)>=activeMonth):events;
+  const listed=view==='season'?searchTournaments(inMonth,tourQuery):[];
+  function resetDiary(){setTourQuery('');setMonth('');setFilter('all');}
   const diary=listed.length?tournamentCalendar(listed):null;
-  const selected=events.find(t=>t.id===eventId)??events[0];
+  const selected=listed.find(t=>t.id===eventId)??listed[0];
   const club=iconicClubs.find(c=>c.id===clubId)??iconicClubs[0];
   const clubEvent=upcoming.find(t=>t.id===club.eventId);
   const clubDiary=clubEvent&&<>
@@ -251,7 +257,7 @@ export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSetting
     dialogRef.current?.querySelector<HTMLButtonElement>(`[data-view="${next}"]`)?.focus({preventScroll:true});
   }
   function showClub(id:IconicClubId){setClubId(id);switchView('court');}
-  function showEvent(id:string){setEventId(id);setFilter('all');setTourQuery('');switchView('season');}
+  function showEvent(id:string){setEventId(id);resetDiary();switchView('season');}
   function chooseEvent(event:Tournament){setEventId(event.id);dialogRef.current?.querySelector<HTMLHeadingElement>('.atlas-event-detail h3')?.focus({preventScroll:true});contentRef.current?.scrollTo({top:0,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
   return <dialog ref={dialogRef} className={`tennis-atlas${view==='court'?' is-court-view':''}`} aria-labelledby="atlas-heading" onCancel={onClose} onKeyDown={e=>e.stopPropagation()} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
     <header className="atlas-header">
@@ -274,7 +280,7 @@ export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSetting
           <button aria-pressed={!!park} onClick={()=>setNearby(true)}>Nearby parks <span>{parkGuides.length}</span></button>
         </div>
         {park?<NearbyParks now={now} park={park} choose={setParkId} onHub={onHub}/>
-          :<AtlasLocal night={night} plan={plan} now={now} onHub={onHub} onBooking={onBooking}/>}
+          :<AtlasLocal forecast={forecast} night={night} plan={plan} now={now} onHub={onHub} onBooking={onBooking}/>}
       </>:view==='london'?<>
         <div className="atlas-feature"><LondonMap clubId={clubId} onClub={setClubId} onExplore={id=>{setClubId(id);switchView('court');}} onHome={onHome}/><article className="atlas-club-detail" key={clubId}>
           <span className="atlas-eyebrow">LONDON ICON / {club.id==='wimbledon'?'01':'02'}</span><h3>{club.name}</h3><p className="atlas-event-venue">{club.area}</p>
@@ -290,13 +296,16 @@ export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSetting
         <div className="atlas-season-invite"><div><span className="atlas-eyebrow">FOLLOW THE SEASON</span><h3>From our courts to the world stage.</h3><p>Follow the tour from the Australian and New Zealand summer to the grass courts of London.</p></div><button className="atlas-round-link" onClick={()=>switchView('season')} aria-label="Explore upcoming tournaments"><Icon name="arrow" size={24}/></button></div>
       </>:<>
         <div className="atlas-feature">
-          <TourMap key={selected?.id} events={events} selected={selected} onSelect={setEventIdFromTournament} onHome={onHome}/>
+          <TourMap key={selected?.id} events={listed} selected={selected} onSelect={setEventIdFromTournament} onHome={onHome}/>
           {selected
             ? <EventDetails saved={saved.includes(selected.id)} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
-                events={events} onSelect={setEventIdFromTournament} event={selected} now={now} onClub={showClub}
+                events={listed} onSelect={setEventIdFromTournament} event={selected} now={now} onClub={showClub}
                 onIndoor={()=>{plan.visit('islington-tennis-centre');setNearby(false);switchView('local');}}/>
             : <div className="atlas-empty">
-                {filter==='saved'?<>
+                {(activeMonth||tourQuery.trim())?<>
+                  <h3>No tournaments found</h3>
+                  <button className="primary-button" onClick={resetDiary}>Clear filters <Icon name="arrow" size={16}/></button>
+                </>:filter==='saved'?<>
                   <h3>Your tennis diary</h3>
                   <p>Save tournaments to build a calendar in this browser.</p>
                   <button className="primary-button" onClick={()=>setFilter('all')}>Browse all events <Icon name="arrow" size={16}/></button>
@@ -313,19 +322,23 @@ export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSetting
           <a href="https://www.wtatennis.com/scores/" target="_blank" rel="noreferrer">WTA scores <Icon name="external" size={14}/></a>
         </nav>
         <section className="atlas-calendar" aria-label="Upcoming tournament calendar"><div className="atlas-calendar-heading"><div><span className="atlas-eyebrow">THE TENNIS DIARY</span><h3 id="atlas-diary" tabIndex={-1}>Tournament dates</h3></div>
+          <select className="tennis-choice atlas-month" aria-label="Tournament month" value={activeMonth} onChange={e=>setMonth(e.target.value)}>
+            <option value="">All months</option>
+            {months.map(m=><option key={m} value={m}>{new Date(m+'-01T12:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}
+          </select>
           <DirectorySearch id="atlas-search" className="atlas-search" label="Search tournament dates" placeholder="Tournament, city or venue" value={tourQuery} onChange={setTourQuery}/>
           <div className="atlas-filters" aria-label="Tournament filters">
             {(Object.keys(filters) as (keyof typeof filters)[]).map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>
               {filters[f]}{f==='saved'&&` (${favourites.length})`}
             </button>)}
           </div></div>
-          {tourQuery.trim()&&<p role="status" className="atlas-search-count">{listed.length
+          {(tourQuery.trim()||activeMonth)&&<p role="status" className="atlas-search-count">{listed.length
             ? `${listed.length} of ${events.length} events · ${filters[filter]}`
             : 'No matches. Try another name or clear your filters.'}
-            <button onClick={()=>{setTourQuery('');setFilter('all');}}>Reset</button>
+            <button onClick={resetDiary}>Reset</button>
           </p>}
           <div className="atlas-event-list">{listed.map((event,i)=><button key={event.id} aria-pressed={selected?.id===event.id} onClick={()=>chooseEvent(event)}><span className={`atlas-event-index ${event.surface.toLowerCase()}`}>{String(i+1).padStart(2,'0')}</span><span className="atlas-event-copy"><strong>{saved.includes(event.id)&&<Icon name="bookmark" size={15}/>}{event.name}</strong><span>{event.city} · {event.category}</span></span><span className="atlas-event-when">{tournamentDates(event)}<span>{tournamentStatus(event,now)}</span></span><Icon name="arrow" size={17}/></button>)}</div>
-          {!events.length&&!tourQuery.trim()&&<p role="status">{filter==='saved'?'No upcoming events saved. Choose All events, open a tournament and select Save.':'No upcoming events in this selection.'}</p>}
+          {!events.length&&!activeMonth&&!tourQuery.trim()&&<p role="status">{filter==='saved'?'No upcoming events saved. Choose All events, open a tournament and select Save.':'No upcoming events in this selection.'}</p>}
           {diary&&<a className="text-button atlas-save-diary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(diary)}`} download={`tennis-${filter}.ics`}>Save confirmed events in this list (.ics) <Icon name="arrow" size={16}/></a>}
           <p className="atlas-calendar-note">Saved events stay in this browser. Dates checked {ATLAS_CHECKED}. Events stay listed through the final day in the host city. Downloads are saved copies. Check the official sites for changes.</p>
         </section>

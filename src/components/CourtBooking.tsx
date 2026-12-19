@@ -1,5 +1,6 @@
 import { localWindow, type CourtPlan } from './useCourtPlan';
 import { timetableForDay } from '../data/courtInvites';
+import type { CourtForecast } from '../data/weather';
 import type { CourtAvailability } from './useCourtAvailability';
 import { useEffect, useRef } from 'react';
 import { accessLabels, type Venue } from '../data/venues';
@@ -7,7 +8,7 @@ import { Icon } from './Icon';
 import { LiveCourtTimes } from './LiveCourtTimes';
 
 /** Hours, prices and the official booking link for one court, in the court panel style. */
-export function CourtBooking({venue,availability,plan,onBack}:{venue:Venue;availability:CourtAvailability;plan:CourtPlan;onBack:()=>void}) {
+export function CourtBooking({venue,availability,forecast,plan,onBack}:{venue:Venue;forecast?:CourtForecast;availability:CourtAvailability;plan:CourtPlan;onBack:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[venue.id]);
   const sameVenue=plan.venueId===venue.id;
@@ -29,7 +30,7 @@ export function CourtBooking({venue,availability,plan,onBack}:{venue:Venue;avail
           <a key={url} href={timetable(url)} target="_blank" rel="noreferrer">{label}<Icon name="external" size={13}/></a>
         )}</div>
       </nav>}
-      <LiveCourtTimes venue={venue} plan={plan} availability={availability}/>
+      <LiveCourtTimes forecast={forecast} venue={venue} plan={plan} availability={availability}/>
       <section className="court-approach" aria-label="Opening hours">
         <span className="court-approach__eyebrow">OPENING HOURS</span>
         <p>{venue.hours??'Opening hours are not published. Check the official site.'}</p>
