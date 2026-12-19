@@ -48,7 +48,7 @@ const tourNames:Record<string,string>={
 };
 const tourKey='islington-tennis:tour-favourites';
 const filters:Record<TournamentFilter|'saved',string>={
-  all:'All events',saved:'Saved',slams:'Grand Slams',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',asia:'East Asia',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',indoor:'Indoor hard',
+  all:'All events',saved:'Saved',sessions:'Session times',slams:'Grand Slams',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',asia:'East Asia',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',indoor:'Indoor hard',
 };
 
 function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected?:Tournament;onSelect:(t:Tournament)=>void;onHome:()=>void}) {
@@ -63,9 +63,11 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
   const cities=[...new Set(events.filter(t=>tournamentRegion(t)===region).map(tourStop))];
   const labelOffsets:Record<string,[number,number]>={
     Chengdu:[-3,12], Beijing:[-8,-35], Hangzhou:[-20,52], Shanghai:[22,-20], Tokyo:[7,18],
-    Britain:[-44,-48], Paris:[-67,0], Madrid:[-39,12], Rome:[5,60], 'Roquebrune-Cap-Martin':[-20,2],
-    Stockholm:[14,-27], Basel:[-27,-46], Vienna:[38,53], Turin:[-17,36], Bologna:[18,-18],
-    Rosmalen:[-18,-90], Halle:[20,-57], Stuttgart:[55,-7], 'Santa Ponça':[-16,66],
+    Rosmalen:[-61,-123], Hamburg:[-15,-109], Stockholm:[30,-58],
+    Britain:[-62,-62], Basel:[-40,-90], Halle:[10,-56], Vienna:[36,-82],
+    Paris:[-83,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
+    Madrid:[-40,-10], Barcelona:[-6,-5], 'Roquebrune-Cap-Martin':[42,11],
+    'Santa Ponça':[-27,43], Rome:[29,60], Turin:[-17,36], Bologna:[18,-18],
     California:[-6,-11], Frisco:[-7,15], Mason:[-40,-42], Charleston:[38,50],
     Canada:[4,-82], Mexico:[-12,53], 'New York':[38,-17], 'Miami Gardens':[-10,81],
     Santiago:[-17,4], 'Buenos Aires':[11,42], 'Rio de Janeiro':[7,-14],
@@ -126,7 +128,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
 }
 
 function SessionTime({event,now}:{event:Tournament;now:number}) {
-  const [date,setDate]=useState(event.start);
+  const [date,setDate]=useState(()=>Object.keys(event.sessions??{})[0]??event.start);
   const [time,setTime]=useState('');
   if(!event.start||!event.end||!date||event.status!=='published') return null;
   const days=[];
@@ -162,10 +164,11 @@ function SessionTime({event,now}:{event:Tournament;now:number}) {
 function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,saveError}:{saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void}) {
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
+  const artwork=region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
   const nearby = events.filter(t=>tourStop(t)===tourStop(event));
+  const parallel=event.start&&event.end?events.find(t=>t.id!==event.id&&t.start===event.start&&t.end===event.end&&t.surface===event.surface&&tourStop(t)!==tourStop(event)):undefined;
   const directions = 'https://www.google.com/maps/dir/?api=1&travelmode=transit&destination='+
     encodeURIComponent([event.venue,event.city,event.country].join(', '));
   return <article className="atlas-event-detail" aria-label="Selected tournament">
@@ -193,6 +196,9 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,sa
     <p>{event.dateNote}</p>
     <a className="primary-button" href={event.url} target="_blank" rel="noreferrer">Official tournament <Icon name="external" size={16}/></a>
     <SessionTime key={event.id} event={event} now={now}/>
+    {parallel&&<button className="text-button atlas-parallel" onClick={()=>onSelect(parallel)}>
+      Same dates in {tourNames[parallel.city]??parallel.city} <Icon name="arrow" size={15}/>
+    </button>}
     {calendar&&<div className="atlas-calendar-download"><a className="text-button" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`} download={`${event.id}.ics`}>Download calendar (.ics) <Icon name="arrow" size={16}/></a><small>All-day tournament dates · saved copy, not a live subscription.</small></div>}
     {event.clubId&&<button className="text-button" onClick={()=>{if(event.clubId)onClub(event.clubId);}}>Explore the club miniature <Icon name="arrow" size={16}/></button>}
     {event.indoor&&<button className="text-button" onClick={onIndoor}><Icon name="court" size={16}/> Play indoors in Islington <Icon name="arrow" size={16}/></button>}

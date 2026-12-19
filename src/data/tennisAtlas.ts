@@ -137,12 +137,39 @@ export const tournaments: Tournament[] = [
   { id:'monte-carlo-2027', name:'Rolex Monte-Carlo Masters', city:'Roquebrune-Cap-Martin', country:'France', venue:'Monte-Carlo Country Club', lat:43.751, lng:7.441,
     category:'ATP Masters 1000', surface:'Clay', year:2027, start:'2027-04-03', end:'2027-04-11', status:'published',
     dateNote:'Qualifying opens on Saturday. The first round begins on Sunday 4 April.', source:'https://montecarlotennismasters.com/en/tournament/weeks-schedule/', url:'https://montecarlotennismasters.com/en/' },
+  { id:'barcelona-2027', name:'Barcelona Open Banc Sabadell', city:'Barcelona', country:'Spain', venue:'Real Club de Tenis Barcelona', lat:41.393, lng:2.12,
+    category:'ATP 500', surface:'Clay', year:2027, start:'2027-04-10', end:'2027-04-18', status:'published',
+    sessions:{
+      '2027-04-10':['10:30'], '2027-04-11':['12:15'], '2027-04-12':['11:00'], '2027-04-13':['11:00'],
+      '2027-04-14':['11:00'], '2027-04-15':['11:00','19:30'], '2027-04-16':['11:00'],
+      '2027-04-17':['13:30'], '2027-04-18':['13:00'],
+    },
+    dateNote:'Qualifying opens the first weekend. Thursday has separate day and evening sessions. The Sunday finals session opens at 1pm.',
+    source:'https://www.barcelonaopenbancsabadell.com/en/tickets-info', url:'https://www.barcelonaopenbancsabadell.com/en/' },
+  { id:'munich-2027', name:'BMW Open by Bitpanda', city:'Munich', country:'Germany', venue:'MTTC Iphitos', lat:48.182, lng:11.613,
+    category:'ATP 500', surface:'Clay', year:2027, start:'2027-04-10', end:'2027-04-18', status:'published',
+    sessions:{'2027-04-18':['13:30']},
+    dateNote:'Two clay events share the week before Madrid. In Munich the singles final starts at 1.30pm on Sunday, with doubles to follow.',
+    source:'https://www.bmwopen.de/en/', url:'https://www.bmwopen.de/en/tickets/' },
   { id:'madrid-2027', name:'Mutua Madrid Open', city:'Madrid', country:'Spain', venue:'Caja Mágica', lat:40.369, lng:-3.684,
     category:'ATP & WTA 1000', surface:'Clay', year:2027, start:'2027-04-19', end:'2027-05-02', status:'published',
     dateNote:'The full event at Caja Mágica. Check individual sessions for courts and start times.', source:'https://mutuamadridopen.com/en/', url:'https://mutuamadridopen.com/en/' },
   { id:'rome-2027', name:'Internazionali BNL d’Italia', city:'Rome', country:'Italy', venue:'Foro Italico', lat:41.928, lng:12.456,
     category:'ATP & WTA 1000', surface:'Clay', year:2027, start:'2027-04-27', end:'2027-05-16', status:'published',
     dateNote:'The full festival overlaps Madrid. Central Court sessions start on 4 May.', source:'https://internazionalibnlditalia.com/en/practice-schedule', url:'https://ticketing.internazionalibnlditalia.com/en/schedule/' },
+  { id:'geneva-2027', name:'Gonet Geneva Open', city:'Geneva', country:'Switzerland', venue:'Tennis Club de Genève, Parc des Eaux-Vives', lat:46.21, lng:6.169,
+    category:'ATP 250', surface:'Clay', year:2027, start:'2027-05-15', end:'2027-05-22', status:'published',
+    sessions:{
+      '2027-05-15':['11:00'], '2027-05-16':['11:00'], '2027-05-17':['10:30','18:00'],
+      '2027-05-18':['10:30','18:00'], '2027-05-19':['10:30','18:00'], '2027-05-20':['11:30','18:00'],
+      '2027-05-21':['12:00'], '2027-05-22':['12:30','15:00'],
+    },
+    dateNote:'Evening sessions run from Monday to Thursday beside Lake Geneva. Saturday’s finals begin with doubles at 12.30pm and singles at 3pm.',
+    source:'https://www.gonetgenevaopen.com/en/tournament/schedule', url:'https://www.gonetgenevaopen.com/en/' },
+  { id:'hamburg-2027', name:'Hamburg Open', city:'Hamburg', country:'Germany', venue:'Tennisstadion am Rothenbaum', lat:53.574, lng:9.991,
+    category:'ATP 500', surface:'Clay', year:2027, start:'2027-05-15', end:'2027-05-22', status:'published',
+    dateNote:'The Rothenbaum clay tournament finishes on Saturday, the day before the main draw opens in Paris. Check the 2027 order of play for starts.',
+    source:'https://hamburgopenatp500.com/', url:'https://hamburgopenatp500.com/en/' },
   { id:'roland-garros-2027', name:'Roland-Garros', city:'Paris', country:'France', venue:'Stade Roland-Garros', lat:48.847, lng:2.25,
     category:'Grand Slam', surface:'Clay', year:2027, start:'2027-05-23', end:'2027-06-06', status:'published',
     dateNote:'Main draw. Qualifying: 17–21 May.', source:'https://www.lta.org.uk/fan-zone/grand-slam/roland-garros/', url:'https://www.rolandgarros.com/' },
@@ -231,7 +258,7 @@ export const tournaments: Tournament[] = [
     dateNote:'The tour returns to Paris for indoor hard courts at La Défense. The singles final falls on Sunday 7 November.', source:atpCalendar, url:'https://www.rolexparismasters.com/en/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'indoor';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'indoor' | 'sessions';
 
 // Match each word independently, including unaccented city names such as Montreal.
 /** A tournament spanning two months belongs to both diary pages. */
@@ -286,6 +313,7 @@ const tourZones: Record<string,string> = {
   London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
   Frisco:'America/Chicago', Inglewood:'America/Los_Angeles', Charleston:'America/New_York', Mason:'America/New_York',
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
+  Barcelona:'Europe/Madrid', Munich:'Europe/Berlin', Geneva:'Europe/Zurich', Hamburg:'Europe/Berlin',
   Rosmalen:'Europe/Amsterdam', Stuttgart:'Europe/Berlin', Halle:'Europe/Berlin', 'Santa Ponça':'Europe/Madrid',
   Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
   Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
@@ -346,7 +374,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
   return tournaments.filter(t => {
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
-    (filter==='all' || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
+    (filter==='all' || (filter==='sessions' && t.sessions) || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
       ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })

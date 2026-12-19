@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['www.barcelonaopenbancsabadell.com','www.bmwopen.de','www.gonetgenevaopen.com','hamburgopenatp500.com','libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -71,13 +71,17 @@ test('the clay season runs from South America through Charleston to Paris', () =
     ['santiago-2027','2027-02-20','2027-02-28'],
     ['charleston-2027','2027-03-27','2027-04-04'],
     ['monte-carlo-2027','2027-04-03','2027-04-11'],
+    ['barcelona-2027','2027-04-10','2027-04-18'],
+    ['munich-2027','2027-04-10','2027-04-18'],
     ['madrid-2027','2027-04-19','2027-05-02'],
     ['rome-2027','2027-04-27','2027-05-16'],
+    ['geneva-2027','2027-05-15','2027-05-22'],
+    ['hamburg-2027','2027-05-15','2027-05-22'],
     ['roland-garros-2027','2027-05-23','2027-06-06'],
   ]);
   assert.ok(clay.every(t=>t.status==='published'));
-  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','europe','europe','europe','europe']);
-  assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Paris']);
+  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north',...Array(8).fill('europe')]);
+  assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Geneva','Hamburg','Paris']);
 });
 
 test('the final day is local to the tournament even when it differs from London',()=>{
@@ -175,7 +179,14 @@ test('Gulf stops include both Dubai draws and use each host clock',()=>{
 
 test('published venue starts fall inside the draw and convert to London time',()=>{
   const events=tournaments.filter(t=>t.sessions);
-  assert.deepEqual(events.map(t=>t.id).sort(),['dubai-atp-2027','dubai-wta-2027','libema-2027','rio-2027']);
+  assert.deepEqual(upcomingTournaments('2026-12-19','sessions').map(t=>t.id).sort(),events.map(t=>t.id).sort());
+  const barcelona=events.find(t=>t.city==='Barcelona')!;
+  const geneva=events.find(t=>t.city==='Geneva')!;
+  assert.deepEqual(barcelona.sessions!['2027-04-15'],['11:00','19:30']);
+  assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
+  assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
+  assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','libema-2027','munich-2027','rio-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){

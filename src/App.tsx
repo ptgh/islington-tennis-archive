@@ -28,7 +28,7 @@ import { parseFavourites } from './data/favourites';
 const venues=borough.venues;
 const courtList=watchableCourts(venues);
 import { MapPlaces } from './components/MapPlaces';
-import type { CourtForecast } from './data/weather';
+import { forecastAtStart, type CourtForecast } from './data/weather';
 import type { CourtStart } from './data/courtInvites';
 import { freeLabel } from './data/freeCourts';
 import { Weather } from './components/Weather';
@@ -145,6 +145,11 @@ export default function App() {
   const nextFree=availability.next;
   const courtPlan=useCourtPlan(availability);
   const {venue:plannedVenue,chosen:plannedStart}=courtPlan;
+  const pinWeather:Record<string,string|undefined>={};
+  if(section==='courts'&&!visitId&&forecast){
+    for(const [id,entry] of Object.entries(nextFree))pinWeather[id]=forecastAtStart(forecast,entry.start,availability.now);
+    if(plannedVenue&&plannedStart)pinWeather[plannedVenue.id]=forecastAtStart(forecast,plannedStart.start,availability.now);
+  }
   const [card,setCard]=useState<MapCard|null>(null);
   const miniTennisOpen=card==='mini-tennis';
   const closeMiniTennis=useCallback(()=>setCard(current=>current==='mini-tennis'?null:current),[]);
@@ -331,7 +336,7 @@ export default function App() {
   return <main className={`app ${night?'night':''} ${panelOpen?'panel-open':'panel-closed'} ${visitId?'court-visit':''} ${card?'card-open':''} ${miniTennisOpen?'mini-tennis-open':''} hub-section-${section}`}>
     <a className="skip-link" href="#court-browser" onClick={()=>setPanelOpen(true)}>Skip to tennis hub</a>
     <TownMap favourites={section==='courts'?favourites:undefined} locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id);else visitCourt(id,courtId);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined}
-      proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
+      pinWeather={pinWeather} proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
     <div className="map-vignette"/>
     <TrafficCameras directory={cameraDirectory} {...cardProps('cameras')} selectedId={cameraId} onSelect={selectCamera}/>
     <header className="app-header">

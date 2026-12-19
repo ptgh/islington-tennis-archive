@@ -5,8 +5,10 @@ const clubspark='https://clubspark.lta.org.uk/';
 const hill=clubspark+'ParliamentHillFieldsTennisCourts/';
 const city='https://www.cityoflondon.gov.uk/services/health-and-wellbeing/golden-lane-sport-fitness';
 const hackney='https://www.hackneytennis.co.uk/';
+const spin='https://www.spintennisapp.com/court/';
 export const parkGuides=[
   {
+    spin:spin+'clissold-park-hackney',
     id:'clissold-park', name:'Clissold Park', borough:'Hackney', operator:'Hackney Tennis',
     booking:clubspark+'ClissoldParkHackney/Booking/BookByDate',
     note:'Book through Hackney Tennis. For a junior booking, contact the pavilion. Only authorised coaches may teach here.',
@@ -16,6 +18,7 @@ export const parkGuides=[
     shopId:'hackney-tennis-shop',shopTitle:'Clissold Park pavilion',shopDetail:'Racquet and ball hire, shop & restringing',
   },
   {
+    spin:spin+'finsbury-park-islington',
     id:'finsbury-park', name:'Finsbury Park', borough:'Haringey', operator:'Finsbury Park Tennis',
     booking:clubspark+'FinsburyPark/Booking/BookByDate',
     note:'Pay and play up to seven days ahead. Check whether your booking needs floodlights and allow for the extra charge.',
@@ -24,6 +27,7 @@ export const parkGuides=[
     lessons:{label:'Group coaching',detail:'Junior and adult programmes in Finsbury Park',url:clubspark+'FinsburyPark/Coaching'},
   },
   {
+    spin:spin+'golden-lane-leisure-centre-islington',
     id:'golden-lane', name:'Golden Lane Estate', borough:'City of London', operator:'City of London',
     booking:city, bookingLabel:'Check court hours & booking instructions', info:city,
     note:'The outdoor courts remain open during the centre refurbishment. Choose a time under Plan a hit to draft an email at least 48 hours ahead. Wait for the City to confirm.',
@@ -31,6 +35,7 @@ export const parkGuides=[
     lessons:{label:'Find a local coach',detail:'Search the LTA directory and agree a venue with your coach',url:'https://www.lta.org.uk/play/find-a-coach/'},
   },
   {
+    spin:spin+'joe-white-gardens-hackney',
     id:'aske-gardens',name:'Joe White Gardens',formerName:'Aske Gardens',borough:'Hackney',operator:'Hackney Tennis',
     booking:clubspark+'AskeGardens/Booking/BookByDate',info:hackney+'booking/joe-white-gardens/',
     note:'Formerly Aske Gardens, near Old Street. The single hard court has no floodlights. Only authorised Hackney Tennis coaches can teach here.',
@@ -40,6 +45,7 @@ export const parkGuides=[
     shopId:'hackney-tennis-shop',shopTitle:'Hackney Tennis Shop',shopDetail:'Racquets, grips and restringing at Clissold Park, off site',
   },
   {
+    spin:spin+'parliament-hill-fields-camden',
     id:'parliament-hill', name:'Parliament Hill', borough:'Camden', operator:'Parliament Hill Fields',infoLabel:'Register for Pay & Play',
     booking:hill+'Booking/bookbycourt',
     note:'Choose a free Pay & Play package before booking. It gives you one day’s advance access. Court fees apply.',
@@ -48,6 +54,7 @@ export const parkGuides=[
     lessons:{label:'Lessons & courses',detail:'Private coaching and group sessions for adults and juniors',url:hill+'Coaching'},
   },
   {
+    spin:spin+'regents-park-westminster',
     id:'regents-park', name:"The Regent's Park", borough:'Westminster', operator:'The Royal Parks',
     booking:'https://sportsandleisureroyalparks.bookings.flow.onl/',bookingLabel:'Book with The Royal Parks',
     info:regents+'regents-park/sports-activities',
@@ -57,6 +64,7 @@ export const parkGuides=[
     shopId:'all-things-tennis-regents',shopTitle:'All Things Tennis',shopDetail:'Tennis equipment at the York Bridge shop',
   },
   {
+    spin:spin+'stationers-park-haringey',
     id:'stationers-park', name:'Stationers Park', borough:'Haringey', operator:'Haringey Tennis',
     booking:clubspark+'StationersPark/Booking/BookByDate',info:clubspark+'StationersPark',
     note:'The two courts have no floodlights. Haringey lists free play on weekdays before 4pm. Check the booking sheet for a space.',
@@ -64,6 +72,7 @@ export const parkGuides=[
     lessons:{label:'Tennis for All',detail:'Group lessons, individual coaching and holiday camps',url:clubspark+'StationersPark/Coaching'},
   },
   {
+    spin:spin+'waterlow-park-haringey',
     id:'waterlow-park', name:'Waterlow Park', borough:'Camden', operator:'Camden Active',
     booking:camden+'sports/waterlow/',bookingLabel:'All courts & prices',info:camden+'terms/',infoLabel:'Booking terms',
     // Camden uses separate calendar pages. Never infer a physical court from the map order.
@@ -73,6 +82,13 @@ export const parkGuides=[
     lessons:{label:'Lessons with Alex Hicks',detail:'Private coaching at Waterlow Park and Parliament Hill',url:'https://tennhicks.co.uk/'},
   },
 ];
+// TennHicks lists both parks and publishes this enquiry address on its ClubSpark adult course page.
+export function parkCoach(id:string) {
+  if(id==='waterlow-park'||id==='parliament-hill') {
+    return {id:'tennhicks',kind:'coaching' as const,venueId:id,name:'Alex Hicks',email:'alex@tennhicks.co.uk',url:'https://tennhicks.co.uk/'};
+  }
+}
+
 export type ParkGuide = typeof parkGuides[number];
 export const parkGuide=(id?:string)=>parkGuides.find(p=>p.id===id);
 

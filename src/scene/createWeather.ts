@@ -65,8 +65,48 @@ export function createWeather(unitsPerMapUnit = 1) {
   const snowGeometry=new THREE.BufferGeometry();snowGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(drops.length*3),3).setUsage(THREE.DynamicDrawUsage));
   const snowMaterial=new THREE.PointsMaterial({color:'#fafaf0',size:.8,transparent:true,opacity:.8,depthWrite:false});
   const snow=new THREE.Points(snowGeometry,snowMaterial);snow.frustumCulled=false;root.add(snow);
+  // The borough-wide drops are tens of metres long. Crossfade to street and
+  // court detail over the same ground in both renderers. Reuse the seeded field.
+  const detail=[150,30].map((span,layer)=>{
+    const seeds=drops.slice(100+layer*750,850+layer*750);
+    const geometry=new THREE.BufferGeometry();
+    const vertices=new THREE.BufferAttribute(new Float32Array(seeds.length*6),3).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('position',vertices);
+    const streaks=new THREE.LineSegments(geometry,rainMaterial.clone());
+    const flakes=new THREE.Points(geometry,snowMaterial.clone());
+    flakes.material.size=layer?2.2:1.5;
+    streaks.visible=flakes.visible=streaks.frustumCulled=flakes.frustumCulled=false;
+    root.add(streaks,flakes);
+    // Only wrap at the edge of a tile. Panning never drags the rain along.
+    const wrap=(p:number,center:number)=>p+span*Math.round((center-p)/span);
+    function update(alpha:number,centerX:number,centerZ:number) {
+      streaks.visible=kind==='rain'&&alpha>0;
+      flakes.visible=kind==='snow'&&alpha>0;
+      if(!streaks.visible&&!flakes.visible)return;
+      streaks.material.opacity=.33*alpha;
+      flakes.material.opacity=.74*alpha;
+      const stride=flakes.visible?1:2;
+      geometry.setDrawRange(0,seeds.length*stride);
+      for(const [i,drop] of seeds.entries()){
+        const height=layer?3:6;
+        const speed=drop.speed*(flakes.visible?.12:.9);
+        const y=height-(drop.phase*height+elapsed*speed)%height;
+        const offset=y*drift/65;
+        const sway=flakes.visible?Math.sin(elapsed+drop.phase*20)*.13:0;
+        const x=wrap(drop.x*span/940-offset+sway,centerX);
+        const z=wrap(drop.z*span/940-offset*.35,centerZ);
+        vertices.setXYZ(i*stride,x,y,z);
+        if(streaks.visible){
+          const length=drop.length*(layer?.011:.04);
+          vertices.setXYZ(i*stride+1,x-drift*length/65,y+length,z-drift*.35*length/65);
+        }
+      }
+      vertices.needsUpdate=true;
+    }
+    return {update,dispose(){geometry.dispose();streaks.material.dispose();flakes.material.dispose();}};
+  });
   const dummy=new THREE.Object3D();
-  let kind:WeatherSceneKind='clear',elapsed=0,previous:number|undefined;
+  let kind:WeatherSceneKind='clear',elapsed=0,drift=0,previous:number|undefined;
   function setKind(next:WeatherSceneKind){
     if(kind===next)return;kind=next;root.visible=next!=='clear';rain.visible=ripples.visible=next==='rain';snow.visible=next==='snow';
     for(const bank of banks)bank.top.color.set(next==='rain'?'#d5dfdc':'#f0f1eb');
@@ -75,7 +115,7 @@ export function createWeather(unitsPerMapUnit = 1) {
   // Keep court surfaces readable through weather, including after rotating the map.
   // Only opacity changes: the clouds and rain retain their world-space positions.
   const projected=new THREE.Vector3();
-  function setView(camera:THREE.Camera,zoom:number,courts:THREE.Vector3[]){
+  function setView(camera:THREE.Camera,zoom:number,courts:THREE.Vector3[],target={x:0,z:0}){
     camera.updateMatrixWorld();root.updateMatrixWorld(true);
     const visibleCourts=courts.map(point=>point.clone().project(camera));
     const distanceFade=THREE.MathUtils.lerp(1,.2,THREE.MathUtils.smoothstep(zoom,1.7,6));
@@ -91,7 +131,16 @@ export function createWeather(unitsPerMapUnit = 1) {
       bank.top.opacity=.38*distanceFade*clearance;
       bank.bottom.opacity=(kind==='rain'?.16:.08)*distanceFade*clearance;
     }
-    rainMaterial.opacity=THREE.MathUtils.lerp(.48,.22,THREE.MathUtils.smoothstep(zoom,2,8));
+    const street=THREE.MathUtils.smoothstep(zoom,3,9);
+    const court=THREE.MathUtils.smoothstep(zoom,20,45);
+    rain.visible=ripples.visible=kind==='rain'&&street<1;
+    snow.visible=kind==='snow'&&street<1;
+    rainMaterial.opacity=.48*(1-street);
+    rippleMaterial.opacity=.35*(1-street);
+    snowMaterial.opacity=.8*(1-street);
+    const x=target.x/unitsPerMapUnit,z=target.z/unitsPerMapUnit;
+    detail[0].update(street*(1-court),x,z);
+    detail[1].update(court,x,z);
   }
   function animate(seconds:number,running:boolean,windStrength=.18){
     const dt=previous===undefined?0:Math.min(.05,Math.max(0,seconds-previous));previous=seconds;
@@ -100,7 +149,7 @@ export function createWeather(unitsPerMapUnit = 1) {
     // A stable illustrative wind axis, with measured strength and slow gusts.
     // Anchor each trajectory at its landing point so gusts do not slide ripples.
     const wind=THREE.MathUtils.clamp(Number.isFinite(windStrength)?windStrength:.18,0,.34);
-    const drift=(.3+wind*32)*(.86+.14*Math.sin(elapsed*.7));
+    drift=(.3+wind*32)*(.86+.14*Math.sin(elapsed*.7));
     const snowPositions=snowGeometry.attributes.position.array as Float32Array;
     drops.forEach((drop,i)=>{
       const phase=(drop.phase+elapsed*drop.speed*(kind==='snow'?.07:.4))%1;
@@ -113,5 +162,5 @@ export function createWeather(unitsPerMapUnit = 1) {
     rainGeometry.attributes.position.needsUpdate=true;snowGeometry.attributes.position.needsUpdate=true;ripples.instanceMatrix.needsUpdate=true;
   }
   root.visible=false;setKind('rain');animate(0,false);
-  return {root,setKind,setView,animate,dispose(){banks.forEach(bank=>{bank.top.dispose();bank.bottom.dispose();});cloudMap.dispose();cloudMaterial.dispose();underside.dispose();rainGeometry.dispose();rainMaterial.dispose();rippleGeometry.dispose();rippleMaterial.dispose();snowGeometry.dispose();snowMaterial.dispose();}};
+  return {root,setKind,setView,animate,dispose(){detail.forEach(layer=>layer.dispose());banks.forEach(bank=>{bank.top.dispose();bank.bottom.dispose();});cloudMap.dispose();cloudMaterial.dispose();underside.dispose();rainGeometry.dispose();rainMaterial.dispose();rippleGeometry.dispose();rippleMaterial.dispose();snowGeometry.dispose();snowMaterial.dispose();}};
 }

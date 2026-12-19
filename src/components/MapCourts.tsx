@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { CompareStarts } from './CompareStarts';
 import { DirectorySearch, mapResultKeys } from './DirectorySearch';
 import { normalisePlace } from './placeSearch';
 import { courtStarts, type CourtStart } from '../data/courtInvites';
@@ -24,7 +25,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
     const venue = bookableVenues.find(v=>v.id===court.id);
     if (booking && !park && !venue) return false;
     const text = normalisePlace(park
-      ? [court.name, park.formerName, park.borough, park.operator, park.players.label, park.lessons.label, park.shopTitle, park.shopDetail].join(' ')
+      ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.lessons.label, park.shopTitle, park.shopDetail].join(' ')
       : venue ? [court.name, 'Better', venue.area, venue.setting, venue.surface].join(' ') : court.name);
     return terms.every(term => text.includes(term));
   });
@@ -39,6 +40,10 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
   const plan = (id: string) => {
     trigger.current?.focus({preventScroll:true});
     onPlan(id);
+  };
+  const choose = (id:string,start:CourtStart) => {
+    trigger.current?.focus({preventScroll:true});
+    onListed(id,start);
   };
   const list = (label: string, courts: WatchableCourt[]) => courts.length > 0 && <section aria-label={label}>
     <h3>{label} <span>{courts.length}</span></h3>
@@ -61,7 +66,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
         </button>
         {start && <button className="map-courts__plan map-courts__start" aria-haspopup="dialog"
           aria-label={`Plan for ${start.day} ${start.time} at ${court.name} ${start.setting}`}
-          onClick={()=>{trigger.current?.focus({preventScroll:true});onListed(court.id,start);}}>
+          onClick={()=>choose(court.id,start)}>
           Use time
         </button>}
         {planning && !booking && <button className="map-courts__plan" aria-label={`Booking options at ${court.name}`} aria-haspopup="dialog"
@@ -85,6 +90,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
           value={query} onChange={value => { setQuery(value); listRef.current?.scrollTo(0,0); }}/>
       </div>
       <div ref={listRef} className="map-courts__results">
+        {booking&&!query.trim()&&<CompareStarts availability={availability} forecast={forecast} onChoose={choose} fromMap/>}
         {list('In Islington', local)}
         {booking && local.some(c=>availability.next[c.id])&&<p className="map-courts__source">Better open data (CC BY 4.0). Confirm with Better. {local.some(c=>forecastAtStart(forecast,availability.next[c.id]?.start,availability.now))&&<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Area forecast by Open-Meteo</a>}</p>}
         {list('Beyond Islington', nearby)}

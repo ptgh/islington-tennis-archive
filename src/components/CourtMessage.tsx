@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { CourtStart } from '../data/courtInvites';
-import { contactChannel, courtMessage, providerDraft, stringingDetails, type MessageKind } from '../data/courtMessages';
+import { contactChannel, courtMessage, providerDraft, stringingDetails, type DraftContact, type MessageKind } from '../data/courtMessages';
 import { hubServices, type HubService } from '../data/hub';
 import { parseRacquetProfile, RACQUET_PROFILE_KEY } from '../data/racquets';
 import type { Venue } from '../data/venues';
@@ -12,7 +12,7 @@ export function CourtMessage({kind, venue, choice, service}: {kind: MessageKind;
   return <MessageDraft kind={kind} venue={venue} service={service} initial={courtMessage(kind,venue,choice)}/>;
 }
 
-export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{kind:MessageKind;venue:Pick<Venue,'id'>;service?:HubService;initial:string;chooseContact?:boolean}) {
+export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{kind:MessageKind;venue:Pick<Venue,'id'>;service?:DraftContact;initial:string;chooseContact?:boolean}) {
   const [draft, setDraft] = useState(initial);
   const [status, setStatus] = useState('');
   const [setup, setSetup] = useState('');

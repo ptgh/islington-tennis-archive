@@ -6,8 +6,10 @@ import { coachTel } from './centre.ts';
 
 export type MessageKind = 'play' | 'coaching' | 'gear';
 
+export type DraftContact = Pick<HubService,'id'|'kind'|'venueId'|'name'|'email'|'phone'|'registeredCoach'|'restringing'>;
+
 /** The picker and the draft must agree on the venue and the available channel. */
-export function contactChannel(kind:MessageKind, venueId:string, service:HubService) {
+export function contactChannel(kind:MessageKind, venueId:string, service:DraftContact) {
   if (service.kind!==kind) return;
   // The same Tennis for All team also runs Finsbury Park outside Islington.
   const partnerPark=service.id==='tennis-for-all' && venueId==='finsbury-park';
@@ -16,7 +18,7 @@ export function contactChannel(kind:MessageKind, venueId:string, service:HubServ
   if (service.registeredCoach && service.phone && /^07\d{9}$/.test(service.phone.replace(/\s/g,''))) return 'sms';
 }
 
-export function providerDraft(kind:MessageKind, venueId:string, message:string, service?:HubService) {
+export function providerDraft(kind:MessageKind, venueId:string, message:string, service?:DraftContact) {
   if (!service || !message.trim()) return;
   const channel=contactChannel(kind,venueId,service);
   if (!channel) return;

@@ -104,3 +104,6 @@
 .town-station--major.town-station--left>span:last-child{right:14px;padding-right:15px}
 .town-map .town-pin__proposal{background:#f7e7b6;color:#344d3d;box-shadow:0 0 0 1px #fff5db,0 3px 8px #142f2138}
 .town-pin__saved{position:absolute;top:0;left:0;display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#ffe09a;color:#4d3618;border:1.5px solid #fffdf0;font:12px/1 Arial,sans-serif;box-shadow:0 1px 4px #10291c55;pointer-events:none}
+
+.town-pin__label .pin-outlook{display:flex;align-items:center;gap:4px;padding-top:5px;border-top:1px solid #d6dfca;color:#295241;line-height:1.4}
+.town-pin__label .pin-outlook svg{flex:none}

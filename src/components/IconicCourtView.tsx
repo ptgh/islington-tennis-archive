@@ -494,10 +494,12 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
 }
 
 export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, diaryAction, onEvent, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; diaryAction?: ReactNode; onEvent: (id:string) => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
+  const [preview,setPreview]=useState<WeatherSceneKind|''>('')
   const runtime = useRef({ viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
   runtime.current = { viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime,
-    ...(import.meta.env.DEV ? (window as { __townOverride?: object }).__townOverride : undefined) }
+    ...(import.meta.env.DEV ? (window as { __townOverride?: object }).__townOverride : undefined),
+    ...(preview ? {weather:preview,windMph:undefined} : {}) }
   const [labelledCourt, setLabelledCourt] = useState<{ clubId: IconicClubId; courtId: string } | null>(null)
   const courtLabel=useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -628,7 +630,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       world.animate(0, false, state.night, state.weather, state.lightingTime, state.windMph, state.naturalTime)
       world.fitShadows(camera)
       weatherWorld.setKind(state.weather)
-      weatherWorld.setView(camera, weatherZoom(camera, element.clientWidth, CLUB_UNITS_PER_MAP_UNIT), world.weatherClearance)
+      weatherWorld.setView(camera, weatherZoom(camera, element.clientWidth, CLUB_UNITS_PER_MAP_UNIT), world.weatherClearance,controls.target)
       fitBoroughHaze(world.haze, camera, controls.target, CLUB_UNITS_PER_MAP_UNIT)
       applySceneGrade(renderer, lens.uniforms, state.night)
       occlusion.blendIntensity = state.night ? .16 : .44
@@ -841,6 +843,16 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       <article className="atlas-court-selected" aria-live="polite">
         {labelledCourt?.clubId===clubId ? <><h4>{selected.name}</h4><p>{selected.note}</p></> : <p>{club.description}</p>}
       </article>
+      {!failed&&<label className="club-weather">
+        <span><Icon name="cloud" size={16}/> Weather preview</span>
+        <select className="tennis-choice" value={preview} onChange={e=>setPreview(e.target.value as WeatherSceneKind|'')}>
+          <option value="">Match map</option>
+          <option value="clear">Clear</option>
+          <option value="cloud">Cloudy</option>
+          <option value="rain">Rain</option>
+          <option value="snow">Snow</option>
+        </select>
+      </label>}
       {event && <button className="atlas-court-event" onClick={() => onEvent(event.id)}><span>ON TOUR</span><strong>{event.name}</strong><small>{tournamentDates(event)}{event.status === 'provisional' ? ' · provisional' : ''}</small><Icon name="arrow" size={17}/></button>}
       {diaryAction}
       <a className="atlas-court-station" href={club.station.source} target="_blank" rel="noreferrer"><Icon name="train" size={19}/><span><strong>{club.station.name}</strong><small>{club.station.lines} · {club.station.walk}</small><small>{club.station.note}</small></span><Icon name="external" size={13}/></a>

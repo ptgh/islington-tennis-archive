@@ -58,6 +58,7 @@ interface TownMapProps {
   playCounts?: Record<string, number>
   /** Next free start per venue from Better's live feed; pins show it as a chip. */
   nextFree?: Record<string, NextFree>
+  pinWeather?: Record<string, string | undefined>
   proposal?: { id: string; start: number }
   onSelect: (id: string) => void
   visibleIds: string[]
@@ -120,7 +121,7 @@ const RALLY_MAX_ZOOM = 44
 /** Quiet map labels hide before they reach the header and the bottom row of buttons. */
 const LABEL_CLEAR_TOP = 110, LABEL_CLEAR_BOTTOM = 90
 
-export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ viewSettings, suspended = false, venues, selectedId, favourites, playCounts, nextFree, proposal, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, activeCourtId, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
+export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ viewSettings, suspended = false, venues, selectedId, favourites, playCounts, nextFree, pinWeather, proposal, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, activeCourtId, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
   const hostRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<SceneHandle | null>(null)
   const markerRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -545,7 +546,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if (quality.setPreset(runtimeRef.current.viewSettings.preset)) applyResolution()
       applyViewFocus(lens.uniforms, runtimeRef.current.viewSettings.sharp)
       weatherWorld.setKind(runtimeRef.current.weather)
-      weatherWorld.setView(camera,camera.zoom,weatherClearance)
+      weatherWorld.setView(camera,camera.zoom,weatherClearance,controls.target)
       world.setRain(runtimeRef.current.weather==='rain')
       fitBoroughHaze(haze,camera,controls.target)
       updateSceneLight(sunlight, ambient, controls.target, 425, runtimeRef.current.lightingTime === null ? lightClock : new Date(runtimeRef.current.lightingTime), runtimeRef.current.night, runtimeRef.current.weather, runtimeRef.current.naturalTime || runtimeRef.current.lightingTime !== null);
@@ -910,7 +911,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
             ref={(element) => { if (element) markerRefs.current.set(venue.id, element); else markerRefs.current.delete(venue.id) }}
             style={{ display: 'none' }}
             onClick={() => onSelect(venue.id)}
-            aria-label={playCounts?`${venue.name}. ${playCounts[venue.id]??0} ${coachingPins?(playCounts[venue.id]===1?'coaching option':'coaches & programmes'):playCounts[venue.id]===1?'way to play together':'ways to play together'}`:`${index + 1}. ${venue.name}.${favourites?.includes(venue.id)?' Saved court.':''}${proposal?.id===venue.id?` Proposed ${freeLabel(proposal.start)}, still to book.`:nextFree?.[venue.id]?` Next listed start ${freeLabel(nextFree[venue.id].start)}.`:''} View court details`}
+            aria-label={playCounts?`${venue.name}. ${playCounts[venue.id]??0} ${coachingPins?(playCounts[venue.id]===1?'coaching option':'coaches & programmes'):playCounts[venue.id]===1?'way to play together':'ways to play together'}`:`${index + 1}. ${venue.name}.${favourites?.includes(venue.id)?' Saved court.':''}${proposal?.id===venue.id?` Proposed ${freeLabel(proposal.start)}, still to book.`:nextFree?.[venue.id]?` Next listed start ${freeLabel(nextFree[venue.id].start)}.`:''} ${pinWeather?.[venue.id]?('Area forecast '+pinWeather[venue.id]+'. '):''}View court details`}
             aria-pressed={selectedId === venue.id}
           >
             <span className="town-pin__number">{playCounts?<Icon name={coachingPins?'ball':'people'} size={18}/>:index + 1}</span>{playCounts&&<span className="town-pin__count" aria-hidden="true">{playCounts[venue.id]??0}</span>}
@@ -918,7 +919,9 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
             {!playCounts&&(proposal?.id===venue.id
               ? <span className="town-pin__free town-pin__proposal" aria-hidden="true"><Icon name="calendar" size={12}/> {freeLabel(proposal.start)}</span>
               : nextFree?.[venue.id]&&<span className="town-pin__free" aria-hidden="true"><Icon name="clock" size={12}/> {freeLabel(nextFree[venue.id].start)}</span>)}
-            <span className="town-pin__label">{venue.name}{pinSubline(venue.id)&&<span>{pinSubline(venue.id)}</span>}</span>
+            <span className="town-pin__label">{venue.name}{pinSubline(venue.id)&&<span>{pinSubline(venue.id)}</span>}
+              {pinWeather?.[venue.id]&&<span className="pin-outlook"><Icon name="cloud" size={13}/> {pinWeather[venue.id]} · Open-Meteo</span>}
+            </span>
           </button>
         ))}
 

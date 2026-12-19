@@ -1,0 +1,17 @@
+.compare-starts{background:#e8edde;color:var(--ink);border-radius:12px;padding:0 12px;margin:6px 0 12px;font-size:13px}
+.compare-starts[open]{padding-bottom:12px}
+.compare-starts summary,.compare-starts .start-option{display:flex;align-items:center;gap:8px;min-height:46px;font-weight:550}
+.compare-starts summary{cursor:pointer;list-style:none}
+.compare-starts summary::-webkit-details-marker{display:none}
+.compare-starts summary::after{content:'+';margin-left:auto;font-size:18px}
+.compare-starts[open] summary::after{content:'−'}
+.compare-starts small{display:block;line-height:1.45;font-size:12px;color:#48604d;font-weight:400;margin:4px 0}
+.compare-starts .start-settings{display:flex;gap:4px}
+.compare-starts .start-settings button{flex:1;min-height:40px;font-size:12px;background:#faf9f0;border-radius:8px;padding:4px}
+.compare-starts .start-settings button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.compare-starts .tennis-choice{width:100%;min-height:44px;margin:8px 0 2px;font-size:14px}
+.compare-starts .start-option{width:100%;padding:9px 3px;justify-content:space-between;text-align:left;text-decoration:none;color:inherit;border-top:1px solid #c8d5bc;margin-top:6px}
+.compare-starts .start-option:hover,.compare-starts button[aria-pressed=false]:hover{background:#d9e4d0}
+.compare-starts svg{flex:none}
+.compare-starts small a{color:inherit;white-space:nowrap}
+@media(max-width:420px){.compare-starts .tennis-choice{font-size:16px}.compare-starts{padding-inline:9px}}

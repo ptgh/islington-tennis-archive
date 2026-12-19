@@ -7,6 +7,7 @@ import { bookableVenues as courts } from '../data/venues';
 import { courtsNearVenue } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 import { listedTimeLabel } from './CourtPlanner';
+import { CompareStarts } from './CompareStarts';
 import { LocalWeek } from './LocalWeek';
 import { LiveCourtTimes } from './LiveCourtTimes';
 import { LIVE_TIME_VENUES, useCourtAvailability } from './useCourtAvailability';
@@ -63,6 +64,10 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking }: Loc
         {([['next24','Next 24h'],['twoDays','Next 48h'],['tonight','This evening'],['tomorrow','Tomorrow']] as const).map(([id,name])=>
           <button key={id} aria-pressed={period===id} onClick={()=>plan.changePeriod(id)}>{name}</button>)}
       </div>
+      {!venue&&<CompareStarts availability={times} forecast={forecast} onChoose={(id,choice)=>{
+        plan.choose(id,choice,now);
+        requestAnimationFrame(()=>document.querySelector<HTMLSelectElement>('.atlas-local .live-times select')?.focus());
+      }}/>}
       <div aria-live="polite">
         {(venue?[venue]:courts).map(v=>
           <button key={v.id} className="atlas-local-row" onClick={()=>openBooking(v.id)}>

@@ -111,3 +111,41 @@ test('club lamps place the bulb and soft pool one metre along the swan neck',()=
     for(const mesh of Object.values(lamps)){mesh.geometry.dispose();mesh.material.dispose();mesh.dispose()}
   }
 });
+
+test('close weather is fixed to the same ground at both scales and survives pause, pan and mode changes',()=>{
+ const town=createWeather(),club=createWeather(CLUB_UNITS_PER_MAP_UNIT);
+ const camera=new THREE.OrthographicCamera(-42,42,21,-21);
+ const units=CLUB_UNITS_PER_MAP_UNIT;
+ const streaks=(root:THREE.Group)=>root.children.filter(o=>o instanceof THREE.LineSegments&&o.visible) as THREE.LineSegments[];
+ try {
+  const x=42,z=-32;
+  for(const layer of [town,club])layer.animate(1,false,.3);
+  town.setView(camera,65,[],{x,z});
+  club.setView(camera,65,[],{x:x*units,z:z*units});
+  assert.equal(streaks(town.root).length,1);
+  const rain=streaks(town.root)[0];
+  const positions=rain.geometry.attributes.position;
+  const before=Array.from(positions.array);
+  assert.deepEqual(Array.from(streaks(club.root)[0].geometry.attributes.position.array),before);
+  assert.ok(positions.getY(1)-positions.getY(0)<.1,'court streaks stay below one metre');
+  town.animate(2,false,.3);
+  town.setView(camera,65,[],{x:x+.5,z});
+  for(let i=0;i<positions.count;i+=2){
+   assert.equal(positions.getY(i),before[3*i+1]);
+   assert.ok(Math.abs(positions.getX(i)-(x+.5))<=15.01);
+   assert.ok(positions.getX(i)===before[3*i]||Math.abs(positions.getX(i)-before[3*i])>29.99);
+  }
+  town.setKind('snow');
+  town.setView(camera,65,[],{x,z});
+  assert.equal(streaks(town.root).length,0);
+  const flakes=town.root.children.filter(o=>o instanceof THREE.Points&&o.visible);
+  assert.equal(flakes.length,1);
+  town.setKind('cloud');
+  town.setView(camera,65,[],{x,z});
+  assert.equal(flakes[0].visible,false);
+  town.setKind('rain');
+  town.setView(camera,1,[],{x,z});
+  assert.equal(streaks(town.root).length,1);
+  assert.equal(rain.visible,false);
+ } finally {town.dispose();club.dispose()}
+});

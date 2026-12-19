@@ -42,6 +42,24 @@ export function courtStarts(venue:Venue, slots:FreeSlot[], from:number, until:nu
   }).sort((a,b)=>a.start-b.start||a.setting.localeCompare(b.setting)||(a.end??0)-(b.end??0));
 }
 
+/** Compare simultaneous starts without mixing settings or counting a court twice. */
+export function startsByTime(venues:Venue[], slots:FreeSlot[], from:number, until:number, setting:Setting) {
+  const grouped=new Map<number,{venue:Venue;choice:CourtStart}[]>();
+  for(const venue of venues) {
+    if(venue.access!=='public'||venue.action!=='book')continue;
+    for(const choice of courtStarts(venue,slots,from,until)){
+      const surface=choice.setting||(venue.setting==='Outdoors'?'Outdoor':'');
+      if(setting&&surface!==setting)continue;
+      const group=grouped.get(choice.start)??[];
+      group.push({venue,choice});
+      grouped.set(choice.start,group);
+    }
+  }
+  return [...grouped.entries()].sort(([a],[b])=>a-b).map(([start,options])=>({
+    start, options, day:options[0].choice.day, time:timeFormat.format(start),
+  }));
+}
+
 export function courtInvitation(venue:Venue, choice:CourtStart) {
   const where=choice.setting?`${venue.name} (${choice.setting.toLowerCase()})`:venue.name;
   const when=choice.end?`from ${timeFormat.format(choice.start)} to ${timeFormat.format(choice.end)}`:`at ${choice.time}`;

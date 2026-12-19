@@ -331,6 +331,41 @@ def indoor_stand():
                   (.54,.28,.33),lamp,.07).rotation_euler.y = a
 
 
+def clay_gallery():
+    """Ochre clay and an arcaded gallery, inspired by the spring European stops."""
+    stone = paint('Sandstone', 'e8bb82')
+    shade = paint('Gallery shade', '264e55')
+    copper = paint('Verdigris', '268782')
+    petal = paint('Geraniums', 'd23d32')
+    leaf = paint('Laurel', '448049')
+    block('Gallery base', (0,12.4,1.65), (29.5,1.6,6.1), stone, .12)
+    block('Upper loggia', (0,12.93,6.08), (29.5,.55,3.7), shade, .06)
+    block('Cornice', (0,11.78,7.93), (29.9,3,.42), ivory, .1)
+    block('Copper parapet', (0,11.78,8.24), (30,3.08,.24), copper, .07)
+    for bay in range(-4,5):
+        x = bay*3.2
+        for segment in range(12):
+            angle = (segment+.5)*tau/24
+            brick = block('Arch voussoir', (x+1.6*cos(angle),11,6.10+1.6*sin(angle)),
+                          (.47,1.44,.39), ivory if segment in (5,6) else stone, .03)
+            brick.rotation_euler.y = tau/4-angle
+        for i in (-1,0,1):
+            block('Window box', (x+i*.79,10.28,4.78), (.82,.64,.48), leaf, .11)
+            block('Flowers', (x+i*.79,10.21,5.05), (.63,.51,.22), petal, .09)
+    for i in range(10):
+        x = (i-4.5)*3.2
+        block('Pier', (x,11,5.3), (.44,1.4,1.9), stone, .05)
+        block('Capital', (x,11,6.08), (.7,1.55,.21), ivory, .04)
+    for side in (-1,1):
+        for y in (-6.3,-2.1,2.1,6.3):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=(side*15.13,y,2.72))
+            tree = bpy.context.object
+            tree.scale = (.82,.84,2.17)
+            tree.data.materials.append(leaf)
+        block('Flag pole', (side*13.6,11.8,9.65), (.12,.12,3.0), brass)
+        block('Club flag', (side*13.6+1,11.8,10.58), (2,.13,1.08), copper, .03)
+
+
 def summer_stand():
     """Illustrated lawn tennis pavilion for the European grass swing."""
     clay = paint('Terracotta ridge', 'c65934')
@@ -375,6 +410,7 @@ surfaces = (
     ('south','aa4b30','e18051','df7446','1e8090'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
+    ('gallery','ab482a','e16b3e','dd6537','287d79'),
     ('summer','367045','95ba55','79a64c','237275'),
 )
 if target and target not in {s[0] for s in surfaces}:
@@ -404,9 +440,11 @@ for name, outside, court, stripe, trim in surfaces:
         gulf_stand()
     if name == 'indoor':
         indoor_stand()
+    if name == 'gallery':
+        clay_gallery()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','gulf','south','parks','canada','mexico','indoor','summer'):
+    if name in ('asia','gulf','south','parks','canada','mexico','indoor','summer','gallery'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

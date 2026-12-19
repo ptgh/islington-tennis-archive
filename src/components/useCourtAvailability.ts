@@ -33,6 +33,6 @@ export function useCourtAvailability(enabled: boolean, start: number, end: numbe
   const current = snapshot?.key === key ? snapshot : null
   const fresh = !!current && !current.failed && feedIsFresh(current.feed, now)
   const slots = current?.slots.filter(slot => { const time = Date.parse(slot.start_at); return time >= start && time < end }) ?? []
-  return { now, slots: fresh ? current.slots : [], loading: !current, fresh, complete: current?.complete ?? false, checked: current?.feed?.last_success ?? null, next: fresh ? nextFreeByVenue(slots, now) : {} }
+  return { now, start, end, slots: fresh ? current.slots : [], loading: !current, fresh, complete: current?.complete ?? false, checked: current?.feed?.last_success ?? null, next: fresh ? nextFreeByVenue(slots, now) : {} }
 }
 export type CourtAvailability = ReturnType<typeof useCourtAvailability>

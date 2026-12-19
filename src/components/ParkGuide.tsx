@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { localWeek } from '../data/localWeek';
 import { civilInstant, londonDate } from '../data/tennisAtlas';
 import { courtCalendar } from '../data/tournamentCalendar';
-import { goldenLaneRequest, parkGuides, type ParkGuide } from '../data/parkGuides';
+import { goldenLaneRequest, parkCoach, parkGuides, type ParkGuide } from '../data/parkGuides';
 import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
@@ -14,6 +14,7 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
   const day=week.find(d=>d.stamp===stamp);
   const date=day?londonDate(new Date(day.stamp)):'';
   const start=day&&time?civilInstant('Europe/London',date,time):null;
+  const coach=parkCoach(park.id);
   const city=park.id==='golden-lane';
   const request=city&&start!==null?goldenLaneRequest(start,now):null;
   const calendar=start===null||(city&&!request?.url)?null:courtCalendar({...park,address:'Tennis courts, London'},
@@ -44,7 +45,10 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
     </details>
     <MessageDraft key={'play'+when} kind="play" venue={park}
       initial={`Fancy a hit at ${park.name}${when}?${prompt} We still need to book.\n\n${park.booking}`}/>
-    <MessageDraft key={'lesson'+when} kind="coaching" venue={park} chooseContact={park.id==='finsbury-park'}
+    {coach&&coach.url!==park.lessons.url&&<a className="text-button" href={coach.url} target="_blank" rel="noreferrer">
+      Lessons with {coach.name} <Icon name="external" size={14}/>
+    </a>}
+    <MessageDraft key={'lesson'+when} kind="coaching" venue={park} service={coach} chooseContact={park.id==='finsbury-park'}
       initial={`Hi, I’m near ${park.name}. Are you available for a tennis lesson${when}? Could you suggest a court and let me know the fee and who arranges the booking?`}/>
     <MessageDraft key={'gear'+when} kind="gear" venue={park} chooseContact
       initial={`Hi, I’m planning to play at ${park.name}${when}. Could you restring my racquet beforehand? What would it cost and when could I collect it?`}/>
@@ -95,6 +99,11 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
         <Icon name={link===park.players?'people':'person'} size={20}/>
         <span><strong>{link.label}</strong><small>{link.detail}</small></span><Icon name="external" size={15}/>
       </a>)}
+      <a className="atlas-local-row" href={park.spin} target="_blank" rel="noreferrer">
+        <Icon name="ball" size={20}/>
+        <span><strong>Find players on Spin</strong><small>Arrange a game at {park.name}</small></span>
+        <Icon name="external" size={15}/>
+      </a>
       <button className="atlas-local-row" onClick={()=>park.shopId?onHub('park-shop',park.id):onHub('gear')}>
         <Icon name="bag" size={20}/>
         <span><strong>{park.shopTitle??'Gear & stringing'}</strong>

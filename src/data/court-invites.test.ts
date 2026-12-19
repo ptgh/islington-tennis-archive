@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { hubServices } from './hub.ts';
 import { contactChannel, courtMessage, providerDraft, stringingDetails } from './courtMessages.ts';
 import { emptyRacquetProfile } from './racquets.ts';
-import { otherTimetables, courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
+import { otherTimetables, startsByTime, courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
 import { venues } from './venues.ts';
 
@@ -28,6 +28,20 @@ test('the same time can have distinct indoor and outdoor timetables, with each c
   assert.ok(invite.includes('09:00 London time'));
   assert.ok(invite.includes('still need to book'));
   assert.ok(invite.endsWith(choices[1].url));
+});
+
+test('compare starts across venues without counting duplicates, other settings or expired courts',()=>{
+  const slots=[slot('Court 1',fields.id,start+60000),slot('Indoor Court 1'),slot('Indoor Court 1'),
+    slot('Outdoor Court 2'),slot('Court 1',fields.id),slot('Court 2',fields.id,start-1)];
+  const groups=startsByTime([centre,fields],slots,start,start+60001,'');
+  assert.deepEqual(groups.map(g=>[g.start,g.options.length]),[[start,3],[start+60000,1]]);
+  assert.deepEqual(groups[0].options.map(o=>o.choice.courts),[1,1,1]);
+  assert.equal(groups[0].time,'09:00');
+  assert.deepEqual(startsByTime([centre,fields],slots,start,start+60000,'Outdoor')[0].options.map(o=>o.venue.id),[centre.id,fields.id]);
+  const indoor=startsByTime([centre,fields],slots,start,start+60001,'Indoor');
+  assert.equal(indoor.length,1);
+  assert.match(indoor[0].options[0].choice.url,/tennis-court-indoor/);
+  assert.deepEqual(startsByTime([centre,fields],[],start,start+60001,''),[]);
 });
 
 test('date links follow London daylight saving and unknown activities keep the operator chooser',()=>{

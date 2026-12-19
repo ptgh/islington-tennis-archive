@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { goldenLaneRequest, parkGuides, parkGuide } from './parkGuides.ts';
+import { providerDraft } from './courtMessages.ts';
+import { goldenLaneRequest, parkCoach, parkGuides, parkGuide } from './parkGuides.ts';
 import { otherCourtSites } from './otherCourts.ts';
 import { venues } from './venues.ts';
 import { hubServices } from './hub.ts';
@@ -40,6 +41,20 @@ test('Joe White Gardens keeps the original ClubSpark id and links to the off-sit
   assert.equal(park.shopId,parkGuide('clissold-park')!.shopId);
   assert.match(park.shopDetail!,/off site/);
   assert.equal(park.juniorPhone,'020 8800 0680');
+});
+
+test('each park has its own Spin page and coaching drafts stay with the right coach',()=>{
+  assert.equal(new Set(parkGuides.map(p=>p.spin)).size,parkGuides.length);
+  assert.match(parkGuide('aske-gardens')!.spin,/joe-white-gardens-hackney$/);
+  for(const park of parkGuides) {
+    assert.match(park.spin,/^https:\/\/www\.spintennisapp\.com\/court\//);
+    const coach=parkCoach(park.id);
+    if(park.id==='waterlow-park'||park.id==='parliament-hill') {
+      const email=providerDraft('coaching',park.id,'Lesson?',coach);
+      assert.equal(new URL(email!.url).pathname,'alex@tennhicks.co.uk');
+      assert.equal(providerDraft('coaching','aske-gardens','Lesson?',coach),undefined);
+    } else assert.equal(coach,undefined);
+  }
 });
 
 test('Waterlow links each court number to its own Camden Active calendar',()=>{
