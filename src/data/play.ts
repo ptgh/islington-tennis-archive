@@ -22,6 +22,12 @@ export interface PlayOpportunity {
 }
 
 export const PLAY_VERIFIED_DATE = '22 September 2026';
+
+/** Only link venue pages checked on Spin. No player or booking data is passed. */
+const spinCourts=['highbury-fields','islington-tennis-centre','rosemary-gardens','tufnell-park'];
+export function spinCourt(id:string) {
+  return spinCourts.includes(id) ? `https://www.spintennisapp.com/court/${id}-islington` : undefined;
+}
 export const playOpportunities: PlayOpportunity[] = [
   {
     id: 'highbury-mix-ins', weekdays:['Sat','Sun'], kind: 'social', name: 'Weekend mix-ins',
@@ -71,6 +77,19 @@ export const playOpportunities: PlayOpportunity[] = [
     note: 'Court hire is separate. The app holds current round dates and entry availability; no open round or immediate match is promised here.',
     url: 'https://www.lta.org.uk/compete/adult/local-tennis-leagues/', actionLabel: 'Find a league with the LTA', checkedAt: PLAY_VERIFIED_DATE,
     sources: [{label:'LTA — how local leagues work',url:'https://www.lta.org.uk/compete/adult/local-tennis-leagues/'},{label:'LTA — local league locations',url:'https://www.lta.org.uk/compete/adult/local-tennis-leagues/local-tennis-leagues-locations/'}],
+  },
+  {
+    id: 'spin-islington', kind: 'partners', name: 'Play a match on Spin',
+    summary: 'Find a game or follow the Islington league', area: 'Islington',
+    venueIds: spinCourts, venueContext: 'Spin lists these local courts. Choose a venue to see its page on Spin.',
+    description: 'Look for nearby players on Spin or post a singles or doubles game. For regular matches, check the Islington league for the next round.',
+    level: 'Choose a game at your standard', when: 'Arrange a time with other players',
+    access: 'Check joining requirements and fees with Spin.',
+    note: 'Court hire is separate. Past games at a court do not guarantee another match or a free court.',
+    url: 'https://www.spintennisapp.com/leagues/islington', actionLabel: 'Check the Spin league', checkedAt:'19 December 2026',
+    sources: [{label:'Spin — Islington league',url:'https://www.spintennisapp.com/leagues/islington'},
+      {label:'Spin — find games',url:'https://www.spintennisapp.com/'},
+      ...spinCourts.map(id=>({label:'Spin · '+id.split('-').map(w=>w[0].toUpperCase()+w.slice(1)).join(' '),url:spinCourt(id)!}))],
   },
   {
     id: 'highbury-club', kind: 'partners', name: 'Meet players through a club',

@@ -10,7 +10,7 @@ import { LiveCourtTimes } from './LiveCourtTimes';
 import { LIVE_TIME_VENUES, useCourtAvailability } from './useCourtAvailability';
 
 const courts=venues.filter(v=>v.access==='public' && v.action==='book');
-export type LocalDestination = 'courts'|'map'|'partners'|'play'|'coaching'|'gear'|'frame'|'stringing';
+export type LocalDestination = 'courts'|'map'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing';
 export type LocalActions = {
   initialVenueId?:string;
   plan:CourtPlan;
@@ -37,9 +37,14 @@ export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions 
     onBooking(id);
   }
   const social=venue && playOpportunities.filter(o=>o.kind==='social'&&o.venueIds.includes(venue.id));
+  const opponents=playOpportunities.filter(o=>o.kind==='partners'&&(!venue||o.venueIds.includes(venue.id)));
   const coaches=venue && servicesForVenue(venue.id).filter(s=>s.kind==='coaching');
+  const matchNote=!venue||!opponents.length?'Spin, LTA leagues and Highbury Tennis Club'
+    :opponents.length===1&&opponents[0].id==='spin-islington'?'See '+venue.name+' on Spin'
+    :'Find opponents at '+venue.name;
   const destinations = [
     ['partners','people','Find a hitting partner',venue?'Players who chose '+venue.name:'Meet players through the player directory',venue?.id],
+    ['leagues','court','Leagues & match play',matchNote,opponents.length?venue?.id:undefined],
     ['play','ball','Social tennis',social?.length?social.map(o=>o.name).join(' · '):venue?'Browse sessions across Islington':'Browse local sessions and meet-ups',social?.length?venueId:undefined],
     ['coaching','person','Find a coach',venue&&coaches?.length?coaches.length+' coaching '+(coaches.length===1?'option':'options')+' at '+venue.name:venue?'Browse coaching across Islington':'Lessons and programmes by venue',coaches?.length?venueId:undefined],
     ['gear','bag','Gear & stringing','Browse tennis shops and services',undefined],

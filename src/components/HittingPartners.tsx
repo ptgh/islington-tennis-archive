@@ -66,7 +66,10 @@ function SignIn({ initialMode }: { initialMode: 'in' | 'up' }) {
 function Signed({ session, venues, initialCourt, account = false }: { session: Session; venues: CourtChoice[]; initialCourt?: string; account?: boolean }) {
   const [me, setMe] = useState<PlayerProfile>(empty);
   const [others, setOthers] = useState<(PlayerProfile & { id: string })[]>([]);
-  const [court, setCourt] = useState(initialCourt??''); const [msg, setMsg] = useState(''); const [editing, setEditing] = useState(account);
+  const [level,setLevel]=useState('');
+  const [court, setCourt] = useState(initialCourt??'');
+  useEffect(()=>setCourt(initialCourt??''),[initialCourt]);
+  const [msg, setMsg] = useState(''); const [editing, setEditing] = useState(account);
   const uid = session.user.id;
   const [frame, setFrame] = useState(() => { try { return parseRacquetProfile(localStorage.getItem(RACQUET_PROFILE_KEY)); } catch { return parseRacquetProfile(null); } });
   useEffect(() => {
@@ -90,7 +93,7 @@ function Signed({ session, venues, initialCourt, account = false }: { session: S
     setMsg(''); setEditing(false); load();
   };
   const names = (ids: string[]) => ids.map(id => venues.find(v => v.id === id)?.name).filter(Boolean).join(', ');
-  const shown = others.filter(p => !court || p.preferred_courts.includes(court));
+  const shown = others.filter(p => (!court || p.preferred_courts.includes(court)) && (!level || p.level===level));
   return <>
     {editing ? <form className="partners-form" onSubmit={save}>
       <h2 className="small-heading">Your player card</h2>
@@ -107,8 +110,9 @@ function Signed({ session, venues, initialCourt, account = false }: { session: S
     {!editing && !account && <>
     <h2 className="small-heading">Players looking for a hit</h2>
     <SelectField label="Show players at" value={court} onChange={setCourt} options={[{value:'',label:'All courts'},...venues.map(v => ({value:v.id,label:v.name}))]}/>
+    <SelectField label="Playing level" value={level} onChange={setLevel} options={[{value:'',label:'All levels'},...LEVELS.map(value=>({value,label:value}))]}/>
     {shown.map(p => <div className="partner-card" key={p.id}><strong>{p.display_name}</strong><span>{p.level}{p.utr_rating ? ` · UTR ${p.utr_rating}` : ''}</span><small>{names(p.preferred_courts)}</small>{p.contact && <small>Contact: {p.contact}</small>}</div>)}
-    {!shown.length && <p className="access-note">No players listed here yet. Add your card and you’ll be the first.</p>}
+    {!shown.length && <p className="access-note" role="status">No players match this selection. Try another court or level.</p>}
     </>}
     <p className="access-note">Meet in public at the courts and keep personal details to what you’re happy to share. UTR ratings are entered by players and aren’t verified yet.</p>
     <button className="text-button" onClick={() => supabase.auth.signOut()}>Sign out</button>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, upcomingTournaments } from './tennisAtlas.ts';
+import { readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, sessionInLondon, upcomingTournaments } from './tennisAtlas.ts';
 
 test('atlas uses the London calendar day through summer midnight and winter', () => {
   assert.equal(londonDate(new Date('2026-09-27T23:30:00Z')), '2026-09-28');
@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -123,4 +123,26 @@ test('USA diary includes both coasts and ends at midnight in California',()=>{
 test('a local tour shortlist reads only recognised tournament ids',()=>{
   for(const input of [null,'bad','{}','[12,null,false]']) assert.deepEqual(readTourFavourites(input),[]);
   assert.deepEqual(readTourFavourites('["charleston-2027","charleston-2027","other"]'),['charleston-2027']);
+});
+
+test('January events use each host’s own dates and switch off at local midnight',()=>{
+  const events=upcomingTournaments('2026-12-19','oceania');
+  assert.deepEqual(events.map(t=>t.city).sort(),['Adelaide','Auckland','Brisbane','Canberra','Hobart','Melbourne','Perth','Sydney']);
+  assert.deepEqual(events.filter(t=>t.name.startsWith('United Cup')).map(t=>[t.city,t.start,t.end]),[
+    ['Perth','2027-01-01','2027-01-06'],['Sydney','2027-01-02','2027-01-10']]);
+  const auckland=(time:string)=>upcomingTournaments(Date.parse(time),'oceania').some(t=>t.city==='Auckland');
+  assert.ok(auckland('2027-01-16T10:59:59Z'));
+  assert.ok(!auckland('2027-01-16T11:00:00Z'));
+});
+
+test('venue sessions respect date changes, half hours and invalid or ambiguous times',()=>{
+  const city=(name:string)=>tournaments.find(t=>t.city===name)!;
+  assert.match(sessionInLondon(city('Auckland'),'2027-01-04','11:00')!,/3 Jan.*22:00/);
+  assert.match(sessionInLondon(city('Adelaide'),'2027-01-11','11:00')!,/11 Jan.*00:30/);
+  assert.equal(sessionInLondon(city('Perth'),'2027-01-07','09:00'),null);
+  assert.equal(sessionInLondon(city('Perth'),'2027-01-03','24:01'),null);
+  const us={...city('New York'),start:'2027-01-01',end:'2027-12-31'};
+  assert.equal(sessionInLondon(us,'2027-02-29','10:00'),null);
+  assert.equal(sessionInLondon(us,'2027-03-14','02:30'),null);
+  assert.equal(sessionInLondon(us,'2027-11-07','01:30'),null);
 });

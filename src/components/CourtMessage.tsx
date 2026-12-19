@@ -1,19 +1,21 @@
 import { useRef, useState } from 'react';
 import type { CourtStart } from '../data/courtInvites';
-import { courtMessage, stringingDetails, type MessageKind } from '../data/courtMessages';
+import { courtMessage, providerDraft, stringingDetails, type MessageKind } from '../data/courtMessages';
+import type { HubService } from '../data/hub';
 import { parseRacquetProfile, RACQUET_PROFILE_KEY } from '../data/racquets';
 import type { Venue } from '../data/venues';
 import { Icon } from './Icon';
 
 const titles = { play: 'Invite a player', coaching: 'Ask about a lesson', gear: 'Ask about restringing' };
 
-export function CourtMessage({kind, venue, choice}: {kind: MessageKind; venue: Venue; choice: CourtStart}) {
+export function CourtMessage({kind, venue, choice, service}: {kind: MessageKind; venue: Venue; choice: CourtStart; service?:HubService}) {
   const [draft, setDraft] = useState(() => courtMessage(kind, venue, choice));
   const [status, setStatus] = useState('');
   const [setup, setSetup] = useState('');
   const [manual, setManual] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const message = draft.trim() + (setup ? '\n\n' + setup : '');
+  const direct=providerDraft(kind,venue.id,message,service);
 
   function toggleSetup() {
     setStatus('');
@@ -53,10 +55,11 @@ export function CourtMessage({kind, venue, choice}: {kind: MessageKind; venue: V
       {setup&&<p className="court-message__setup">{setup}</p>}
     </>}
     <div className="court-invite">
+      {direct&&<a href={direct.url}>{direct.label} <Icon name="external" size={14}/></a>}
       <button disabled={!draft.trim()} onClick={copy}>Copy message</button>
       {typeof navigator.share==='function'&&<button disabled={!draft.trim()} onClick={share}>Share…</button>}
     </div>
-    <small role="status">{status || 'Choose who receives this message. The court still needs booking.'}</small>
+    <small role="status">{status || (direct?'Review the draft in your app before sending. The court still needs booking.':'Choose who receives this message. The court still needs booking.')}</small>
     {manual&&<textarea ref={field} readOnly aria-label="Copy this message" rows={4} value={message} onFocus={e=>e.target.select()}/>}
   </details>;
 }

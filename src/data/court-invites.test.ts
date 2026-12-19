@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courtMessage, stringingDetails } from './courtMessages.ts';
+import { hubServices } from './hub.ts';
+import { courtMessage, providerDraft, stringingDetails } from './courtMessages.ts';
 import { emptyRacquetProfile } from './racquets.ts';
 import { otherTimetables, courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
@@ -91,4 +92,37 @@ test('equipment attachment omits profile details, UTR and personal notes',()=>{
   const info=stringingDetails({...emptyRacquetProfile,otherRacquet:'My frame',strings:'Poly',tension:'52 lb',
     name:'Private',note:'Private',utr:'5',level:'Beginner',gripSize:'4'});
   assert.equal(info,'Racquet: My frame\nStrings: Poly\nTension: 52 lb');
+});
+
+test('alternate times match the London date, activity, closest start and feed window',()=>{
+  const [choice]=courtStarts(fields,[slot('Court 1',fields.id)],start,start+1);
+  const minute=60_000;
+  const slots=[slot('Indoor Court 1',centre.id,start+40*minute),slot('Indoor Court 2'),
+    slot('Outdoor Court 1',centre.id,start+30*minute),slot('Outdoor Court 2',centre.id,start,0)];
+  const compare=(from:number)=>otherTimetables([fields,centre],fields.id,choice,slots,from,start+91*minute);
+  assert.deepEqual(compare(start).map(x=>x.listed?.start),[start,start+30*minute]);
+  assert.deepEqual(compare(start+minute).map(x=>x.listed?.start),[start+40*minute,start+30*minute]);
+  assert.ok(compare(start).every(x=>x.url===x.listed?.url));
+  const midnight=Date.parse('2027-06-02T23:00:00Z');
+  const [late]=courtStarts(fields,[slot('Court 1',fields.id,midnight)],midnight,midnight+1);
+  assert.ok(otherTimetables([centre],fields.id,late,[
+    slot('Indoor Court 1',centre.id,midnight-minute),slot('Outdoor Court 1',centre.id,midnight+91*minute)
+  ]).every(x=>!x.listed));
+});
+
+test('draft links are limited to matching directory contacts and preserve edited text',()=>{
+  const teacher=hubServices.find(s=>s.registeredCoach&&s.phone)!;
+  const karen=hubServices.find(s=>s.id==='karen-highbury')!;
+  const gear=hubServices.find(s=>s.id==='sweet-spot-stringer')!;
+  const note='Lesson & gear?\n#1 + £5';
+  const sms=new URL(providerDraft('coaching',centre.id,note,teacher)!.url);
+  assert.equal(sms.protocol,'sms:');
+  assert.match(sms.pathname,/^\+447\d{9}$/);
+  assert.equal(sms.searchParams.get('body'),note);
+  assert.equal(new URL(providerDraft('coaching',fields.id,note,karen)!.url).pathname,karen.email);
+  assert.equal(new URL(providerDraft('gear',fields.id,note,gear)!.url).searchParams.get('body'),note);
+  assert.equal(providerDraft('coaching',fields.id,note,teacher),undefined);
+  assert.equal(providerDraft('gear',fields.id,note,karen),undefined);
+  assert.equal(providerDraft('play',fields.id,note,gear),undefined);
+  assert.equal(providerDraft('gear',fields.id,'  ',gear),undefined);
 });

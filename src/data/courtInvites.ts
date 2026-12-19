@@ -49,11 +49,19 @@ export function courtInvitation(venue:Venue, choice:CourtStart) {
 }
 
 /** Other public courts on the same London date. Only link known court activities. */
-export function otherTimetables(venues:Venue[], current:string, choice:CourtStart) {
+export function otherTimetables(venues:Venue[], current:string, choice:CourtStart, slots:FreeSlot[]=[], from=0, until=Infinity) {
   return venues.filter(v=>v.id!==current && v.access==='public' && v.action==='book').flatMap(v=>{
     const activities=v.timetables?.filter(t=>t.label.endsWith(' courts')) ?? [{url:v.bookingUrl??v.actionUrl,label:''}];
-    return activities.map(t=>({
-      name:v.name, activity:t.label, url:timetableForDay(t.url,choice.start),
-    }));
+    // Match the dated activity URL as well as the venue. An indoor start must
+    // never appear on the outdoor timetable or spill into another London day.
+    const distance=(s:CourtStart)=>Math.abs(s.start-choice.start);
+    const starts=courtStarts(v,slots,from,until)
+      .filter(s=>distance(s)<=90*60_000)
+      .sort((a,b)=>distance(a)-distance(b)||a.start-b.start);
+    return activities.map(t=>{
+      const url=timetableForDay(t.url,choice.start);
+      const listed=starts.find(s=>s.url===url && s.day===choice.day);
+      return {id:v.id, name:v.name, activity:t.label, url, listed};
+    });
   });
 }

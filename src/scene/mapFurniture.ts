@@ -380,14 +380,12 @@ function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber
 }
 
 /** Blender chair in metres, facing the net from the positive X sideline. */
-export function createUmpireChair() {
-  const geometry=model(parts.chairFrame,parts.chairSeat)
-  geometry.name='Atlas umpire chairs'
-  const colors=new Float32Array(geometry.getAttribute('position').count*3)
-  const frame=new THREE.Color('#275845'),seat=new THREE.Color('#faf3d9')
-  for(let i=0;i<colors.length/3;i++) (i<parts.chairFrame.indices.length?frame:seat).toArray(colors,i*3)
-  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
-  return geometry
+export function createUmpireChair(club:'wimbledon'|'queens'='wimbledon') {
+  const green=club==='wimbledon'
+  return paintedModel('Atlas umpire chairs',[
+    [parts.chairFrame,green?'#275845':'#25395b'],[parts.chairSeat,'#faf3d9'],
+    [parts.chairPanels,green?'#185443':'#243f72'],[parts.chairTrim,green?'#ac90ce':'#f4dabe'],
+  ])
 }
 
 /** One shared post with a painted shaft, dark socket and brass cable cap. */

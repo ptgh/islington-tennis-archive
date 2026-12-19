@@ -1,6 +1,6 @@
 import { SelectField } from './SelectField';
 import { useEffect, useRef, useState } from 'react';
-import { PLAY_VERIFIED_DATE, type PlayFilter, type PlayOpportunity } from '../data/play';
+import { PLAY_VERIFIED_DATE, spinCourt, type PlayFilter, type PlayOpportunity } from '../data/play';
 import { Icon } from './Icon';
 import { HittingPartners } from './HittingPartners';
 
@@ -59,13 +59,14 @@ export function PlayDirectory({results,filter,onFilter,venueId,onVenue,venues,on
   </>;
 }
 
-export function PlayDetail({opportunity,onBack,onCourt,onLocate,venues}:{opportunity:PlayOpportunity;onBack:()=>void;onCourt:(id:string)=>void;onLocate:(id:string)=>void;venues:CourtChoice[]}) {
+export function PlayDetail({opportunity,onBack,onCourt,onLocate,venues,venueId}:{opportunity:PlayOpportunity;venueId:string|null;onBack:()=>void;onCourt:(id:string)=>void;onLocate:(id:string)=>void;venues:CourtChoice[]}) {
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{
     heading.current?.closest('.directory-panel')?.scrollTo({top:0});
     heading.current?.focus({preventScroll:true});
   },[opportunity.id]);
-  const courts=venues.filter(venue=>opportunity.venueIds.includes(venue.id));
+  const courts=venues.filter(venue=>opportunity.venueIds.includes(venue.id))
+    .sort((a,b)=>Number(b.id===venueId)-Number(a.id===venueId));
   return <div className="court-detail play-detail">
     <button className="back-button" onClick={onBack}><Icon name="back" size={17}/> All play options</button>
     <div className="detail-scroll">
@@ -75,7 +76,9 @@ export function PlayDetail({opportunity,onBack,onCourt,onLocate,venues}:{opportu
       <p className="detail-description">{opportunity.description}</p>
       <dl className="play-facts"><div><dt>Who it suits</dt><dd>{opportunity.level}</dd></div><div><dt>When</dt><dd>{opportunity.when}</dd></div><div><dt>Joining</dt><dd>{opportunity.access}</dd></div></dl>
       <h2 className="small-heading">Find it on the map</h2><p className="play-context">{opportunity.venueContext}</p>
-      {courts.map(court=><div className="play-court-actions" key={court.id}><button className="service-map-link" onClick={()=>onLocate(court.id)}><Icon name="pin" size={17}/><span>{court.name}<small>Show on the map</small></span><Icon name="arrow" size={15}/></button><button className="play-court-detail-link" onClick={()=>onCourt(court.id)}>Explore {court.name} <Icon name="arrow" size={12}/></button></div>)}
+      {courts.map(court=><div className="play-court-actions" key={court.id}><button className="service-map-link" onClick={()=>onLocate(court.id)}><Icon name="pin" size={17}/><span>{court.name}<small>Show on the map</small></span><Icon name="arrow" size={15}/></button><button className="play-court-detail-link" onClick={()=>onCourt(court.id)}>Explore {court.name} <Icon name="arrow" size={12}/></button>
+        {opportunity.id==='spin-islington'&&spinCourt(court.id)&&<a className="spin-games" href={spinCourt(court.id)} target="_blank" rel="noreferrer">View {court.name} on Spin <Icon name="external" size={13}/></a>}
+      </div>)}
       <p className="access-note">{opportunity.note}</p>
       <details className="sources"><summary>Sources & details</summary><p>Checked {opportunity.checkedAt}. Published programmes are not a live availability calendar.</p>{opportunity.sources.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer">{source.label}<Icon name="external" size={12}/></a>)}</details>
     </div>

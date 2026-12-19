@@ -70,13 +70,14 @@ test('roof furniture cannot bridge a concave cutout even when all four corners f
  assert.equal(roofDetailFits(points,roof,-3,2,2,2),true)
 })
 
-test('the club chair sits on the apron with clearance from both the fence and doubles alley', () => {
-  const chair = createUmpireChair()
+for(const club of ['wimbledon','queens'] as const) test(`the ${club} chair sits clear of the fence and doubles alley`, () => {
+  const chair = createUmpireChair(club)
   try {
     chair.computeBoundingBox()
     const {min,max} = chair.boundingBox!
     assert.equal(min.y,0)
     assert.ok(max.y>2 && max.y<2.6)
+    assert.ok(min.z>=-.456 && max.z<=.456, "stay within the original 91 cm writing shelf")
     assert.ok(max.x<1.14 && 1.14-min.x<2.5-.2)
     assert.equal(chair.getAttribute('position').count,chair.getAttribute('color').count)
     assert.ok(chair.getAttribute('position').count/3<550)

@@ -241,6 +241,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 }
 .atlas-event-tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .atlas-star{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px;border-radius:10px;font-size:13px}
+.atlas-club-diary{margin:6px 0 10px;min-height:44px;border:1px solid var(--line)}
 .atlas-star:hover,.atlas-star[aria-pressed=true]{background:#e6ecdd}
 .atlas-star[aria-pressed=true] svg,.atlas-event-copy strong svg{fill:currentColor}
 .atlas-event-copy strong svg{display:inline-block;vertical-align:baseline;margin-right:5px}
@@ -249,4 +250,21 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-tour-map.usa .atlas-world-canvas{margin:83px 0 158px}
 }
 .atlas-match-date{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:15px}
-.atlas-match-date img{width:34%;max-width:116px;height:auto;flex:none;filter:drop-shadow(0 4px 3px #19352426)}
+.atlas-match-date img{width:39%;max-width:134px;height:auto;flex:none;filter:drop-shadow(0 4px 3px #19352426)}
+
+/* Leave space for the city labels around the south-east coast. */
+.atlas-tour-map.oceania .atlas-world-canvas{aspect-ratio:80/42;margin:94px 0 114px}
+.atlas-tour-map.oceania .atlas-city{transform:translate(-50%,-18px)}
+.atlas-session{margin-top:13px;font-size:13px}
+.atlas-session summary{cursor:pointer;min-height:42px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
+.atlas-session summary::-webkit-details-marker{display:none}
+.atlas-session summary:after{content:'+';margin-left:auto;font-size:18px}
+.atlas-session[open] summary:after{content:'−'}
+.atlas-session>div{display:grid;grid-template-columns:1.18fr 1fr;gap:8px;margin:10px 0}
+.atlas-session label{font-size:12px;min-width:0}
+.atlas-session input,.atlas-session select{display:block;box-sizing:border-box;width:100%;min-width:0;height:44px;padding:5px 7px;background:#fffdf5;color:inherit;border:1px solid #bdcbb7;border-radius:8px;font-size:14px;margin-top:4px}
+.atlas-session output{display:block;background:#e9efdf;padding:9px;border-radius:7px;font-weight:500}
+@container(max-width:720px){
+ .atlas-tour-map.oceania .atlas-world-canvas{margin:115px 0 140px}
+ .atlas-session input{font-size:16px}
+}

@@ -30,12 +30,14 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 500' | 'WTA 500';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 500' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
   surface: 'Hard' | 'Clay' | 'Grass'; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   dateNote: string; source: string; url: string; clubId?: IconicClubId;
 };
 
+const summerCalendar = 'https://www.tennis.com.au/fan-zone/features-and-media/media-releases/2026/12/03/australian-2027-summer-of-tennis-calendar-locked-in-and-the-countdown-is-on';
+const unitedCup = 'https://www.unitedcup.com/en/about/overview';
 export const tournaments: Tournament[] = [
   { id:'wta-finals-2026', name:'WTA Finals', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
     category:'Tour finals', surface:'Hard', year:2026, start:'2026-11-08', end:'2026-11-15', status:'published',
@@ -46,9 +48,30 @@ export const tournaments: Tournament[] = [
   { id:'davis-cup-2026', name:'Davis Cup Final 8', city:'Bologna', country:'Italy', venue:'SuperTennis Arena', lat:44.507, lng:11.367,
     category:'Team tennis', surface:'Hard', year:2026, start:'2026-11-24', end:'2026-11-29', status:'published',
     dateNote:'Final 8 dates listed in the LTA tournament calendar.', source:LTA_CALENDAR, url:'https://www.lta.org.uk/fan-zone/davis-cup/' },
+  { id:'united-cup-perth-2027', name:'United Cup · Perth', city:'Perth', country:'Australia', venue:'RAC Arena', lat:-31.949, lng:115.852,
+    category:'Team tennis', surface:'Hard', year:2027, start:'2027-01-01', end:'2027-01-06', status:'published',
+    dateNote:'The mixed teams open in Perth on New Year’s Day. The local quarter-finals are on 6 January, before the competition moves to Sydney for the semi-finals.', source:unitedCup, url:'https://www.unitedcup.com/en/perth/faqs' },
+  { id:'united-cup-sydney-2027', name:'United Cup · Sydney', city:'Sydney', country:'Australia', venue:'Ken Rosewall Arena', lat:-33.855, lng:151.072,
+    category:'Team tennis', surface:'Hard', year:2027, start:'2027-01-02', end:'2027-01-10', status:'published',
+    dateNote:'Sydney hosts its own group matches and quarter-finals, then both semi-finals on 9 January and the final on 10 January.', source:unitedCup, url:'https://www.unitedcup.com/en/sydney/faqs' },
+  { id:'brisbane-2027', name:'Brisbane International', city:'Brisbane', country:'Australia', venue:'Queensland Tennis Centre', lat:-27.525, lng:153.008,
+    category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
+    dateNote:'Both tours play in Brisbane. In January, play here starts an hour later in London than the same local start in Sydney.', source:summerCalendar, url:'https://www.tennis.com.au/brisbane-international' },
+  { id:'auckland-2027', name:'ASB Classic', city:'Auckland', country:'New Zealand', venue:'Manuka Doctor Arena', lat:-36.854, lng:174.773,
+    category:'ATP & WTA 250', surface:'Hard', year:2027, start:'2027-01-04', end:'2027-01-16', status:'published',
+    dateNote:'The women play from 4 to 10 January and the men from 11 to 16 January. Qualifying begins on 2 January.', source:'https://www.asbclassic.co.nz/en/information/frequently-asked-questions', url:'https://www.asbclassic.co.nz/en/media/news/full-field-2027' },
+  { id:'canberra-2027', name:'Canberra International', city:'Canberra', country:'Australia', venue:'Canberra Tennis Centre', lat:-35.246, lng:149.135,
+    category:'Challenger & WTA 125', surface:'Hard', year:2027, start:'2027-01-04', end:'2027-01-09', status:'published',
+    dateNote:'Tennis Australia’s summer calendar lists 4–9 January for the two draws. The venue page includes Sunday 3 January as well.', source:summerCalendar, url:'https://www.tennis.com.au/canberra-international' },
+  { id:'hobart-2027', name:'Hobart International', city:'Hobart', country:'Australia', venue:'Domain Tennis Centre', lat:-42.874, lng:147.328,
+    category:'WTA 250', surface:'Hard', year:2027, start:'2027-01-09', end:'2027-01-16', status:'published',
+    dateNote:'The women play above the Hobart waterfront in Tasmania. The final falls the day before the Australian Open main draw begins.', source:summerCalendar, url:'https://www.tennis.com.au/hobart-international' },
+  { id:'adelaide-2027', name:'Adelaide International', city:'Adelaide', country:'Australia', venue:'The Drive', lat:-34.921, lng:138.594,
+    category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-11', end:'2027-01-16', status:'published',
+    dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
   { id:'australian-open-2027', name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
-    dateNote:'Main draw. Opening Week and qualifying: 11–16 January.', source:'https://www.lta.org.uk/fan-zone/grand-slam/australian-open/', url:'https://ausopen.com/' },
+    dateNote:'Opening Week starts on 10 January. The main draw runs from 17 January, with singles finals on 30 and 31 January.', source:summerCalendar, url:'https://ausopen.com/' },
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
@@ -102,7 +125,7 @@ export const tournaments: Tournament[] = [
     dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'oceania';
 
 export function readTourFavourites(raw:string|null):string[] {
   try {
@@ -111,12 +134,15 @@ export function readTourFavourites(raw:string|null):string[] {
   } catch { return []; }
 }
 
-export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' {
+export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' | 'oceania' {
+  if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
   if(event.country==='USA') return 'usa';
   return ['UK','France','Italy','Spain'].includes(event.country)?'europe':'world';
 }
 
 const tourZones: Record<string,string> = {
+  Perth:'Australia/Perth', Sydney:'Australia/Sydney', Brisbane:'Australia/Brisbane', Auckland:'Pacific/Auckland',
+  Canberra:'Australia/Sydney', Hobart:'Australia/Hobart', Adelaide:'Australia/Adelaide',
   Birmingham:'Europe/London', Ilkley:'Europe/London', Nottingham:'Europe/London', Eastbourne:'Europe/London',
   London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
   Frisco:'America/Chicago', Inglewood:'America/Los_Angeles', Charleston:'America/New_York', Mason:'America/New_York',
@@ -127,6 +153,27 @@ const tourZones: Record<string,string> = {
 
 export function tourClock(city:string, now:number) {
   return new Intl.DateTimeFormat('en-GB',{timeZone:tourZones[city],weekday:'short',hour:'2-digit',minute:'2-digit'}).format(now);
+}
+
+/** Convert a visitor-entered venue time, using offsets on the match date.
+ * A skipped or repeated clock time on a DST change has no unique answer. */
+export function sessionInLondon(event:Tournament, date:string, time:string) {
+  if (!event.start || !event.end || date<event.start || date>event.end ||
+      !/^\d{4}-\d\d-\d\d$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const zone=tourZones[event.city];
+  const wall=Date.parse(date+'T'+time+':00Z');
+  if(!zone || !Number.isFinite(wall)) return null;
+  const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:zone});
+  const local=(ms:number)=>civilDay(ms,zone)+'T'+clock.format(ms);
+  const candidates=new Set<number>();
+  for (const sample of [wall-86400000,wall+86400000]) {
+    const offset=Date.parse(local(sample)+':00Z')-sample;
+    const instant=wall-offset;
+    if(local(instant)===date+'T'+time) candidates.add(instant);
+  }
+  if(candidates.size!==1)return null;
+  return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short',
+    day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format([...candidates][0]);
 }
 
 const days = new Map<string,Intl.DateTimeFormat>();
@@ -151,7 +198,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
+      (filter==='oceania' && tournamentRegion(t)==='oceania') || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

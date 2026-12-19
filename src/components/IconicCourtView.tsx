@@ -3,7 +3,7 @@ import type { ViewSettings } from '../data/viewQuality'
 import { createMapBench, createMapCourtKit, createMapNetPost, createChangeoverShade, createRoofExtractor, createUmpireChair } from '../scene/mapFurniture'
 import { MapViewControl } from './MapViewControl'
 import { QualityControl } from './QualityControl'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -210,7 +210,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   // Keep the club coordinate system in metres. The existing instance batches
   // own all used geometry and materials and release them with the club.
   const bench = createMapBench(finishes.timber, surfaces.steel)
-  const kit = createMapCourtKit(id), chair = createUmpireChair(), post = createMapNetPost()
+  const kit = createMapCourtKit(id), chair = createUmpireChair(id), post = createMapNetPost()
   const shade = createChangeoverShade(id)
   const paintKit = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.72 })
   const prop = (geometry:THREE.BufferGeometry, x:number, y:number, z:number, angle=0, finish=paintKit, height=1) => {
@@ -487,7 +487,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   }
 }
 
-export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, onEvent, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; onEvent: (id:string) => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
+export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, diaryAction, onEvent, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; diaryAction?: ReactNode; onEvent: (id:string) => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
   const runtime = useRef({ viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
   runtime.current = { viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime,
@@ -835,6 +835,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         {labelledCourt?.clubId===clubId ? <><h4>{selected.name}</h4><p>{selected.note}</p></> : <p>{club.description}</p>}
       </article>
       {event && <button className="atlas-court-event" onClick={() => onEvent(event.id)}><span>ON TOUR</span><strong>{event.name}</strong><small>{tournamentDates(event)}{event.status === 'provisional' ? ' · provisional' : ''}</small><Icon name="arrow" size={17}/></button>}
+      {diaryAction}
       <a className="atlas-court-station" href={club.station.source} target="_blank" rel="noreferrer"><Icon name="train" size={19}/><span><strong>{club.station.name}</strong><small>{club.station.lines} · {club.station.walk}</small><small>{club.station.note}</small></span><Icon name="external" size={13}/></a>
       <p className="atlas-court-access">{club.access}</p>
       <a className="atlas-court-visit" href={club.url} target="_blank" rel="noreferrer">{club.linkLabel}<Icon name="external" size={15}/></a>

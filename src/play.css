@@ -46,6 +46,8 @@
 .court-message .text-button{min-height:42px}
 .court-message__setup{white-space:pre-line;overflow-wrap:anywhere;margin:0 2px;line-height:1.5}
 .court-message .court-invite button:disabled{opacity:.55;cursor:default}
+.court-message .court-invite a{flex-basis:100%;text-align:center;min-height:44px}
+.spin-games{display:flex;align-items:center;gap:7px;color:var(--ink);min-height:44px;text-underline-offset:4px;font-size:13px}
 @media(max-width:720px){.court-message textarea{font-size:16px}.court-plan-return .court-plan-book{padding:0 5px}}
 .live-times .plan-time{display:flex;align-items:center;gap:6px;font-size:12px;min-height:40px;text-align:left;padding:0 4px}
 .live-times .plan-time[aria-pressed=true]{color:#285e39;font-weight:550}
@@ -57,3 +59,9 @@
 .compare-day a:hover,.compare-day summary:hover,.plan-time:hover{text-decoration:underline;text-underline-offset:3px}
 .compare-day a small{display:block;margin:0}
 .compare-day summary::marker{font-size:10px}
+.compare-day__option{display:flex;align-items:center;gap:8px;border-bottom:1px solid #d9dfcf}
+.compare-day__option a{flex:1;border:0}
+.compare-day__option svg{flex:none}
+.compare-day__option strong{display:block;font-size:12px;color:var(--ink);margin-top:4px}
+.compare-day__option button{padding:7px 10px;min-height:44px;border-radius:9px;background:var(--ink);color:var(--paper);font-size:12px}
+.compare-day__option button:hover{background:#365f4f}

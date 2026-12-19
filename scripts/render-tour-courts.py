@@ -72,18 +72,48 @@ for side in (-1,1):
     tape = block('Net tape', (0,side*3.18,1.17), (.14,6.41,.19), ivory)
     tape.rotation_euler.x = side*.036
 
+# Open-front spectator stand. Keep the playing lines visible even at icon size.
+bench = paint('Seat backs', '276456')
+block('Stand footing', (0,10,-.86), (30,4.7,1.10), wood, .28)
+for row in range(4):
+    y, h = 8.5 + row*.95, .38 + row*.76
+    block('Terrace', (0,y,(h-.36)/2), (29.6,1,h+.36), ivory, .055)
+    for section in (-1,0,1):
+        x = section*9.85
+        block('Seat row', (x,y,h+.15), (8.75,.75,.36), dark, .08)
+        for seat in range(10):
+            block('Seat back', (x+(seat-4.5)*.872,y+.28,h+.54), (.79,.23,.78), bench, .09)
+    for aisle in (-1,1):
+        block('Aisle step', (aisle*4.93,y+.27,h+.16), (.92,.46,.32), wood)
+
+for side in (-1,1):
+    block('End screen', (side*15.1,0,1.05), (.34,16.1,2.1), dark, .1)
+    block('Screen trim', (side*15.1,0,2.12), (.37,16.1,.11), ivory)
+    block('Changeover seat', (side*3.7,7.12,.4), (2.4,.8,.8), ivory, .08)
+    block('Parasol pole', (side*3.7,7.56,1.6), (.12,.12,3.2), brass)
+    bpy.ops.mesh.primitive_cone_add(vertices=10, radius1=1.43, radius2=.19,
+                                    depth=.68, location=(side*3.7,7.33,3.04))
+    canopy = bpy.context.object
+    canopy.name = 'Striped canopy'
+    canopy.data.materials.append(ivory)
+    canopy.data.materials.append(bench)
+    for face in canopy.data.polygons:
+        if len(face.vertices) == 4:
+            face.material_index = face.index % 2
+
 bpy.ops.object.camera_add(location=(25,-39,35))
 camera = scene.camera = bpy.context.object
-camera.rotation_euler = (Vector((0,0,-.35))-camera.location).to_track_quat('-Z','Y').to_euler()
+camera.rotation_euler = (Vector((0,2.2,.85))-camera.location).to_track_quat('-Z','Y').to_euler()
 camera.data.type = 'ORTHO'
-camera.data.ortho_scale = 38
+camera.data.ortho_scale = 43
 bpy.ops.object.light_add(type='SUN', location=(-25,-7,29))
 sun = bpy.context.object
 sun.rotation_euler = (-sun.location).to_track_quat('-Z','Y').to_euler()
 sun.data.energy, sun.data.angle = 2.8, .12
-for name, outside, court, stripe in (
-    ('hard','286460','397fbd','397fbd'), ('clay','ad5737','d77950','d77950'),
-    ('green-clay','365249','6c8874','6c8874'), ('grass','33634a','88ad5e','779b4e')):
+for name, outside, court, stripe, trim in (
+    ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
+    ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778')):
+    bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)
     edge.data.materials[0] = paint(name+' surround', outside)
     colours = [paint(name+' field', court), paint(name+' return', stripe)]
     for i, obj in enumerate(strips):

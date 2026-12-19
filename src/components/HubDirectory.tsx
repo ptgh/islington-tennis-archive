@@ -86,6 +86,7 @@ export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=fals
     heading.current?.closest('.directory-panel')?.scrollTo({top:0});
     heading.current?.focus({preventScroll:true});
   },[service.id]);
+  const restring=service.sources.find(s=>s.url==='https://www.hackneytennis.co.uk/racket-stringing/');
   return <div className="court-detail service-detail">
     <button className="back-button" onClick={onBack}><Icon name="back" size={17}/> {service.kind==='coaching'?'Back to coaching':'Back to gear'}</button>
     <div className="detail-scroll">
@@ -96,7 +97,10 @@ export function ServiceDetail({service,onBack,onCourt,onLocate,followingVan=fals
       <Icon name="phone" size={17}/> Call {service.phone}
     </a>}
     {service.id==='wigmore-sports'&&<p className="access-note">Nearby rail: Bond Street · Central, Jubilee and Elizabeth lines. Bus 139 serves Selfridges, followed by a walk to Wigmore Street. <a href="https://tfl.gov.uk/bus/route/139/" target="_blank" rel="noreferrer">View route 139</a></p>}
-    {service.id==='hackney-tennis-shop'&&<p className="access-note">Manor House · Piccadilly line, followed by a walk or onward bus. Route 393 serves Clissold Road on the south side of the park; walk through the park to the pavilion. <a href="https://tfl.gov.uk/bus/route/393/" target="_blank" rel="noreferrer">View route 393</a></p>}{service.phone&&<a className="coach-phone" href={`tel:+44${service.phone.replace(/\s/g,'').slice(1)}`}>Call {service.name} · {service.phone}</a>}{service.id==='better-courses'&&<CentreProgramme/>}
+    {restring&&<a className="coach-call" href={restring.url} target="_blank" rel="noreferrer">
+      Stringing prices & turnaround <Icon name="external" size={15}/>
+    </a>}
+    {service.id==='hackney-tennis-shop'&&<p className="access-note">Manor House · Piccadilly line, followed by a walk or onward bus. Route 393 serves Clissold Road on the south side of the park; walk through the park to the pavilion. <a href="https://tfl.gov.uk/bus/route/393/" target="_blank" rel="noreferrer">View route 393</a></p>}{service.id==='better-courses'&&<CentreProgramme/>}
     {service.venueId&&<button className="service-map-link" onClick={()=>onCourt(service.venueId!)}><Icon name="court" size={19}/><span>Explore the court<small>Take a closer look at this venue</small></span><Icon name="arrow" size={17}/></button>}
     {(service.lat!==undefined||service.id==='sweet-spot-stringer')&&<button className="service-map-link" aria-pressed={service.id==='sweet-spot-stringer'?followingVan:undefined} onClick={service.id==='sweet-spot-stringer'&&onFollowVan?onFollowVan:onLocate}><Icon name="pin" size={19}/><span>{service.id==='sweet-spot-stringer'?'Follow the miniature van':service.kind==='gear'?'Visit the shop on the map':'Find on the map'}<small>{service.id==='sweet-spot-stringer'?followingVan?'Following the van · Tap to explore freely':'Camera stays here · Tap to follow the van':service.kind==='gear'?'Fly to the shop’s approximate position':service.area}</small></span><Icon name="arrow" size={17}/></button>}
     {service.address&&<p className="address-line"><Icon name="pin" size={16}/>{service.address}</p>}

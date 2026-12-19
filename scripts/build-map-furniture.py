@@ -518,6 +518,21 @@ for n in range(3):
 board(seat, -.28, 2.185, .2, .05, .91)
 board(legs, .45, .57, .06, .08, .8)
 
+# Club-coloured side panels on the two A-frames. Keep the treads open.
+# The two fine stripes sit just proud of each painted face.
+panels = model("chairPanels", (.045, .17, .12), 34)
+trim = model("chairTrim", (.48, .32, .64), 34)
+for side in (-1, 1):
+    rail(panels, [(-.39, .87), (.43, .87), (.315, 1.81), (-.17, 1.81)], .024, side*.43)
+    for base, height in [(1.08, .105), (1.22, .033)]:
+        corners = []
+        for z in (base, base+height):
+            t = (z-.87)/.94
+            corners.append((-.39 + .22*t, side*.445, z))
+            corners.append((.43 - .115*t, side*.445, z))
+        outline = [corners[i] for i in (0, 1, 3, 2)]
+        trim.faces.new([trim.verts.new(point) for point in outline][::-side])
+
 # On the five show courts a cantilever parasol shades each changeover
 # bench. The canopy has eight stitched gores, folded edges and a vent.
 shade_pole = model("parasolPole", (.09, .18, .13), 37)
@@ -564,7 +579,7 @@ for name, (mesh, bm) in parts.items():
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
-    elif bm not in (towel, stripe, shade_cloth, shade_edge, roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
+    elif bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

@@ -64,6 +64,8 @@ export function LiveCourtTimes({venue,availability,range,plan}:{venue:Venue;plan
   const options=courtStarts(venue,availability.slots,Math.max(now,range?.start??0),range?.end??now+2*86400000);
   // If a selected start disappears on refresh, never silently invite someone to a different time.
   const choice=selected?options.find(option=>option.id===selected):options[0];
+  const alternatives=choice?otherTimetables(venues,venue.id,choice,availability.fresh?availability.slots:[],
+    Math.max(now,range?.start??0),range?.end??now+2*86400000):[];
   const days=[...new Set(options.map(option=>option.day))];
   const label=(s:CourtStart)=>[s.time,s.setting,`${s.courts} ${s.courts===1?'court':'courts'}`].filter(Boolean).join(' · ');
   if (range && !options.length && !selected) return null;
@@ -85,12 +87,22 @@ export function LiveCourtTimes({venue,availability,range,plan}:{venue:Venue;plan
         {choice&&<InviteActions now={now} key={choice.id} choice={choice} venue={venue}/>}
         <small>London time. Book separately on Better to secure the court.</small>
         {choice&&<details className="compare-day">
-          <summary>Other courts on {choice.day}</summary>
-          <small>Check the same date on Better. Start times vary by court.</small>
-          {otherTimetables(venues,venue.id,choice).map(t=>
-            <a key={t.url} href={t.url} target="_blank" rel="noreferrer">
-              <span>{t.name}{t.activity&&<small>{t.activity}</small>}</span><Icon name="external" size={14}/>
-            </a>)}
+          <summary>Other courts on {choice.day}
+            {alternatives.some(t=>t.listed)&&<small>{alternatives.some(t=>t.listed?.start===choice.start)?'Same start listed nearby':'Another start within 90 minutes'}</small>}
+          </summary>
+          <small>Check each timetable on Better for the full day.</small>
+          {alternatives.map(({id,name,activity,url,listed})=>
+            <div key={url} className="compare-day__option">
+              <a href={url} target="_blank" rel="noreferrer">
+                <span>{name}{activity&&<small>{activity}</small>}
+                  {listed&&<strong>{listed.start===choice.start?'Same start':'Also listed'} · {listed.time}</strong>}
+                </span><Icon name="external" size={14}/>
+              </a>
+              {listed&&range&&<button aria-label={`Switch to ${name} ${activity} at ${listed.time}`} onClick={()=>{
+                plan.choose(id,listed,now);
+                requestAnimationFrame(()=>document.querySelector<HTMLSelectElement>('.atlas-local .live-times select')?.focus());
+              }}>Use time</button>}
+            </div>)}
         </details>}
         {!range && days.map(day=><div key={day} className="live-times__day">
           <strong>{day}</strong>
