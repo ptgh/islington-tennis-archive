@@ -25,7 +25,7 @@
 .ask-move{cursor:grab;touch-action:none}
 .ask-resize{position:absolute;right:0;bottom:0;width:24px;height:24px;display:flex;align-items:center;justify-content:center;cursor:nwse-resize;touch-action:none;color:var(--muted)}
 .ask-resize:hover{color:var(--ink);background:#e7ecdf}
-.ask-minimized{position:absolute;right:88px;bottom:max(24px,env(safe-area-inset-bottom));display:flex;align-items:center;padding:7px 9px 7px 14px;max-width:calc(100% - 112px);background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--guide-shadow);pointer-events:auto;color:var(--ink)}
+.ask-minimized{position:absolute;right:88px;bottom:calc(32px + env(safe-area-inset-bottom));display:flex;align-items:center;padding:7px 9px 7px 14px;max-width:calc(100% - 112px);background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--guide-shadow);pointer-events:auto;color:var(--ink)}
 .ask-restore{display:flex;align-items:center;gap:12px;text-align:left;min-width:0;padding:4px 8px 4px 0}
 .ask-restore span{display:flex;flex-direction:column;gap:3px;min-width:0}
 .ask-restore strong{font-family:var(--serif);font-size:20px;font-weight:400;white-space:nowrap}
@@ -85,7 +85,7 @@
  .ask-window-button{width:36px;height:36px}
  .ask-move,.ask-resize{display:none}
  .ask-title{cursor:auto;touch-action:auto;user-select:auto}
- .ask-minimized{left:12px;right:auto;bottom:max(80px,calc(env(safe-area-inset-bottom) + 68px));max-width:calc(100% - 90px)}
+ .ask-minimized{left:12px;right:auto;bottom:calc(142px + env(safe-area-inset-bottom));max-width:calc(100% - 90px)}
  .ask-transcript{padding:18px 16px;overscroll-behavior:contain;overflow-wrap:anywhere}
  .ask-welcome{flex-shrink:0;width:100%}
  .ask-welcome h3{font-size:25px;line-height:1.15}
@@ -109,3 +109,19 @@
 @media (prefers-reduced-motion:reduce){.ask-typing span{animation:none}}
 
 @media(max-width:400px){.ask-eyebrow{display:none}.ask-header h2{font-size:25px}}
+
+/* Leave the station switcher and the right-hand camera tools reachable. */
+@media(min-width:761px) and (max-width:1099px), (min-width:761px) and (max-height:600px){
+ .app:has(.ask-minimized) .place-title{visibility:hidden}
+ .ask-minimized{left:22px;right:auto;bottom:calc(92px + env(safe-area-inset-bottom))}
+}
+html[data-map-short] .ask-minimized{padding-block:3px}
+html[data-map-short] .ask-restore small{display:none}
+html[data-map-short] .ask-restore strong{font-size:16px}
+
+/* With only a few rows of space, dock next to the home icon. */
+@media(max-width:499px) and (max-height:459px){
+ .app:has(.ask-minimized) .brand span,.ask-restore span{display:none}
+ .app:has(.ask-minimized) .brand{justify-self:start;min-width:44px}
+ .ask-minimized{top:14px;bottom:auto;left:65px;padding-inline:8px;gap:3px}
+}

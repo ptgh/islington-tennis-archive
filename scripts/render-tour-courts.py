@@ -265,11 +265,41 @@ def mexican_stand():
                 scene.collection.objects.link(bpy.data.objects.new('Frond',mesh))
 
 
+def east_asia_stand():
+    """Five overlapping shell awnings above the rear terrace."""
+    jade = paint('Pacific jade','16656a')
+    pearl = paint('Porcelain','c4e6dc')
+    red = paint('Vermilion','df4f32')
+    block('Rear terrace',(0,12.23,3.65),(30,.34,1.25),jade,.06)
+    for i in range(-2,3):
+        x = i*5.85
+        block('Canopy pier',(x,12.25,5.36),(.56,.55,3.18),jade,.06)
+        # Each curved, ribbed petal springs from one pier and flares at its lip.
+        for panel in range(6):
+            verts = []
+            for depth in range(9):
+                v = depth/8
+                for k in range(3):
+                    u = (panel*2+k)/6-1
+                    verts.append((x+u*(2.86+.40*v),12.85-v*(6-1.78*u*u),
+                                  6.0+1.55*(1-u*u)+.96*v*v+.1*(k%2)))
+            mesh = bpy.data.meshes.new('Folded shell')
+            mesh.from_pydata(verts, [], [(k,k+3,k+4,k+1) for k in range(24) if k%3!=2])
+            mesh.materials.append(jade if panel in (0,5) else (ivory if panel in (2,3) else pearl))
+            shell = bpy.data.objects.new('Canopy petal',mesh)
+            scene.collection.objects.link(shell)
+            shell.modifiers.new('Rolled lip','SOLIDIFY').thickness = .15
+        for side in (-1,1):
+            block('Pennant',(x+side*2.48,11.94,4.78),(.56,.15,2.71),red,.04)
+            block('Pennant fringe',(x+side*2.48,11.91,3.47),(.56,.18,.15),brass)
+
+
 args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 target = args[1] if len(args)>1 else None
 surfaces = (
     ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
     ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778'),
+    ('asia','145a68','317bb9','347cb8','de533c'),
     ('canada','204275','3381b7','3381b7','cc303c'),
     ('mexico','178b96','275a99','275a99','ec6a39'),
     ('south','aa4b30','e18051','df7446','1e8090'),
@@ -287,6 +317,8 @@ for name, outside, court, stripe, trim in surfaces:
     for obj in base:
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
+    if name == 'asia':
+        east_asia_stand()
     if name == 'canada':
         canadian_stand()
     if name == 'mexico':
@@ -297,7 +329,7 @@ for name, outside, court, stripe, trim in surfaces:
         park_pavilion()
     if name == 'gulf':
         gulf_stand()
-    if name in ('gulf','south','parks','canada','mexico'):
+    if name in ('asia','gulf','south','parks','canada','mexico'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

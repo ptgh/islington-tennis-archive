@@ -406,13 +406,14 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     plant(p,2.6+random(i+94)*2.0,i)
     if(trees.length>=650)break
   }
+  const lampSites: {x:number;z:number;heading:number}[]=[]
   // Benches, street lamps and parked cars give the mapped streets a lived-in scale.
   for(const [index,s] of roadSegments.entries()) {
     const length=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1]);if(s.path||length<18)continue
     const dx=(s.b[0]-s.a[0])/length,dz=(s.b[1]-s.a[1])/length
     for(let d=9;d<length-6;d+=24) {
       const side=index%2?1:-1,x=s.a[0]+d*dx-dz*(s.width/2+1)*side,z=s.a[1]+d*dz+dx*(s.width/2+1)*side
-      box(x,2.5,z,.12,5,.12,'#4b5b50');box(x,5.05,z,.7,.18,.48,'#ded8c3')
+      lampSites.push({x,z,heading:Math.atan2(dz*side,-dx*side)})
       if(length>32)place(s.a[0]+(d+3)*dx-dz*(s.width/2-1)*side,s.a[1]+(d+3)*dz+dx*(s.width/2-1)*side,-Math.atan2(dz,dx),1,()=>{
         api.parkedCar(['#767b70','#b5ad96','#4b686c','#92614f'][index%4],index+Math.floor(d/24))
       })
@@ -426,7 +427,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
   }
   const paths=connectedWalkRoutes([...access.paths,...access.links]).map(route=>route.map(([x,z])=>new THREE.Vector3(x,0,z)))
 
-  return {paths,accessLinkCount:access.links.length,animateWater:water?.animate}
+  return {paths,lampSites,accessLinkCount:access.links.length,animateWater:water?.animate}
 }
 
 export function mappedCourtPosition(id:Venue,stop:string) {

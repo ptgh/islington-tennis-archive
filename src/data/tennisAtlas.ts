@@ -38,6 +38,7 @@ export type Tournament = {
   dateNote: string; source: string; url: string; clubId?: IconicClubId;
 };
 
+const atpCalendar = 'https://www.atptour.com/-/media/files/calendar-pdfs/2026/2027-atp-tour-calendar-14-january-2026-updated.pdf#page=2';
 const dubaiDates = 'https://dubaidutyfreetennischampionships.com/tickets/available-tickets/ticketing-info/';
 const dubaiSchedule = 'https://dubaidutyfreetennischampionships.com/tournament/schedule/';
 const summerCalendar = 'https://www.tennis.com.au/fan-zone/features-and-media/media-releases/2026/12/03/australian-2027-summer-of-tennis-calendar-locked-in-and-the-countdown-is-on';
@@ -181,12 +182,27 @@ export const tournaments: Tournament[] = [
   { id:'us-open-2027', name:'US Open', city:'New York', country:'USA', venue:'USTA Billie Jean King National Tennis Center', lat:40.75, lng:-73.847,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-08-29', end:'2027-09-12', status:'published',
     dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
+  { id:'chengdu-2027', name:'Chengdu Open', city:'Chengdu', country:'China', venue:'Sichuan International Tennis Center', lat:30.58, lng:103.95,
+    category:'ATP 250', surface:'Hard', year:2027, start:'2027-09-22', end:'2027-09-28', status:'published',
+    dateNote:'The first week in China splits the men’s tour between Chengdu and Hangzhou. Both finals fall on Tuesday.', source:atpCalendar, url:'https://chengduopentennis.com/' },
+  { id:'hangzhou-2027', name:'Hangzhou Open', city:'Hangzhou', country:'China', venue:'Olympic Sports Expo Center Tennis Stadium', lat:30.23, lng:120.23,
+    category:'ATP 250', surface:'Hard', year:2027, start:'2027-09-22', end:'2027-09-28', status:'published',
+    dateNote:'Hangzhou opens the eastern leg of the Chinese swing. Look for the petal-shaped stadium by the Qiantang River.', source:atpCalendar, url:'https://www.hangzhouopen.com/en/tournament/venue' },
   { id:'laver-cup-2027', name:'Laver Cup', city:'Inglewood', country:'USA', venue:'Intuit Dome', lat:33.944, lng:-118.344,
     category:'Team tennis', surface:'Hard', year:2027, start:'2027-09-24', end:'2027-09-26', status:'published',
     dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
+  { id:'beijing-2027', name:'China Open', city:'Beijing', country:'China', venue:'National Tennis Center', lat:40.02, lng:116.37,
+    category:'ATP 500', surface:'Hard', year:2027, start:'2027-09-29', end:'2027-10-05', status:'published',
+    dateNote:'These dates cover the men’s ATP draw in Beijing. Check the China Open schedule separately for the women’s draw.', source:atpCalendar, url:'https://www.chinaopen.com/en/' },
+  { id:'tokyo-2027', name:'Japan Open', city:'Tokyo', country:'Japan', venue:'Ariake Tennis Park', lat:35.636, lng:139.79,
+    category:'ATP 500', surface:'Hard', year:2027, start:'2027-09-29', end:'2027-10-05', status:'published',
+    dateNote:'Tokyo and Beijing share the same week. A 7pm start in Tokyo is 11am in London and 6pm in Beijing.', source:atpCalendar, url:'https://www.japanopentennis.com/atp/en/' },
+  { id:'shanghai-2027', name:'Rolex Shanghai Masters', city:'Shanghai', country:'China', venue:'Qizhong Tennis Center', lat:31.04, lng:121.356,
+    category:'ATP Masters 1000', surface:'Hard', year:2027, start:'2027-10-06', end:'2027-10-17', status:'published',
+    dateNote:'The men’s draws come together in Shanghai for a twelve-day Masters. Check the order of play before setting a reminder.', source:atpCalendar, url:'https://en.rolexshanghaimasters.com/en/tournament/general-information' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'south';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south';
 
 // Match each word independently, including unaccented city names such as Montreal.
 export function searchTournaments(events:Tournament[],query:string):Tournament[] {
@@ -206,7 +222,8 @@ export function readTourFavourites(raw:string|null):string[] {
   } catch { return []; }
 }
 
-export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north' | 'oceania' | 'gulf' | 'south' {
+export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' {
+  if(event.country==='China'||event.country==='Japan') return 'asia';
   if(['Argentina','Brazil','Chile'].includes(event.country)) return 'south';
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
@@ -215,6 +232,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north'
 }
 
 const tourZones: Record<string,string> = {
+  Chengdu:'Asia/Shanghai', Hangzhou:'Asia/Shanghai', Beijing:'Asia/Shanghai', Shanghai:'Asia/Shanghai', Tokyo:'Asia/Tokyo',
   Acapulco:'America/Mexico_City', 'Los Cabos':'America/Mazatlan',
   Toronto:'America/Toronto', 'Montréal':'America/Toronto',
   'Buenos Aires':'America/Argentina/Buenos_Aires','Rio de Janeiro':'America/Sao_Paulo',Santiago:'America/Santiago',
@@ -284,7 +302,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      ((filter==='oceania'||filter==='gulf'||filter==='south'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
+      ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

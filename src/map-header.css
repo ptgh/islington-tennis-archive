@@ -8,14 +8,6 @@
 .app:not(.night) .brand,
 .app:not(.night) .place-title { text-shadow: 0 1px 3px #122b26b3, 0 2px 14px #122b2666; }
 .app:not(.night) .brand svg { filter: drop-shadow(0 1px 2px #122b2699); }
-.app .map-footer .map-note {
-  padding: 7px 9px;
-  border-radius: 9px;
-  background: #132e29b8;
-  font-size: 11px;
-  line-height: 1.3;
-}
-.app .map-footer .map-note:hover { background: #183b33; }
 
 .app-header .map-header-tools,
 .app-header .map-header-account,

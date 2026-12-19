@@ -14,23 +14,22 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import { iconicClubs, tournamentDates, type IconicClubId, type Tournament } from '../data/tennisAtlas'
 import { AtlasMiniature } from './AtlasMiniature'
+import { MapCredit } from './MapCredit'
 import { Icon } from './Icon'
 import { LightingControl } from './LightingControl'
 import { cloneArchitecturalFinish, createMiniatureMaterials, SHADOW_PROXY_LAYER } from '../scene/miniatureMaterials'
 import { createTownLife } from '../scene/createTownLife'
 import { createVenueLighting } from '../scene/createVenueLighting'
 import { updateSceneLight, weatherWind } from '../scene/sceneAtmosphere'
-import { createWeather, type WeatherSceneKind } from '../scene/createWeather'
+import { createClubStreetlights, CLUB_UNITS_PER_MAP_UNIT } from '../scene/streetLighting'
+import { createWeather, weatherZoom, type WeatherSceneKind } from '../scene/createWeather'
 import { createMappedVenue, mappedCourtPosition } from '../scene/mappedVenue'
-import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, SCENE_TONE_MAPPING, collectOcclusionExclusions } from '../scene/renderQuality'
+import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, fitBoroughHaze, SCENE_TONE_MAPPING, collectOcclusionExclusions } from '../scene/renderQuality'
 import { courtFenceGeometry, createClubSurfaces, type ClubCourtSurface } from '../scene/clubSurfaces'
 import { createAntialiasedBeauty } from '../scene/antialiasedBeauty'
 import { createCourtNetGeometries } from '../scene/courtNet'
 import { createViewShadowFitter } from '../scene/viewShadows'
 import './IconicCourtView.css'
-
-// Club scenes were authored brighter than the town (1.18 vs 1.0 under ACES).
-const ICONIC_DAY_LIFT = 1.18
 
 type CourtStop = { id: string; name: string; note: string; x: number; z: number }
 
@@ -59,6 +58,8 @@ type SceneHandle = { orbit: (yaw:number|'north', pitch:number)=>void; focus: (co
 
 function buildScene(id: IconicClubId, invalidate: () => void) {
   const scene = new THREE.Scene()
+  const haze = new THREE.Fog('#bacdd2')
+  scene.fog = haze
   scene.background = new THREE.Color(id === 'wimbledon' ? '#dce7d5' : '#e4e8d7')
   const unitBox = new THREE.BoxGeometry(1, 1, 1)
   const unitCylinder = new THREE.CylinderGeometry(1, 1, 1, 9)
@@ -400,6 +401,8 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     }
   }
   const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, court, bowl, centreStand, smallerStand, queensStand })
+  const lamps = createClubStreetlights(mapped.lampSites)
+  scene.add(lamps.posts, lamps.bulbs, lamps.pools)
 
   for (const { material: mat, geometry, castShadow, matrices } of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometry, mat, matrices.length)
@@ -449,7 +452,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   let windTime = 0, clock = new Date(), lastNight: boolean | undefined
   const lightTarget = new THREE.Vector3(0, 0, id === 'wimbledon' ? 15 : 0)
   const fitShadows = createViewShadowFitter()
-  return { scene, occlusionExclusions: collectOcclusionExclusions(scene), weatherClearance: matches.map(match => match.center),
+  return { scene, haze, occlusionExclusions: collectOcclusionExclusions(scene), weatherClearance: matches.map(match => match.center),
     fitShadows(camera: THREE.OrthographicCamera) { fitShadows(sun, camera) },
     animate(delta: number, running: boolean, night: boolean, weather: WeatherSceneKind, lightingTime: number | null, windMph?:number, naturalTime=false) {
       life.setNight(night)
@@ -460,7 +463,10 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       mapped.animateWater?.(windTime, wind)
       finishes.setRain(weather==='rain')
       updateSceneLight(sun, ambient, lightTarget, 850, lightingTime === null ? clock : new Date(lightingTime), night, weather, naturalTime || lightingTime !== null)
+      sun.shadow.radius = Math.min(2.25, sun.shadow.radius)
       if (night !== lastNight) {
+        lamps.bulbs.visible = lamps.pools.visible = night
+        haze.color.set(night ? '#324e60' : '#bacdd2')
         courtLighting.setNight(night)
         scene.background = new THREE.Color(night ? '#253940' : id === 'wimbledon' ? '#dce7d5' : '#e4e8d7')
         const glass = materials.get('#456b63')
@@ -519,7 +525,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     let activeId = clubId
     let world = buildScene(activeId, () => { textureDirty = true })
     // One weather system follows the shared renderer between cached club worlds.
-    const weatherWorld = createWeather()
+    const weatherWorld = createWeather(CLUB_UNITS_PER_MAP_UNIT)
     world.scene.add(weatherWorld.root)
     const worlds = new Map<IconicClubId, ReturnType<typeof buildScene>>([[activeId, world]])
     const disposeEnvironment = addSkyEnvironment(renderer, world.scene)
@@ -555,7 +561,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       try { drawOcclusion(renderer, writeBuffer, readBuffer, 0, false) }
       finally { weatherWorld.root.visible = visible; surfaces.forEach(object => { object.visible = true }) }
     }
-    occlusion.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.5, thickness: 1, distanceFallOff: 1, scale: 1, samples: element.clientWidth > 760 ? 16 : 8, screenSpaceRadius: false })
+    occlusion.updateGtaoMaterial({ radius: 1.6 * CLUB_UNITS_PER_MAP_UNIT, distanceExponent: 1.5, thickness: 1.2 * CLUB_UNITS_PER_MAP_UNIT, distanceFallOff: 1, scale: 1, samples: element.clientWidth > 760 ? 16 : 8, screenSpaceRadius: false })
     occlusion.updatePdMaterial({ lumaPhi: 5, depthPhi: 1, normalPhi: 3, radius: 4, samples: 8 })
     const sizeOcclusion = occlusion.setSize.bind(occlusion)
     occlusion.setSize = (w: number, h: number) => {
@@ -622,9 +628,10 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       world.animate(0, false, state.night, state.weather, state.lightingTime, state.windMph, state.naturalTime)
       world.fitShadows(camera)
       weatherWorld.setKind(state.weather)
-      weatherWorld.setView(camera, camera.zoom, world.weatherClearance)
-      applySceneGrade(renderer, lens.uniforms, state.night, ICONIC_DAY_LIFT)
-      occlusion.blendIntensity = state.night ? .16 : .30
+      weatherWorld.setView(camera, weatherZoom(camera, element.clientWidth, CLUB_UNITS_PER_MAP_UNIT), world.weatherClearance)
+      fitBoroughHaze(world.haze, camera, controls.target, CLUB_UNITS_PER_MAP_UNIT)
+      applySceneGrade(renderer, lens.uniforms, state.night)
+      occlusion.blendIntensity = state.night ? .16 : .44
       renderer.shadowMap.needsUpdate = true
       composer.render(); textureDirty = false
       const label = courtLabel.current
@@ -841,7 +848,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       <a className="atlas-court-visit" href={club.url} target="_blank" rel="noreferrer">{club.linkLabel}<Icon name="external" size={15}/></a>
       <a className="atlas-court-source" href={club.source} target="_blank" rel="noreferrer">Visitor & location information <Icon name="external" size={13}/></a>
       <a className="atlas-court-source" href={GROUNDS_MAPS[clubId]} target="_blank" rel="noreferrer">Official grounds map <Icon name="external" size={13}/></a>
-      <p className="atlas-court-disclaimer">Street, building and court footprints follow OpenStreetMap. Heights, façades and planting are illustrated; check the venue for access.</p>
+      <p className="atlas-court-disclaimer">Heights, façades and planting are illustrated. Check access with the club.</p>
       {night && <p className="atlas-court-disclaimer">{clubId === 'wimbledon' ? 'Sports lighting is shown on Centre Court and No. 1 Court. Other courts rest after dark.' : 'The grass courts rest after dark; no tournament floodlighting is shown.'} An evening illustration, not live court use.</p>}
     </div>
     <button ref={detailsButton} className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}><Icon name={panelOpen ? 'layers' : 'court'} size={16}/>{panelOpen ? 'Explore map' : 'Club details'}</button>
@@ -855,7 +862,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     <div className="atlas-court-controls" aria-label="Court view controls"><button onClick={() => engine.current?.zoom(1.25)} aria-label="Zoom in"><Icon name="plus" size={18}/></button><button onClick={() => engine.current?.zoom(.8)} aria-label="Zoom out"><Icon name="minus" size={18}/></button></div>
     <MapViewControl open={card==='angle'} onOpenChange={open=>setCard(open?'angle':null)} onOrbit={(yaw,pitch)=>engine.current?.orbit(yaw,pitch)} onReset={()=>engine.current?.reset()}/>
     <button className="icon-button" onClick={() => engine.current?.reset()} aria-label="Reset court view"><Icon name="reset" size={18}/></button></div>
-    <a className="atlas-court-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+    {!preparing && <MapCredit key={clubId} className="atlas-court-attribution"/>}
     {!preparing && labelledCourt?.clubId === clubId && labelledCourt.courtId === selectedId &&
       <div ref={courtLabel} className="map-destination atlas-court-destination" style={{display:'none'}} role="status"><span><Icon name="court" size={13}/>{selected.name}</span></div>}
   </section>

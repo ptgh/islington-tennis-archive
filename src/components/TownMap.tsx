@@ -18,7 +18,7 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import { geoPosition } from '../scene/createTown'
 import type { MapVenue } from '../scene/types'
 import { mappedServices } from '../data/hub'
-import { createWeather, type WeatherSceneKind } from '../scene/createWeather'
+import { createWeather, mapViewHeight, type WeatherSceneKind } from '../scene/createWeather'
 import { highburyCourts } from '../scene/courtGeometry'
 import { mapStations,stationNetwork } from '../data/transit'
 import { Icon } from './Icon'
@@ -491,7 +491,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       directoryRight = directory && window.matchMedia('(min-width:761px)').matches
         ? directory.offsetLeft + directory.offsetWidth : 0
       const aspect = width / height
-      const halfHeight = width <= 760 ? 220 : 210
+      const halfHeight = mapViewHeight(width) / 2
       camera.left = -halfHeight * aspect
       camera.right = halfHeight * aspect
       camera.top = halfHeight

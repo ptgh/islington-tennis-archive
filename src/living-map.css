@@ -28,7 +28,7 @@
  .places-widget{top:167px}
  .facility-options{margin-top:16px}
 }
-.map-attribution{position:absolute;right:12px;bottom:4px;z-index:6;font:12px/1.5 var(--sans,Arial,sans-serif);color:#335448;background:#f8f7eddf;padding:1px 5px;border-radius:3px;text-decoration:none;pointer-events:auto}
+.map-attribution{position:absolute;right:12px;bottom:4px;z-index:6;font:11px/1.35 var(--sans,Arial,sans-serif);color:#335448;background:#f8f7eddf;padding:1px 5px;border-radius:3px;text-decoration:none;pointer-events:auto}
 .weather-source{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
 .weather-source svg{flex-shrink:0}
 /* An open map card sits above the floating launchers (Ask, account, Explore map). */
@@ -36,3 +36,8 @@
 @media(max-width:760px){.app.card-open .place-title{opacity:0;pointer-events:none}}
 /* The hub toggle shares the Map button's row, which sits lower on wide screens. */
 @media(min-width:1500px){.app .mobile-panel-toggle{bottom:26px}}
+
+/* Show the credit on arrival and keep the licence reachable in the corner. */
+:is(.map-attribution,.atlas-court-attribution){display:inline-flex;align-items:center;white-space:nowrap}
+:is(.map-attribution,.atlas-court-attribution) span{margin-left:4px}
+:is(.map-attribution,.atlas-court-attribution)[data-compact=true]:not(:hover,:focus) span{display:none}

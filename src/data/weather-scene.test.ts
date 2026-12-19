@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {createWeather} from '../scene/createWeather.ts';
+import {fitBoroughHaze} from '../scene/renderQuality.ts';
+import {CLUB_UNITS_PER_MAP_UNIT,createClubStreetlights} from '../scene/streetLighting.ts';
+import {createWeather,weatherZoom} from '../scene/createWeather.ts';
 import {weatherWind,lightCycle} from '../scene/sceneAtmosphere.ts';
 import {DEFAULT_VIEW_SETTINGS} from './viewQuality.ts';
 
@@ -76,3 +78,36 @@ test('soft cloud banks retain court clearance and close-up fading without moving
   assert.deepEqual(bank.position.toArray(),before)
  }finally{weather.dispose()}
 })
+
+test('club and borough cameras give equal weather density and haze over equal ground',()=>{
+  const units=CLUB_UNITS_PER_MAP_UNIT;
+  const club=new THREE.OrthographicCamera(-350,350,175,-175);
+  const town=new THREE.OrthographicCamera(-420,420,210,-210);
+  town.zoom=12;
+  town.position.set(42,51,68);
+  club.position.copy(town.position).multiplyScalar(units);
+  assert.equal(weatherZoom(club,1440,units),town.zoom);
+  const weather=createWeather(units);
+  assert.equal(weather.root.scale.x,units);
+  weather.dispose();
+  const haze=new THREE.Fog(0), reference=new THREE.Fog(0);
+  fitBoroughHaze(haze,club,new THREE.Vector3(),units);
+  fitBoroughHaze(reference,town,new THREE.Vector3());
+  assert.ok(Math.abs(haze.near-reference.near*units)<1e-6);
+  assert.ok(Math.abs(haze.far-reference.far*units)<1e-6);
+});
+
+test('club lamps place the bulb and soft pool one metre along the swan neck',()=>{
+  const lamps=createClubStreetlights([{x:4,z:3,heading:Math.PI/2}]);
+  try {
+    const matrix=new THREE.Matrix4();
+    for(const mesh of [lamps.bulbs,lamps.pools]){
+      mesh.getMatrixAt(0,matrix);
+      const {x,y,z}=new THREE.Vector3().setFromMatrixPosition(matrix);
+      assert.equal(x,5);assert.equal(z,3);
+      assert.ok(Math.abs(y-(mesh===lamps.bulbs?4.9:.11))<1e-5);
+    }
+  } finally {
+    for(const mesh of Object.values(lamps)){mesh.geometry.dispose();mesh.material.dispose();mesh.dispose()}
+  }
+});

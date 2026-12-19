@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parkGuides, parkGuide } from './parkGuides.ts';
+import { goldenLaneRequest, parkGuides, parkGuide } from './parkGuides.ts';
 import { otherCourtSites } from './otherCourts.ts';
 import { venues } from './venues.ts';
 import { hubServices } from './hub.ts';
@@ -9,18 +9,19 @@ import { courtCalendar } from './tournamentCalendar.ts';
 
 test('nearby park bookings use named mapped courts and stay separate from Better venues',()=>{
   assert.equal(parkGuide('parliament-hill-school'),undefined);
-  assert.equal(new Set(parkGuides.map(p=>p.id)).size,6);
+  assert.equal(new Set(parkGuides.map(p=>p.id)).size,7);
   for(const p of parkGuides){
     const site=otherCourtSites.find(s=>s.id===p.id);
     assert.equal(site?.name,p.name);
     assert.ok(site?.courtIds.length);
     assert.ok(!venues.some(v=>v.id===p.id));
     assert.equal(parkGuide(p.id),p);
-    if(p.id==='waterlow-park') assert.equal(p.booking,'https://camdenactive.camden.gov.uk/sports/waterlow/');
+    if(p.id==='golden-lane') assert.equal(p.booking,'https://www.cityoflondon.gov.uk/services/health-and-wellbeing/golden-lane-sport-fitness');
+    else if(p.id==='waterlow-park') assert.equal(p.booking,'https://camdenactive.camden.gov.uk/sports/waterlow/');
     else if(p.id==='regents-park') assert.equal(p.booking,'https://sportsandleisureroyalparks.bookings.flow.onl/');
     else assert.match(p.booking,/^https:\/\/clubspark\.lta\.org\.uk\/[^/]+\/Booking\/BookBy(Date|Court)$/i);
     for(const url of [p.info,p.players.url,p.lessons.url]){
-      assert.ok(['https://clubspark.lta.org.uk','https://www.hackneytennis.co.uk',
+      assert.ok(['https://www.cityoflondon.gov.uk','https://clubspark.lta.org.uk','https://www.hackneytennis.co.uk',
         'https://sportsandleisure.royalparks.org.uk','https://camdenactive.camden.gov.uk',
         'https://www.lta.org.uk','https://tennhicks.co.uk'].includes(new URL(url).origin),url);
     }
@@ -52,4 +53,18 @@ test('park proposals reject ambiguous or missing London hours and keep the corre
   assert.ok(text.includes('URL:'+park.booking));
   assert.doesNotMatch(text,/Better/);
   assert.equal(courtCalendar(park,slot,new Date(start+60000),park.operator),null);
+});
+
+test('Golden Lane drafts a request only after enough notice and inside London court hours',()=>{
+  const start=Date.parse('2027-07-01T18:00:00Z');
+  const now=start-48*3600000;
+  assert.equal(goldenLaneRequest(start,now+1).url,undefined);
+  const email=new URL(goldenLaneRequest(start,now).url!);
+  assert.equal(email.protocol,'mailto:');
+  assert.equal(email.pathname,'gllc@cityoflondon.gov.uk');
+  assert.equal(email.searchParams.get('subject'),'Tennis Booking');
+  assert.match(email.searchParams.get('body')!,/1 July 2027.*19:00/);
+  for(const instant of ['2027-07-01T18:01Z','2027-07-03T15:00Z','2027-07-04T08:30Z','2027-12-01T15:01Z']){
+    assert.equal(goldenLaneRequest(Date.parse(instant),now).url,undefined);
+  }
 });

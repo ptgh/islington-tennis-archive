@@ -3,6 +3,7 @@ const camden='https://camdenactive.camden.gov.uk/';
 const regents='https://sportsandleisure.royalparks.org.uk/';
 const clubspark='https://clubspark.lta.org.uk/';
 const hill=clubspark+'ParliamentHillFieldsTennisCourts/';
+const city='https://www.cityoflondon.gov.uk/services/health-and-wellbeing/golden-lane-sport-fitness';
 const hackney='https://www.hackneytennis.co.uk/';
 export const parkGuides=[
   {
@@ -21,6 +22,13 @@ export const parkGuides=[
     info:clubspark+'FinsburyPark/',
     players:{label:'North London Lob-sters',detail:'Monday for advanced players and Sunday for all levels. Join through Spond.',url:clubspark+'TennisforAll1/Lobsters'},
     lessons:{label:'Group coaching',detail:'Junior and adult programmes in Finsbury Park',url:clubspark+'FinsburyPark/Coaching'},
+  },
+  {
+    id:'golden-lane', name:'Golden Lane Estate', borough:'City of London', operator:'City of London',
+    booking:city, bookingLabel:'Check court hours & booking instructions', info:city,
+    note:'The outdoor courts remain open during the centre refurbishment. Choose a time under Plan a hit to draft an email at least 48 hours ahead. Wait for the City to confirm.',
+    players:{label:'Find a partner',detail:'Explore the LTA’s player and league options',url:'https://www.lta.org.uk/play/how-to-find-a-tennis-partner/'},
+    lessons:{label:'Find a local coach',detail:'Search the LTA directory and agree a venue with your coach',url:'https://www.lta.org.uk/play/find-a-coach/'},
   },
   {
     id:'parliament-hill', name:'Parliament Hill', borough:'Camden', operator:'Parliament Hill Fields',infoLabel:'Register for Pay & Play',
@@ -58,3 +66,23 @@ export const parkGuides=[
 ];
 export type ParkGuide = typeof parkGuides[number];
 export const parkGuide=(id?:string)=>parkGuides.find(p=>p.id===id);
+
+// The City accepts requests manually. Opening hours are not a vacancy check.
+export function goldenLaneRequest(start:number, now:number) {
+  if(start-now < 48*3600000) return {note:'Choose a start at least 48 hours away to request a court.'};
+  const date = new Date(start);
+  const london = {timeZone:'Europe/London'};
+  const parts = new Intl.DateTimeFormat('en-GB',{...london,weekday:'short',month:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
+  const part = (key:string) => parts.find(p=>p.type===key)!.value;
+  const day=part('weekday'), month=Number(part('month'));
+  const summer=month>=4&&month<=9&&day!=='Sat'&&day!=='Sun';
+  const open=day==='Sun'?10:summer?8:9, close=summer?20:16;
+  const minutes=Number(part('hour'))*60+Number(part('minute'));
+  const hours='Bank holiday hours are 10:00–16:00. Check the City’s page before sending.';
+  if(minutes<open*60||minutes+60>close*60) {
+    return {note:`Choose an hour between ${open}:00 and ${close}:00. ${hours}`};
+  }
+  const when=date.toLocaleString('en-GB',{...london,dateStyle:'full',timeStyle:'short'});
+  const body=`Hello, could I book a tennis court at Golden Lane Estate for one hour on ${when} (London time)? Please let me know whether a court is available. Thank you.`;
+  return {note:hours,url:'mailto:gllc@cityoflondon.gov.uk?subject=Tennis%20Booking&body='+encodeURIComponent(body)};
+}

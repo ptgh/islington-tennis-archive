@@ -296,6 +296,9 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .local-week a:hover span{text-decoration:underline;text-underline-offset:3px}
 .local-week>summary:hover,.week-days button[aria-pressed=false]:hover{color:#102e23;background:#dde6d5}
 @media(max-width:390px){.local-week{padding-inline:8px}.week-days{gap:2px}}
+.atlas-tour-map.asia .atlas-world-canvas{aspect-ratio:112/60;margin:91px 0 124px}
+.atlas-tour-map.asia .atlas-city{transform:translate(-50%,-18px)}
+@media(max-width:760px){.atlas-tour-map.asia .atlas-world-canvas{margin:104px 0 146px}}
 .atlas-tour-map.south .atlas-world-canvas{aspect-ratio:110/74;margin:72px 0 100px}
 .atlas-tour-map.south .atlas-city{transform:translate(-50%,-18px)}
 .atlas-starts small{display:block;color:#526952;font-size:12px}
@@ -335,6 +338,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .park-calendars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .park-calendars a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #cbd7bf;border-radius:9px;color:var(--ink);text-decoration:none;font-size:13px}
 .park-calendars a:hover{background:#e9efdf}
+.atlas-parks .court-message+.court-message{border-top:0}
+.atlas-parks nav.park-links{margin-top:8px}
 .park-proposal{background:#e5eadb;margin:8px 0 12px}
 .park-proposal label{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .park-proposal input{font:inherit;font-size:16px;min-height:44px;max-width:100%;background:#faf9f1;border:1px solid #cbd7bf;color:var(--ink);padding:6px 10px;border-radius:9px}

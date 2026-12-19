@@ -48,20 +48,21 @@ const tourNames:Record<string,string>={
 };
 const tourKey='islington-tennis:tour-favourites';
 const filters:Record<TournamentFilter|'saved',string>={
-  all:'All events',saved:'Saved',slams:'Grand Slams',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',
+  all:'All events',saved:'Saved',slams:'Grand Slams',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',asia:'East Asia',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',
 };
 
 function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected?:Tournament;onSelect:(t:Tournament)=>void;onHome:()=>void}) {
   const [world,setWorld]=useState(false);
   const region=selected && !world ? tournamentRegion(selected) : 'world';
   // Regional close-ups separate neighbouring markers while preserving their geographic anchors.
-  const bounds={world:[0,0,720,360],europe:[330,62,70,42],north:[92,60,164,100],oceania:[568,208,160,84],gulf:[450,120,29,19],south:[193,198,110,74]}[region];
+  const bounds={world:[0,0,720,360],europe:[330,62,70,42],asia:[548,80,112,60],north:[92,60,164,100],oceania:[568,208,160,84],gulf:[450,120,29,19],south:[193,198,110,74]}[region];
   const screen=(lng:number,lat:number):[number,number]=>{
     const [x,y]=project(lng,lat);
     return [(x-bounds[0])/bounds[2]*100,(y-bounds[1])/bounds[3]*100];
   };
   const cities=[...new Set(events.filter(t=>tournamentRegion(t)===region).map(tourStop))];
   const labelOffsets:Record<string,[number,number]>={
+    Chengdu:[-3,12], Beijing:[-8,-35], Hangzhou:[-20,52], Shanghai:[22,-20], Tokyo:[7,18],
     Britain:[-22,-20], Paris:[30,-13], Madrid:[-20,-1], Rome:[26,-8], 'Roquebrune-Cap-Martin':[-4,19], Turin:[-17,36], Bologna:[18,-18],
     California:[-6,-11], Frisco:[-7,15], Mason:[-40,-42], Charleston:[38,50],
     Canada:[4,-82], Mexico:[-12,53], 'New York':[38,-17], 'Miami Gardens':[-10,81],
@@ -91,11 +92,11 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
         {region==='world'&&[60,120,180,240,300].map(y=><path key={y} d={`M0 ${y}H720`} stroke="#b8c7b5" strokeWidth=".4" strokeDasharray="2 6"/>)}
         {selected&&<path className="atlas-world-journey" d={`M${home.join(' ')} Q${bend.join(' ')} ${destination.join(' ')}`} fill="none" vectorEffect="non-scaling-stroke"/>}
       </svg>
-      {region==='world'&&(['north','south','europe','gulf','oceania'] as const).map(area=>{
+      {region==='world'&&(['north','south','europe','gulf','asia','oceania'] as const).map(area=>{
         const stops=events.filter(t=>tournamentRegion(t)===area);
         const current=stops.find(t=>t.id===selected?.id);
-        const label={north:'N. America',south:'South America',europe:'Europe',gulf:'Gulf',oceania:'Oceania'}[area];
-        const [x,y]={north:screen(-101,43),south:screen(-61,-26),europe:screen(3,49),gulf:screen(53,25),oceania:screen(132,-26)}[area];
+        const label={north:'N. America',south:'South America',europe:'Europe',gulf:'Gulf',asia:'East Asia',oceania:'Oceania'}[area];
+        const [x,y]={north:screen(-101,43),south:screen(-61,-26),europe:screen(3,49),gulf:screen(53,25),asia:screen(117,38),oceania:screen(132,-26)}[area];
         if(!stops.length)return null;
         return <Fragment key={area}>
           {area==='gulf'&&<span className="atlas-city-anchor" aria-hidden="true" style={position(x,y)}><i style={{width:36,transform:'rotate(90deg)'}}/></span>}
@@ -117,7 +118,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
         </Fragment>;
       })}
     </div>
-    <p className="atlas-map-caption">{region==='world'?'The world tour':region==='north'?'North America':region==='oceania'?'Australia & New Zealand':region==='gulf'?'The Gulf swing':region==='south'?'South America':'Europe'}<span>Choose a destination or browse the diary.</span></p>
+    <p className="atlas-map-caption">{region==='world'?'The world tour':region==='asia'?'East Asia':region==='north'?'North America':region==='oceania'?'Australia & New Zealand':region==='gulf'?'The Gulf swing':region==='south'?'South America':'Europe'}<span>Choose a destination or browse the diary.</span></p>
     <a className="atlas-geography-credit" href="https://www.naturalearthdata.com/about/terms-of-use/" target="_blank" rel="noreferrer">Map: Natural Earth</a>
   </div>;
 }
@@ -160,7 +161,7 @@ function EventDetails({event,events,onSelect,now,onClub,saved,onSave,saveError}:
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
   const artwork=event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
-    :region==='gulf'||region==='south'?region:undefined;
+    :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
   const nearby = events.filter(t=>tourStop(t)===tourStop(event));
   return <article className="atlas-event-detail" aria-label="Selected tournament">

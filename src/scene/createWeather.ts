@@ -1,10 +1,18 @@
 import * as THREE from 'three';
 export type WeatherSceneKind = 'clear' | 'cloud' | 'rain' | 'snow';
 
+export const mapViewHeight = (width:number) => width <= 760 ? 440 : 420;
+
+/** Compare the ground in view, independent of the camera's home framing. */
+export function weatherZoom(camera:THREE.OrthographicCamera, width:number, unitsPerMapUnit:number) {
+  return camera.zoom * mapViewHeight(width) * unitsPerMapUnit / (camera.top-camera.bottom);
+}
+
 /** Fixed world positions: camera gestures never change the weather's ground footprint. */
-export function createWeather() {
+export function createWeather(unitsPerMapUnit = 1) {
   const root = new THREE.Group();
   root.name = 'Neighbourhood weather';
+  root.scale.setScalar(unitsPerMapUnit);
   const clouds = new THREE.Group();
   root.add(clouds);
   // Soft, shaded density maps replace overlapping transparent solid spheres.
