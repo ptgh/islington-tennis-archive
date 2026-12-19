@@ -26,3 +26,11 @@
 .live-times__list button:hover,.court-invite button:hover{background:#dfe7d4}
 .live-times__list button[aria-pressed=true],.court-invite a{background:var(--ink);color:var(--paper)}
 .court-invite a:hover{background:#365f4f}
+.court-reminder{display:inline-flex;align-items:center;gap:7px;min-height:40px;font-size:12px;text-underline-offset:4px;color:var(--ink)}
+.court-reminder+small{margin-top:0}
+.court-plan-return{display:flex;align-items:center;gap:4px;margin:10px 20px 0;background:#e6ecdd;color:var(--ink);border-radius:11px}
+.court-plan-return button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;min-width:44px;font-size:13px;text-align:left;border-radius:10px}
+.court-plan-return button:first-child{flex:1;justify-content:flex-start;padding:10px 0 10px 12px}
+.court-plan-return button:hover{background:#dae4d1}
+.court-plan-return svg{flex:none}
+.court-plan-return small{display:block;margin-top:3px;color:#516652;font-size:11px;line-height:1.4}

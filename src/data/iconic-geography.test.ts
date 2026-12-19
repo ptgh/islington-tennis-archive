@@ -1,4 +1,4 @@
-import { createUmpireChair } from '../scene/mapFurniture.ts'
+import { createChangeoverShade, createUmpireChair } from '../scene/mapFurniture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { footprint, inside, roofDetailFits, mappedCourtPosition, venueGeography } from '../scene/mappedVenue.ts'
@@ -81,4 +81,20 @@ test('the club chair sits on the apron with clearance from both the fence and do
     assert.equal(chair.getAttribute('position').count,chair.getAttribute('color').count)
     assert.ok(chair.getAttribute('position').count/3<550)
   } finally { chair.dispose() }
+})
+
+test('show court parasols and planters fit the apron with a clear path beside the net',()=>{
+  for (const club of ['wimbledon','queens'] as const) {
+    const shade=createChangeoverShade(club)
+    try {
+      shade.computeBoundingBox()
+      const {min,max}=shade.boundingBox!
+      assert.equal(min.y,0)
+      assert.ok(max.y>2.5&&max.y<2.8)
+      assert.ok(max.x<1.58 && 1.58-min.x<5-.2)
+      assert.ok(Math.max(-min.z,max.z)<3.45-1.2)
+      assert.equal(shade.getAttribute('position').count,shade.getAttribute('color').count)
+      assert.ok(shade.getAttribute('position').count/3<900)
+    } finally {shade.dispose()}
+  }
 })

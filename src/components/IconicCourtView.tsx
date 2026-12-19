@@ -1,6 +1,6 @@
 import { attachMapOrbitGesture, orbitMapCamera } from '../scene/mapNavigation';
 import type { ViewSettings } from '../data/viewQuality'
-import { createMapBench, createMapCourtKit, createMapNetPost, createRoofExtractor, createUmpireChair } from '../scene/mapFurniture'
+import { createMapBench, createMapCourtKit, createMapNetPost, createChangeoverShade, createRoofExtractor, createUmpireChair } from '../scene/mapFurniture'
 import { MapViewControl } from './MapViewControl'
 import { QualityControl } from './QualityControl'
 import { useEffect, useRef, useState } from 'react'
@@ -211,6 +211,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   // own all used geometry and materials and release them with the club.
   const bench = createMapBench(finishes.timber, surfaces.steel)
   const kit = createMapCourtKit(), chair = createUmpireChair(), post = createMapNetPost()
+  const shade = createChangeoverShade(id)
   const paintKit = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.72 })
   const prop = (geometry:THREE.BufferGeometry, x:number, y:number, z:number, angle=0, finish=paintKit, height=1) => {
     transform.position.set(x,y,z)
@@ -270,8 +271,14 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
         }
       }
     }
-    prop(bench.geometry,cx-fenceX+.92,.19,cz-3,Math.PI,bench.material)
-    prop(kit,cx-fenceX+.92,.19,cz-3,Math.PI)
+    // Only the show courts have the five-metre apron. Keep the shaded
+    // seats out of the doubles alley and leave the ordinary courts as is.
+    const featured=apron===5, benchX=cx-fenceX+(featured?1.58:.92)
+    for(const z of featured?[cz-3.45,cz+3.45]:[cz-3]){
+      prop(bench.geometry,benchX,.19,z,Math.PI,bench.material)
+      prop(kit,benchX,.19,z,Math.PI)
+      if(featured)prop(shade,benchX,.19,z,Math.PI)
+    }
     prop(chair,cx+fenceX-1.14,.18,cz)
     const scale = new THREE.Vector3().setFromMatrixScale(placement).x
     const rotation = Math.atan2(placement.elements[8], placement.elements[10])

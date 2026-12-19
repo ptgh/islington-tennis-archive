@@ -7,7 +7,7 @@ export function useCourtAvailability(enabled: boolean, start: number, end: numbe
   // Share a two-day read across planner choices. Minute-by-minute clock updates
   // filter locally; they do not repeatedly download the same slot feed.
   const queryStart = Math.floor(now / 600000) * 600000
-  const queryEnd = Math.max(queryStart + 2 * 86400000, end)
+  const queryEnd = Math.max(queryStart + 2 * 86400000 + 600000, end)
   const key = `${queryStart}/${queryEnd}`
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useCourtAvailability(enabled: boolean, start: number, end: numbe
       const request = ++generation
       try {
         const [slots, feed] = await Promise.all([
-          supabase.from('court_slots').select('venue_id,start_at,court_name,remaining_uses', { count: 'exact' }).in('venue_id', LIVE_TIME_VENUES).gt('remaining_uses', 0)
+          supabase.from('court_slots').select('venue_id,start_at,end_at,court_name,remaining_uses', { count: 'exact' }).in('venue_id', LIVE_TIME_VENUES).gt('remaining_uses', 0)
             .gte('start_at', new Date(queryStart).toISOString()).lt('start_at', new Date(queryEnd).toISOString()).order('start_at').limit(1000).abortSignal(controller.signal),
           supabase.from('feed_state').select('last_success,caught_up').eq('id', 'better-slots').abortSignal(controller.signal).maybeSingle(),
         ])

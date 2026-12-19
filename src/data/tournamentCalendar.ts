@@ -1,3 +1,5 @@
+import type { CourtStart } from './courtInvites.ts';
+import type { Venue } from './venues.ts';
 import type { Tournament } from './tennisAtlas.ts';
 
 const escapeText = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r\n|\r|\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
@@ -44,4 +46,22 @@ function calendarEntry(event: Tournament, now: Date): string[] | null {
     `DESCRIPTION:${escapeText(`${event.dateNote}\nTournament dates only; check the official site for session times.\nDate source: ${event.source}\nSaved copy from Islington Tennis; does not update automatically.`)}`,
     `URL:${event.url}`, 'TRANSP:TRANSPARENT', 'END:VEVENT',
   ];
+}
+
+/** A suggestion only. UTC timestamps keep the London slot intact across time zones. */
+export function courtCalendar(venue: Venue, choice: CourtStart, now: Date): string | null {
+  if (!choice.end || !Number.isFinite(choice.end) || !Number.isFinite(choice.start) ||
+      choice.start <= now.getTime() || choice.end <= choice.start) return null;
+  const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const setting = choice.setting ? ` (${choice.setting.toLowerCase()})` : '';
+  return [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Islington Tennis//Play locally//EN',
+    'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    `UID:hit-${encodeURIComponent(venue.id)}-${encodeURIComponent(choice.id)}@court-visions-archive.lovable.app`,
+    `DTSTAMP:${utc(now.getTime())}`, `DTSTART:${utc(choice.start)}`, `DTEND:${utc(choice.end)}`,
+    `SUMMARY:${escapeText('Proposed tennis at '+venue.name+setting)}`,
+    `LOCATION:${escapeText(venue.name+', '+venue.address)}`,
+    `DESCRIPTION:${escapeText('Court still to book. Check availability and book on Better.\n'+choice.url)}`,
+    `URL:${choice.url}`, 'STATUS:TENTATIVE', 'TRANSP:TRANSPARENT', 'END:VEVENT', 'END:VCALENDAR',
+  ].map(foldLine).join('\r\n') + '\r\n';
 }

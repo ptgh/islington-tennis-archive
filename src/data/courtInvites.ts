@@ -11,7 +11,7 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
 
 type Setting = 'Indoor' | 'Outdoor' | '';
 export type CourtStart = {
-  id:string; start:number; day:string; time:string;
+  id:string; start:number; end?:number; day:string; time:string;
   setting:Setting; courts:number; url:string;
 };
 
@@ -22,25 +22,28 @@ export function timetableForDay(url:string, start:number) {
 }
 
 export function courtStarts(venue:Venue, slots:FreeSlot[], from:number, until:number): CourtStart[] {
-  const groups=new Map<string,{start:number; setting:Setting; courts:Set<string>}>();
+  const groups=new Map<string,{start:number;end?:number;setting:Setting; courts:Set<string>}>();
   for (const slot of slots) {
     if (slot.venue_id!==venue.id || !(slot.remaining_uses>0)) continue;
     const start=Date.parse(slot.start_at);
     if (!(start>=from && start<until)) continue;
     const setting=slot.court_name.startsWith('Indoor Court ')?'Indoor':slot.court_name.startsWith('Outdoor Court ')?'Outdoor':'';
-    const id=`${start}-${setting}`;
-    if (!groups.has(id)) groups.set(id,{start,setting,courts:new Set()});
+    const untilTime=Date.parse(slot.end_at??'');
+    const end=untilTime>start ? untilTime : undefined;
+    const id=`${start}-${setting}-${end??''}`;
+    if (!groups.has(id)) groups.set(id,{start,end,setting,courts:new Set()});
     groups.get(id)!.courts.add(slot.court_name);
   }
-  return [...groups].map(([id,{start,setting,courts}])=>{
+  return [...groups].map(([id,{start,end,setting,courts}])=>{
     const activity=venue.timetables?.find(t=>t.label===setting+' courts');
     const url=activity?.url??venue.bookingUrl??venue.actionUrl;
-    return {id,start,setting,courts:courts.size,day:dayFormat.format(start),time:timeFormat.format(start),
+    return {id,start,end,setting,courts:courts.size,day:dayFormat.format(start),time:end?timeFormat.format(start)+'–'+timeFormat.format(end):timeFormat.format(start),
       url:venue.timetables&&!activity?url:timetableForDay(url,start)};
-  }).sort((a,b)=>a.start-b.start||a.setting.localeCompare(b.setting));
+  }).sort((a,b)=>a.start-b.start||a.setting.localeCompare(b.setting)||(a.end??0)-(b.end??0));
 }
 
 export function courtInvitation(venue:Venue, choice:CourtStart) {
   const where=choice.setting?`${venue.name} (${choice.setting.toLowerCase()})`:venue.name;
-  return `Fancy a hit at ${where} on ${choice.day} at ${choice.time} London time? We still need to book.\n${choice.url}`;
+  const when=choice.end?`from ${timeFormat.format(choice.start)} to ${timeFormat.format(choice.end)}`:`at ${choice.time}`;
+  return `Fancy a hit at ${where} on ${choice.day} ${when} London time? We still need to book.\n${choice.url}`;
 }

@@ -353,8 +353,21 @@ export function createMapCourtKit(){
   const pieces = [[parts.benchFlags,'#afa797'],[parts.courtBag,'#c25a36'],
     [parts.bagStraps,'#243a42'],[parts.bagPiping,'#f0d8ac'],
     [parts.racquetHoop,'#135442'],[parts.racquetCord,'#fff2cb']] as const
+  return paintedModel('Mapped courtside kit',pieces)
+}
+
+/** Two shaded benches flank the net on a show court. */
+export function createChangeoverShade(club:'wimbledon'|'queens'){
+  return paintedModel('Atlas changeover parasols',[
+    [parts.parasolPole,'#28443a'],[parts.parasolCream,'#fff5da'],
+    [parts.parasolCloth,club==='wimbledon'?'#285744':'#233e6c'],
+    [parts.planterLeaves,'#5e8d43'],[parts.planterBlooms,club==='wimbledon'?'#9066b5':'#df6253'],
+  ])
+}
+
+function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber,string])[]){
   const geometry=model(...pieces.map(([piece])=>piece))
-  geometry.name='Mapped courtside kit'
+  geometry.name=name
   const colors=new Float32Array(geometry.getAttribute('position').count*3)
   let index=0
   for(const [piece,hex] of pieces){
@@ -378,12 +391,12 @@ export function createUmpireChair() {
 
 /** One shared post with a painted shaft, dark socket and brass cable cap. */
 export function createMapNetPost(){
-  const geometry=model(parts.netPost)
+  const geometry=model(parts.netPost,parts.netWinder)
   geometry.name='Mapped net post'
   const p=geometry.getAttribute('position'),colors=new Float32Array(p.count*3)
   const socket=new THREE.Color('#273c39'),shaft=new THREE.Color('#24554a'),cap=new THREE.Color('#c9ab72')
   for(let i=0;i<p.count;i++){
-    const y=p.getY(i),paint=y>1.04?cap:y<.07?socket:shaft
+    const y=p.getY(i),paint=i>=parts.netPost.indices.length||y>1.04?cap:y<.07?socket:shaft
     paint.toArray(colors,i*3)
   }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))

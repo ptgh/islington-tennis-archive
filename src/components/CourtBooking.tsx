@@ -1,3 +1,5 @@
+import { localWindow, type CourtPlan } from './useCourtPlan';
+import { timetableForDay } from '../data/courtInvites';
 import type { CourtAvailability } from './useCourtAvailability';
 import { useEffect, useRef } from 'react';
 import { accessLabels, type Venue } from '../data/venues';
@@ -5,10 +7,16 @@ import { Icon } from './Icon';
 import { LiveCourtTimes } from './LiveCourtTimes';
 
 /** Hours, prices and the official booking link for one court, in the court panel style. */
-export function CourtBooking({venue,availability,onBack}:{venue:Venue;availability:CourtAvailability;onBack:()=>void}) {
+export function CourtBooking({venue,availability,plan,onBack}:{venue:Venue;availability:CourtAvailability;plan:CourtPlan;onBack:()=>void}) {
   const heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[venue.id]);
-  const url=venue.bookingUrl??venue.actionUrl;
+  const sameVenue=plan.venueId===venue.id;
+  const chosen=sameVenue?plan.chosen:undefined;
+  const tomorrow=sameVenue&&!plan.startId&&plan.period==='tomorrow';
+  const day=chosen?.start??(tomorrow?localWindow('tomorrow',availability.now).start:undefined);
+  const timetable=(link:string)=>day===undefined?link:timetableForDay(link,day);
+  const booking=venue.bookingUrl??venue.actionUrl;
+  const url=chosen?.url??(venue.timetables?booking:timetable(booking));
   return <div className="court-detail">
     <button className="back-button" onClick={onBack}><Icon name="back" size={17}/> {venue.name}</button>
     <div className="detail-scroll">
@@ -18,10 +26,10 @@ export function CourtBooking({venue,availability,onBack}:{venue:Venue;availabili
       {venue.timetables && <nav className="court-approach" aria-label="Better tennis timetables">
         <span className="court-approach__eyebrow">BETTER TIMETABLES</span>
         <div className="court-timetables">{venue.timetables.map(({label,url})=>
-          <a key={url} href={url} target="_blank" rel="noreferrer">{label}<Icon name="external" size={13}/></a>
+          <a key={url} href={label.endsWith('courts')?timetable(url):url} target="_blank" rel="noreferrer">{label}<Icon name="external" size={13}/></a>
         )}</div>
       </nav>}
-      <LiveCourtTimes venue={venue} availability={availability}/>
+      <LiveCourtTimes venue={venue} plan={plan} availability={availability}/>
       <section className="court-approach" aria-label="Opening hours">
         <span className="court-approach__eyebrow">OPENING HOURS</span>
         <p>{venue.hours??'Opening hours are not published. Check the official site.'}</p>

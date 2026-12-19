@@ -1,7 +1,7 @@
 /** Curated event records, with official sources for each event.
  * Dates are local event dates, not live match schedules. Keep unconfirmed editions undated.
  */
-export const ATLAS_CHECKED = '18 December 2026';
+export const ATLAS_CHECKED = '19 December 2026';
 export const LTA_CALENDAR = 'https://www.lta.org.uk/fan-zone/event-calendar/';
 
 export type IconicClubId = 'wimbledon' | 'queens';
@@ -67,9 +67,21 @@ export const tournaments: Tournament[] = [
   { id:'roland-garros-2027', name:'Roland-Garros', city:'Paris', country:'France', venue:'Stade Roland-Garros', lat:48.847, lng:2.25,
     category:'Grand Slam', surface:'Clay', year:2027, start:'2027-05-23', end:'2027-06-06', status:'published',
     dateNote:'Main draw. Qualifying: 17–21 May.', source:'https://www.lta.org.uk/fan-zone/grand-slam/roland-garros/', url:'https://www.rolandgarros.com/' },
+  { id:'birmingham-2027', name:'Lexus Birmingham Open', city:'Birmingham', country:'UK', venue:'Edgbaston Priory Club', lat:52.459, lng:-1.913,
+    category:'Grass season', surface:'Grass', year:2027, start:'2027-05-29', end:'2027-06-06', status:'provisional',
+    dateNote:'The British grass season opens in Birmingham while Roland-Garros is still on clay. The LTA has yet to confirm the schedule.', source:LTA_CALENDAR, url:'https://www.lta.org.uk/fan-zone/international/lexus-birmingham-open/' },
   { id:'queens-2027', name:'HSBC Championships', city:'London', country:'UK', venue:'The Queen’s Club', lat:51.4875, lng:-0.2115,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-05', end:'2027-06-20', status:'provisional', clubId:'queens',
     dateNote:'The LTA calendar marks the full window provisional. Qualifying begins 5 June; women’s week is 7–13 June and men’s week 14–20 June.', source:'https://www.lta.org.uk/fan-zone/international/hsbc-championships/residents-information/', url:'https://www.lta.org.uk/fan-zone/international/hsbc-championships/' },
+  { id:'ilkley-2027', name:'Lexus Ilkley Open', city:'Ilkley', country:'UK', venue:'Ilkley Lawn Tennis and Squash Club', lat:53.925, lng:-1.822,
+    category:'Grass season', surface:'Grass', year:2027, start:'2027-06-06', end:'2027-06-13', status:'published',
+    dateNote:'A week on grass in West Yorkshire. The event page lists 6–13 June. Qualifying and main draw times are still to come.', source:'https://www.lta.org.uk/fan-zone/international/lexus-ilkley-open/', url:'https://www.lta.org.uk/fan-zone/international/lexus-ilkley-open/' },
+  { id:'nottingham-2027', name:'Lexus Nottingham Open', city:'Nottingham', country:'UK', venue:'Nottingham Tennis Centre', lat:52.935, lng:-1.19,
+    category:'Grass season', surface:'Grass', year:2027, start:'2027-06-12', end:'2027-06-20', status:'provisional',
+    dateNote:'The women’s tour and the men’s Challenger circuit share the grass courts in Nottingham. Check the LTA for the final schedule.', source:'https://www.lta.org.uk/fan-zone/international/lexus-nottingham-open/visitor-information', url:'https://www.lta.org.uk/fan-zone/international/lexus-nottingham-open/' },
+  { id:'eastbourne-2027', name:'Lexus Eastbourne Open', city:'Eastbourne', country:'UK', venue:'Devonshire Park', lat:50.764, lng:.283,
+    category:'Grass season', surface:'Grass', year:2027, start:'2027-06-19', end:'2027-06-26', status:'provisional',
+    dateNote:'A final stop by the sea before Wimbledon. Check the visitor guide for qualifying and main draw dates.', source:'https://www.lta.org.uk/fan-zone/international/lexus-eastbourne-open/visitor-information', url:'https://www.lta.org.uk/fan-zone/international/lexus-eastbourne-open/' },
   { id:'wimbledon-2027', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
@@ -78,7 +90,7 @@ export const tournaments: Tournament[] = [
     dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay';
+export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass';
 
 export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' {
   if(event.country==='USA') return 'usa';
@@ -86,6 +98,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'usa' {
 }
 
 const tourZones: Record<string,string> = {
+  Birmingham:'Europe/London', Ilkley:'Europe/London', Nottingham:'Europe/London', Eastbourne:'Europe/London',
   London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
   Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
@@ -118,7 +131,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='slams' && t.category==='Grand Slam') ||
-      (filter==='london' && t.city==='London') || (filter==='clay' && t.surface==='Clay') ||
+      (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

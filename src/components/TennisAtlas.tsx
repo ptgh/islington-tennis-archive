@@ -35,6 +35,10 @@ function LondonMap({clubId,onClub,onExplore,onHome}:{clubId:IconicClubId;onClub:
   </div>;
 }
 
+// At the European scale the British venues are less than a touch target apart.
+// The shared marker follows the selected venue and its choices stay in date order.
+const tourStop=(t:Tournament)=>t.country==='UK'?'Britain':t.city;
+
 function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected?:Tournament;onSelect:(t:Tournament)=>void;onHome:()=>void}) {
   const [world,setWorld]=useState(false);
   const region=selected && !world ? tournamentRegion(selected) : 'world';
@@ -44,12 +48,17 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
     const [x,y]=project(lng,lat);
     return [(x-bounds[0])/bounds[2]*100,(y-bounds[1])/bounds[3]*100];
   };
-  const cities=[...new Set(events.filter(t=>tournamentRegion(t)===region).map(t=>t.city))];
+  const cities=[...new Set(events.filter(t=>tournamentRegion(t)===region).map(tourStop))];
   const labelOffsets:Record<string,[number,number]>={
-    London:[-20,-24], Paris:[30,-13], Madrid:[-20,-1], Rome:[26,-8], 'Roquebrune-Cap-Martin':[-4,19], Turin:[-17,36], Bologna:[18,-18],
+    Britain:[-22,-20], Paris:[30,-13], Madrid:[-20,-1], Rome:[26,-8], 'Roquebrune-Cap-Martin':[-4,19], Turin:[-17,36], Bologna:[18,-18],
     'New York':[-4,-19], 'Miami Gardens':[-6,19], Melbourne:[-8,0]
   };
   const home=project(-0.102,51.546),destination=selected?project(selected.lng,selected.lat):home;
+  // A long-haul arc makes neighbouring venues appear to loop over the North Sea.
+  const dx=destination[0]-home[0],dy=destination[1]-home[1];
+  const bend=selected?.country==='UK'
+    ? [(home[0]+destination[0])/2-dy*.25,(home[1]+destination[1])/2+dx*.25]
+    : [(home[0]+destination[0])/2,Math.min(home[1],destination[1])-Math.abs(dx)*.24-12];
   return <div className={`atlas-tour-map ${region}`}>
     <div className="atlas-map-tools">
       <button onClick={onHome}><span className="atlas-home-dot"/> Islington</button>
@@ -63,7 +72,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
       }}/>
       <svg viewBox={bounds.join(' ')} preserveAspectRatio="none" aria-hidden="true">
         {region==='world'&&[60,120,180,240,300].map(y=><path key={y} d={`M0 ${y}H720`} stroke="#b8c7b5" strokeWidth=".4" strokeDasharray="2 6"/>)}
-        {selected&&<path className="atlas-world-journey" d={`M${home.join(' ')} Q${(home[0]+destination[0])/2} ${Math.min(home[1],destination[1])-Math.abs(home[0]-destination[0])*.24-12} ${destination.join(' ')}`} fill="none" vectorEffect="non-scaling-stroke"/>}
+        {selected&&<path className="atlas-world-journey" d={`M${home.join(' ')} Q${bend.join(' ')} ${destination.join(' ')}`} fill="none" vectorEffect="non-scaling-stroke"/>}
       </svg>
       {region==='world'&&(['usa','europe'] as const).map(area=>{
         const stops=events.filter(t=>tournamentRegion(t)===area);
@@ -78,13 +87,13 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
         </button>;
       })}
       {cities.map(city=>{
-        const options=events.filter(t=>t.city===city),event=options.find(t=>t.id===selected?.id)??options[0];
+        const options=events.filter(t=>tourStop(t)===city),event=options.find(t=>t.id===selected?.id)??options[0];
         const [x,y]=screen(event.lng,event.lat);
-        const label=city==='Roquebrune-Cap-Martin'?'Monte-Carlo':city;
+        const label=city==='Roquebrune-Cap-Martin'?'Monte-Carlo':options.every(t=>t.city===event.city)?event.city:city;
         const [dx,dy]=labelOffsets[city]??[0,0];
         return <Fragment key={city}>
           {(dx!==0||dy!==0)&&<span className="atlas-city-anchor" aria-hidden="true" style={position(x,y)}><i style={{width:Math.hypot(dx,dy),transform:`rotate(${Math.atan2(dy,dx)}rad)`}}/></span>}
-          <button className="atlas-city" style={{...position(x,y),marginLeft:dx,marginTop:dy}} aria-label={`Explore ${label} tournaments`} aria-pressed={selected?.city===city} onClick={()=>onSelect(event)}><span className="atlas-city-dot">{options.length>1?options.length:<Icon name="ball" size={15}/>}</span><strong>{label}</strong></button>
+          <button className="atlas-city" style={{...position(x,y),marginLeft:dx,marginTop:dy}} aria-label={`Explore ${label} tournaments`} aria-pressed={selected?.id===event.id} onClick={()=>onSelect(event)}><span className="atlas-city-dot">{options.length>1?options.length:<Icon name="ball" size={15}/>}</span><strong>{label}</strong></button>
         </Fragment>;
       })}
     </div>
@@ -95,16 +104,16 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
 
 function EventDetails({event,events,onSelect,now,onClub}:{event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void}) {
   const calendar = tournamentCalendar(event);
-  const nearby = events.filter(t=>t.city===event.city);
+  const nearby = events.filter(t=>tourStop(t)===tourStop(event));
   return <article className="atlas-event-detail" aria-label="Selected tournament">
-    {nearby.length>1&&<div className="atlas-filters" role="group" aria-label={event.city+' tournaments'}>
-      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.clubId==='wimbledon'?'Wimbledon':t.venue}</button>)}
+    {nearby.length>1&&<div className="atlas-filters atlas-stop-options" role="group" aria-label={tourStop(event)+' tournaments'}>
+      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':t.country==='UK'?t.city:t.venue}</button>)}
     </div>}
-    <span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.surface} · {event.category}</span>
+    <span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.category==='Grass season'?'British grass season':`${event.surface} · ${event.category}`}</span>
     <h3 tabIndex={-1}>{event.name}</h3><p className="atlas-event-venue">{event.venue}<br/>{event.city}, {event.country}</p>
     <div className="atlas-tour-clock" aria-label="Current local times">
       <Icon name="clock" size={16}/>
-      {[...new Set(['London',event.city])].map(city=><span key={city}>{city==='Roquebrune-Cap-Martin'?'Monte-Carlo':city} <strong>{tourClock(city,now)}</strong></span>)}
+      {(event.country==='UK'?['London']:['London',event.city]).map(city=><span key={city}>{city==='Roquebrune-Cap-Martin'?'Monte-Carlo':city} <strong>{tourClock(city,now)}</strong></span>)}
     </div>
     <p className="atlas-event-dates">{tournamentDates(event)}</p>
     <span className={`atlas-status ${event.status}`}>{tournamentStatus(event,now)}</span>
@@ -116,7 +125,7 @@ function EventDetails({event,events,onSelect,now,onClub}:{event:Tournament;event
   </article>;
 }
 
-export function TennisAtlas({initialVenueId,onBooking,onHub,now,viewSettings,onViewSettings,onClose,onHome,night,motionRunning,weather,windMph,naturalTime=false,onNight,onMotion,lightingTime,onLightingTime}:LocalActions & {now:number;viewSettings:ViewSettings;onViewSettings:(settings:ViewSettings)=>void;onClose:()=>void;onHome:()=>void;naturalTime?:boolean;lightingTime:number|null;onLightingTime:(time:number|null)=>void;night:boolean;motionRunning:boolean;weather:WeatherSceneKind;windMph?:number;onNight:()=>void;onMotion:()=>void}) {
+export function TennisAtlas({plan,initialVenueId,onBooking,onHub,now,viewSettings,onViewSettings,onClose,onHome,night,motionRunning,weather,windMph,naturalTime=false,onNight,onMotion,lightingTime,onLightingTime}:LocalActions & {now:number;viewSettings:ViewSettings;onViewSettings:(settings:ViewSettings)=>void;onClose:()=>void;onHome:()=>void;naturalTime?:boolean;lightingTime:number|null;onLightingTime:(time:number|null)=>void;night:boolean;motionRunning:boolean;weather:WeatherSceneKind;windMph?:number;onNight:()=>void;onMotion:()=>void}) {
   const dialogRef=useRef<HTMLDialogElement>(null), contentRef=useRef<HTMLDivElement>(null);
   const [view,setView]=useState<AtlasView>(initialVenueId?'local':'london'),[clubId,setClubId]=useState<IconicClubId>('wimbledon');
   const [courtOpened,setCourtOpened]=useState(false);
@@ -157,7 +166,7 @@ export function TennisAtlas({initialVenueId,onBooking,onHub,now,viewSettings,onV
     </header>
     <div className="atlas-content" ref={contentRef}>
       {courtOpened&&<div className="atlas-court-container" hidden={view!=='court'}><Suspense fallback={<p role="status" className="atlas-court-loading">Opening the courts…</p>}><IconicCourtView naturalTime={naturalTime} viewSettings={viewSettings} onViewSettings={onViewSettings} active={view==='court'} clubId={clubId} onEvent={showEvent} lightingTime={lightingTime} onLightingTime={onLightingTime} event={clubEvent} night={night} motionRunning={motionRunning} weather={weather} windMph={windMph} onNight={onNight} onMotion={onMotion} onSwitch={setClubId}/></Suspense></div>}
-      {view==='court'?null:view==='local'?<AtlasLocal night={night} initialVenueId={initialVenueId} now={now} onHub={onHub} onBooking={onBooking}/>:view==='london'?<>
+      {view==='court'?null:view==='local'?<AtlasLocal night={night} plan={plan} now={now} onHub={onHub} onBooking={onBooking}/>:view==='london'?<>
         <div className="atlas-feature"><LondonMap clubId={clubId} onClub={setClubId} onExplore={id=>{setClubId(id);switchView('court');}} onHome={onHome}/><article className="atlas-club-detail" key={clubId}>
           <span className="atlas-eyebrow">LONDON ICON / {club.id==='wimbledon'?'01':'02'}</span><h3>{club.name}</h3><p className="atlas-event-venue">{club.area}</p>
           <button className="atlas-explore-courts" onClick={()=>switchView('court')}><Icon name="court" size={18}/> Explore courts in 3D <Icon name="arrow" size={17}/></button>
@@ -176,7 +185,7 @@ export function TennisAtlas({initialVenueId,onBooking,onHub,now,viewSettings,onV
           <a href="https://www.tennistv.com/live-schedule" target="_blank" rel="noreferrer">ATP order of play <Icon name="external" size={14}/></a>
           <a href="https://www.wtatennis.com/scores/" target="_blank" rel="noreferrer">WTA scores <Icon name="external" size={14}/></a>
         </nav>
-        <section className="atlas-calendar" aria-label="Upcoming tournament calendar"><div className="atlas-calendar-heading"><div><span className="atlas-eyebrow">THE TENNIS DIARY</span><h3 id="atlas-diary" tabIndex={-1}>Tournament dates</h3></div><div className="atlas-filters" aria-label="Tournament filters">{(['all','slams','london','sunshine','clay'] as const).map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f==='all'?'All events':f==='slams'?'Grand Slams':f==='sunshine'?'Sunshine Double':f==='clay'?'Clay season':'London'}</button>)}</div></div>
+        <section className="atlas-calendar" aria-label="Upcoming tournament calendar"><div className="atlas-calendar-heading"><div><span className="atlas-eyebrow">THE TENNIS DIARY</span><h3 id="atlas-diary" tabIndex={-1}>Tournament dates</h3></div><div className="atlas-filters" aria-label="Tournament filters">{(['all','slams','london','sunshine','clay','grass'] as const).map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f==='all'?'All events':f==='slams'?'Grand Slams':f==='sunshine'?'Sunshine Double':f==='clay'?'Clay season':f==='grass'?'Grass season':'London'}</button>)}</div></div>
           <div className="atlas-event-list">{events.map((event,i)=><button key={event.id} aria-pressed={selected?.id===event.id} onClick={()=>chooseEvent(event)}><span className={`atlas-event-index ${event.surface.toLowerCase()}`}>{String(i+1).padStart(2,'0')}</span><span className="atlas-event-copy"><strong>{event.name}</strong><span>{event.city} · {event.category}</span></span><span className="atlas-event-when">{tournamentDates(event)}<span>{tournamentStatus(event,now)}</span></span><Icon name="arrow" size={17}/></button>)}</div>
           {!events.length&&<p>No upcoming events in this selection.</p>}
           {diary&&<a className="text-button atlas-save-diary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(diary)}`} download={`tennis-${filter}.ics`}>Save confirmed events in this list (.ics) <Icon name="arrow" size={16}/></a>}

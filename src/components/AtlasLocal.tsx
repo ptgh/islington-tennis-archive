@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { DEFAULT_PLANNER, playWindow, type PlayPeriod } from '../data/courtPlanner';
-import { timetableForDay } from '../data/courtInvites';
+import { localWindow, type CourtPlan } from './useCourtPlan';
+import { courtStarts, timetableForDay } from '../data/courtInvites';
 import { servicesForVenue } from '../data/hub';
 import { playOpportunities } from '../data/play';
 import { venues } from '../data/venues';
@@ -14,19 +13,29 @@ const courts=venues.filter(v=>v.access==='public' && v.action==='book');
 export type LocalDestination = 'courts'|'map'|'partners'|'play'|'coaching'|'gear'|'frame'|'stringing';
 export type LocalActions = {
   initialVenueId?:string;
+  plan:CourtPlan;
   onHub: (destination:LocalDestination,venueId?:string,courtId?:number) => void;
   onBooking: (id:string) => void;
 };
 
 // Scope the session finder and the open times together, without changing saved planner preferences.
-export function AtlasLocal({ now, night, initialVenueId, onHub, onBooking }: LocalActions & { now: number; night: boolean }) {
-  const [period,setPeriod] = useState<PlayPeriod>('next24');
-  const [venueId,setVenueId]=useState(initialVenueId??'');
+export function AtlasLocal({ now, night, plan, onHub, onBooking }: LocalActions & { now: number; night: boolean }) {
+  const {period,venueId}=plan;
   const venue=courts.find(v=>v.id===venueId);
   // The scene is illustrative. Never map a Better slot to a numbered enclosure.
   const rally=venue && courtsNearVenue(venue.lat,venue.lng).find(c=>!night||c.lit);
-  const range = playWindow({...DEFAULT_PLANNER,period},now);
+  const range = localWindow(period,now);
   const times = useCourtAvailability(true,range.start,range.end,now);
+  function openBooking(id:string) {
+    const target=courts.find(v=>v.id===id);
+    if (target && (!plan.startId || plan.venueId!==id)) {
+      // Carry the day shown in the list, even when its first start was already selected.
+      const first=courtStarts(target,times.slots,Math.max(range.start,now),range.end)[0];
+      if (first) plan.choose(id,first,now);
+      else plan.visit(id);
+    }
+    onBooking(id);
+  }
   const social=venue && playOpportunities.filter(o=>o.kind==='social'&&o.venueIds.includes(venue.id));
   const coaches=venue && servicesForVenue(venue.id).filter(s=>s.kind==='coaching');
   const destinations = [
@@ -39,24 +48,24 @@ export function AtlasLocal({ now, night, initialVenueId, onHub, onBooking }: Loc
     <section aria-labelledby="local-book">
       <span className="atlas-eyebrow">ISLINGTON · LONDON TIME</span>
       <h3 id="local-book">Court times</h3>
-      <select className="tennis-choice" aria-label="Choose a venue for times and local tennis" value={venueId} onChange={e=>setVenueId(e.target.value)}>
+      <select className="tennis-choice" aria-label="Choose a venue for times and local tennis" value={venueId} onChange={e=>plan.visit(e.target.value)}>
         <option value="">All bookable venues</option>
         {courts.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
       </select>
       <div className="atlas-filters" role="group" aria-label="When to play">
-        {([['next24','Next 24 hours'],['tonight','This evening'],['tomorrow','Tomorrow']] as const).map(([id,name])=>
-          <button key={id} aria-pressed={period===id} onClick={()=>setPeriod(id)}>{name}</button>)}
+        {([['next24','Next 24h'],['twoDays','Next 48h'],['tonight','This evening'],['tomorrow','Tomorrow']] as const).map(([id,name])=>
+          <button key={id} aria-pressed={period===id} onClick={()=>plan.changePeriod(id)}>{name}</button>)}
       </div>
       <div aria-live="polite">
         {(venue?[venue]:courts).map(v=>
-          <button key={v.id} className="atlas-local-row" onClick={()=>onBooking(v.id)}>
+          <button key={v.id} className="atlas-local-row" onClick={()=>openBooking(v.id)}>
             <Icon name="court" size={20}/>
             <span><strong>{v.name}</strong><small>{venue&&times.next[v.id]?'Prices & booking':LIVE_TIME_VENUES.includes(v.id)?listedTimeLabel(v,times):'Check times with Better'}</small></span>
             <Icon name="arrow" size={17}/>
           </button>)}
       </div>
       {venue && <>
-        <LiveCourtTimes key={venueId+period} venue={venue} availability={times} range={range}/>
+        <LiveCourtTimes plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
         {!times.next[venueId] && <div className="atlas-local-links">
           {(venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{url:venue.bookingUrl??venue.actionUrl,label:'Better timetable'}]).map(t=>
             <a key={t.url} href={timetableForDay(t.url,range.start)} target="_blank" rel="noreferrer">

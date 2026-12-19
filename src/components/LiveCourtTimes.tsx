@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../integrations/supabase/client';
 import { feedIsFresh, nextFreeByVenue, LIVE_TIME_VENUES, type NextFree } from '../data/freeCourts';
 
+import type { CourtPlan } from './useCourtPlan';
+import { courtCalendar } from '../data/tournamentCalendar';
 import { courtInvitation, courtStarts, type CourtStart } from '../data/courtInvites';
 import type { Venue } from '../data/venues';
 import type { CourtAvailability } from './useCourtAvailability';
@@ -34,7 +36,8 @@ export function useNextFreeCourts(enabled: boolean) {
   return next;
 }
 
-function InviteActions({venue, choice}:{venue:Venue;choice:CourtStart}) {
+function InviteActions({venue, choice, now}:{venue:Venue;choice:CourtStart;now:number}) {
+  const calendar=courtCalendar(venue,choice,new Date(now));
   const [result,setResult]=useState<'idle'|'copied'|'manual'>('idle');
   const message=courtInvitation(venue,choice);
   async function copy() {
@@ -43,16 +46,19 @@ function InviteActions({venue, choice}:{venue:Venue;choice:CourtStart}) {
       setResult('copied');
     } catch { setResult('manual'); }
   }
-  return <div className="court-invite">
+  return <><div className="court-invite">
     <a href={choice.url} target="_blank" rel="noreferrer">Check on Better <Icon name="external" size={13}/></a>
     <button onClick={copy}>{result==='copied'&&<Icon name="check" size={14}/>}<span aria-live="polite">{result==='copied'?'Invite copied':'Copy invite'}</span></button>
     {result==='manual'&&<textarea aria-label="Copy this proposed time" readOnly value={message} onFocus={e=>e.target.select()}/>}
-  </div>;
+  </div>
+  {calendar&&<a className="court-reminder" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`} download={`tennis-${venue.id}.ics`}>
+    <Icon name="calendar" size={16}/> Save tentative time (.ics)
+  </a>}</>;
 }
 
 /** The same fresh snapshot powers map pins, the two-day list and Play locally. */
-export function LiveCourtTimes({venue,availability,range}:{venue:Venue;availability:CourtAvailability;range?:{start:number;end:number}}) {
-  const [selected,setSelected]=useState('');
+export function LiveCourtTimes({venue,availability,range,plan}:{venue:Venue;plan:CourtPlan;availability:CourtAvailability;range?:{start:number;end:number}}) {
+  const selected=plan.venueId===venue.id?plan.startId:undefined;
   if (!LIVE_TIME_VENUES.includes(venue.id)) return null;
   const {now}=availability;
   const options=courtStarts(venue,availability.slots,Math.max(now,range?.start??0),range?.end??now+2*86400000);
@@ -60,25 +66,25 @@ export function LiveCourtTimes({venue,availability,range}:{venue:Venue;availabil
   const choice=selected?options.find(option=>option.id===selected):options[0];
   const days=[...new Set(options.map(option=>option.day))];
   const label=(s:CourtStart)=>[s.time,s.setting,`${s.courts} ${s.courts===1?'court':'courts'}`].filter(Boolean).join(' · ');
-  if (range && !options.length) return null;
+  if (range && !options.length && !selected) return null;
   return <section className="court-approach live-times" aria-label="Listed court times">
     <span className="court-approach__eyebrow">{range?'PLAN A HIT':'LISTED TIMES · NEXT 2 DAYS'}</span>
     {availability.loading ? <p>Checking Better’s court times…</p>
       : !availability.fresh ? <p>Live times are unavailable. Check the timetable on Better.</p>
-      : !options.length ? <p>No times listed. Check Better for availability and cancellations.</p>
+      : !options.length ? <p>{selected?'Your time is no longer listed.':'No times listed.'} Check Better for availability and cancellations.</p>
       : <>
         {!choice&&<p role="status">Your time is no longer listed. Choose another start.</p>}
-        <select className="tennis-choice" aria-label="Choose a listed time" value={choice?.id??''} onChange={event=>setSelected(event.target.value)}>
+        <select className="tennis-choice" aria-label="Choose a listed time" value={choice?.id??''} onChange={event=>{const option=options.find(s=>s.id===event.target.value);if(option)plan.choose(venue.id,option,now);}}>
           {!choice&&<option value="" disabled>Choose a new time</option>}
           {options.map(s=><option key={s.id} value={s.id}>{s.day} · {label(s)}</option>)}
         </select>
-        {choice&&<InviteActions key={choice.id} choice={choice} venue={venue}/>}
-        <small>Times are in London. An invite proposes a time. Book separately on Better.</small>
+        {choice&&<InviteActions now={now} key={choice.id} choice={choice} venue={venue}/>}
+        <small>London time. Book separately on Better to secure the court.</small>
         {!range && days.map(day=><div key={day} className="live-times__day">
           <strong>{day}</strong>
           <div className="live-times__list">{options.filter(s=>s.day===day).map(s=>
             <button key={s.id} aria-pressed={choice?.id===s.id} aria-label={day+' · '+label(s)} onClick={event=>{
-              setSelected(s.id);
+              plan.choose(venue.id,s,now);
               const field=event.currentTarget.closest('.live-times')?.querySelector('select');
               field?.focus({preventScroll:true});
               field?.closest('.live-times')?.scrollIntoView({block:'start'});

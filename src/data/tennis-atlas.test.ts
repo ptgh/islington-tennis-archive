@@ -85,3 +85,20 @@ test('the final day is local to the tournament even when it differs from London'
   assert.match(tourClock('London',evening),/Mon.*02:00/);
   assert.match(tourClock('New York',evening),/Sun.*21:00/);
 });
+
+test('the British grass season spans six events with every stop on London time',()=>{
+  const grass=upcomingTournaments('2026-12-19','grass');
+  assert.deepEqual(grass.map(t=>[t.city,t.start,t.end]),[
+    ['Birmingham','2027-05-29','2027-06-06'],
+    ['London','2027-06-05','2027-06-20'],
+    ['Ilkley','2027-06-06','2027-06-13'],
+    ['Nottingham','2027-06-12','2027-06-20'],
+    ['Eastbourne','2027-06-19','2027-06-26'],
+    ['London','2027-06-28','2027-07-11'],
+  ]);
+  const eve=Date.parse('2027-06-06T22:59:00Z');
+  assert.ok(grass.every(t=>t.surface==='Grass'&&tournamentRegion(t)==='europe'&&tourClock(t.city,eve)===tourClock('London',eve)));
+  assert.equal(upcomingTournaments(eve,'grass').length,6);
+  assert.equal(upcomingTournaments(eve+60000,'grass').length,5);
+  assert.deepEqual(grass.filter(t=>t.status==='published').map(t=>t.city),['Ilkley','London']);
+});

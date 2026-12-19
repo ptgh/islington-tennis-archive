@@ -230,3 +230,12 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-racquet img{width:31%}
   .atlas-local .live-times{padding:11px}
 }
+.atlas-local .atlas-filters button{flex:1;padding:7px 5px;white-space:nowrap}
+.atlas-event-detail .atlas-stop-options{gap:5px}
+.atlas-event-detail .atlas-stop-options button{padding-inline:10px}
+@container (max-width:920px){
+  .atlas-local .atlas-filters{display:grid;grid-template-columns:1fr 1fr}
+}
+@container (max-width:660px){
+  .atlas-local .atlas-filters button,.atlas-event-detail .atlas-filters button{min-height:42px}
+}

@@ -142,6 +142,15 @@ sweep(net_post, [(0, 0, .092, 0), (0, .045, .092, 0), (0, .075, .055, 0),
                  (0, 1.035, .055, 0), (0, 1.047, .064, 0),
                  (0, 1.088, .064, 0), (0, 1.11, .042, 0)], 8)
 
+# Side-mounted brass winding drum and folding crank. Its envelope stays
+# inside the post foot along the net and faces away from the cable.
+winder = model("netWinder", (.65, .42, .16), 4.25)
+for y, z, length, radius in [(0.085, .83, .094, .06), (.153, .70, .075, .021)]:
+    bmesh.ops.create_cone(winder, cap_ends=True, cap_tris=False, segments=7,
+        radius1=radius, radius2=radius, depth=length,
+        matrix=Matrix.Translation((0, y, z)) @ Matrix.Rotation(tau/4, 4, 'X'))
+rail(winder, [(-.014,.695), (.014,.695), (.014,.84), (-.014,.84)], .022, .123)
+
 # The ridge is 45 cm above the base. Model the cap and both pots together
 # so a complete chimney can be instanced at each checked ridge position.
 stack = model("chimney", (.51, .26, .17), 3.5)
@@ -489,6 +498,43 @@ for n in range(3):
 board(seat, -.28, 2.185, .2, .05, .91)
 board(legs, .45, .57, .06, .08, .8)
 
+# On the five show courts a cantilever parasol shades each changeover
+# bench. The canopy has eight stitched gores, folded edges and a vent.
+shade_pole = model("parasolPole", (.09, .18, .13), 37)
+shade_edge = model("parasolCream", (.96, .9, .69), 37)
+shade_cloth = model("parasolCloth", (.05, .27, .16), 37)
+leaves = model("planterLeaves", (.18, .41, .14), 37)
+blooms = model("planterBlooms", (.4, .21, .64), 37)
+board(shade_pole, .59, .055, .43, .11, .54)
+board(shade_pole, .59, 1.09, .065, 2.1, .065)
+rail(shade_pole, [(.62, 2.14), (.56, 2.10), (-.05, 2.39), (-.03, 2.46)], .058)
+board(shade_pole, 0, 2.56, .075, .27, .075)
+for n in range(8):
+    mat = shade_cloth if n % 2 == 0 else shade_edge
+    def fabric_arc(radius, h, dip=0):
+        return [mat.verts.new((cos((n+i*.5)*tau/8)*radius,
+                               sin((n+i*.5)*tau/8)*radius, h-(dip if i==1 else 0))) for i in range(3)]
+    crown, seam = fabric_arc(.08, 2.52), fabric_arc(.71, 2.37, .016)
+    rim, hem = fabric_arc(1.19, 2.15, .03), fabric_arc(1.19, 2.04, .08)
+    vent, top = fabric_arc(.28, 2.53), fabric_arc(.036, 2.60)
+    for inner, outer in [(top, vent), (crown, seam), (seam, rim), (rim, hem)]:
+        for ix in range(2):
+            mat.faces.new([inner[ix], outer[ix], outer[ix+1], inner[ix+1]])
+
+# Two low, tapered flower boxes. Gaps at the ends keep the steps clear.
+for side in (-1, 1):
+    y = side * 1.57
+    rail(shade_pole, [(-.20, 0), (.20, 0), (.28, .44), (-.28, .44)], 1.01, y)
+    board(shade_pole, 0, .412, .575, .037, 1.035, at=y)
+    for i in range(5):
+        pos = (i-2)*.19+y
+        x = .065*(-1)**i
+        for material, dx, z, r in [(leaves, x, .49, .235), (blooms, -x, .64, .154),
+                                   (shade_edge, x*2.1, .57, .095)]:
+            bmesh.ops.create_icosphere(material, subdivisions=1, radius=r,
+                matrix=Matrix.Translation((dx, pos, z+.038*cos(4*i+side))))
+
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
@@ -498,7 +544,7 @@ for name, (mesh, bm) in parts.items():
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
-    elif bm not in (roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
+    elif bm not in (shade_cloth, shade_edge, roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
+import { courtCalendar } from './tournamentCalendar.ts';
 import { venues } from './venues.ts';
 
 const centre=venues.find(v=>v.id==='islington-tennis-centre')!;
@@ -33,4 +34,32 @@ test('date links follow London daylight saving and unknown activities keep the o
   const [fallback]=courtStarts(centre,[slot('Court 5')],start,start+1000);
   assert.equal(fallback.url,centre.bookingUrl);
   assert.deepEqual(courtStarts(centre,[],start,start+1000),[]);
+});
+
+test('separate lengths at one start preserve the listed finish without guessing a duration',()=>{
+  const withEnd=(name:string,minutes:number)=>({...slot(name),end_at:new Date(start+minutes*60000).toISOString()});
+  const options=courtStarts(centre,[withEnd('Outdoor Court 1',60),withEnd('Outdoor Court 2',90)],start,start+1);
+  assert.deepEqual(options.map(t=>[t.time,t.courts]),[['09:00–10:00',1],['09:00–10:30',1]]);
+  assert.notEqual(options[0].id,options[1].id);
+  const [unknown]=courtStarts(centre,[withEnd('Court 5',-1)],start,start+1);
+  assert.equal(unknown.end,undefined);
+  assert.equal(courtCalendar(centre,unknown,new Date(start-60000)),null);
+});
+
+test('a court reminder uses the UTC slot, links to the right day and never represents a booking',()=>{
+  const entry={...slot('Indoor Court 3'),end_at:'2027-06-02T09:00:00Z'};
+  const [choice]=courtStarts(centre,[entry],start,start+1);
+  assert.match(courtInvitation(centre,choice), /from 09:00 to 10:00 London time/);
+  const now=new Date(start-60000);
+  const ics=courtCalendar(centre,choice,now)!;
+  for(const line of ics.split('\r\n')) assert.ok(new TextEncoder().encode(line).length<=75);
+  const text=ics.replace(/\r\n /g,'');
+  assert.ok(text.includes('DTSTART:20270602T080000Z\r\nDTEND:20270602T090000Z'));
+  assert.ok(text.includes('STATUS:TENTATIVE\r\nTRANSP:TRANSPARENT'));
+  assert.ok(text.includes('Court still to book'));
+  assert.ok(text.includes('URL:'+choice.url));
+  assert.ok(text.includes('Proposed tennis at Islington Tennis Centre (indoor)'));
+  assert.equal(courtCalendar(centre,choice,new Date(start)),null);
+  assert.equal(text.match(/BEGIN:VEVENT/g)?.length,1);
+  assert.ok(!/ATTENDEE:|ORGANIZER:|METHOD:REQUEST/.test(text));
 });
