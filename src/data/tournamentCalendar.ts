@@ -1,3 +1,4 @@
+import type { ParkGuide, nextParkRelease } from './parkGuides.ts';
 import type { CourtStart } from './courtInvites.ts';
 import type { Venue } from './venues.ts';
 import { sessionInstant, type Tournament } from './tennisAtlas.ts';
@@ -48,11 +49,26 @@ function calendarEntry(event: Tournament, now: Date): string[] | null {
   ];
 }
 
+const utc=(date:Date)=>date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/, 'Z');
+
+export function parkReleaseCalendar(park:ParkGuide,release:NonNullable<ReturnType<typeof nextParkRelease>>,now:number) {
+  const stamp=utc(new Date(release.instant));
+  const title=escapeText(`Check ${park.name} courts for ${release.playDay}`);
+  return [
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Islington Tennis//Court release//EN','BEGIN:VEVENT',
+    `UID:release-${park.id}-${stamp}@court-visions-archive.lovable.app`,
+    `DTSTAMP:${utc(new Date(now))}`, `DTSTART:${stamp}`, `SUMMARY:${title}`,
+    `DESCRIPTION:${escapeText(park.operator+' usually releases courts at '+release.time+' London time. Check availability and book directly.\n'+park.booking)}`,
+    `URL:${park.booking}`, 'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM','ACTION:DISPLAY',release.alertMinutes?`TRIGGER:-PT${release.alertMinutes}M`:'TRIGGER:PT0S',`DESCRIPTION:${title}`,
+    'END:VALARM','END:VEVENT','END:VCALENDAR',
+  ].map(foldLine).join('\r\n')+'\r\n';
+}
+
 /** An individual session entered by the visitor. Keep it distinct from the all-day diary. */
 export function sessionCalendar(event:Tournament, day:string, time:string, now=new Date()) {
   const start=sessionInstant(event,day,time);
   if(event.status!=='published'||start===null||start<=now.getTime())return null;
-  const utc=(date:Date)=>date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/, 'Z');
   const stamp=utc(new Date(start));
   return [
     'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Islington Tennis//Session reminder//EN','BEGIN:VEVENT',

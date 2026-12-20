@@ -11,8 +11,8 @@ export type DraftContact = Pick<HubService,'id'|'kind'|'venueId'|'name'|'email'|
 /** The picker and the draft must agree on the venue and the available channel. */
 export function contactChannel(kind:MessageKind, venueId:string, service:DraftContact) {
   if (service.kind!==kind) return;
-  // The same Tennis for All team also runs Finsbury Park outside Islington.
-  const partnerPark=service.id==='tennis-for-all' && venueId==='finsbury-park';
+  // Both Haringey parks direct coaching enquiries to Tennis for All.
+  const partnerPark=service.id==='tennis-for-all' && (venueId==='finsbury-park'||venueId==='stationers-park');
   if (kind==='coaching' ? (service.venueId!==venueId&&!partnerPark) : !service.restringing) return;
   if (service.email) return 'email';
   if (service.registeredCoach && service.phone && /^07\d{9}$/.test(service.phone.replace(/\s/g,''))) return 'sms';

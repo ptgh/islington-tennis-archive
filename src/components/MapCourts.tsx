@@ -7,7 +7,7 @@ import { forecastAtStart, type CourtForecast } from '../data/weather';
 import type { CourtAvailability } from './useCourtAvailability';
 import { freeLabel } from '../data/freeCourts';
 import { bookableVenues } from '../data/venues';
-import { parkGuide } from '../data/parkGuides';
+import { nextParkRelease, parkGuide } from '../data/parkGuides';
 import { Icon } from './Icon';
 import { CloseButton } from './CloseButton';
 import './MapLayers.css';
@@ -25,7 +25,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
     const venue = bookableVenues.find(v=>v.id===court.id);
     if (booking && !park && !venue) return false;
     const text = normalisePlace(park
-      ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.lessons.label, park.shopTitle, park.shopDetail].join(' ')
+      ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.morePlayers?.label, park.lessons.label, park.release?.time, park.shopTitle, park.shopDetail].join(' ')
       : venue ? [court.name, 'Better', venue.area, venue.setting, venue.surface].join(' ') : court.name);
     return terms.every(term => text.includes(term));
   });
@@ -51,6 +51,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
       const park = parkGuide(court.id);
       const venue = bookableVenues.find(v=>v.id===court.id);
       const planning = park || venue;
+      const release = booking && park && nextParkRelease(park,availability.now);
       const slot = availability.next[court.id];
       const start = booking && venue && slot ? courtStarts(venue,availability.slots,slot.start,slot.start+1)[0] : undefined;
       const outlook = start && forecastAtStart(forecast,start.start,availability.now);
@@ -60,6 +61,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
         <button onClick={() => booking ? plan(court.id) : onWatch(court.id)} aria-haspopup={booking?'dialog':undefined}>
           <Icon name={booking?'calendar':'play'} size={15}/>
           <span>{court.name}<small>{detail}{start?.setting && ' · '+start.setting}</small>
+            {release&&<small className="map-courts__forecast">Next release · {release.day} at {release.time}</small>}
             {outlook&&<small className="map-courts__forecast">{outlook}</small>}
           </span>
           {booking&&!start&&<Icon name="arrow" size={14}/>}

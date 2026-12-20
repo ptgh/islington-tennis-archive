@@ -1,7 +1,7 @@
 /** Curated event records, with official sources for each event.
  * Dates are local event dates, not live match schedules. Keep unconfirmed editions undated.
  */
-export const ATLAS_CHECKED = '19 December 2026';
+export const ATLAS_CHECKED = '19–20 December 2026';
 export const LTA_CALENDAR = 'https://www.lta.org.uk/fan-zone/event-calendar/';
 
 export type IconicClubId = 'wimbledon' | 'queens';
@@ -30,7 +30,7 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 250' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 500' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 250' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
   surface: 'Hard' | 'Clay' | 'Grass'; indoor?: boolean; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   /** Selected session starts from the event's official page, in local time. */
@@ -125,6 +125,15 @@ export const tournaments: Tournament[] = [
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
     category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
+  { id:'delray-2027', name:'Delray Beach Open', city:'Delray Beach', country:'USA', venue:'Delray Beach Tennis Center', lat:26.462, lng:-80.076,
+    category:'ATP 250', surface:'Hard', year:2027, start:'2027-02-12', end:'2027-02-21', status:'published',
+    sessions:{
+      '2027-02-12':['18:00'], '2027-02-13':['10:00','18:00'], '2027-02-14':['10:00'],
+      '2027-02-15':['11:00','18:00'], '2027-02-16':['11:00','18:00'], '2027-02-17':['11:00','18:00'],
+      '2027-02-18':['11:00','18:00'], '2027-02-19':['11:00','18:00'], '2027-02-20':['12:30','18:00'], '2027-02-21':['13:00','16:00'],
+    },
+    dateNote:'The opening weekend includes the Legends event and qualifying. The ATP main draw begins on Monday. Sunday’s doubles and singles finals start at 1pm and 4pm local time.',
+    source:'https://www.delraybeachopen.com/en/tickets/single-sessions', url:'https://www.delraybeachopen.com/en/' },
   { id:'indian-wells-2027', name:'BNP Paribas Open', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-02-28', end:'2027-03-14', status:'published',
     dateNote:'The first stop of the Sunshine Double. Check the tournament for qualifying and session times.', source:'https://bnpparibasopen.com/visit/faqs', url:'https://bnpparibasopen.com/' },
@@ -134,6 +143,15 @@ export const tournaments: Tournament[] = [
   { id:'charleston-2027', name:'Credit One Charleston Open', city:'Charleston', country:'USA', venue:'Credit One Stadium', lat:32.862, lng:-79.902,
     category:'WTA 500', surface:'Clay', year:2027, start:'2027-03-27', end:'2027-04-04', status:'published',
     dateNote:'The women’s tour moves onto green clay on Daniel Island. The opening weekend overlaps the Miami finals.', source:'https://www.creditonecharlestonopen.com/tournament/overview/', url:'https://www.creditonecharlestonopen.com/' },
+  { id:'houston-2027', name:'U.S. Men’s Clay Court Championship', city:'Houston', country:'USA', venue:'River Oaks Country Club', lat:29.758, lng:-95.436,
+    category:'ATP 250', surface:'Clay', year:2027, start:'2027-03-27', end:'2027-04-04', status:'published',
+    sessions:{
+      '2027-03-27':['11:00'], '2027-03-28':['11:00'], '2027-03-29':['13:00'],
+      '2027-03-30':['11:00','18:00'], '2027-03-31':['11:00','18:00'], '2027-04-01':['11:00','18:00'],
+      '2027-04-02':['11:00','18:00'], '2027-04-03':['12:00','14:00'], '2027-04-04':['12:00','14:30'],
+    },
+    dateNote:'Houston and Charleston share a week on clay. The 6pm sessions at River Oaks start at midnight the next day in London.',
+    source:'https://mensclaycourt.com/schedule/', url:'https://mensclaycourt.com/' },
   { id:'monte-carlo-2027', name:'Rolex Monte-Carlo Masters', city:'Roquebrune-Cap-Martin', country:'France', venue:'Monte-Carlo Country Club', lat:43.751, lng:7.441,
     category:'ATP Masters 1000', surface:'Clay', year:2027, start:'2027-04-03', end:'2027-04-11', status:'published',
     dateNote:'Qualifying opens on Saturday. The first round begins on Sunday 4 April.', source:'https://montecarlotennismasters.com/en/tournament/weeks-schedule/', url:'https://montecarlotennismasters.com/en/' },
@@ -212,6 +230,10 @@ export const tournaments: Tournament[] = [
     category:'ATP 250', surface:'Hard', year:2027, start:'2027-07-24', end:'2027-07-31', status:'published',
     dateNote:'The summer hard-court swing reaches Baja California Sur. The final Saturday coincides with the start of play in Canada.',
     source:'https://www.mextenis.com/mifel-tennis-open-by-telcel-oppo/', url:'https://www.mextenis.com/mifel-tennis-open-by-telcel-oppo/' },
+  { id:'washington-2027', name:'Mubadala Citi DC Open', city:'Washington', country:'USA', venue:'Rock Creek Park Tennis Center', lat:38.954, lng:-77.046,
+    category:'ATP & WTA 500', surface:'Hard', year:2027, start:'2027-07-26', end:'2027-08-01', status:'published',
+    dateNote:'Main draw dates for the combined hard-court event in Rock Creek Park. Check the event schedule for qualifying.',
+    source:'https://www.wtatennis.com/tournaments/1045/washington/2027/', url:'https://www.mubadaladcopen.com/en/' },
   { id:'montreal-2027', name:'National Bank Open · Montréal', city:'Montréal', country:'Canada', venue:'IGA Stadium', lat:45.533, lng:-73.628,
     category:'WTA 1000', surface:'Hard', year:2027, start:'2027-07-31', end:'2027-08-12', status:'published',
     dateNote:'The women play in Montréal this year. Qualifying opens on Saturday 31 July, with the singles final on Thursday 12 August.',
@@ -223,6 +245,10 @@ export const tournaments: Tournament[] = [
   { id:'cincinnati-2027', name:'Cincinnati Open', city:'Mason', country:'USA', venue:'Lindner Family Tennis Center', lat:39.349, lng:-84.277,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-08-10', end:'2027-08-22', status:'published',
     dateNote:'Qualifying opens on 10 August in Ohio. Both singles finals take place on 22 August, one week before the US Open main draw.', source:'https://cincinnatiopen.com/visit/faqs/', url:'https://cincinnatiopen.com/' },
+  { id:'winston-salem-2027', name:'Winston-Salem Open', city:'Winston-Salem', country:'USA', venue:'Wake Forest Tennis Complex', lat:36.091, lng:-80.253,
+    category:'ATP 250', surface:'Hard', year:2027, start:'2027-08-21', end:'2027-08-28', status:'published',
+    dateNote:'A week on the outdoor hard courts at Wake Forest in North Carolina before the US Open.',
+    source:'https://www.wstennis.com/wsopen', url:'https://www.winstonsalemopen.com/en/' },
   { id:'us-open-2027', name:'US Open', city:'New York', country:'USA', venue:'USTA Billie Jean King National Tennis Center', lat:40.75, lng:-73.847,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-08-29', end:'2027-09-12', status:'published',
     dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
@@ -311,6 +337,7 @@ const tourZones: Record<string,string> = {
   Canberra:'Australia/Sydney', Hobart:'Australia/Hobart', Adelaide:'Australia/Adelaide',
   Birmingham:'Europe/London', Ilkley:'Europe/London', Nottingham:'Europe/London', Eastbourne:'Europe/London',
   London:'Europe/London', Melbourne:'Australia/Melbourne', 'Indian Wells':'America/Los_Angeles',
+  'Delray Beach':'America/New_York', Houston:'America/Chicago', Washington:'America/New_York', 'Winston-Salem':'America/New_York',
   Frisco:'America/Chicago', Inglewood:'America/Los_Angeles', Charleston:'America/New_York', Mason:'America/New_York',
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
   Barcelona:'Europe/Madrid', Munich:'Europe/Berlin', Geneva:'Europe/Zurich', Hamburg:'Europe/Berlin',
@@ -344,6 +371,14 @@ export function civilInstant(zone:string, date:string, time:string):number|null 
     if(local(instant)===date+'T'+time) candidates.add(instant);
   }
   return candidates.size===1 ? [...candidates][0] : null;
+}
+
+const londonClock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
+export function londonStartLabel(event:Tournament, date:string, time:string) {
+  const instant=sessionInstant(event,date,time);
+  if(instant===null)return null;
+  const day=civilDay(instant,'Europe/London');
+  return londonClock.format(instant)+(day>date?' +1 day':day<date?' −1 day':'');
 }
 
 export function sessionInLondon(event:Tournament, date:string, time:string) {

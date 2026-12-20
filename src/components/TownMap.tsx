@@ -767,8 +767,9 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       coverLabel(siteRefs.current.get(court.id)??null)
       if(name.textContent!==court.name){
         name.textContent=court.name
-        const operator=parkGuide(court.id)?.operator??(bookableVenues.some(v=>v.id===court.id)?'Better':null)
-        if(courtHoverOperator.current)courtHoverOperator.current.textContent=operator?'Booking via '+operator:''
+        const park=parkGuide(court.id)
+        const operator=park?.operator??(bookableVenues.some(v=>v.id===court.id)?'Better':null)
+        if(courtHoverOperator.current)courtHoverOperator.current.textContent=operator?'Booking via '+operator+(park?.release?' · Daily release at '+park.release.time:''):''
       }
       const box=host.getBoundingClientRect()
       tip.style.display='flex'
@@ -926,7 +927,12 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         ))}
 
         {cameras.map(camera => <button className={`town-pin town-pin--camera${camera.available===false?' town-pin--camera-offline':''}${selectedCameraId === camera.id ? ' town-pin--selected' : ''}`} key={camera.id} ref={element => { if (element) cameraRefs.current.set(camera.id,element); else cameraRefs.current.delete(camera.id) }} style={{display:'none'}} aria-label={`${camera.name}. Show TfL traffic camera. ${cameraAvailability(camera)}`} aria-pressed={selectedCameraId === camera.id} onClick={() => onSelectCamera?.(camera)}><span className="town-pin__number"><Icon name="camera" size={17}/></span><span className="town-pin__label">{camera.name}<span>TfL · {cameraAvailability(camera)} · refreshed still</span></span></button>)}
-        {otherCourtPins.map(site=><button className="court-site" data-park={parkGuide(site.id)?'':undefined} key={site.id} ref={element=>{if(element)siteRefs.current.set(site.id,element);else siteRefs.current.delete(site.id)}} style={{display:'none'}} aria-label={`${site.name}, ${site.courts.length} tennis ${site.courts.length===1?'court':'courts'}${site.note?`. ${site.note}`:''}. Watch a rally${parkGuide(site.id)?' and explore bookings':''}`} onClick={()=>onVisitSite?.(site.id)}><span className="court-site__dot" aria-hidden="true"/><span className="court-site__label" aria-hidden="true">{site.name}<small>{site.courts.length}{parkGuide(site.id)&&<Icon name="calendar" size={12}/>}{site.note?` · ${site.note}`:''}</small></span></button>)}
+        {otherCourtPins.map(site=>{
+          const park=parkGuide(site.id)
+          return <button className="court-site" data-park={park?'':undefined} key={site.id} ref={element=>{if(element)siteRefs.current.set(site.id,element);else siteRefs.current.delete(site.id)}} style={{display:'none'}} aria-label={`${site.name}, ${site.courts.length} tennis ${site.courts.length===1?'court':'courts'}${site.note?`. ${site.note}`:''}. Watch a rally${park?' and explore bookings':''}${park?.release?`. Daily release at ${park.release.time} London time`:''}`} onClick={()=>onVisitSite?.(site.id)}><span className="court-site__dot" aria-hidden="true"/><span className="court-site__label" aria-hidden="true">{site.name}<small>{site.courts.length}{park&&<Icon name="calendar" size={12}/>}{site.note?` · ${site.note}`:''}</small>
+            {park?.release&&<span className="court-site__time">Daily release · {park.release.time}</span>}
+          </span></button>
+        })}
         {locatedPlace&&<div className={`map-destination${locatedPlace.wildlife?' map-destination--wildlife':''}`} ref={placeRef} style={{display:'none'}}><span><Icon name="pin" size={13}/><span role="status">{locatedPlace.name}</span><button type="button" className="map-destination__dismiss" onClick={onClearPlace} aria-label="Clear map selection" title="Clear map selection"><Icon name="close" size={14}/></button></span></div>}
         {STATIONS.map(({name,network}) => (
           <div className={`town-station town-station--${network}${majorStation(name) ? ' town-station--major' : ''}`} key={name} ref={(element) => { if (element) stationRefs.current.set(name, element); else stationRefs.current.delete(name) }} style={{ display: 'none' }}>

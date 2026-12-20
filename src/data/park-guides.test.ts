@@ -1,12 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { providerDraft } from './courtMessages.ts';
-import { goldenLaneRequest, parkCoach, parkGuides, parkGuide } from './parkGuides.ts';
+import { goldenLaneRequest, nextParkRelease, parkCoach, parkGuides, parkGuide } from './parkGuides.ts';
 import { otherCourtSites } from './otherCourts.ts';
 import { venues } from './venues.ts';
 import { hubServices } from './hub.ts';
 import { civilInstant } from './tennisAtlas.ts';
-import { courtCalendar } from './tournamentCalendar.ts';
+import { courtCalendar, parkReleaseCalendar } from './tournamentCalendar.ts';
+
+test('London park releases follow the local clock, separate from court availability',()=>{
+  const finsbury=parkGuide('finsbury-park')!;
+  const regents=parkGuide('regents-park')!;
+  const now=Date.parse('2027-03-27T23:59Z');
+  const midnight=nextParkRelease(finsbury,now)!;
+  assert.equal(midnight.instant,Date.parse('2027-03-28T00:00Z'));
+  assert.equal(midnight.playDay,'Sun 4 Apr');
+  assert.equal(nextParkRelease(finsbury,midnight.instant)?.instant,Date.parse('2027-03-28T23:00Z'));
+  assert.equal(nextParkRelease(regents,now)?.instant,Date.parse('2027-03-28T06:00Z'));
+  assert.equal(nextParkRelease(parkGuide('waterlow-park')!,now),null);
+  assert.match(parkReleaseCalendar(finsbury,midnight,now),/TRIGGER:PT0S/);
+  for(const id of ['clissold-park','aske-gardens']){
+    const park=parkGuide(id)!;
+    const winter=Date.parse('2026-12-20T10:30Z');
+    const release=nextParkRelease(park,winter)!;
+    assert.equal(release.playDay,'Sun 27 Dec');
+    assert.ok(park.morePlayers&&park.morePlayers.url!==park.players.url);
+    assert.equal(release.source,'https://www.hackneytennis.co.uk/booking/court-booking-terms-and-conditions/');
+    const calendar=parkReleaseCalendar(park,release,winter).replace(/\r\n /g,'');
+    assert.match(calendar,/DTSTART:20261220T220000Z/);
+    assert.match(calendar,/TRIGGER:-PT10M/);
+    assert.ok(calendar.includes('URL:'+park.booking));
+    assert.match(calendar,/TRANSP:TRANSPARENT/);
+  }
+});
 
 test('nearby park bookings use named mapped courts and stay separate from Better venues',()=>{
   assert.equal(parkGuide('parliament-hill-school'),undefined);

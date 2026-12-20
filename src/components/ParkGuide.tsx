@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { localWeek } from '../data/localWeek';
 import { civilInstant, londonDate } from '../data/tennisAtlas';
-import { courtCalendar } from '../data/tournamentCalendar';
-import { goldenLaneRequest, parkCoach, parkGuides, type ParkGuide } from '../data/parkGuides';
+import { courtCalendar, parkReleaseCalendar } from '../data/tournamentCalendar';
+import { goldenLaneRequest, nextParkRelease, parkCoach, parkGuides, type ParkGuide } from '../data/parkGuides';
 import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
@@ -48,7 +48,7 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
     {coach&&coach.url!==park.lessons.url&&<a className="text-button" href={coach.url} target="_blank" rel="noreferrer">
       Lessons with {coach.name} <Icon name="external" size={14}/>
     </a>}
-    <MessageDraft key={'lesson'+when} kind="coaching" venue={park} service={coach} chooseContact={park.id==='finsbury-park'}
+    <MessageDraft key={'lesson'+when} kind="coaching" venue={park} service={coach} chooseContact={!coach}
       initial={`Hi, I’m near ${park.name}. Are you available for a tennis lesson${when}? Could you suggest a court and let me know the fee and who arranges the booking?`}/>
     <MessageDraft key={'gear'+when} kind="gear" venue={park} chooseContact
       initial={`Hi, I’m planning to play at ${park.name}${when}. Could you restring my racquet beforehand? What would it cost and when could I collect it?`}/>
@@ -56,6 +56,8 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
 }
 
 export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
+  const release=nextParkRelease(park,now);
+  const links=park.morePlayers?[park.players,park.morePlayers,park.lessons]:[park.players,park.lessons];
   return <div className="atlas-local atlas-parks">
     <section aria-labelledby="park-heading">
       <span className="atlas-eyebrow">NEAR ISLINGTON · {park.borough.toUpperCase()}</span>
@@ -79,6 +81,18 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
       <a className="primary-button" href={park.booking} target="_blank" rel="noreferrer">
         {park.bookingLabel??'Check courts on ClubSpark'} <Icon name="external" size={16}/>
       </a>
+      {release&&<div className="park-release">
+        <span className="atlas-eyebrow">NEXT COURT RELEASE · LONDON</span>
+        <strong>{release.day} at {release.time}</strong>
+        <small>For play on {release.playDay}. {release.alertMinutes?'Get an alert '+release.alertMinutes+' minutes before booking opens.':'Set an alert for opening time.'} Check availability with {park.operator}.</small>
+        <div>
+          <a className="text-button" download={park.id+'-release.ics'}
+            href={'data:text/calendar;charset=utf-8,'+encodeURIComponent(parkReleaseCalendar(park,release,now))}>
+            <Icon name="calendar" size={15}/> Add reminder (.ics)
+          </a>
+          <a className="text-button" href={release.source} target="_blank" rel="noreferrer">Booking rules <Icon name="external" size={14}/></a>
+        </div>
+      </div>}
       <div className="park-links">
         {park.juniorPhone&&<a className="text-button" href={'tel:'+park.juniorPhone.replace(/ /g,'')}>
           <Icon name="phone" size={15}/> Junior bookings · {park.juniorPhone}
@@ -95,8 +109,8 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
     <section aria-labelledby="park-people">
       <span className="atlas-eyebrow">{park.name.toUpperCase()}</span>
       <h3 id="park-people">People & services</h3>
-      {[park.players,park.lessons].map(link=><a key={link.url} className="atlas-local-row" href={link.url} target="_blank" rel="noreferrer">
-        <Icon name={link===park.players?'people':'person'} size={20}/>
+      {links.map(link=><a key={link.url} className="atlas-local-row" href={link.url} target="_blank" rel="noreferrer">
+        <Icon name={link===park.lessons?'person':'people'} size={20}/>
         <span><strong>{link.label}</strong><small>{link.detail}</small></span><Icon name="external" size={15}/>
       </a>)}
       <a className="atlas-local-row" href={park.spin} target="_blank" rel="noreferrer">

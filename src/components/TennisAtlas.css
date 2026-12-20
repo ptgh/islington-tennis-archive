@@ -308,7 +308,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-tour-map.south .atlas-city{transform:translate(-50%,-18px)}
 .atlas-starts small{display:block;color:#526952;font-size:12px}
 .atlas-starts .atlas-filters{margin:6px 0 10px}
-.atlas-starts .atlas-filters button{flex:1;min-height:44px;font-variant-numeric:tabular-nums}
+.atlas-starts .atlas-filters button{flex:1 0 110px;min-height:44px;font-variant-numeric:tabular-nums;border-radius:12px;font-weight:600;padding:7px}
+.atlas-starts .atlas-filters button span{display:block;font-size:11px;font-weight:400;margin-top:3px;white-space:nowrap}
 
 .atlas-local-switch{display:flex;justify-content:center;gap:5px;padding:6px;border-bottom:1px solid var(--line)}
 .atlas-local-switch button{min-height:40px;padding:6px 14px;border-radius:9px;font-size:13px;font-weight:500}
@@ -320,6 +321,10 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .park-scene .text-button{font-weight:500;text-align:left;line-height:1.35}
 .park-scene svg{flex:none}
 .park-access{margin:18px 0}
+.park-release{display:grid;gap:6px;background:#ecf0e3;border:1px solid #d7dfc9;border-radius:12px;padding:15px 15px 5px;margin-top:14px}
+.park-release strong{font:24px/1.15 var(--serif);font-variant-numeric:tabular-nums}
+.park-release>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 12px}
+.park-release .text-button{border:0;text-decoration:underline;text-underline-offset:3px}
 .park-access strong{font:25px/1.15 var(--serif)}
 .park-access p{margin:6px 0}
 .atlas-parks a.atlas-local-row{color:inherit;text-decoration:none}
@@ -330,7 +335,10 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 }
 
 .atlas-calendar-heading .atlas-filters{flex-basis:100%}
-.atlas-calendar-heading .atlas-month{width:auto;min-height:44px;margin:0 0 0 auto;padding:8px 12px}
+.atlas-calendar-heading .atlas-region{width:auto;margin:0;padding:6px 30px 6px 12px;font-size:13px;border-radius:22px}
+.atlas-calendar-heading .atlas-region:has(option:checked:not([value=""])){background-color:#dde7d3;border-color:#5f7b62;font-weight:600}
+@media(max-width:620px){.atlas-calendar-heading .atlas-region{font-size:16px;min-height:44px}}
+.atlas-calendar-heading .atlas-month{width:auto;min-height:44px;margin:0 0 0 auto;padding:8px 30px 8px 12px}
 @media(max-width:620px){.atlas-calendar-heading .atlas-month{width:100%;margin:0;font-size:16px}}
 .atlas-search{width:min(100%,315px);display:flex;align-items:center;gap:9px;background:#fffdf4;border:1px solid #ccd6c6;border-radius:11px;padding:0 10px 0 12px}
 .atlas-search:focus-within{outline:2px solid #aa7236;outline-offset:2px}

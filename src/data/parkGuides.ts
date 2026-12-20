@@ -1,3 +1,5 @@
+import { civilInstant, londonDate } from './tennisAtlas.ts';
+
 /** Operator handoffs for existing mapped parks. Keep these out of Better's slot feed. */
 const camden='https://camdenactive.camden.gov.uk/';
 const regents='https://sportsandleisure.royalparks.org.uk/';
@@ -6,6 +8,11 @@ const hill=clubspark+'ParliamentHillFieldsTennisCourts/';
 const city='https://www.cityoflondon.gov.uk/services/health-and-wellbeing/golden-lane-sport-fitness';
 const hackney='https://www.hackneytennis.co.uk/';
 const spin='https://www.spintennisapp.com/court/';
+const hackneyRelease={time:'22:00',source:hackney+'booking/court-booking-terms-and-conditions/'};
+const doubles={label:'Social doubles at Clissold Park',detail:'Seasonal groups and weekly drop-ins in Clissold Park',url:hackney+'adults/social-doubles-bookings-2/'};
+const singles={label:'Hackney Spin singles league',detail:'Find an opponent at your level and arrange a match in Hackney',url:hackney+'adult-competition/'};
+const finsburyBooking=clubspark+'FinsburyPark/Booking/BookByDate';
+
 export const parkGuides=[
   {
     spin:spin+'clissold-park-hackney',
@@ -13,14 +20,14 @@ export const parkGuides=[
     booking:clubspark+'ClissoldParkHackney/Booking/BookByDate',
     note:'Book through Hackney Tennis. For a junior booking, contact the pavilion. Only authorised coaches may teach here.',
     info:hackney+'booking/clissold-park-courts/',
-    players:{label:'Social doubles',detail:'Seasonal groups and weekly drop-ins at Clissold Park',url:hackney+'adults/social-doubles-bookings-2/'},
+    players:doubles, morePlayers:singles, release:hackneyRelease,
     lessons:{label:'Adult courses',detail:'Compare levels and find a Hackney Tennis course',url:hackney+'adults/adult-courses/'},
     shopId:'hackney-tennis-shop',shopTitle:'Clissold Park pavilion',shopDetail:'Racquet and ball hire, shop & restringing',
   },
   {
     spin:spin+'finsbury-park-islington',
     id:'finsbury-park', name:'Finsbury Park', borough:'Haringey', operator:'Finsbury Park Tennis',
-    booking:clubspark+'FinsburyPark/Booking/BookByDate',
+    booking:finsburyBooking, release:{time:'00:00',source:finsburyBooking},
     note:'Pay and play up to seven days ahead. Check whether your booking needs floodlights and allow for the extra charge.',
     info:clubspark+'FinsburyPark/',
     players:{label:'North London Lob-sters',detail:'Monday for advanced players and Sunday for all levels. Join through Spond.',url:clubspark+'TennisforAll1/Lobsters'},
@@ -40,7 +47,7 @@ export const parkGuides=[
     booking:clubspark+'AskeGardens/Booking/BookByDate',info:hackney+'booking/joe-white-gardens/',
     note:'Formerly Aske Gardens, near Old Street. The single hard court has no floodlights. Only authorised Hackney Tennis coaches can teach here.',
     juniorPhone:'020 8800 0680',
-    players:{label:'Hackney Spin singles league',detail:'Find an opponent at your level and arrange a match in Hackney',url:hackney+'adult-competition/'},
+    players:singles, morePlayers:doubles, release:hackneyRelease,
     lessons:{label:'Hackney Tennis coaches',detail:'Check individual lesson availability with the coaching team',url:hackney+'about/coaches/'},
     shopId:'hackney-tennis-shop',shopTitle:'Hackney Tennis Shop',shopDetail:'Racquets, grips and restringing at Clissold Park, off site',
   },
@@ -55,10 +62,10 @@ export const parkGuides=[
   },
   {
     spin:spin+'regents-park-westminster',
-    id:'regents-park', name:"The Regent's Park", borough:'Westminster', operator:'The Royal Parks',
+    id:'regents-park', name:"The Regent's Park", borough:'Westminster', operator:'The Royal Parks', release:{time:'07:00',source:regents+'faqs'},
     booking:'https://sportsandleisureroyalparks.bookings.flow.onl/',bookingLabel:'Book with The Royal Parks',
     info:regents+'regents-park/sports-activities',
-    note:'Choose The Courts at York Bridge. Times are released at 7am, up to seven days ahead. Only part of the site is visible on our map.',
+    note:'Choose The Courts at York Bridge. Book up to seven days ahead. Only part of the site is visible on our map.',
     players:{label:'Social tennis tournaments',detail:'Browse the adult programme at The Courts',url:regents+'regents-park/sports-activities/adult-tennis'},
     lessons:{label:'Private lessons',detail:'Find a coach and enquire about a session',url:regents+'private-coaching'},
     shopId:'all-things-tennis-regents',shopTitle:'All Things Tennis',shopDetail:'Tennis equipment at the York Bridge shop',
@@ -91,6 +98,24 @@ export function parkCoach(id:string) {
 
 export type ParkGuide = typeof parkGuides[number];
 export const parkGuide=(id?:string)=>parkGuides.find(p=>p.id===id);
+
+const shortDate=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});
+
+// These operators release one calendar week ahead. Resolve each opening on the
+// London clock separately so the hour stays fixed across the BST change.
+export function nextParkRelease(park:ParkGuide,now:number) {
+  if(!park.release)return null;
+  const {time,source}=park.release;
+  const today=Date.parse(londonDate(new Date(now)));
+  for(const day of [today,today+86400000]){
+    const instant=civilInstant('Europe/London',new Date(day).toISOString().slice(0,10),time);
+    if(instant!==null&&instant>now){
+      return {instant,time,source,day:shortDate.format(day),playDay:shortDate.format(day+7*86400000),
+        alertMinutes:instant-now>600000?10:0};
+    }
+  }
+  return null;
+}
 
 // The City accepts requests manually. Opening hours are not a vacancy check.
 export function goldenLaneRequest(start:number, now:number) {

@@ -237,13 +237,41 @@ def canadian_stand():
 def mexican_stand():
     """A Pacific hard court with splayed palm fronds and terracotta sunshades."""
     coral = paint('Hibiscus','ef5940')
-    leaf = [paint('Palm',c) for c in ('39815c','8ab548','60a540')]
     for i in range(-2,3):
         x = i*4.6
         block('Canopy support',(x,12.23,4.32),(.2,.2,4.1),dark)
         for j in range(-2,3):
             block('Sunshade',(x+j*.92,10.7,6.1),(.92,3.9,.2),
                   coral if abs(j)==2 else ivory,.03).rotation_euler.x = .19
+    palm_grove()
+
+
+def florida_stand():
+    """Split sea-green awnings, an Art Deco press box and terraced palms."""
+    mint = paint('Sea glass','6dcabb')
+    teal = paint('Louvres','147782')
+    pink = paint('Coral pink','ff9276')
+    for side in (-1,1):
+        for i in range(3):
+            x = side*(4.8+3.15*i)
+            block('Column',(x,12.1,4.65),(.24,.24,4.4),ivory,.04)
+            for j in range(-2,3):
+                block('Striped sail',(x+j*.63,10.45,6.64),(.635,4.22,.19),
+                      mint if j%2==0 else ivory,.04).rotation_euler.x = -.1
+            block('Valance',(x,8.4,6.7),(3.15,.18,.38),teal,.05)
+    block('Press box',(0,11.6,5.47),(7,2.6,5),pink,.16)
+    for i in range(-3,4):
+        block('Window',(i*.88,10.23,5.42),(.72,.19,1.48),dark,.05)
+    for h in (4.4,6.38,7.45):
+        block('Eyebrow',(0,11.36,h),(7.38,3,.18),ivory,.075)
+    for i in range(-2,3):
+        height=2.7-.54*abs(i)
+        block('Crown fin',(i*.72,10.22,6.7+height/2),(.5,.46,height),ivory,.07)
+    palm_grove()
+
+
+def palm_grove():
+    leaf = [paint('Palm',c) for c in ('39815c','8ab548','60a540')]
     for side in (-1,1):
         for x,y,h in [(14*side,11.6,8.1),(14.38*side,6,5.2)]:
             bpy.ops.mesh.primitive_cone_add(vertices=9,radius1=.41,radius2=.23,depth=h,location=(x,y,h/2))
@@ -410,6 +438,7 @@ surfaces = (
     ('south','aa4b30','e18051','df7446','1e8090'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
+    ('florida','298d8e','2254ac','265ab2','ea775d'),
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
     ('summer','367045','95ba55','79a64c','237275'),
 )
@@ -440,11 +469,13 @@ for name, outside, court, stripe, trim in surfaces:
         gulf_stand()
     if name == 'indoor':
         indoor_stand()
+    if name == 'florida':
+        florida_stand()
     if name == 'gallery':
         clay_gallery()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','gulf','south','parks','canada','mexico','indoor','summer','gallery'):
+    if name in ('asia','gulf','south','parks','canada','mexico','indoor','summer','gallery','florida'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)
