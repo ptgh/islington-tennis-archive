@@ -493,7 +493,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   }
 }
 
-export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, diaryAction, onEvent, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; diaryAction?: ReactNode; onEvent: (id:string) => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
+export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, diaryAction, onEvent, onIndoor, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; diaryAction?: ReactNode; onIndoor: () => void; onEvent: (id:string) => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
   const [preview,setPreview]=useState<WeatherSceneKind|''>('')
   const runtime = useRef({ viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
@@ -853,6 +853,10 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
           <option value="snow">Snow</option>
         </select>
       </label>}
+      {!failed&&(preview==='rain'||preview==='snow')&&<div className="club-weather-actions">
+        {!motionRunning&&<button className="text-button" onClick={onMotion}><Icon name="play" size={14}/> Run world</button>}
+        <button className="text-button" onClick={onIndoor}>Play indoors in Islington <Icon name="arrow" size={15}/></button>
+      </div>}
       {event && <button className="atlas-court-event" onClick={() => onEvent(event.id)}><span>ON TOUR</span><strong>{event.name}</strong><small>{tournamentDates(event)}{event.status === 'provisional' ? ' · provisional' : ''}</small><Icon name="arrow" size={17}/></button>}
       {diaryAction}
       <a className="atlas-court-station" href={club.station.source} target="_blank" rel="noreferrer"><Icon name="train" size={19}/><span><strong>{club.station.name}</strong><small>{club.station.lines} · {club.station.walk}</small><small>{club.station.note}</small></span><Icon name="external" size={13}/></a>

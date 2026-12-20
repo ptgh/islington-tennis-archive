@@ -76,7 +76,7 @@
   gap: 2px;
 }
 
-.app .app-header .map-header-account .pill {
+.app .app-header .map-header-account > .pill {
   position: static;
   display: grid;
   place-items: center;

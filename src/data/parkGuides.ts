@@ -1,3 +1,4 @@
+import { hubServices } from './hub.ts';
 import { civilInstant, londonDate } from './tennisAtlas.ts';
 
 /** Operator handoffs for existing mapped parks. Keep these out of Better's slot feed. */
@@ -11,6 +12,8 @@ const spin='https://www.spintennisapp.com/court/';
 const hackneyRelease={time:'22:00',source:hackney+'booking/court-booking-terms-and-conditions/'};
 const doubles={label:'Social doubles at Clissold Park',detail:'Seasonal groups and weekly drop-ins in Clissold Park',url:hackney+'adults/social-doubles-bookings-2/'};
 const singles={label:'Hackney Spin singles league',detail:'Find an opponent at your level and arrange a match in Hackney',url:hackney+'adult-competition/'};
+const adultSessions={label:'Adult session calendar',detail:'Meet other players at Tennis for All group sessions. Choose your park and level.',url:clubspark+'TennisforAll1/Coaching/Adult?PageView=Calendar'};
+const northLondonGear={shopId:'north-london-stringing',shopTitle:'North London Stringing',shopDetail:'Off-site restringing in N14 · Ask about collection'};
 const haringeyLeague={label:'Haringey Tennis League',detail:'Find local opponents and check the next round on Spin',url:'https://www.spintennisapp.com/leagues/haringey'};
 const finsburyBooking=clubspark+'FinsburyPark/Booking/BookByDate';
 
@@ -28,6 +31,7 @@ export const parkGuides=[
   {
     spin:spin+'finsbury-park-islington',
     id:'finsbury-park', name:'Finsbury Park', borough:'Haringey', operator:'Finsbury Park Tennis',
+    sessions:adultSessions,...northLondonGear,
     booking:finsburyBooking, release:{time:'00:00',source:finsburyBooking},
     note:'Pay and play up to seven days ahead. Check whether your booking needs floodlights and allow for the extra charge.',
     info:clubspark+'FinsburyPark/',
@@ -75,6 +79,7 @@ export const parkGuides=[
   {
     spin:spin+'stationers-park-haringey',
     id:'stationers-park', name:'Stationers Park', borough:'Haringey', operator:'Haringey Tennis',
+    sessions:adultSessions,...northLondonGear,
     booking:clubspark+'StationersPark/Booking/BookByDate',info:clubspark+'StationersPark',
     note:'The two courts have no floodlights. Haringey lists free play on weekdays before 4pm. Check the booking sheet for a space.',
     players:{label:'Find a partner',detail:'Explore the LTA’s partner and league options',url:'https://www.lta.org.uk/play/how-to-find-a-tennis-partner/'},
@@ -92,8 +97,11 @@ export const parkGuides=[
     lessons:{label:'Lessons with Alex Hicks',detail:'Private coaching at Waterlow Park and Parliament Hill',url:'https://tennhicks.co.uk/'},
   },
 ];
-// TennHicks lists both parks and publishes this enquiry address on its ClubSpark adult course page.
 export function parkCoach(id:string) {
+  if(id==='finsbury-park'||id==='stationers-park'){
+    const team=hubServices.find(s=>s.id==='tennis-for-all');
+    if(team)return {...team,url:clubspark+'TennisforAll1/MeettheTeam'};
+  }
   if(id==='clissold-park'||id==='aske-gardens'){
     return {id:'hackney-team',kind:'coaching' as const,venueId:id,name:'Hackney Tennis',email:'headcoach@hackneytennis.co.uk',url:hackney+'about/coaches/'};
   }

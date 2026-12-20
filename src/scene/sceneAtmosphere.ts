@@ -1,6 +1,12 @@
 import * as THREE from 'three'
 import type { WeatherSceneKind } from './createWeather.ts'
 
+// Close views rarely include a cloud bank. Skylight still distinguishes
+// the weather, including nights when the moon is below the horizon.
+const skyByWeather = {
+  night:{clear:'#a9bfda',cloud:'#9eb0c4',rain:'#91aec9',snow:'#ccd9eb'},
+  day:{clear:'#f7f2e9',cloud:'#edf2f6',rain:'#ccddeb',snow:'#f5faff'},
+}
 const RAD = Math.PI / 180
 const DAY = 86400000
 const LONDON = { lat: 51.51, lng: -.14 }
@@ -90,6 +96,6 @@ export function updateSceneLight(sun: THREE.DirectionalLight, ambient: THREE.Hem
   // Long low-sun shadows soften at their edges, as real penumbrae do.
   sun.shadow.radius = 1.5 + cycle.warmth * 3
   ambient.intensity = cycle.ambient
-  ambient.color.set(night ? '#a9bfda' : '#f7f2e9')
+  ambient.color.set(skyByWeather[night?'night':'day'][weather])
   ambient.groundColor.set(night ? '#263d44' : '#59634f')
 }

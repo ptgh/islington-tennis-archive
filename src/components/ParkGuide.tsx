@@ -75,6 +75,7 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
     panel.scrollIntoView({block:'center'});
   }
   const links=park.morePlayers?[park.players,park.morePlayers,park.lessons]:[park.players,park.lessons];
+  if('sessions' in park)links.push(park.sessions);
   return <div className="atlas-local atlas-parks">
     <section aria-labelledby="park-heading">
       <span className="atlas-eyebrow">NEAR ISLINGTON · {park.borough.toUpperCase()}</span>

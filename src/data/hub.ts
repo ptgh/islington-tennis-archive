@@ -27,6 +27,12 @@ export const hubServices:HubService[]=[
     address:'Bush Hill Parade, 13 Village Road, Enfield EN1 2HB',note:'Check demo availability and turnaround before travelling.',
     checked:'20 December 2026',url:'https://ph-tennis.co.uk/pages/our-tennis-shop',actionLabel:'Visit the Enfield shop',
     sources:[{label:'PH Tennis — shop and services',url:'https://ph-tennis.co.uk/pages/our-tennis-shop'},{label:'PH Tennis — in-store demos',url:'https://ph-tennis.co.uk/pages/in-store-demo'}]},
+  {id:'north-london-stringing',kind:'gear',restringing:true,name:'North London Stringing',email:'Northlondonstringing@gmail.com',
+    summary:'Restringing · Grips & accessories',area:'London N14 · Collection by arrangement',checked:'20 December 2026',
+    description:'Choose strings, replace a grip or arrange a racquet restring. Ask about collection and delivery for your postcode.',
+    note:'This service is based off site. Confirm collection costs and turnaround before you play.',
+    url:'https://northlondonstringing.co.uk/',actionLabel:'See services & prices',
+    sources:[{label:'North London Stringing — prices and collection',url:'https://northlondonstringing.co.uk/'}]},
   {id:'restring-london',kind:'gear',restringing:true,name:'Restring London',summary:'Restringing · Drop-off, post or collection',area:'London · Collection in zones 1–2',description:'Compare drop-off and postal stringing, or ask about collection and delivery in London zones 1–2.',note:'Check your postcode, turnaround and total cost with Restring London before booking.',checked:'19 December 2026',url:'https://restring.london/book/',actionLabel:'Choose a restring service',sources:[{label:'Restring London — booking options',url:'https://restring.london/book/'}]},
   {id:'sweet-spot-stringer',email:'SweetSpotStringer@gmail.com',kind:'gear',restringing:true,name:'Sweet Spot Stringer',summary:'Restringing · Collection & delivery',area:'Serving Islington',description:'Racket stringing, regripping and setup advice, with collection and delivery serving Islington and neighbouring areas.',note:'A collection service, not a mapped walk-in shop. Arrange collection and confirm turnaround directly.',url:'https://www.sweetspotstringer.co.uk/',actionLabel:'Arrange a restring',sources:[{label:'Sweet Spot Stringer — service area',url:'https://www.sweetspotstringer.co.uk/'}]},
 ];

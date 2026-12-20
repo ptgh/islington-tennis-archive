@@ -65,16 +65,21 @@ export function createWeather(unitsPerMapUnit = 1) {
   const snowGeometry=new THREE.BufferGeometry();snowGeometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(drops.length*3),3).setUsage(THREE.DynamicDrawUsage));
   const snowMaterial=new THREE.PointsMaterial({color:'#fafaf0',size:.8,transparent:true,opacity:.8,depthWrite:false});
   const snow=new THREE.Points(snowGeometry,snowMaterial);snow.frustumCulled=false;root.add(snow);
-  // The borough-wide drops are tens of metres long. Crossfade to street and
-  // court detail over the same ground in both renderers. Reuse the seeded field.
-  const detail=[150,30].map((span,layer)=>{
-    const seeds=drops.slice(100+layer*750,850+layer*750);
+  // Each successive field covers less ground. A single 48 m court needs
+  // closer drops than a whole park, even with the same pixel ratio.
+  const detail=[
+    {span:120,height:6,trail:.057,size:2},
+    {span:36,height:4,trail:.031,size:2.6},
+    {span:12,height:3,trail:.015,size:3.2},
+  ].map(({span,height,trail,size},layer)=>{
+    const seeds=drops.slice(100+layer*375,850+layer*375);
     const geometry=new THREE.BufferGeometry();
     const vertices=new THREE.BufferAttribute(new Float32Array(seeds.length*6),3).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position',vertices);
     const streaks=new THREE.LineSegments(geometry,rainMaterial.clone());
     const flakes=new THREE.Points(geometry,snowMaterial.clone());
-    flakes.material.size=layer?2.2:1.5;
+    flakes.material.size=size;
+    streaks.material.color.set('#d2e0ee');
     streaks.visible=flakes.visible=streaks.frustumCulled=flakes.frustumCulled=false;
     root.add(streaks,flakes);
     // Only wrap at the edge of a tile. Panning never drags the rain along.
@@ -83,12 +88,11 @@ export function createWeather(unitsPerMapUnit = 1) {
       streaks.visible=kind==='rain'&&alpha>0;
       flakes.visible=kind==='snow'&&alpha>0;
       if(!streaks.visible&&!flakes.visible)return;
-      streaks.material.opacity=.33*alpha;
+      streaks.material.opacity=.67*alpha;
       flakes.material.opacity=.74*alpha;
       const stride=flakes.visible?1:2;
       geometry.setDrawRange(0,seeds.length*stride);
       for(const [i,drop] of seeds.entries()){
-        const height=layer?3:6;
         const speed=drop.speed*(flakes.visible?.12:.9);
         const y=height-(drop.phase*height+elapsed*speed)%height;
         const offset=y*drift/65;
@@ -97,7 +101,7 @@ export function createWeather(unitsPerMapUnit = 1) {
         const z=wrap(drop.z*span/940-offset*.35,centerZ);
         vertices.setXYZ(i*stride,x,y,z);
         if(streaks.visible){
-          const length=drop.length*(layer?.011:.04);
+          const length=drop.length*trail;
           vertices.setXYZ(i*stride+1,x-drift*length/65,y+length,z-drift*.35*length/65);
         }
       }
@@ -131,16 +135,22 @@ export function createWeather(unitsPerMapUnit = 1) {
       bank.top.opacity=.38*distanceFade*clearance;
       bank.bottom.opacity=(kind==='rain'?.16:.08)*distanceFade*clearance;
     }
-    const street=THREE.MathUtils.smoothstep(zoom,3,9);
-    const court=THREE.MathUtils.smoothstep(zoom,20,45);
+    // A portrait crop contains fewer drops for the same vertical span.
+    // Scale by the square root of the area ratio, keeping wide views unchanged.
+    const aspect=camera instanceof THREE.OrthographicCamera?(camera.right-camera.left)/(camera.top-camera.bottom):1;
+    const densityZoom=zoom/Math.sqrt(THREE.MathUtils.clamp(aspect,.4,1));
+    const street=THREE.MathUtils.smoothstep(densityZoom,3,9);
+    const park=THREE.MathUtils.smoothstep(densityZoom,10,22);
+    const court=THREE.MathUtils.smoothstep(densityZoom,36,64);
     rain.visible=ripples.visible=kind==='rain'&&street<1;
     snow.visible=kind==='snow'&&street<1;
     rainMaterial.opacity=.48*(1-street);
     rippleMaterial.opacity=.35*(1-street);
     snowMaterial.opacity=.8*(1-street);
     const x=target.x/unitsPerMapUnit,z=target.z/unitsPerMapUnit;
-    detail[0].update(street*(1-court),x,z);
-    detail[1].update(court,x,z);
+    detail[0].update(street*(1-park),x,z);
+    detail[1].update(park*(1-court),x,z);
+    detail[2].update(court,x,z);
   }
   function animate(seconds:number,running:boolean,windStrength=.18){
     const dt=previous===undefined?0:Math.min(.05,Math.max(0,seconds-previous));previous=seconds;

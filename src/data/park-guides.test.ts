@@ -103,6 +103,15 @@ test('each park has its own Spin page and coaching drafts stay with the right co
       const shop=hubServices.find(s=>s.id===park.shopId);
       const gear=providerDraft('gear',park.id,'Restring?',shop)!;
       assert.equal(new URL(gear.url).pathname,'info@hackneytennis.co.uk');
+    } else if(park.id==='finsbury-park'||park.id==='stationers-park'){
+      assert.ok('sessions' in park);
+      assert.match(park.sessions.url,/TennisforAll1\/Coaching\/Adult\?PageView=Calendar$/);
+      const lesson=providerDraft('coaching',park.id,'Lesson?',coach)!;
+      assert.equal(new URL(lesson.url).pathname,'hello@tennisforall.org.uk');
+      assert.equal(providerDraft('coaching','waterlow-park','Lesson?',coach),undefined);
+      const shop=hubServices.find(s=>s.id===park.shopId);
+      const gear=providerDraft('gear',park.id,'Restring?',shop)!;
+      assert.equal(new URL(gear.url).pathname,'Northlondonstringing@gmail.com');
     } else assert.equal(coach,undefined);
     if(park.borough==='Haringey')assert.equal(park.morePlayers?.url,'https://www.spintennisapp.com/leagues/haringey');
   }

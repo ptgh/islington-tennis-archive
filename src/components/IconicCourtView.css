@@ -6,6 +6,8 @@
 .atlas-court-source:hover{color:#946c3a}
 .atlas-court-panel h3{font:34px/1.02 var(--serif);letter-spacing:-.5px;margin:7px 0 9px}
 .club-weather{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:12px;font-size:13px;color:#355640}
+.club-weather-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 8px}
+.club-weather-actions .text-button{min-height:44px;display:inline-flex;align-items:center;gap:5px;font-size:12px}
 .club-weather span{display:flex;align-items:center;gap:6px}
 .club-weather .tennis-choice{flex:1 0 123px;max-width:100%;width:auto;font-size:13px}
 @media(max-width:760px){.club-weather .tennis-choice{font-size:16px;flex-basis:145px}}

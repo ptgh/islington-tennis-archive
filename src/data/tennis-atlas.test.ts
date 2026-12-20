@@ -211,10 +211,25 @@ test('US starts reflect the British clock change and next-day sessions',()=>{
   assert.match(sessionInLondon(houston,'2027-03-30','18:00')!,/31 Mar.*00:00/);
 });
 
+test('Mexican WTA dates support accent-free search, draw links and London overnight starts',()=>{
+  const events=upcomingTournaments('2026-12-20','north');
+  const women=searchTournaments(events,'mexico wta');
+  assert.deepEqual(women.map(t=>[t.city,t.start,t.end]),[
+    ['Mérida','2027-02-22','2027-02-28'],['Monterrey','2027-08-22','2027-08-28'],['Guadalajara','2027-09-12','2027-09-18'],
+  ]);
+  assert.deepEqual(searchTournaments(events,'merida'),[women[0]]);
+  assert.deepEqual(searchTournaments(events,'Zapopan'),[women[2]]);
+  for(const [i,event] of women.entries()){
+    assert.equal(wtaLinks(event)?.draws,event.source+'draws/');
+    assert.equal(wtaLinks(event)?.players,event.source+'player-list/');
+    assert.match(sessionInLondon(event,event.start!,'19:00')!,[/23 Feb.*01:00/,/23 Aug.*02:00/,/13 Sep.*02:00/][i]);
+  }
+});
+
 test('North American diary covers both Canadian draws and both Mexican time zones',()=>{
   const events=upcomingTournaments('2026-12-19','north');
-  assert.equal(events.length,15);
-  const [acapulco,cabo,montreal,toronto]=events.filter(t=>t.country!=='USA');
+  assert.equal(events.length,18);
+  const [acapulco,cabo,montreal,toronto]=events.filter(t=>t.country!=='USA'&&!wtaLinks(t));
   assert.deepEqual([acapulco,cabo,montreal,toronto].map(t=>[t.id,t.start,t.end]),[
     ['acapulco-2027','2027-02-20','2027-02-27'],
     ['los-cabos-2027','2027-07-24','2027-07-31'],

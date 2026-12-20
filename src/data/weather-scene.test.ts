@@ -112,6 +112,32 @@ test('club lamps place the bulb and soft pool one metre along the swan neck',()=
   }
 });
 
+test('rain reaches the frame at the numbered courts and Centre Court, including portrait',()=>{
+  const units=CLUB_UNITS_PER_MAP_UNIT;
+  const weather=createWeather(units);
+  try {
+    for(const [span,aspect,width] of [[158,1.6,1480],[48,1.6,1480],[303,.47,366],[92,.47,366]]){
+      const half=span*aspect/2;
+      const view=new THREE.OrthographicCamera(-half,half,span/2,-span/2,1,2500);
+      view.position.set(345,775,425);
+      view.lookAt(0,0,0);
+      weather.setKind('rain');
+      weather.setView(view,weatherZoom(view,width,units),[]);
+      const p=new THREE.Vector3();
+      let inFrame=0;
+      for(const rain of weather.root.children){
+        if(!(rain instanceof THREE.LineSegments)||!rain.visible||rain.material.opacity<.5)continue;
+        const pos=rain.geometry.attributes.position;
+        for(let i=0;i<pos.count;i+=2){
+          p.fromBufferAttribute(pos,i).applyMatrix4(rain.matrixWorld).project(view);
+          if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1)inFrame++;
+        }
+      }
+      assert.ok(inFrame>90,`Only ${inFrame} distinct streaks for a ${span} m view`);
+    }
+  } finally {weather.dispose()}
+});
+
 test('close weather is fixed to the same ground at both scales and survives pause, pan and mode changes',()=>{
  const town=createWeather(),club=createWeather(CLUB_UNITS_PER_MAP_UNIT);
  const camera=new THREE.OrthographicCamera(-42,42,21,-21);
@@ -132,8 +158,8 @@ test('close weather is fixed to the same ground at both scales and survives paus
   town.setView(camera,65,[],{x:x+.5,z});
   for(let i=0;i<positions.count;i+=2){
    assert.equal(positions.getY(i),before[3*i+1]);
-   assert.ok(Math.abs(positions.getX(i)-(x+.5))<=15.01);
-   assert.ok(positions.getX(i)===before[3*i]||Math.abs(positions.getX(i)-before[3*i])>29.99);
+   assert.ok(Math.abs(positions.getX(i)-(x+.5))<=6.01);
+   assert.ok(positions.getX(i)===before[3*i]||Math.abs(Math.abs(positions.getX(i)-before[3*i])-12)<.001);
   }
   town.setKind('snow');
   town.setView(camera,65,[],{x,z});

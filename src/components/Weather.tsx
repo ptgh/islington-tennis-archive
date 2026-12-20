@@ -2,12 +2,15 @@ import { CloseButton } from './CloseButton';
 import { SelectField } from './SelectField';
 import { Icon } from './Icon';
 import {useEffect,useRef,useState} from 'react';
+import {bookableVenues} from '../data/venues';
+import {timetableForDay} from '../data/courtInvites';
 import type {WeatherSceneKind} from '../scene/createWeather';
 import {fetchForecast,weatherKind,weatherLabel,type ForecastHour,type CourtForecast} from '../data/weather';
+const indoor=bookableVenues.find(v=>v.id==='islington-tennis-centre')?.timetables?.find(t=>t.label==='Indoor courts');
 const hourLabel=(time:number)=>new Intl.DateTimeFormat('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'}).format(time);
 export function Weather({onWeather,onForecast,open,onOpenChange:setOpen}:{onForecast:(snapshot:CourtForecast|undefined)=>void;onWeather:(kind:WeatherSceneKind,windMph?:number)=>void;open:boolean;onOpenChange:(open:boolean)=>void}){
   const trigger=useRef<HTMLButtonElement>(null);
-  const [hours,setHours]=useState<ForecastHour[]>([]),[status,setStatus]=useState(''),[refresh,setRefresh]=useState(0),[selected,setSelected]=useState(0),[effects,setEffects]=useState(true),[demo,setDemo]=useState(false),[fetched,setFetched]=useState(0);
+  const [hours,setHours]=useState<ForecastHour[]>([]),[status,setStatus]=useState(''),[refresh,setRefresh]=useState(0),[selected,setSelected]=useState(0),[effects,setEffects]=useState(true),[demo,setDemo]=useState<'rain'|'snow'|false>(false),[fetched,setFetched]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();let alive=true
     const timeout=setTimeout(()=>controller.abort(),24000)
@@ -40,14 +43,23 @@ export function Weather({onWeather,onForecast,open,onOpenChange:setOpen}:{onFore
     document.addEventListener('visibilitychange',update);
     return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',update);};
   },[]);
-  const hour=hours[selected],kind=demo?'rain':hour?weatherKind(hour.code):'clear';
-  const show=demo||(effects&&!!hour);
+  const hour=hours[selected],kind=demo||(hour?weatherKind(hour.code):'clear');
+  const show=!!demo||(effects&&!!hour);
   useEffect(()=>{onWeather(show?kind:'clear',show&&!demo?hour?.wind:undefined);},[show,kind,hour?.wind,demo,onWeather]);
   return <>
     <div className="weather-widget"><div className="weather-actions"><button ref={trigger} className="pill" aria-expanded={open} aria-controls="weather-panel" onClick={()=>setOpen(!open)}><Icon name="cloud" size={17}/><span>Forecast</span></button></div>
     {open&&<section id="weather-panel" className="weather-panel" aria-label="Islington weather forecast"><div className="weather-heading"><h2>Court weather</h2><CloseButton label="Close weather" onClick={()=>{setOpen(false);trigger.current?.focus({preventScroll:true});}}/></div><p>Islington area · Next 48 hours</p><p role="status">{status}</p>
     {hour&&<><SelectField label="Forecast time" value={String(selected)} onChange={value=>{setSelected(Number(value));setDemo(false);}} options={hours.map((h,i)=>({value:String(i),label:(i===0&&h.time<=Date.now()?'Now · ':'')+hourLabel(h.time)}))}/><strong>{Math.round(hour.temperature)}°C · {weatherLabel(hour.code)}</strong><dl><div><dt>Chance of precipitation</dt><dd>{hour.rain}%</dd></div><div><dt>Wind</dt><dd>{Math.round(hour.wind)} mph</dd></div></dl><label className="weather-check"><input type="checkbox" checked={effects} onChange={e=>{setEffects(e.target.checked);setDemo(false);}}/> Show forecast on map</label></>}
-    <div className="forecast-actions"><button className="text-button" aria-pressed={demo} onClick={()=>setDemo(!demo)}>{demo?'Stop rain preview':'Preview rain'}</button><button className="text-button" onClick={()=>setRefresh(refresh+1)}>Refresh forecast</button></div><p>Area forecast only. Check the court surface before play. Rain preview is illustrative.</p><p><a className="weather-source" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo <Icon name="external" size={12}/></a>{fetched?` · Fetched ${hourLabel(fetched)}`:''}</p></section>}
+    <div className="forecast-actions">
+      {(['rain','snow'] as const).map(mode=><button key={mode} className="text-button" aria-pressed={demo===mode} onClick={()=>setDemo(demo===mode?false:mode)}>
+        {demo===mode?`Stop ${mode} preview`:`Preview ${mode}`}
+      </button>)}
+      <button className="text-button" onClick={()=>setRefresh(refresh+1)}>Refresh forecast</button>
+      {indoor&&<a className="text-button" target="_blank" rel="noreferrer" href={hour?timetableForDay(indoor.url,hour.time):indoor.url}>
+        Islington indoor courts{hour?' · '+new Date(hour.time).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'Europe/London'}):''} <Icon name="external" size={14}/>
+      </a>}
+    </div>
+    <p>Previews are illustrative. Check the court surface before play.</p><p><a className="weather-source" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo <Icon name="external" size={12}/></a>{fetched?` · Fetched ${hourLabel(fetched)}`:''}</p></section>}
     </div>
   </>;
 }

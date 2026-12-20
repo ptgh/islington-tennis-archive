@@ -246,6 +246,34 @@ def mexican_stand():
     palm_grove()
 
 
+def merida_stand():
+    """A Yucatán-inspired miniature with a shaded arcade behind the seats."""
+    ochre = paint('Ochre plaster', 'ec9844')
+    jade = paint('Shutters', '126764')
+    for i in range(-3,4):
+        x = i*3.4
+        block('Recess', (x,12.45,5.25), (3.4,.32,4.8), jade)
+        for j in range(-2,3):
+            block('Louvre', (x+j*.5,12.23,4.7), (.11,.12,3.1), wood)
+        # Cut a semicircular opening into each bay using a strip of masonry.
+        verts = []
+        for j in range(13):
+            a = j*tau/24
+            u = x + 1.46*cos(a)
+            verts.extend([(u,11.93,5.33+1.46*sin(a)),(u,11.93,7.68)])
+        mesh = bpy.data.meshes.new('Rounded opening')
+        mesh.from_pydata(verts, [], [(j,j+1,j+3,j+2) for j in range(0,24,2)])
+        mesh.materials.append(ochre)
+        scene.collection.objects.link(bpy.data.objects.new('Arcade',mesh))
+    for i in range(8):
+        x = (i-3.5)*3.4
+        block('Pier', (x,11.98,5.15), (.5,.55,4.98), ochre,.04)
+        block('Capital', (x,11.89,5.33), (.68,.7,.19), ivory,.02)
+    block('Cornice', (0,11.85,7.7), (24.7,1.6,.32), ivory,.06)
+    block('Parapet', (0,12.04,8.06), (24.3,.52,.58), ochre,.04)
+    palm_grove()
+
+
 def florida_stand():
     """Split sea-green awnings, an Art Deco press box and terraced palms."""
     mint = paint('Sea glass','6dcabb')
@@ -470,6 +498,7 @@ surfaces = (
     ('indoor','1d3866','2487b4','2487b4','d75140'),
     ('canada','204275','3381b7','3381b7','cc303c'),
     ('mexico','178b96','275a99','275a99','ec6a39'),
+    ('merida','108f8c','2473ad','2578b2','135f60'),
     ('south','aa4b30','e18051','df7446','1e8090'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
@@ -498,6 +527,8 @@ for name, outside, court, stripe, trim in surfaces:
         canadian_stand()
     if name == 'mexico':
         mexican_stand()
+    if name == 'merida':
+        merida_stand()
     if name == 'south':
         southern_stand()
     if name == 'parks':
@@ -512,7 +543,7 @@ for name, outside, court, stripe, trim in surfaces:
         clay_gallery()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','indoor','summer','gallery','florida'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','gallery','florida'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

@@ -9,7 +9,6 @@
 .account-dialog .account-links{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .account-dialog .partners-form input:not([type=checkbox]){min-height:44px}
 .account-dialog .partners-form .primary-button{justify-content:center;min-height:44px}
-.account-dialog .partners-form .pill{width:100%}
 .account-dialog .partners-form .access-note{margin:0}
 @media(max-width:760px){
  .account-launch{right:19px;top:221px}

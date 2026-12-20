@@ -36,7 +36,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
     if (booking && scope==='better' && !venue) return false;
     if (releasesOnly && !openings.has(court.id)) return false;
     const text = normalisePlace(park
-      ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.morePlayers?.label, park.lessons.label, park.release?.time, park.shopTitle, park.shopDetail].join(' ')
+      ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.morePlayers?.label, park.lessons.label, 'sessions' in park?park.sessions.label:'', park.release?.time, park.shopTitle, park.shopDetail].join(' ')
       : venue ? [court.name, 'Better', venue.area, venue.setting, venue.surface].join(' ') : court.name);
     return terms.every(term => text.includes(term));
   });
