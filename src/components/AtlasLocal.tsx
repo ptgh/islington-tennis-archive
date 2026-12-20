@@ -22,7 +22,7 @@ export type LocalActions = {
 };
 
 // Scope the session finder and the open times together, without changing saved planner preferences.
-export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times }: LocalActions & { now: number; night: boolean; times:CourtAvailability }) {
+export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times, initialDay }: LocalActions & { initialDay?:number; now: number; night: boolean; times:CourtAvailability }) {
   const {period,venueId}=plan;
   const venue=courts.find(v=>v.id===venueId);
   // The scene is illustrative. Never map a Better slot to a numbered enclosure.
@@ -87,7 +87,7 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
         <button className="text-button" onClick={()=>onHub('map',venueId,rally?.id)}><Icon name="pin" size={16}/> {rally?'Watch a rally here':'See the courts on the map'} <Icon name="arrow" size={14}/></button>
       </>}
       {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}
-      <LocalWeek forecast={forecast} now={now} venues={venue?[venue]:courts}/>
+      <LocalWeek initialDay={initialDay} forecast={forecast} now={now} venues={venue?[venue]:courts}/>
       <button className="primary-button" onClick={()=>onHub('courts')}>Browse the court directory <Icon name="arrow" size={17}/></button>
     </section>
     <section aria-labelledby="local-people">

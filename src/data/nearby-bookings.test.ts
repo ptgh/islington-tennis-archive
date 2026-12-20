@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingTerms, matchesBooking, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
+import { bookingShortcuts, bookingTerms, matchesBooking, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
 import { parkGuides } from './parkGuides.ts';
 
@@ -53,4 +53,43 @@ test('distance only offers fresh Better starts in the next 48 hours',()=>{
   assert.equal(nextListedStart(id,{...times,slots:times.slots.slice(0,3)}),undefined);
   assert.equal(nextListedStart('unknown',times),undefined);
   assert.equal(nextListedStart('regents-park',times),undefined);
+});
+
+test('distance shortcuts match each venue, its services and its supported booking dates',()=>{
+  const stamp=Date.parse('2027-03-28T12:00Z');
+  for(const row of rankBookings(origins[0],'all')){
+    const links=bookingShortcuts(row.id,'all',stamp)!;
+    assert.match(links.service.url!,/^https:\/\/www\.spintennisapp\.com\/court\//);
+    assert.equal(links.courts.length,row.id==='islington-tennis-centre'?2:1);
+    for(const {url} of links.courts){
+      if(row.operator==='Better'||row.id==='regents-park')assert.match(url,/\/2027-03-28\/by-time$/);
+      else assert.equal(url,parkGuides.find(p=>p.id===row.id)!.booking);
+    }
+    for(const key of ['social','lessons','hire'] as const){
+      const service=bookingShortcuts(row.id,key)?.service;
+      assert.equal(!!service,row[key]);
+      if(service)assert.ok(service.url?.startsWith('https://')||service.hub);
+    }
+  }
+  assert.equal(bookingShortcuts('unknown','all'),undefined);
+  assert.equal(bookingShortcuts('islington-tennis-centre','hire')?.service.hub,'hire');
+  assert.equal(bookingShortcuts('highbury-fields','social')?.service.hub,'play');
+  assert.equal(bookingShortcuts('rosemary-gardens','lessons')?.service.hub,'coaching');
+});
+
+test('a selected London day respects both clock changes, freshness and the 48-hour limit',()=>{
+  const id='islington-tennis-centre';
+  for(const [day,first,last,next] of [
+    ['2027-03-28','2027-03-28T00:00Z','2027-03-28T22:30Z','2027-03-28T23:00Z'],
+    ['2027-10-31','2027-10-30T23:00Z','2027-10-31T23:30Z','2027-11-01T00:00Z'],
+  ]){
+    const stamp=Date.parse(day+'T12:00Z'),now=Date.parse(first)-3600000;
+    const slot=(start_at:string)=>({venue_id:id,court_name:'Indoor Court 1',remaining_uses:1,start_at});
+    const times={now,fresh:true,slots:[slot(new Date(now).toISOString()),slot(next),slot(last)]};
+    assert.equal(nextListedStart(id,times,stamp)?.start,Date.parse(last));
+    assert.equal(nextListedStart(id,times,stamp+86400000)?.start,Date.parse(next));
+    assert.equal(nextListedStart(id,{...times,slots:[slot(first)]},stamp)?.start,Date.parse(first));
+    assert.equal(nextListedStart(id,{...times,fresh:false},stamp),undefined);
+    assert.equal(nextListedStart(id,{...times,now:Date.parse(last)-48*3600000},stamp),undefined);
+  }
 });

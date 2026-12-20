@@ -3,6 +3,7 @@ import { MapLayers } from './components/MapLayers';
 import { MapStations } from './components/MapStations';
 import {stationArrival} from './data/stationEntrances';
 import { parkGuide } from './data/parkGuides';
+import type { BookingChoice } from './data/nearbyBookings';
 import { MapCourts } from './components/MapCourts';
 import { otherCourtPins, watchableCourts } from './scene/boroughGeometry';
 import { useVisibleViewport } from './components/useVisibleViewport';
@@ -121,6 +122,7 @@ export default function App() {
   const [about,setAbout]=useState(false);
   const [atlas,setAtlas]=useState(false);
   const [atlasVenue,setAtlasVenue]=useState<string>();
+  const [atlasComparison,setAtlasComparison]=useState<BookingChoice>();
   const [racquetRoom,setRacquetRoom]=useState(false);
   const [accountRequest,setAccountRequest]=useState(0);
   const [racquetView,setRacquetView]=useState<'collection'|'my-frame'>('collection');
@@ -233,9 +235,10 @@ export default function App() {
     openAtlas(id);
     courtPlan.choose(id,start,availability.now);
   }
-  function openAtlas(venueId?:string){
+  function openAtlas(venueId?:string,comparison?:BookingChoice){
     clearForDialog();
-    if(venueId&&bookableVenues.some(v=>v.id===venueId))courtPlan.visit(venueId);
+    if(!comparison&&venueId&&bookableVenues.some(v=>v.id===venueId))courtPlan.visit(venueId);
+    setAtlasComparison(comparison);
     setAtlasVenue(venueId);
     setAtlas(true);
   }
@@ -390,10 +393,10 @@ export default function App() {
     {visited&&practiceOpen&&<CourtPractice venueId={visited.id} venueName={visited.name} onClose={()=>{setPracticeOpen(false);practiceButton.current?.focus({preventScroll:true});}}/>}
     <div className="place-title"><h2>Islington</h2><p>London, at play.</p><span className="title-rule"/></div>
     <div className="map-toolbar" aria-label="Map controls"><QualityControl settings={viewSettings} onChange={setViewSettings} {...cardProps('quality')}/><div className="zoom-buttons"><button aria-label="Zoom in" title="Zoom in" onClick={()=>map.current?.zoomIn()}><Icon name="plus"/></button><button aria-label="Zoom out" title="Zoom out" onClick={()=>map.current?.zoomOut()}><Icon name="minus"/></button></div><MapViewControl {...cardProps('view')} onOrbit={(yaw,pitch)=>map.current?.orbit(yaw,pitch)} onReset={resetMapView}/><button className="icon-button" aria-label="Reset map view" title="Reset map view" onClick={resetMapView}><Icon name="reset"/></button></div>
-    <footer className="map-footer"><div className="map-footer__left"><MapLayers {...cardProps('layers')} onCameras={()=>setCard('cameras')} onQuality={()=>setCard('quality')}><div className="layer-controls"><button className="pill" aria-label="Station labels" aria-pressed={stations} onClick={()=>setStations(!stations)}><span className="roundel tiny"/> Stations</button><button className="pill" aria-pressed={showBuses} onClick={()=>setShowBuses(!showBuses)}><Icon name="bus" size={14}/> Buses</button><button className="pill" aria-pressed={showTrains} onClick={()=>setShowTrains(!showTrains)} title="Miniature trains on mapped surface railways"><Icon name="train" size={14}/> Trains</button><button className="pill" aria-pressed={motionRunning} onClick={()=>setMotionRunning(!motionRunning)}><Icon name={motionRunning?'pause':'play'} size={13}/><span>{motionRunning?'Pause world':'Play world'}</span></button></div></MapLayers><div className="map-play-launchers"><MapCourts {...cardProps('courts')} groups={courtList} forecast={forecast} availability={availability} onListed={planListedTime} onWatch={visitCourt} onPlan={openAtlas}/><button className="pill mini-tennis-footer" aria-haspopup="dialog" onClick={()=>openMiniTennis()}><Icon name="ball" size={15}/> Mini tennis</button></div></div></footer>
+    <footer className="map-footer"><div className="map-footer__left"><MapLayers {...cardProps('layers')} onCameras={()=>setCard('cameras')} onQuality={()=>setCard('quality')}><div className="layer-controls"><button className="pill" aria-label="Station labels" aria-pressed={stations} onClick={()=>setStations(!stations)}><span className="roundel tiny"/> Stations</button><button className="pill" aria-pressed={showBuses} onClick={()=>setShowBuses(!showBuses)}><Icon name="bus" size={14}/> Buses</button><button className="pill" aria-pressed={showTrains} onClick={()=>setShowTrains(!showTrains)} title="Miniature trains on mapped surface railways"><Icon name="train" size={14}/> Trains</button><button className="pill" aria-pressed={motionRunning} onClick={()=>setMotionRunning(!motionRunning)}><Icon name={motionRunning?'pause':'play'} size={13}/><span>{motionRunning?'Pause world':'Play world'}</span></button></div></MapLayers><div className="map-play-launchers"><MapCourts {...cardProps('courts')} groups={courtList} forecast={forecast} availability={availability} onListed={planListedTime} onWatch={visitCourt} onPlan={openAtlas} onCompare={choice=>openAtlas(visited?.id??selected?.id??(courtPlan.venueId||'highbury-fields'),choice)}/><button className="pill mini-tennis-footer" aria-haspopup="dialog" onClick={()=>openMiniTennis()}><Icon name="ball" size={15}/> Mini tennis</button></div></div></footer>
     <LoadingScreen ready={ready}/>
     {ready && <MapCredit className="map-attribution"/>}
-    {atlas&&<TennisAtlas forecast={forecast} plan={courtPlan} initialVenueId={atlasVenue} onHub={fromAtlas} onBooking={openBooking} now={todayClock.getTime()} naturalTime={manualNight===null} viewSettings={viewSettings} onViewSettings={setViewSettings} lightingTime={lightingTime} onLightingTime={changeLightingTime} night={night} motionRunning={motionRunning} weather={weather} windMph={windMph} onNight={toggleNight} onMotion={()=>setMotionRunning(!motionRunning)} onClose={()=>setAtlas(false)} onHome={()=>{setAtlas(false);home();}}/>}
+    {atlas&&<TennisAtlas forecast={forecast} plan={courtPlan} initialVenueId={atlasVenue} initialComparison={atlasComparison} onHub={fromAtlas} onBooking={openBooking} now={todayClock.getTime()} naturalTime={manualNight===null} viewSettings={viewSettings} onViewSettings={setViewSettings} lightingTime={lightingTime} onLightingTime={changeLightingTime} night={night} motionRunning={motionRunning} weather={weather} windMph={windMph} onNight={toggleNight} onMotion={()=>setMotionRunning(!motionRunning)} onClose={()=>setAtlas(false)} onHome={()=>{setAtlas(false);home();}}/>}
     {racquetRoom&&<RacquetStudio onAccount={()=>{setRacquetRoom(false);setAccountRequest(n=>n+1);}} initialView={racquetView} onPartners={()=>{setRacquetRoom(false);changeSection('play');setPartnersOpen(true);}} onClose={()=>setRacquetRoom(false)}/>}
     {askHash!==undefined&&<AskIslington threadId={askHash} minimized={askMinimized} showDock={!visitId&&!card&&!panelOpen&&!about&&!atlas&&!racquetRoom&&!practiceOpen&&!miniTennisOpen} onMinimizedChange={changeAskMinimized} onNavigate={id=>{window.location.hash=`#/ask/${id}`;}} onClose={closeAsk}/>}
     {miniTennisOpen&&<MiniTennis venueName={visited?.name??selected?.name} onClose={closeMiniTennis}/>}

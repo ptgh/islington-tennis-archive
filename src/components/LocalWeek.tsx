@@ -7,8 +7,8 @@ import type { Venue } from '../data/venues';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-export function LocalWeek({now,venues,forecast}:{now:number;venues:Venue[];forecast?:CourtForecast}) {
-  const [chosen,setChosen]=useState<number>();
+export function LocalWeek({now,venues,forecast,initialDay}:{initialDay?:number;now:number;venues:Venue[];forecast?:CourtForecast}) {
+  const [chosen,setChosen]=useState(initialDay);
   const [proposal,setProposal]=useState<{venueId:string;time:string}>();
   const [setting,setSetting]=useState<'Indoor'|'Outdoor'>('Indoor');
   const week=localWeek(now);

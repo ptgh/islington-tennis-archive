@@ -1,10 +1,11 @@
-import { courtStarts } from './courtInvites.ts';
+import { courtStarts, timetableForDay } from './courtInvites.ts';
 import { LIVE_TIME_VENUES, type FreeSlot } from './freeCourts.ts';
 import { courtLocations } from '../scene/boroughGeometry.ts';
 import { venues, bookableVenues } from './venues.ts';
-import { parkCoach, parkGuide } from './parkGuides.ts';
+import { parkBookingLink, parkCoach, parkGuide } from './parkGuides.ts';
 import { servicesForVenue } from './hub.ts';
-import { playOpportunities } from './play.ts';
+import { playOpportunities, spinCourt } from './play.ts';
+import { londonPreviewTime } from './lightingTime.ts';
 
 export const origins=courtLocations(venues);
 export const bookingChoices={all:'All courts',social:'Group play',lessons:'Coaching',hire:'Racquet hire'};
@@ -35,11 +36,33 @@ export function matchesBooking(id:string,choice:BookingChoice) {
   return destinations.some(d=>d.id===id&&(choice==='all'||d[choice]));
 }
 
-// The distance view compares the next two days, independent of the planner's current window.
-export function nextListedStart(id:string,{fresh,slots,now}:{fresh:boolean;slots:FreeSlot[];now:number}){
+// Reuse provider records and their date rules. Only Better and York Bridge take a day in the URL.
+export function bookingShortcuts(id:string, choice:BookingChoice, stamp?:number) {
+  if(!matchesBooking(id,choice))return;
+  const park=parkGuide(id);
+  const venue=bookableVenues.find(v=>v.id===id);
+  const playerUrl=park?.spin??spinCourt(id);
+  const group=park?.id==='stationers-park'?park.sessions:park?.id==='parliament-hill'?park.lessons:park?.players;
+  const service=choice==='all'?{label:'Players on Spin',url:playerUrl}:
+    choice==='lessons'?{label:'Coaching',url:park?.lessons.url,hub:'coaching' as const}:
+    choice==='social'?{label:'Group play',url:group?.url,hub:'play' as const}:
+    {label:'Racquet hire',url:park?.id==='regents-park'?park.release?.source:park?.info,hub:'hire' as const};
+  if(park)return {service, courts:[{label:id==='golden-lane'?'Booking guide':'Check courts',url:parkBookingLink(park,stamp)}]};
+  if(!venue)return;
+  const activities=venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{label:'Check courts',url:venue.bookingUrl??venue.actionUrl}];
+  return {service,courts:activities.map(({label,url})=>({label,url:stamp===undefined?url:timetableForDay(url,stamp)}))};
+}
+
+// A selected day is a London civil day, intersected with the same 48-hour snapshot.
+export function nextListedStart(id:string,{fresh,slots,now}:{fresh:boolean;slots:FreeSlot[];now:number},stamp?:number){
   if(!fresh||!LIVE_TIME_VENUES.includes(id))return;
   const venue=bookableVenues.find(v=>v.id===id);
-  return venue&&courtStarts(venue,slots,now,now+48*3600000)[0];
+  let from=now,until=now+48*3600000;
+  if(stamp!==undefined){
+    from=Math.max(from,londonPreviewTime(new Date(stamp),0));
+    until=Math.min(until,londonPreviewTime(new Date(stamp+86400000),0));
+  }
+  if(venue&&from<until)return courtStarts(venue,slots,from,until)[0];
 }
 
 export function rankBookings(from:{x:number;z:number},choice:BookingChoice) {

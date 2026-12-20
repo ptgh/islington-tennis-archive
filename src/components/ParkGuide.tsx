@@ -65,9 +65,9 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef}:{
   </>;
 }
 
-export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
+export function NearbyParks({park,choose,onHub,now,initialDay}:{initialDay?:number;now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
   const release=nextParkRelease(park,now);
-  const [stamp,setStamp]=useState<number>();
+  const [stamp,setStamp]=useState(initialDay);
   const details=useRef<HTMLDetailsElement>(null);
   const week=localWeek(now,release?.playStamp);
   const selectedDay=week.find(d=>d.stamp===stamp);

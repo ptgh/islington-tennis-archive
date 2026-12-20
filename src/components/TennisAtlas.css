@@ -78,7 +78,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-map-tools{position:absolute;z-index:2;top:16px;left:17px;right:17px;display:flex;justify-content:space-between;gap:8px}
 .atlas-map-tools button{font-size:12px;display:flex;align-items:center;gap:6px;padding:9px 10px;border:1px solid #cdd8c4;border-radius:25px;background:#f8f8edd9;min-height:38px}
 .atlas-home-dot{height:7px;width:7px;background:#a3ae68;border-radius:50%}
-.atlas-city{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);min-width:44px;min-height:44px;gap:3px;padding:4px}
+.atlas-city{position:absolute;z-index:1;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);min-width:44px;min-height:44px;gap:3px;padding:4px}
 .atlas-city:active{transform:translate(-50%,-50%)}
 .atlas-city-dot{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#faf8ea;border:1.5px solid #536e51;color:#30563f;box-shadow:0 3px 10px #2a45312b;font-size:12px}
 .atlas-city[aria-pressed=true] .atlas-city-dot,.atlas-city:hover .atlas-city-dot{background:var(--ink);color:#fffdeb;outline:5px solid #c4d1b788}
@@ -307,6 +307,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-tour-map.asia .atlas-world-canvas{aspect-ratio:112/60;margin:91px 0 124px}
 .atlas-tour-map.asia .atlas-city{transform:translate(-50%,-18px)}
 @media(max-width:760px){.atlas-tour-map.asia .atlas-world-canvas{margin:104px 0 146px}}
+.atlas-tour-map.africa .atlas-world-canvas{aspect-ratio:3/2;margin:82px 0 106px}
+.atlas-tour-map.africa .atlas-city{transform:translate(-50%,-18px)}
 .atlas-tour-map.south .atlas-world-canvas{aspect-ratio:110/74;margin:72px 0 100px}
 .atlas-tour-map.south .atlas-city{transform:translate(-50%,-18px)}
 .atlas-starts small{display:block;color:#526952;font-size:12px}
@@ -410,3 +412,19 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-booking-time button{background:var(--ink);color:var(--paper)}
 .atlas-booking-time a:hover,.atlas-booking-time button:hover{background:#37624d;color:white}
 .atlas-distance p a{color:inherit}
+.atlas-booking-day{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:7px 0 12px}
+.atlas-booking-day h3{flex:1 0 auto;margin:0}
+.atlas-booking-day .tennis-choice{width:auto;max-width:100%;margin:0;min-height:44px;font-size:13px}
+.atlas-booking-links{display:flex;align-items:center;gap:0 16px;flex-wrap:wrap;margin:0 4px 6px 44px}
+.atlas-booking-links a,.atlas-booking-links button{display:inline-flex;gap:5px;align-items:center;min-height:40px;font:500 12px/1.35 var(--sans,sans-serif);color:#315a47;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#a8b9a6}
+.atlas-booking-links .atlas-booking-map{margin-left:auto}
+.atlas-booking-links :is(a,button):hover{color:#142e26;text-decoration-color:currentColor}
+.atlas-booking-result .atlas-local-row{padding-block:12px 7px}
+.atlas-booking-result .atlas-booking-time{margin-block:5px 0}
+.atlas-practice>.atlas-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+.atlas-practice .atlas-filters button{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;text-align:left}
+.atlas-practice button svg{flex:none}
+@media(max-width:760px){
+  .atlas-booking-links a,.atlas-booking-links button{min-height:44px}
+  .atlas-booking-day .tennis-choice{font-size:16px}
+}

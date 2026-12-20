@@ -35,10 +35,13 @@ export type Tournament = {
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
+  /** The tournament's own directory can still be showing the previous edition. */
+  directory?: { players:string; draws?:string };
   dateNote: string; source: string; url: string; clubId?: IconicClubId; wta?: string;
 };
 
-const atpCalendar = 'https://www.atptour.com/-/media/files/calendar-pdfs/2026/2027-atp-tour-calendar-14-january-2026-updated.pdf#page=2';
+const atpCalendarFile = 'https://www.atptour.com/-/media/files/calendar-pdfs/2026/2027-atp-tour-calendar-14-january-2026-updated.pdf';
+const atpCalendar = atpCalendarFile+'#page=2';
 const dubaiDates = 'https://dubaidutyfreetennischampionships.com/tickets/available-tickets/ticketing-info/';
 const dubaiSchedule = 'https://dubaidutyfreetennischampionships.com/tournament/schedule/';
 const summerCalendar = 'https://www.tennis.com.au/fan-zone/features-and-media/media-releases/2026/12/03/australian-2027-summer-of-tennis-calendar-locked-in-and-the-countdown-is-on';
@@ -74,7 +77,8 @@ export const tournaments: Tournament[] = [
   { id:'adelaide-2027', name:'Adelaide International', city:'Adelaide', country:'Australia', venue:'The Drive', lat:-34.921, lng:138.594,
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-11', end:'2027-01-16', status:'published',
     dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
-  { id:'australian-open-2027', name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
+  { id:'australian-open-2027', directory:{players:'https://ausopen.com/players',draws:'https://ausopen.com/draws'},
+    name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
     dateNote:'Opening Week starts on 10 January. The main draw runs from 17 January, with singles finals on 30 and 31 January.', source:summerCalendar, url:'https://ausopen.com/' },
   { id:'abu-dhabi-2027', name:'Mubadala Abu Dhabi Open', city:'Abu Dhabi', country:'UAE', venue:'Zayed Sports City', lat:24.411, lng:54.458,
@@ -156,6 +160,11 @@ export const tournaments: Tournament[] = [
     },
     dateNote:'Houston and Charleston share a week on clay. The 6pm sessions at River Oaks start at midnight the next day in London.',
     source:'https://mensclaycourt.com/schedule/', url:'https://mensclaycourt.com/' },
+  { id:'marrakech-2027', name:'Grand Prix Hassan II', city:'Marrakech', country:'Morocco', venue:'Royal Tennis Club de Marrakech', lat:31.629, lng:-8.009,
+    category:'ATP 250', surface:'Clay', year:2027, start:'2027-03-29', end:'2027-04-04', status:'published',
+    dateNote:'The ATP clay week in Marrakech runs alongside Houston and Charleston. Check the tournament site for qualifying and daily play.',
+    directory:{players:'https://grandprixhassan2.com/joueurs/'},
+    source:atpCalendarFile+'#page=1', url:'https://grandprixhassan2.com/' },
   { id:'monte-carlo-2027', name:'Rolex Monte-Carlo Masters', city:'Roquebrune-Cap-Martin', country:'France', venue:'Monte-Carlo Country Club', lat:43.751, lng:7.441,
     category:'ATP Masters 1000', surface:'Clay', year:2027, start:'2027-04-03', end:'2027-04-11', status:'published',
     dateNote:'Qualifying opens on Saturday. The first round begins on Sunday 4 April.', source:'https://montecarlotennismasters.com/en/tournament/weeks-schedule/', url:'https://montecarlotennismasters.com/en/' },
@@ -183,6 +192,10 @@ export const tournaments: Tournament[] = [
   { id:'rome-2027', wta:'https://www.wtatennis.com/tournaments/709/rome/2027/', name:'Internazionali BNL d’Italia', city:'Rome', country:'Italy', venue:'Foro Italico', lat:41.928, lng:12.456,
     category:'ATP & WTA 1000', surface:'Clay', year:2027, start:'2027-04-27', end:'2027-05-16', status:'published',
     dateNote:'The full festival overlaps Madrid. Central Court sessions start on 4 May.', source:'https://internazionalibnlditalia.com/en/practice-schedule', url:'https://ticketing.internazionalibnlditalia.com/en/schedule/' },
+  { id:'rabat-2027', name:'Grand Prix Lalla Meryem', city:'Rabat', country:'Morocco', venue:'Club des Cheminots', lat:34.005, lng:-6.854,
+    category:'WTA 250', surface:'Clay', year:2027, start:'2027-04-27', end:'2027-05-02', status:'published',
+    dateNote:'The WTA returns to the outdoor clay at Club des Cheminots in the Moroccan capital during the final week of Madrid.',
+    source:'https://www.wtatennis.com/tournaments/1005/rabat/2027/', url:'https://www.wtatennis.com/tournaments/1005/rabat/2027/' },
   { id:'geneva-2027', name:'Gonet Geneva Open', city:'Geneva', country:'Switzerland', venue:'Tennis Club de Genève, Parc des Eaux-Vives', lat:46.21, lng:6.169,
     category:'ATP 250', surface:'Clay', year:2027, start:'2027-05-15', end:'2027-05-22', status:'published',
     sessions:{
@@ -200,7 +213,8 @@ export const tournaments: Tournament[] = [
     category:'WTA 500', surface:'Clay', year:2027, start:'2027-05-16', end:'2027-05-22', status:'published',
     dateNote:'The grounds open on 15 May. The WTA final falls on Saturday, a day before the main draw begins at Roland-Garros.',
     source:'https://www.wtatennis.com/tournaments/406/strasbourg/2027/', url:'https://internationaux-strasbourg.fr/fr/' },
-  { id:'roland-garros-2027', wta:'https://www.wtatennis.com/tournaments/903/roland-garros/2027/', name:'Roland-Garros', city:'Paris', country:'France', venue:'Stade Roland-Garros', lat:48.847, lng:2.25,
+  { id:'roland-garros-2027', directory:{players:'https://www.rolandgarros.com/en-us/players',draws:'https://www.rolandgarros.com/en-us/results/SM'},
+    wta:'https://www.wtatennis.com/tournaments/903/roland-garros/2027/', name:'Roland-Garros', city:'Paris', country:'France', venue:'Stade Roland-Garros', lat:48.847, lng:2.25,
     category:'Grand Slam', surface:'Clay', year:2027, start:'2027-05-23', end:'2027-06-06', status:'published',
     dateNote:'Main draw. Qualifying: 17–21 May.', source:'https://www.lta.org.uk/fan-zone/grand-slam/roland-garros/', url:'https://www.rolandgarros.com/' },
   { id:'birmingham-2027', name:'Lexus Birmingham Open', city:'Birmingham', country:'UK', venue:'Edgbaston Priory Club', lat:52.459, lng:-1.913,
@@ -243,7 +257,8 @@ export const tournaments: Tournament[] = [
     category:'WTA 500', surface:'Grass', year:2027, start:'2027-06-20', end:'2027-06-26', status:'published',
     dateNote:'The organiser lists tickets from 19 June. The WTA week ends on Saturday in the Kurpark, two days before Wimbledon begins.',
     source:'https://www.wtatennis.com/tournaments/2017/bad-homburg/2027/', url:'https://www.badhomburg-open.de/en/tickets' },
-  { id:'wimbledon-2027', wta:'https://www.wtatennis.com/tournaments/904/wimbledon/2027/', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
+  { id:'wimbledon-2027', directory:{players:'https://www.wimbledon.com/en_GB/players',draws:'https://www.wimbledon.com/en_GB/draws/index.html'},
+    wta:'https://www.wtatennis.com/tournaments/904/wimbledon/2027/', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
   { id:'los-cabos-2027', name:'Mifel Tennis Open', city:'Los Cabos', country:'Mexico', venue:'Cabo Sports Complex', lat:22.975, lng:-109.784,
@@ -273,7 +288,8 @@ export const tournaments: Tournament[] = [
     category:'WTA 500', surface:'Hard', year:2027, start:'2027-08-22', end:'2027-08-28', status:'published',
     dateNote:'The Monterrey Open finishes on Saturday, one day before the US Open singles draw begins in New York.',
     source:'https://www.wtatennis.com/tournaments/1039/monterrey/2027/', url:'https://www.wtatennis.com/tournaments/1039/monterrey/2027/' },
-  { id:'us-open-2027', name:'US Open', city:'New York', country:'USA', venue:'USTA Billie Jean King National Tennis Center', lat:40.75, lng:-73.847,
+  { id:'us-open-2027', directory:{players:'https://www.usopen.org/en_US/players/index.html',draws:'https://www.usopen.org/en_US/draws/index.html'},
+    name:'US Open', city:'New York', country:'USA', venue:'USTA Billie Jean King National Tennis Center', lat:40.75, lng:-73.847,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-08-29', end:'2027-09-12', status:'published',
     dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
   { id:'guadalajara-2027', name:'Guadalajara Open', city:'Guadalajara', country:'Mexico', venue:'Centro Panamericano de Tenis, Zapopan', lat:20.694, lng:-103.447,
@@ -336,7 +352,7 @@ export const tournaments: Tournament[] = [
     dateNote:'The tour returns to Paris for indoor hard courts at La Défense. The singles final falls on Sunday 7 November.', source:atpCalendar, url:'https://www.rolexparismasters.com/en/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'wta' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'indoor' | 'sessions';
+export type TournamentFilter = 'all' | 'slams' | 'wta' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'africa' | 'indoor' | 'sessions';
 
 // Match each word independently, including unaccented city names such as Montreal.
 /** A tournament spanning two months belongs to both diary pages. */
@@ -378,7 +394,8 @@ export function readTourFavourites(raw:string|null):string[] {
   } catch { return []; }
 }
 
-export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' {
+export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'africa' {
+  if(event.country==='Morocco') return 'africa';
   if(['China','Japan','South Korea','Hong Kong SAR'].includes(event.country)) return 'asia';
   if(['Argentina','Brazil','Chile'].includes(event.country)) return 'south';
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
@@ -388,6 +405,9 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north'
 }
 
 const tourZones: Record<string,string> = {
+  // Morocco has kept GMT since 20 Sep 2026. Older Casablanca data still adds an hour for these 2027 events.
+  // https://siamaroc.onda.ma/eaip/GEN/GEN2.1.pdf
+  Marrakech:'UTC', Rabat:'UTC',
   Berlin:'Europe/Berlin','Bad Homburg':'Europe/Berlin',
   Seoul:'Asia/Seoul', Wuhan:'Asia/Shanghai', Osaka:'Asia/Tokyo', 'Hong Kong':'Asia/Hong_Kong',
   Chengdu:'Asia/Shanghai', Hangzhou:'Asia/Shanghai', Beijing:'Asia/Shanghai', Shanghai:'Asia/Shanghai', Tokyo:'Asia/Tokyo',
@@ -473,7 +493,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='wta' && !!wtaLinks(t)) || (filter==='sessions' && t.sessions) || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
-      ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
+      ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='africa'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));

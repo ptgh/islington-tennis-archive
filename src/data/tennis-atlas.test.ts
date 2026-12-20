@@ -71,20 +71,42 @@ test('the clay season runs from South America through Charleston to Paris', () =
     ['santiago-2027','2027-02-20','2027-02-28'],
     ['charleston-2027','2027-03-27','2027-04-04'],
     ['houston-2027','2027-03-27','2027-04-04'],
+    ['marrakech-2027','2027-03-29','2027-04-04'],
     ['monte-carlo-2027','2027-04-03','2027-04-11'],
     ['barcelona-2027','2027-04-10','2027-04-18'],
     ['munich-2027','2027-04-10','2027-04-18'],
     ['rouen-2027','2027-04-12','2027-04-18'],
     ['madrid-2027','2027-04-19','2027-05-02'],
     ['rome-2027','2027-04-27','2027-05-16'],
+    ['rabat-2027','2027-04-27','2027-05-02'],
     ['geneva-2027','2027-05-15','2027-05-22'],
     ['hamburg-2027','2027-05-15','2027-05-22'],
     ['strasbourg-2027','2027-05-16','2027-05-22'],
     ['roland-garros-2027','2027-05-23','2027-06-06'],
   ]);
   assert.ok(clay.every(t=>t.status==='published'));
-  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','north',...Array(10).fill('europe')]);
+  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','north','africa',...Array(6).fill('europe'),'africa',...Array(4).fill('europe')]);
   assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Geneva','Hamburg','Strasbourg','Paris']);
+});
+
+test('the Moroccan stops use Casablanca civil time and their own tour pages',()=>{
+  const [marrakech,rabat]=upcomingTournaments('2026-12-20','africa');
+  assert.deepEqual([marrakech.city,rabat.city],['Marrakech','Rabat']);
+  assert.equal(wtaLinks(marrakech),null);
+  assert.equal(marrakech.directory?.players,'https://grandprixhassan2.com/joueurs/');
+  assert.equal(wtaLinks(rabat)?.draws,'https://www.wtatennis.com/tournaments/1005/rabat/2027/draws/');
+  assert.equal(londonStartLabel(marrakech,'2027-03-29','14:00'),'15:00');
+  assert.equal(londonStartLabel(rabat,'2027-04-30','15:15'),'16:15');
+  assert.deepEqual(upcomingTournaments(Date.parse('2027-04-04T23:00Z'),'africa'),[marrakech,rabat]);
+  assert.deepEqual(upcomingTournaments(Date.parse('2027-04-05T00:00Z'),'africa'),[rabat]);
+  assert.equal(upcomingTournaments(Date.parse('2027-05-03T00:00Z'),'africa').length,0);
+});
+
+test('all four Slams offer tournament directories alongside any WTA edition links',()=>{
+  const slams=upcomingTournaments('2026-12-20','slams');
+  const hosts=['ausopen.com','www.rolandgarros.com','www.wimbledon.com','www.usopen.org'];
+  assert.deepEqual(slams.map(e=>new URL(e.directory!.players).hostname),hosts);
+  assert.deepEqual(slams.map(e=>new URL(e.directory!.draws!).hostname),hosts);
 });
 
 test('the European women’s clay events link to the right draw and player list',()=>{

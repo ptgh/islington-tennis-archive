@@ -15,7 +15,7 @@ import './MapLayers.css';
 import type { WatchableCourt } from '../scene/boroughGeometry';
 
 /** Rallies and booking guides share a search field and a single keyboard path. */
-export function MapCourts({ open, onOpenChange, groups, availability, forecast, onListed, onWatch, onPlan }: { open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void }) {
+export function MapCourts({ open, onOpenChange, groups, availability, forecast, onListed, onWatch, onPlan, onCompare }: { open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -113,6 +113,10 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
             setScope(key);listRef.current?.scrollTo(0,0);
           }}>{key==='better'?'Better':key==='releases'?'Park releases':bookingChoices[key]}</button>)}
         </div>}
+        {booking&&(scope==='all'||service)&&!query.trim()&&<button className="map-courts__compare" aria-haspopup="dialog"
+          onClick={()=>{trigger.current?.focus({preventScroll:true});onCompare(service??'all');}}>
+          <Icon name="atlas" size={16}/> Compare by distance <Icon name="arrow" size={15}/>
+        </button>}
         {booking&&!releasesOnly&&!service&&!query.trim()&&<CompareStarts availability={availability} forecast={forecast} onChoose={choose} fromMap/>}
         {releasesOnly?list('Next releases · London',byRelease):list('In Islington', local)}
         {booking && local.some(c=>availability.next[c.id])&&<p className="map-courts__source">Better open data (CC BY 4.0). Confirm with Better. {local.some(c=>forecastAtStart(forecast,availability.next[c.id]?.start,availability.now))&&<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Area forecast by Open-Meteo</a>}</p>}

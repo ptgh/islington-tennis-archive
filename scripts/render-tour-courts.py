@@ -456,6 +456,49 @@ def clay_gallery():
         block('Club flag', (side*13.6+1,11.8,10.58), (2,.13,1.08), copper, .03)
 
 
+def moroccan_stand(coastal):
+    """Two illustrated clay galleries, inspired by the colours of Rabat and Marrakech."""
+    wall = ivory if coastal else paint('Rose plaster', 'dc7852')
+    tile = paint('Glazed tile', '245db2' if coastal else '127565')
+    shade = paint('Arcade recess', '193950' if coastal else '682e2c')
+    rim = paint('Carved plaster', '89c8de' if coastal else 'f9cc85')
+    bpy.ops.object.light_add(type='AREA', location=(-3,3,10))
+    fill = bpy.context.object
+    fill.data.shape, fill.data.size, fill.data.size_y = 'RECTANGLE', 25, 6
+    fill.data.energy = 2300
+    fill.rotation_euler = (Vector((0,11,5))-fill.location).to_track_quat('-Z','Y').to_euler()
+    block('Upper gallery', (0,12.86,3.82), (25.8,2.55,8.05), wall, .12)
+    block('Tiled sill', (0,11.25,4.24), (26.5,1,.4), tile, .08)
+    for i in range(-3,4):
+        x = i*3.55
+        # A round head slightly wider than the jambs gives a horseshoe profile.
+        for material, radius, y in [(rim,1.39,11.5),(shade,1.16,11.35)]:
+            block('Opening', (x,y,5.4), (1.74*radius,.18,2.05), material)
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=radius, depth=.2,
+                                                location=(x,y,6.22), rotation=(tau/4,0,0))
+            bpy.context.object.data.materials.append(material)
+        block('Balcony rail', (x,11,4.99), (3.55,.17,.16), brass, .04)
+        for j in range(-3,4):
+            block('Spindle', (x+.49*j,11,4.7), (.11,.11,.67), tile)
+    if coastal:
+        # Alternating deep blue and ivory canvas over the sea-facing gallery.
+        for i in range(-14,15):
+            cloth = tile if i%2==0 else ivory
+            canopy = block('Canvas', (.9*i,10.48,7.85), (.91,3.43,.24), cloth, .04)
+            canopy.rotation_euler.x = .21
+            block('Valance', (.9*i,8.82,7.22), (.91,.18,.55), cloth, .08)
+        for side in (-1,1):
+            block('Roof lantern', (side*11,12.9,8.2), (3.5,2.7,1.95), wall, .08)
+            bpy.ops.mesh.primitive_cone_add(vertices=4,radius1=2.78,radius2=.35,depth=1.63,
+                                            location=(side*11,12.9,9.86),rotation=(0,0,tau/8))
+            bpy.context.object.data.materials.append(tile)
+    else:
+        block('Cornice', (0,12.7,7.93), (26.4,3.18,.42), tile, .09)
+        for i in range(-9,10):
+            block('Parapet', (i*1.4,11.76,8.45), (.83,.55,.83), wall, .05)
+        palm_grove()
+
+
 def alsace_stand():
     """Illustrated Alsatian timber gallery behind the clay court."""
     bpy.ops.object.light_add(type='AREA', location=(0,3,10))
@@ -581,6 +624,8 @@ surfaces = (
     ('gulf','30647a','398ccc','398ccc','942f4b'),
     ('florida','298d8e','2254ac','265ab2','ea775d'),
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
+    ('marrakech','a03e22','e3753d','e16b37','168678'),
+    ('rabat','ae4b2a','d2693f','dc6f41','3569ae'),
     ('alsace','9c4323','df7245','da683e','2c777c'),
     ('rouen','974129','d76942','d1653e','335398'),
     ('kurpark','1b5d44','91bc55','76a549','155b64'),
@@ -617,6 +662,8 @@ for name, outside, court, stripe, trim in surfaces:
         gulf_stand()
     if name in ('indoor','rouen'):
         indoor_stand()
+    if name in ('marrakech','rabat'):
+        moroccan_stand(name == 'rabat')
     if name == 'alsace':
         alsace_stand()
     if name == 'florida':
@@ -627,7 +674,7 @@ for name, outside, court, stripe, trim in surfaces:
         kurpark_stand()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

@@ -44,6 +44,9 @@ html[data-map-short] .map-courts__booking{padding:0}
 .map-courts__scope button{line-height:1.22;min-height:44px;padding:5px 6px;border-radius:9px;font-size:12px;font-weight:500}
 .map-courts__scope button:hover{background:#d5dfc9}
 .map-courts__scope button[aria-pressed=true]{color:#fffdf5;background:var(--ink)}
+.map-courts__compare{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;font-size:13px;font-weight:500;padding:6px 9px;border:1px solid #ced9c4;border-radius:10px;margin-bottom:8px}
+.map-courts__compare:hover,.map-courts__compare:focus-visible{background:#e1ead9}
+.map-courts__compare svg:last-child{margin-left:auto}
 .map-courts__results p{padding:0 8px;font-size:13px}
 .map-courts__panel h3{display:flex;align-items:center;gap:7px;margin:14px 8px 5px;font:600 11px/1.2 var(--sans,sans-serif);letter-spacing:.08em;text-transform:uppercase;color:#526950}
 .map-courts__panel h3 span{font-weight:500;letter-spacing:0}
