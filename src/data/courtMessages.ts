@@ -6,6 +6,30 @@ import { coachTel } from './centre.ts';
 
 export type MessageKind = 'play' | 'coaching' | 'gear';
 
+export const enquiryOptions = {
+  play: {
+    Singles: 'How about a singles match?',
+    Doubles: 'Would you like to play doubles? We’ll need four players.',
+    Practice: 'I’d like to practise serves and returns.',
+  },
+  coaching: {
+    'One to one': 'Could we make it a private lesson and work on my technique?',
+    Shared: 'Could two of us share the lesson? How much would it be per person?',
+    Group: 'Do you have a group at my level? How could I join?',
+  },
+  gear: {
+    Strings: 'Which strings would you recommend for this frame, and why?',
+    Tension: 'Could you check the tension against the recommended range for this frame?',
+    Turnaround: 'Do you offer same-day stringing? When would I need to drop it off?',
+  },
+};
+
+export function composeEnquiry(kind:MessageKind, draft:string, detail:string, setup:string) {
+  if (!draft.trim()) return '';
+  const extra=Object.values(enquiryOptions[kind]).includes(detail) ? detail : '';
+  return [draft.trim(), extra, kind==='gear' && setup].filter(Boolean).join('\n\n');
+}
+
 export type DraftContact = Pick<HubService,'id'|'kind'|'venueId'|'name'|'email'|'phone'|'registeredCoach'|'restringing'>;
 
 /** The picker and the draft must agree on the venue and the available channel. */

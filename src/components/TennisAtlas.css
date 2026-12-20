@@ -404,3 +404,9 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-local-switch span{display:none}
   .atlas-distance .atlas-filters{display:grid;grid-template-columns:1fr 1fr}
 }
+.atlas-booking-time{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:0 4px 12px 44px}
+.atlas-booking-time small{flex:1 1 130px}
+.atlas-booking-time a,.atlas-booking-time button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 11px;border:1px solid #ced9c4;border-radius:9px;background:var(--paper);font-size:12px;color:var(--ink);text-decoration:none}
+.atlas-booking-time button{background:var(--ink);color:var(--paper)}
+.atlas-booking-time a:hover,.atlas-booking-time button:hover{background:#37624d;color:white}
+.atlas-distance p a{color:inherit}

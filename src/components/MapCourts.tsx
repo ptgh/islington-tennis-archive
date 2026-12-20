@@ -6,7 +6,7 @@ import { courtStarts, type CourtStart } from '../data/courtInvites';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
 import type { CourtAvailability } from './useCourtAvailability';
 import { freeLabel } from '../data/freeCourts';
-import { bookingTerms } from '../data/nearbyBookings';
+import { bookingChoices, bookingTerms, matchesBooking, type BookingChoice } from '../data/nearbyBookings';
 import { bookableVenues } from '../data/venues';
 import { nextParkRelease, parkGuide, parkGuides } from '../data/parkGuides';
 import { Icon } from './Icon';
@@ -20,7 +20,8 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [booking, setBooking] = useState(false);
-  const [scope,setScope]=useState<'all'|'better'|'releases'>('all');
+  const [scope,setScope]=useState<BookingChoice|'better'|'releases'>('all');
+  const service=booking&&scope!=='all'&&scope!=='better'&&scope!=='releases'?scope:null;
   const releasesOnly=booking&&scope==='releases';
   const openings=new Map<string,NonNullable<ReturnType<typeof nextParkRelease>>>();
   if(open&&booking&&scope!=='better'){
@@ -36,6 +37,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
     if (booking && !park && !venue) return false;
     if (booking && scope==='better' && !venue) return false;
     if (releasesOnly && !openings.has(court.id)) return false;
+    if (service && !matchesBooking(court.id,service)) return false;
     const text = normalisePlace((park
       ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.morePlayers?.label, park.lessons.label, park.sessions?.label, park.release?.time, park.shopTitle, park.shopDetail].join(' ')
       : venue ? [court.name, 'Better', venue.area, venue.setting, venue.surface].join(' ') : court.name)+' '+bookingTerms(court.id));
@@ -107,11 +109,11 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
       </div>
       <div ref={listRef} className="map-courts__results">
         {booking&&<div className="map-courts__scope" role="group" aria-label="Booking options">
-          {(['all','better','releases'] as const).map(key=><button key={key} aria-pressed={scope===key} onClick={()=>{
+          {(['all','better','releases','social','lessons','hire'] as const).map(key=><button key={key} aria-pressed={scope===key} onClick={()=>{
             setScope(key);listRef.current?.scrollTo(0,0);
-          }}>{key==='all'?'All courts':key==='better'?'Better':'Park releases'}</button>)}
+          }}>{key==='better'?'Better':key==='releases'?'Park releases':bookingChoices[key]}</button>)}
         </div>}
-        {booking&&!releasesOnly&&!query.trim()&&<CompareStarts availability={availability} forecast={forecast} onChoose={choose} fromMap/>}
+        {booking&&!releasesOnly&&!service&&!query.trim()&&<CompareStarts availability={availability} forecast={forecast} onChoose={choose} fromMap/>}
         {releasesOnly?list('Next releases · London',byRelease):list('In Islington', local)}
         {booking && local.some(c=>availability.next[c.id])&&<p className="map-courts__source">Better open data (CC BY 4.0). Confirm with Better. {local.some(c=>forecastAtStart(forecast,availability.next[c.id]?.start,availability.now))&&<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Area forecast by Open-Meteo</a>}</p>}
         {!releasesOnly&&list('Beyond Islington', nearby)}

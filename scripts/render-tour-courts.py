@@ -456,6 +456,44 @@ def clay_gallery():
         block('Club flag', (side*13.6+1,11.8,10.58), (2,.13,1.08), copper, .03)
 
 
+def alsace_stand():
+    """Illustrated Alsatian timber gallery behind the clay court."""
+    bpy.ops.object.light_add(type='AREA', location=(0,3,10))
+    fill = bpy.context.object
+    fill.data.shape, fill.data.size, fill.data.size_y = 'RECTANGLE', 24, 6
+    fill.data.energy = 2700
+    fill.rotation_euler = (Vector((0,11,5))-fill.location).to_track_quat('-Z','Y').to_euler()
+    tile = paint('Slate tiles', '274556')
+    glass = paint('Reflected sky', '6da4b2')
+    timber = paint('Oak frame', '642f24')
+    bloom = paint('Geraniums', 'c43249')
+    block('Gallery', (0,12.86,3.38), (27,2.44,7.1), ivory, .09)
+    block('Balcony', (0,11.5,3.92), (27.5,1.4,.43), timber, .08)
+    block('Eaves', (0,12.5,7.12), (28,3.95,.6), tile, .1)
+    for i in range(-4,5):
+        x = i*3
+        block('Upright', (x-1.42,11.55,5.46), (.21,.29,3.12), timber)
+        block('French window', (x,11.52,5.43), (1.7,.28,2.2), glass, .04)
+        block('Mullion', (x,11.3,5.46), (.14,.21,2.31), ivory)
+        block('Transom', (x,11.26,5.8), (1.77,.19,.12), ivory)
+        block('Window box', (x,11,4.34), (2.21,.58,.42), dark, .09)
+        block('Flowers', (x,11,4.65), (2.08,.55,.31), bloom, .12)
+    for x in (-9,0,9):
+        # Closed triangular prisms behind the exposed trusses.
+        mesh = bpy.data.meshes.new('Gable')
+        mesh.from_pydata([(x+dx,y,z) for y in (10.8,14.08)
+                          for dx,z in ((-3,6.86),(3,6.86),(0,10.86))], [],
+                         [(0,1,2),(5,4,3),(0,3,4,1),(1,4,5,2),(2,5,3,0)])
+        gable = bpy.data.objects.new('Gable', mesh)
+        scene.collection.objects.link(gable)
+        mesh.materials.append(ivory)
+        block('King post', (x,10.67,8.72), (.27,.25,3.96), timber)
+        block('Tie beam', (x,10.64,7.12), (6.49,.26,.31), timber)
+        for side in (-1,1):
+            block('Roof slope', (x+side*1.55,12.33,8.93), (5.58,4.18,.36), tile, .06).rotation_euler.y = side*.9273
+            block('Diagonal brace', (x+side*.92,10.58,8.16), (.23,.21,2.84), timber).rotation_euler.y = side*.73
+
+
 def kurpark_stand():
     """A garden pavilion for the German grass events, illustrated at miniature scale."""
     mint = paint('Copper roof', '23857c')
@@ -543,6 +581,8 @@ surfaces = (
     ('gulf','30647a','398ccc','398ccc','942f4b'),
     ('florida','298d8e','2254ac','265ab2','ea775d'),
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
+    ('alsace','9c4323','df7245','da683e','2c777c'),
+    ('rouen','974129','d76942','d1653e','335398'),
     ('kurpark','1b5d44','91bc55','76a549','155b64'),
     ('summer','367045','95ba55','79a64c','237275'),
 )
@@ -556,7 +596,7 @@ for name, outside, court, stripe, trim in surfaces:
         bpy.data.objects.remove(obj,do_unlink=True)
     for obj in base:
         if obj.name.startswith(('Parasol pole','Striped canopy')):
-            obj.hide_render = obj.hide_viewport = name == 'indoor'
+            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen')
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
     if name == 'asia':
@@ -575,8 +615,10 @@ for name, outside, court, stripe, trim in surfaces:
         park_pavilion()
     if name == 'gulf':
         gulf_stand()
-    if name == 'indoor':
+    if name in ('indoor','rouen'):
         indoor_stand()
+    if name == 'alsace':
+        alsace_stand()
     if name == 'florida':
         florida_stand()
     if name == 'gallery':
@@ -585,7 +627,7 @@ for name, outside, court, stripe, trim in surfaces:
         kurpark_stand()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','gallery','florida'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

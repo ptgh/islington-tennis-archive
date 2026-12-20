@@ -1,3 +1,5 @@
+import { courtStarts } from './courtInvites.ts';
+import { LIVE_TIME_VENUES, type FreeSlot } from './freeCourts.ts';
 import { courtLocations } from '../scene/boroughGeometry.ts';
 import { venues, bookableVenues } from './venues.ts';
 import { parkCoach, parkGuide } from './parkGuides.ts';
@@ -27,6 +29,17 @@ const destinations=origins.flatMap(pin=>{
 export function bookingTerms(id:string){
   const site=destinations.find(d=>d.id===id);
   return site?site.services+(site.hire?' racket hire':'')+(site.social?' social players':''):'';
+}
+
+export function matchesBooking(id:string,choice:BookingChoice) {
+  return destinations.some(d=>d.id===id&&(choice==='all'||d[choice]));
+}
+
+// The distance view compares the next two days, independent of the planner's current window.
+export function nextListedStart(id:string,{fresh,slots,now}:{fresh:boolean;slots:FreeSlot[];now:number}){
+  if(!fresh||!LIVE_TIME_VENUES.includes(id))return;
+  const venue=bookableVenues.find(v=>v.id===id);
+  return venue&&courtStarts(venue,slots,now,now+48*3600000)[0];
 }
 
 export function rankBookings(from:{x:number;z:number},choice:BookingChoice) {

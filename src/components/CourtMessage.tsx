@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { CourtStart } from '../data/courtInvites';
-import { contactChannel, courtMessage, providerDraft, stringingDetails, type DraftContact, type MessageKind } from '../data/courtMessages';
+import { composeEnquiry, contactChannel, courtMessage, enquiryOptions, providerDraft, stringingDetails, type DraftContact, type MessageKind } from '../data/courtMessages';
 import { hubServices, type HubService } from '../data/hub';
 import { parseRacquetProfile, RACQUET_PROFILE_KEY } from '../data/racquets';
 import type { Venue } from '../data/venues';
@@ -18,10 +18,11 @@ export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{k
   const [setup, setSetup] = useState('');
   const [manual, setManual] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
-  const message = draft.trim() + (setup ? '\n\n' + setup : '');
+  const [detail,setDetail] = useState('');
+  const message = composeEnquiry(kind,draft,detail,setup);
   const [recipient,setRecipient]=useState('');
   const contacts=chooseContact ? hubServices.filter(s=>contactChannel(kind,venue.id,s)) : [];
-  const direct=providerDraft(kind,venue.id,draft.trim()?message:'',service??contacts.find(s=>s.id===recipient));
+  const direct=providerDraft(kind,venue.id,message,service??contacts.find(s=>s.id===recipient));
 
   function toggleSetup() {
     setStatus('');
@@ -61,6 +62,13 @@ export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{k
       {contacts.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
     </select>}
     <textarea aria-label="Message preview" value={draft} rows={5} onChange={e=>{setDraft(e.target.value);setStatus('');}}/>
+    <div className="court-message__choices" role="group" aria-label="Add a detail to the message">
+      {Object.entries(enquiryOptions[kind]).map(([label,line])=>
+        <button type="button" key={label} aria-pressed={detail===line}
+          onClick={()=>{setDetail(detail===line?'':line);setStatus('');setManual(false);}}>{label}</button>
+      )}
+    </div>
+    {detail&&<p className="court-message__setup">{detail}</p>}
     {kind==='gear'&&<>
       <button className="text-button" aria-pressed={!!setup} onClick={toggleSetup}>{setup?'Remove equipment details':'Add equipment from My frame'}</button>
       {setup&&<p className="court-message__setup">{setup}</p>}

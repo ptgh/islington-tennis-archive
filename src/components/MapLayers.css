@@ -40,8 +40,8 @@ html[data-map-short] .map-courts__booking span{display:none}
 html[data-map-short] .map-courts__booking{padding:0}
 .map-courts__panel h2{margin:0;font:400 27px/1.15 var(--serif);color:var(--ink)}
 .map-courts__results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 10px}
-.map-courts__scope{display:flex;gap:3px;padding:3px;margin:5px 0 8px;border-radius:12px;background:#e7eddf}
-.map-courts__scope button{flex:1 1 auto;min-height:44px;padding:5px 6px;border-radius:9px;font-size:12px;font-weight:500}
+.map-courts__scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;margin:5px 0 8px;border-radius:12px;background:#e7eddf}
+.map-courts__scope button{line-height:1.22;min-height:44px;padding:5px 6px;border-radius:9px;font-size:12px;font-weight:500}
 .map-courts__scope button:hover{background:#d5dfc9}
 .map-courts__scope button[aria-pressed=true]{color:#fffdf5;background:var(--ink)}
 .map-courts__results p{padding:0 8px;font-size:13px}

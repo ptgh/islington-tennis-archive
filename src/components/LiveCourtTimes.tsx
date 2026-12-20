@@ -91,8 +91,8 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:V
         </button>}
         {choice&&<InviteActions now={now} key={choice.id} choice={choice} venue={venue}/>}
         <small>London time. Book separately on Better to secure the court.</small>
-        {range&&selected&&choice&&(['coaching','gear'] as const).map(kind=>
-          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact initial={courtMessage(kind,venue,choice)}/>
+        {range&&selected&&choice&&(['play','coaching','gear'] as const).map(kind=>
+          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact={kind!=='play'} initial={courtMessage(kind,venue,choice)}/>
         )}
         {choice&&<details className="compare-day">
           <summary>Other courts on {choice.day}

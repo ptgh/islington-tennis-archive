@@ -1,5 +1,5 @@
 import type { CourtForecast } from '../data/weather';
-import { localWindow, type CourtPlan } from './useCourtPlan';
+import type { CourtPlan } from './useCourtPlan';
 import { courtStarts, timetableForDay } from '../data/courtInvites';
 import { servicesForVenue } from '../data/hub';
 import { playOpportunities } from '../data/play';
@@ -10,7 +10,7 @@ import { listedTimeLabel } from './CourtPlanner';
 import { CompareStarts } from './CompareStarts';
 import { LocalWeek } from './LocalWeek';
 import { LiveCourtTimes } from './LiveCourtTimes';
-import { LIVE_TIME_VENUES, useCourtAvailability } from './useCourtAvailability';
+import { LIVE_TIME_VENUES, type CourtAvailability } from './useCourtAvailability';
 
 export type LocalDestination = 'courts'|'map'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing'|'hire'|'park-shop';
 export type LocalActions = {
@@ -22,13 +22,12 @@ export type LocalActions = {
 };
 
 // Scope the session finder and the open times together, without changing saved planner preferences.
-export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking }: LocalActions & { now: number; night: boolean }) {
+export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times }: LocalActions & { now: number; night: boolean; times:CourtAvailability }) {
   const {period,venueId}=plan;
   const venue=courts.find(v=>v.id===venueId);
   // The scene is illustrative. Never map a Better slot to a numbered enclosure.
   const rally=venue && courtsNearVenue(venue.lat,venue.lng).find(c=>!night||c.lit);
-  const range = localWindow(period,now);
-  const times = useCourtAvailability(true,range.start,range.end,now);
+  const range = {start:times.start,end:times.end};
   function openBooking(id:string) {
     const target=courts.find(v=>v.id===id);
     if (target && (!plan.startId || plan.venueId!==id)) {

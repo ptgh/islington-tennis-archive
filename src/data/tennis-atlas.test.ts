@@ -74,15 +74,27 @@ test('the clay season runs from South America through Charleston to Paris', () =
     ['monte-carlo-2027','2027-04-03','2027-04-11'],
     ['barcelona-2027','2027-04-10','2027-04-18'],
     ['munich-2027','2027-04-10','2027-04-18'],
+    ['rouen-2027','2027-04-12','2027-04-18'],
     ['madrid-2027','2027-04-19','2027-05-02'],
     ['rome-2027','2027-04-27','2027-05-16'],
     ['geneva-2027','2027-05-15','2027-05-22'],
     ['hamburg-2027','2027-05-15','2027-05-22'],
+    ['strasbourg-2027','2027-05-16','2027-05-22'],
     ['roland-garros-2027','2027-05-23','2027-06-06'],
   ]);
   assert.ok(clay.every(t=>t.status==='published'));
-  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','north',...Array(8).fill('europe')]);
-  assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Geneva','Hamburg','Paris']);
+  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','north',...Array(10).fill('europe')]);
+  assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Geneva','Hamburg','Strasbourg','Paris']);
+});
+
+test('the European women’s clay events link to the right draw and player list',()=>{
+  const events=upcomingTournaments('2026-12-20','wta').filter(t=>t.surface==='Clay'&&tournamentRegion(t)==='europe');
+  assert.deepEqual(events.map(t=>t.city),['Rouen','Madrid','Rome','Strasbourg','Paris']);
+  for(const t of events){
+    assert.match(wtaLinks(t)!.players,/\/2027\/player-list\/$/);
+    assert.match(wtaLinks(t)!.draws,/\/2027\/draws\/$/);
+    assert.match(sessionInLondon(t,t.start!,'15:30')!,/14:30/);
+  }
 });
 
 test('the final day is local to the tournament even when it differs from London',()=>{
@@ -290,8 +302,9 @@ test('WTA draws and player lists belong to the right edition and tour',()=>{
 
 test('indoor events have separate Paris draws and respect local clocks over the European change',()=>{
   const indoor=upcomingTournaments('2026-12-19','indoor');
-  assert.deepEqual(indoor.map(t=>t.city),['Frisco','Inglewood','Stockholm','Basel','Vienna','Paris']);
-  const europe=indoor.filter(t=>tournamentRegion(t)==='europe');
+  assert.deepEqual(indoor.map(t=>t.city),['Frisco','Rouen','Inglewood','Stockholm','Basel','Vienna','Paris']);
+  assert.deepEqual(searchTournaments(indoor,'indoor clay').map(t=>t.id),['rouen-2027']);
+  const europe=indoor.filter(t=>tournamentRegion(t)==='europe'&&t.surface==='Hard');
   assert.deepEqual(europe.map(t=>[t.start,t.end]),[
     ['2027-10-18','2027-10-24'],['2027-10-25','2027-10-31'],
     ['2027-10-25','2027-10-31'],['2027-11-01','2027-11-07'],

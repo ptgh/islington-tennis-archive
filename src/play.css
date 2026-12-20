@@ -46,6 +46,9 @@
 .court-message textarea{display:block;width:100%;background:#fffdf4;color:inherit;border:1px solid #bdccb6;border-radius:10px;font:inherit;line-height:1.5;resize:vertical;padding:10px}
 .court-message small{display:block;margin:7px 2px 0;color:#52684e;line-height:1.5;font-size:12px}
 .court-message .text-button{min-height:42px}
+.court-message__choices{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.court-message__choices button{background:#faf9ef;border:1px solid #cad4bf;color:var(--ink);border-radius:8px;min-height:44px;padding:0 10px;font:inherit}
+.court-message__choices button[aria-pressed=true]{color:#fffdf4;background:var(--ink);border-color:var(--ink)}
 .court-message__setup{white-space:pre-line;overflow-wrap:anywhere;margin:0 2px;line-height:1.5}
 .court-message .court-invite button:disabled{opacity:.55;cursor:default}
 .court-message .court-invite a{flex-basis:100%;text-align:center;min-height:44px}

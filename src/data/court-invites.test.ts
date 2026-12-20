@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hubServices } from './hub.ts';
-import { contactChannel, courtMessage, providerDraft, stringingDetails } from './courtMessages.ts';
+import { composeEnquiry, contactChannel, courtMessage, enquiryOptions, providerDraft, stringingDetails } from './courtMessages.ts';
 import { emptyRacquetProfile } from './racquets.ts';
 import { otherTimetables, startsByTime, courtInvitation, courtStarts, timetableForDay } from './courtInvites.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
@@ -156,4 +156,19 @@ test('draft links are limited to matching directory contacts and preserve edited
   assert.equal(providerDraft('gear',fields.id,note,karen),undefined);
   assert.equal(providerDraft('play',fields.id,note,gear),undefined);
   assert.equal(providerDraft('gear',fields.id,'  ',gear),undefined);
+});
+
+test('message options preserve edits, dates and links and keep gear private',()=>{
+  const choice=courtStarts(centre,[slot('Indoor Court 1')],start,start+1)[0];
+  const draft=courtMessage('play',centre,choice)+'\nSee you outside!';
+  const setup='Strings: Gut';
+  assert.equal(composeEnquiry('play',draft,enquiryOptions.play.Doubles,setup),draft+'\n\n'+enquiryOptions.play.Doubles);
+  assert.equal(composeEnquiry('play',draft,'',setup),draft);
+  assert.equal(composeEnquiry('coaching',draft,enquiryOptions.gear.Strings,setup),draft);
+  assert.equal(composeEnquiry('gear','  ',enquiryOptions.gear.Tension,setup),'');
+  const shop=hubServices.find(s=>s.id==='ph-tennis')!;
+  const gear=composeEnquiry('gear',courtMessage('gear',centre,choice),enquiryOptions.gear.Tension,setup);
+  const url=new URL(providerDraft('gear',centre.id,gear,shop)!.url);
+  assert.equal(url.searchParams.get('body'),gear);
+  assert.ok(gear.endsWith(enquiryOptions.gear.Tension+'\n\n'+setup));
 });
