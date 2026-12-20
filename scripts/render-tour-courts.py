@@ -322,6 +322,40 @@ def east_asia_stand():
             block('Pennant fringe',(x+side*2.48,11.91,3.47),(.56,.18,.15),brass)
 
 
+def japan_stand():
+    """Autumn hard court with an open steel canopy and two ginkgo trees."""
+    steel = paint('Indigo truss', '273f64')
+    vermilion = paint('Red fascia', 'd94432')
+    silver = paint('Roof skin', 'abc6ce')
+    gold = [paint('Ginkgo', c) for c in ('de9222','f9ba24','ffd953')]
+    for side in (-1,1):
+        for end in (1.8, 11.6):
+            block('Canopy pier', (side*end,12.3,5.8), (.45,.6,5.5), steel, .06)
+        # Folded roof panels leave a central opening above the clock.
+        for i in range(7):
+            x = side*(2.5+i*1.75)
+            block('Roof panel', (x,10.6,7.98), (1.76,6.3,.29), silver if i%2 else ivory,.05)
+            block('Standing seam', (x,10.6,8.22), (.15,6.3,.25), ivory,.04)
+            block('Brace', (x,7.53,7.17), (.18,.24,2.08), steel).rotation_euler.y = (-1)**i*.94
+        block('Fascia', (side*7.75,7.4,6.58), (12.32,.31,.32), vermilion,.05)
+        block('Tie beam', (side*7.75,7.4,7.87), (12.32,.31,.22), steel,.03)
+        block('Trunk', (side*14.5,7.3,1.65), (.36,.36,3.5), dark,.06)
+        for level in range(3):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=2.05-.36*level,
+                location=(side*14.5,7.35,4.1+level*1.32))
+            tree = bpy.context.object
+            tree.name = 'Autumn ginkgo'
+            tree.scale.z = .95+.24*level
+            tree.data.materials.append(gold[level])
+    block('Score tower', (0,8.1,6.67), (3.56,1.1,3.51), steel,.1)
+    for radius, y, mat in ((1.42,7.47,ivory),(1.19,7.34,vermilion)):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=radius, depth=.2,
+            location=(0,y,6.93),rotation=(tau/4,0,0))
+        bpy.context.object.data.materials.append(mat)
+    block('Minute hand', (0,7.18,7.39), (.14,.12,.92), ivory)
+    block('Hour hand', (.29,7.18,7.09), (.78,.12,.15), ivory).rotation_euler.y = -.5
+
+
 def indoor_stand():
     """Section through a vaulted arena, open on the camera side."""
     navy = paint('Arena steel', '1e3158')
@@ -432,6 +466,7 @@ surfaces = (
     ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
     ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778'),
     ('asia','145a68','317bb9','347cb8','de533c'),
+    ('japan','128789','225cac','2865b4','eb4d39'),
     ('indoor','1d3866','2487b4','2487b4','d75140'),
     ('canada','204275','3381b7','3381b7','cc303c'),
     ('mexico','178b96','275a99','275a99','ec6a39'),
@@ -457,6 +492,8 @@ for name, outside, court, stripe, trim in surfaces:
             obj.hide_render = obj.hide_viewport = name == 'parks'
     if name == 'asia':
         east_asia_stand()
+    if name == 'japan':
+        japan_stand()
     if name == 'canada':
         canadian_stand()
     if name == 'mexico':
@@ -475,7 +512,7 @@ for name, outside, court, stripe, trim in surfaces:
         clay_gallery()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','gulf','south','parks','canada','mexico','indoor','summer','gallery','florida'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','indoor','summer','gallery','florida'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

@@ -219,6 +219,7 @@ export default function App() {
   const canEnquire=!service||(service.kind==='gear'?service.restringing:service.venueId===plannedVenue?.id);
   const route=busRoutes.find(r=>r.id===routeId);
   const visited=venues.find(v=>v.id===visitId)??otherCourtPins.find(site=>site.id===visitId);
+  const visitedPark=parkGuide(visited?.id);
   const hasDetail=!!(selected||service||route||opportunity||(section==='play'&&partnersOpen));
   function changeSection(next:HubSection){setLocatedPlace(null);document.getElementById('court-browser')?.scrollTo({top:0});setPartnersOpen(false);setCoachVenue(null);setServiceFilters({search:'',level:''});if(visitId||next==='play')map.current?.reset();setPlayId(null);setPlayVenueId(null);setPlayFocusId(null);setPlayFilter('all');setSection(next);setSelectedId(null);setServiceId(null);setRouteId(null);setVisitId(null);setPracticeOpen(false);setPanelOpen(true);if(next==='buses')setShowBuses(true);}
   function select(id:string){setBookingId(null);setLocatedPlace(null);setPlayId(null);setSelectedId(id);setServiceId(null);setRouteId(null);setVisitId(null);setSection('courts');setPanelOpen(true);}
@@ -385,8 +386,8 @@ export default function App() {
     {!visitId&&<div className="mobile-panel-toggle map-bottom-actions"><button className="pill" onClick={()=>setPanelOpen(!panelOpen)} aria-controls="court-browser" aria-expanded={panelOpen}><Icon name={panelOpen?'layers':'court'} size={18}/>{panelOpen?'Explore map':'Tennis hub'}</button><MapStations {...cardProps('stations')} labels={stations} onLabels={()=>setStations(!stations)} onLocate={(lat,lng,name)=>{clearTimeout(restoreTimer.current);restoreSheet.current=false;setCard(null);setPanelOpen(false);setServiceId(null);setRouteId(null);setStations(true);const arrival=stationArrival(name,lat,lng,30);locateMap(arrival.lat,arrival.lng,arrival.zoom);setLocatedPlace({...arrival,name});}}/></div>}
     {visited&&<div className="visit-bar"><div><strong>{visited.name}</strong>{'action' in visited && visited.action==='book'
       ? <button className="visit-booking" onClick={()=>openBooking(visited.id)}>{nextFree[visited.id]?`Listed ${freeLabel(nextFree[visited.id].start)} · Booking`:'Times & booking'} <Icon name="arrow" size={13}/></button>
-      : parkGuide(visited.id)
-        ? <button className="visit-booking" aria-haspopup="dialog" onClick={event=>{event.currentTarget.focus({preventScroll:true});openAtlas(visited.id);}}>Booking &amp; play <Icon name="arrow" size={13}/></button>
+      : visitedPark
+        ? <button className="visit-booking" aria-haspopup="dialog" onClick={event=>{event.currentTarget.focus({preventScroll:true});openAtlas(visited.id);}}>{visitedPark.release?`Booking · ${visitedPark.release.time} release`:'Booking & play'} <Icon name="arrow" size={13}/></button>
         : <span>Miniature rally</span>}</div><button className="mini-tennis-launch" aria-haspopup="dialog" onClick={()=>openMiniTennis(visited.id)}><Icon name="play" size={15}/> Play mini tennis</button><button ref={practiceButton} className="practice-launch" aria-expanded={practiceOpen} onClick={()=>{if(!practiceOpen)clearForDialog();setPracticeOpen(!practiceOpen);}}><Icon name="ball" size={15}/> Practice</button><button ref={leaveVisitButton} onClick={leaveVisit}><Icon name="back" size={16}/> Back to map</button></div>}
     {visited&&practiceOpen&&<CourtPractice venueId={visited.id} venueName={visited.name} onClose={()=>{setPracticeOpen(false);practiceButton.current?.focus({preventScroll:true});}}/>}
     <div className="place-title"><h2>Islington</h2><p>London, at play.</p><span className="title-rule"/></div>

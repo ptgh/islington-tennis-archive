@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
 import { localWeek } from '../data/localWeek';
 import { civilInstant, londonDate } from '../data/tennisAtlas';
 import { courtCalendar, parkReleaseCalendar } from '../data/tournamentCalendar';
@@ -7,10 +7,11 @@ import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
-  const [stamp,setStamp]=useState<number>();
+function ParkProposal({park,now,week,stamp,setStamp,detailsRef}:{
+  park:ParkGuide;now:number;week:ReturnType<typeof localWeek>;stamp?:number;
+  setStamp:(stamp?:number)=>void;detailsRef:Ref<HTMLDetailsElement>;
+}) {
   const [time,setTime]=useState('');
-  const week=localWeek(now);
   const day=week.find(d=>d.stamp===stamp);
   const date=day?londonDate(new Date(day.stamp)):'';
   const start=day&&time?civilInstant('Europe/London',date,time):null;
@@ -23,13 +24,18 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
   const when=proposedDay?' on '+proposedDay+(calendar?' at '+time+' London time for an hour':''):'';
   const prompt=calendar?'':proposedDay?' What time would suit you?':' What day and time would suit you?';
   return <>
-    <details className="local-week park-proposal">
+    <details className="local-week park-proposal" ref={detailsRef}>
       <summary><Icon name="calendar" size={19}/><span>Plan a hit<small>{day?day.label+(calendar?' · '+time:''):'Suggest a day and time'}</small></span></summary>
       <div className="week-days" role="group" aria-label="Choose a day in London">
-        {week.map(d=><button key={d.stamp} aria-label={d.label} aria-pressed={d===day} onClick={()=>setStamp(d.stamp)}>
+        {week.slice(0,7).map(d=><button key={d.stamp} aria-label={d.label} aria-pressed={d===day} onClick={()=>setStamp(d.stamp)}>
           {d.day}<strong>{d.number}</strong>
         </button>)}
       </div>
+      {week.length>7&&<div className="week-days park-later" role="group" aria-label="Next week">
+        {week.slice(7).map(d=><button key={d.stamp} aria-pressed={day===d} onClick={()=>setStamp(d.stamp)}>
+          {d.label}
+        </button>)}
+      </div>}
       <label>Start in London<input type="time" value={time} onChange={e=>{
         if(!day)setStamp(week[0].stamp);
         setTime(e.target.value);
@@ -57,12 +63,23 @@ function ParkProposal({park,now}:{park:ParkGuide;now:number}) {
 
 export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
   const release=nextParkRelease(park,now);
+  const [stamp,setStamp]=useState<number>();
+  const details=useRef<HTMLDetailsElement>(null);
+  const week=localWeek(now,release?.playStamp);
+  function planRelease(playStamp:number){
+    setStamp(playStamp);
+    const panel=details.current;
+    if(!panel)return;
+    panel.open=true;
+    panel.querySelector('summary')?.focus({preventScroll:true});
+    panel.scrollIntoView({block:'center'});
+  }
   const links=park.morePlayers?[park.players,park.morePlayers,park.lessons]:[park.players,park.lessons];
   return <div className="atlas-local atlas-parks">
     <section aria-labelledby="park-heading">
       <span className="atlas-eyebrow">NEAR ISLINGTON · {park.borough.toUpperCase()}</span>
       <h3 id="park-heading">Court booking</h3>
-      <select className="tennis-choice" aria-label="Choose a nearby park" value={park.id} onChange={e=>choose(e.target.value)}>
+      <select className="tennis-choice" aria-label="Choose a nearby park" value={park.id} onChange={e=>{setStamp(undefined);choose(e.target.value);}}>
         {parkGuides.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
       <div className="park-scene">
@@ -85,6 +102,9 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
         <span className="atlas-eyebrow">NEXT COURT RELEASE · LONDON</span>
         <strong>{release.day} at {release.time}</strong>
         <small>For play on {release.playDay}. {release.alertMinutes?'Get an alert '+release.alertMinutes+' minutes before booking opens.':'Set an alert for opening time.'} Check availability with {park.operator}.</small>
+        <button className="park-plan" onClick={()=>planRelease(release.playStamp)}>
+          <Icon name="people" size={16}/> Plan a hit for {release.playDay} <Icon name="arrow" size={14}/>
+        </button>
         <div>
           <a className="text-button" download={park.id+'-release.ics'}
             href={'data:text/calendar;charset=utf-8,'+encodeURIComponent(parkReleaseCalendar(park,release,now))}>
@@ -124,7 +144,7 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
           <small>{park.shopDetail??'Browse nearby tennis shops and services'}</small></span>
         <Icon name="arrow" size={15}/>
       </button>
-      <ParkProposal key={park.id} park={park} now={now}/>
+      <ParkProposal key={park.id} park={park} now={now} week={week} stamp={stamp} setStamp={setStamp} detailsRef={details}/>
       <nav className="park-links" aria-label="Islington tennis hub">
         <button className="text-button" onClick={()=>onHub('partners')}>Player directory <Icon name="arrow" size={14}/></button>
         <button className="text-button" onClick={()=>onHub('coaching')}>Coaches <Icon name="arrow" size={14}/></button>

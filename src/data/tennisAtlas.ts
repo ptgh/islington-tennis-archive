@@ -252,6 +252,10 @@ export const tournaments: Tournament[] = [
   { id:'us-open-2027', name:'US Open', city:'New York', country:'USA', venue:'USTA Billie Jean King National Tennis Center', lat:40.75, lng:-73.847,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-08-29', end:'2027-09-12', status:'published',
     dateNote:'Singles main draw. Fan Week runs from 22 to 28 August.', source:'https://www.usopen.org/en_US/news/articles/2026-12-10/2027_us_open_tournament_dates_main_draw_fan_week_and_more.html', url:'https://www.usopen.org/' },
+  { id:'seoul-2027', name:'Korea Open', city:'Seoul', country:'South Korea', venue:'Olympic Park Tennis Center', lat:37.521, lng:127.13,
+    category:'WTA 250', surface:'Hard', year:2027, start:'2027-09-20', end:'2027-09-26', status:'published',
+    dateNote:'The women’s East Asian swing starts on the hard courts at Olympic Park. An evening session at 7pm in Seoul would start at 11am in London.',
+    source:'https://www.wtatennis.com/tournaments/1024/seoul/2027/', url:'https://wtakoreaopen.com/' },
   { id:'chengdu-2027', name:'Chengdu Open', city:'Chengdu', country:'China', venue:'Sichuan International Tennis Center', lat:30.58, lng:103.95,
     category:'ATP 250', surface:'Hard', year:2027, start:'2027-09-22', end:'2027-09-28', status:'published',
     dateNote:'The first week in China splits the men’s tour between Chengdu and Hangzhou. Both finals fall on Tuesday.', source:atpCalendar, url:'https://chengduopentennis.com/' },
@@ -261,24 +265,44 @@ export const tournaments: Tournament[] = [
   { id:'laver-cup-2027', name:'Laver Cup', city:'Inglewood', country:'USA', venue:'Intuit Dome', lat:33.944, lng:-118.344,
     category:'Team tennis', surface:'Hard', indoor:true, year:2027, start:'2027-09-24', end:'2027-09-26', status:'published',
     dateNote:'Team Europe and Team World meet in Los Angeles for the tenth edition. The weekend includes singles and doubles.', source:'https://lavercup.com/news/2026/06/17/los-angeles-named-host-city-for-10th-edition-of-laver-cup-in-2027', url:'https://lavercup.com/' },
-  { id:'beijing-2027', name:'China Open', city:'Beijing', country:'China', venue:'National Tennis Center', lat:40.02, lng:116.37,
+  { id:'beijing-2027', name:'China Open · ATP', city:'Beijing', country:'China', venue:'National Tennis Center', lat:40.02, lng:116.37,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-09-29', end:'2027-10-05', status:'published',
-    dateNote:'These dates cover the men’s ATP draw in Beijing. Check the China Open schedule separately for the women’s draw.', source:atpCalendar, url:'https://www.chinaopen.com/en/' },
+    dateNote:'The ATP final falls on Tuesday. The women’s draw continues at the same venue until Sunday.', source:atpCalendar, url:'https://www.chinaopen.com/en/' },
+  { id:'beijing-wta-2027', name:'China Open · WTA', city:'Beijing', country:'China', venue:'National Tennis Center', lat:40.02, lng:116.37,
+    category:'WTA 1000', surface:'Hard', year:2027, start:'2027-09-29', end:'2027-10-10', status:'published',
+    dateNote:'Both Beijing draws open on the same day. The women’s final closes the first of two consecutive WTA 1000 events in China.',
+    source:'https://www.wtatennis.com/tournaments/1020/beijing/2027/', url:'https://www.chinaopen.com/en/' },
   { id:'tokyo-2027', name:'Japan Open', city:'Tokyo', country:'Japan', venue:'Ariake Tennis Park', lat:35.636, lng:139.79,
     category:'ATP 500', surface:'Hard', year:2027, start:'2027-09-29', end:'2027-10-05', status:'published',
     dateNote:'Tokyo and Beijing share the same week. A 7pm start in Tokyo is 11am in London and 6pm in Beijing.', source:atpCalendar, url:'https://www.japanopentennis.com/atp/en/' },
   { id:'shanghai-2027', name:'Rolex Shanghai Masters', city:'Shanghai', country:'China', venue:'Qizhong Tennis Center', lat:31.04, lng:121.356,
     category:'ATP Masters 1000', surface:'Hard', year:2027, start:'2027-10-06', end:'2027-10-17', status:'published',
     dateNote:'The men’s draws come together in Shanghai for a twelve-day Masters. Check the order of play before setting a reminder.', source:atpCalendar, url:'https://en.rolexshanghaimasters.com/en/tournament/general-information' },
+  { id:'wuhan-2027', name:'Wuhan Open', city:'Wuhan', country:'China', venue:'Optics Valley International Tennis Center', lat:30.47, lng:114.47,
+    category:'WTA 1000', surface:'Hard', year:2027, start:'2027-10-11', end:'2027-10-17', status:'published',
+    dateNote:'The tour moves from Beijing to Optics Valley. The Wuhan and Shanghai finals fall on the same Sunday.',
+    source:'https://www.wtatennis.com/tournaments/1075/wuhan/2027/', url:'https://www.wuhanopentennis.com/' },
+  { id:'osaka-2027', name:'Japan Women’s Open', city:'Osaka', country:'Japan', venue:'Morita Tennis Center Utsubo', lat:34.684, lng:135.49,
+    category:'WTA 250', surface:'Hard', year:2027, start:'2027-10-18', end:'2027-10-24', status:'published',
+    dateNote:'The first of two weeks in Japan starts in Utsubo Park. The players head east to Tokyo after the final.',
+    source:'https://www.wtatennis.com/tournaments/405/osaka/2027/', url:'https://japanopentennis.com/wta/en/' },
   { id:'stockholm-2027', name:'Stockholm Open', city:'Stockholm', country:'Sweden', venue:'Kungliga Tennishallen', lat:59.35, lng:18.1,
     category:'ATP 250', surface:'Hard', indoor:true, year:2027, start:'2027-10-18', end:'2027-10-24', status:'published',
     dateNote:'The week after Shanghai, the tour moves indoors. Take the metro to Gärdet for the walk to the Royal Tennis Hall.', source:atpCalendar, url:'https://www.stockholmopen.se/en' },
+  { id:'tokyo-wta-2027', name:'Toray Pan Pacific Open', city:'Tokyo', country:'Japan', venue:'Ariake Tennis Park', lat:35.636, lng:139.79,
+    category:'WTA 500', surface:'Hard', year:2027, start:'2027-10-25', end:'2027-10-31', status:'published',
+    dateNote:'The women return to Ariake after Osaka. London clocks go back on finals Sunday, when Tokyo moves from eight to nine hours ahead.',
+    source:'https://www.wtatennis.com/tournaments/1056/tokyo/2027/', url:'https://www.wtatennis.com/tournaments/1056/tokyo/2027/' },
   { id:'basel-2027', name:'Swiss Indoors Basel', city:'Basel', country:'Switzerland', venue:'St. Jakobshalle', lat:47.54, lng:7.62,
     category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-10-25', end:'2027-10-31', status:'published',
     dateNote:'The ATP main draw shares a week with Vienna. The full event at St. Jakobshalle opens on Saturday 23 October.', source:atpCalendar, url:'https://www.swissindoorsbasel.ch/en/' },
   { id:'vienna-2027', name:'Erste Bank Open', city:'Vienna', country:'Austria', venue:'Wiener Stadthalle', lat:48.202, lng:16.332,
     category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-10-25', end:'2027-10-31', status:'published',
     dateNote:'The full event opens on 23 October. The main draw runs through the Sunday clock change, when Vienna and London both move back an hour.', source:atpCalendar, url:'https://www.erstebank-open.com/en/' },
+  { id:'hong-kong-2027', name:'Hong Kong Tennis Open', city:'Hong Kong', country:'Hong Kong SAR', venue:'Victoria Park Tennis Centre', lat:22.282, lng:114.19,
+    category:'WTA 250', surface:'Hard', year:2027, start:'2027-11-01', end:'2027-11-07', status:'published',
+    dateNote:'Outdoor tennis in Victoria Park, beside Causeway Bay. The tournament shares its week with the indoor Paris Masters.',
+    source:'https://www.wtatennis.com/tournaments/1074/hong-kong/2027/', url:'https://www.hktennisopen.hk/en/' },
   { id:'paris-masters-2027', name:'Rolex Paris Masters', city:'Paris', country:'France', venue:'Plenitude Arena, La Défense', lat:48.895, lng:2.23,
     category:'ATP Masters 1000', surface:'Hard', indoor:true, year:2027, start:'2027-11-01', end:'2027-11-07', status:'published',
     dateNote:'The tour returns to Paris for indoor hard courts at La Défense. The singles final falls on Sunday 7 November.', source:atpCalendar, url:'https://www.rolexparismasters.com/en/' },
@@ -311,6 +335,13 @@ export function searchTournaments(events:Tournament[],query:string):Tournament[]
   });
 }
 
+// Only edition-specific WTA pages have stable draw and player tabs.
+export function wtaLinks(event:Tournament) {
+  const prefix='https://www.wtatennis.com/tournaments/';
+  if(!event.source.startsWith(prefix)||!event.source.endsWith('/'+event.year+'/'))return null;
+  return {draws:event.source+'draws/',players:event.source+'player-list/'};
+}
+
 export function readTourFavourites(raw:string|null):string[] {
   try {
     const ids:unknown=JSON.parse(raw??'[]');
@@ -319,7 +350,7 @@ export function readTourFavourites(raw:string|null):string[] {
 }
 
 export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' {
-  if(event.country==='China'||event.country==='Japan') return 'asia';
+  if(['China','Japan','South Korea','Hong Kong SAR'].includes(event.country)) return 'asia';
   if(['Argentina','Brazil','Chile'].includes(event.country)) return 'south';
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
@@ -328,6 +359,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north'
 }
 
 const tourZones: Record<string,string> = {
+  Seoul:'Asia/Seoul', Wuhan:'Asia/Shanghai', Osaka:'Asia/Tokyo', 'Hong Kong':'Asia/Hong_Kong',
   Chengdu:'Asia/Shanghai', Hangzhou:'Asia/Shanghai', Beijing:'Asia/Shanghai', Shanghai:'Asia/Shanghai', Tokyo:'Asia/Tokyo',
   Acapulco:'America/Mexico_City', 'Los Cabos':'America/Mazatlan',
   Toronto:'America/Toronto', 'Montréal':'America/Toronto',

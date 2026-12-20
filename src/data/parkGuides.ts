@@ -11,6 +11,7 @@ const spin='https://www.spintennisapp.com/court/';
 const hackneyRelease={time:'22:00',source:hackney+'booking/court-booking-terms-and-conditions/'};
 const doubles={label:'Social doubles at Clissold Park',detail:'Seasonal groups and weekly drop-ins in Clissold Park',url:hackney+'adults/social-doubles-bookings-2/'};
 const singles={label:'Hackney Spin singles league',detail:'Find an opponent at your level and arrange a match in Hackney',url:hackney+'adult-competition/'};
+const haringeyLeague={label:'Haringey Tennis League',detail:'Find local opponents and check the next round on Spin',url:'https://www.spintennisapp.com/leagues/haringey'};
 const finsburyBooking=clubspark+'FinsburyPark/Booking/BookByDate';
 
 export const parkGuides=[
@@ -30,6 +31,7 @@ export const parkGuides=[
     booking:finsburyBooking, release:{time:'00:00',source:finsburyBooking},
     note:'Pay and play up to seven days ahead. Check whether your booking needs floodlights and allow for the extra charge.',
     info:clubspark+'FinsburyPark/',
+    morePlayers:haringeyLeague,
     players:{label:'North London Lob-sters',detail:'Monday for advanced players and Sunday for all levels. Join through Spond.',url:clubspark+'TennisforAll1/Lobsters'},
     lessons:{label:'Group coaching',detail:'Junior and adult programmes in Finsbury Park',url:clubspark+'FinsburyPark/Coaching'},
   },
@@ -76,6 +78,7 @@ export const parkGuides=[
     booking:clubspark+'StationersPark/Booking/BookByDate',info:clubspark+'StationersPark',
     note:'The two courts have no floodlights. Haringey lists free play on weekdays before 4pm. Check the booking sheet for a space.',
     players:{label:'Find a partner',detail:'Explore the LTA’s partner and league options',url:'https://www.lta.org.uk/play/how-to-find-a-tennis-partner/'},
+    morePlayers:haringeyLeague,
     lessons:{label:'Tennis for All',detail:'Group lessons, individual coaching and holiday camps',url:clubspark+'StationersPark/Coaching'},
   },
   {
@@ -91,6 +94,9 @@ export const parkGuides=[
 ];
 // TennHicks lists both parks and publishes this enquiry address on its ClubSpark adult course page.
 export function parkCoach(id:string) {
+  if(id==='clissold-park'||id==='aske-gardens'){
+    return {id:'hackney-team',kind:'coaching' as const,venueId:id,name:'Hackney Tennis',email:'headcoach@hackneytennis.co.uk',url:hackney+'about/coaches/'};
+  }
   if(id==='waterlow-park'||id==='parliament-hill') {
     return {id:'tennhicks',kind:'coaching' as const,venueId:id,name:'Alex Hicks',email:'alex@tennhicks.co.uk',url:'https://tennhicks.co.uk/'};
   }
@@ -110,7 +116,9 @@ export function nextParkRelease(park:ParkGuide,now:number) {
   for(const day of [today,today+86400000]){
     const instant=civilInstant('Europe/London',new Date(day).toISOString().slice(0,10),time);
     if(instant!==null&&instant>now){
-      return {instant,time,source,day:shortDate.format(day),playDay:shortDate.format(day+7*86400000),
+      // Match localWeek’s UTC noon date keys, including at the BST boundary.
+      const playStamp=day+7*86400000+12*3600000;
+      return {instant,time,source,day:shortDate.format(day),playDay:shortDate.format(playStamp),playStamp,
         alertMinutes:instant-now>600000?10:0};
     }
   }

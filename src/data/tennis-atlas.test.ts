@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tourMonths, searchTournaments, readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, londonStartLabel, sessionInLondon, upcomingTournaments } from './tennisAtlas.ts';
+import { tourMonths, searchTournaments, readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, londonStartLabel, sessionInLondon, wtaLinks, upcomingTournaments } from './tennisAtlas.ts';
 
 test('atlas uses the London calendar day through summer midnight and winter', () => {
   assert.equal(londonDate(new Date('2026-09-27T23:30:00Z')), '2026-09-28');
@@ -233,13 +233,32 @@ test('North American diary covers both Canadian draws and both Mexican time zone
 
 test('East Asia keeps simultaneous tournaments distinct and uses each venue clock',()=>{
   const events=upcomingTournaments('2026-12-19','asia');
-  assert.deepEqual(events.map(e=>e.city),['Chengdu','Hangzhou','Beijing','Tokyo','Shanghai']);
-  assert.deepEqual(upcomingTournaments('2027-10-06','asia').map(e=>e.city),['Shanghai']);
+  const byId=(id:string)=>events.find(e=>e.id===id+'-2027')!;
+  assert.deepEqual(events.map(e=>e.city),['Seoul','Chengdu','Hangzhou','Beijing','Beijing','Tokyo','Shanghai','Wuhan','Osaka','Tokyo','Hong Kong']);
+  assert.deepEqual(upcomingTournaments('2027-10-06','asia').map(e=>e.city),['Beijing','Shanghai','Wuhan','Osaka','Tokyo','Hong Kong']);
   const instant=Date.parse('2027-10-05T15:00:00Z');
-  assert.deepEqual(upcomingTournaments(instant,'asia').map(e=>e.city),['Beijing','Shanghai']);
-  assert.match(sessionInLondon(events[3],'2027-10-02','19:00')!,/11:00/);
-  assert.match(sessionInLondon(events[2],'2027-10-02','19:00')!,/12:00/);
-  assert.equal(upcomingTournaments('2027-10-18','asia').length,0);
+  const active=upcomingTournaments(instant,'asia');
+  assert.ok(active.includes(byId('beijing'))&&active.includes(byId('beijing-wta'))&&!active.includes(byId('tokyo')));
+  assert.match(sessionInLondon(byId('tokyo'),'2027-10-02','19:00')!,/11:00/);
+  assert.match(sessionInLondon(byId('beijing'),'2027-10-02','19:00')!,/12:00/);
+  assert.equal(londonStartLabel(byId('tokyo-wta'),'2027-10-30','19:00'),'11:00');
+  assert.equal(londonStartLabel(byId('tokyo-wta'),'2027-10-31','19:00'),'10:00');
+  assert.equal(londonStartLabel(byId('hong-kong'),'2027-11-01','19:00'),'11:00');
+  assert.equal(upcomingTournaments('2027-11-08','asia').length,0);
+});
+
+test('WTA draws and player lists belong to the right edition and tour',()=>{
+  const east=upcomingTournaments('2026-12-20','asia');
+  const wta=east.filter(t=>wtaLinks(t));
+  assert.deepEqual(wta.map(t=>[t.city,t.start,t.end]),[
+    ['Seoul','2027-09-20','2027-09-26'],['Beijing','2027-09-29','2027-10-10'],
+    ['Wuhan','2027-10-11','2027-10-17'],['Osaka','2027-10-18','2027-10-24'],
+    ['Tokyo','2027-10-25','2027-10-31'],['Hong Kong','2027-11-01','2027-11-07'],
+  ]);
+  for(const event of east){
+    if(event.category.startsWith('ATP'))assert.equal(wtaLinks(event),null);
+    else assert.deepEqual(wtaLinks(event),{players:event.source+'player-list/',draws:event.source+'draws/'});
+  }
 });
 
 test('indoor events have separate Paris draws and respect local clocks over the European change',()=>{

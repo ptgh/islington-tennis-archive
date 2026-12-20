@@ -86,6 +86,9 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-tour-map.europe .atlas-world-canvas{aspect-ratio:86/55;margin:111px 0 142px}
 .atlas-tour-map.europe .atlas-city{transform:translate(-50%,-18px)}
 .atlas-parallel{min-height:44px;display:flex;align-items:center;gap:7px}
+.atlas-wta{display:flex;flex-wrap:wrap;gap:0 18px;margin:4px 0 12px}
+.atlas-wta a{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--ink);text-underline-offset:4px}
+.atlas-wta small{flex-basis:100%;font-size:12px;color:#526952}
 .atlas-event-links{display:flex;flex-wrap:wrap;gap:0 20px}
 .atlas-event-links .atlas-source{min-height:44px;margin-top:6px}
 .atlas-city-anchor{position:absolute;width:4px;height:4px;margin:-2px;border-radius:50%;background:#688065;pointer-events:none}
@@ -323,6 +326,9 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .park-access{margin:18px 0}
 .park-release{display:grid;gap:6px;background:#ecf0e3;border:1px solid #d7dfc9;border-radius:12px;padding:15px 15px 5px;margin-top:14px}
 .park-release strong{font:24px/1.15 var(--serif);font-variant-numeric:tabular-nums}
+.park-plan{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:4px;padding:8px 10px;color:var(--ink);border:1px solid #becdb3;border-radius:9px;background:#faf9f1;font-size:13px;text-align:left;font-weight:500}
+.park-plan svg:last-child{margin-left:auto}
+.park-plan:hover{background:#dde7d3}
 .park-release>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 12px}
 .park-release .text-button{border:0;text-decoration:underline;text-underline-offset:3px}
 .park-access strong{font:25px/1.15 var(--serif)}
@@ -355,6 +361,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .park-calendars a:hover{background:#e9efdf}
 .atlas-parks .court-message+.court-message{border-top:0}
 .atlas-parks nav.park-links{margin-top:8px}
+.park-later{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));margin-top:-9px}
+.park-later button{min-height:44px;padding:6px;font-size:12px}
 .park-proposal{background:#e5eadb;margin:8px 0 12px}
 .weekly-start{margin:10px 0;border-block:1px solid var(--line);padding:10px 0;font-size:13px}
 .weekly-start>a{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:var(--ink);font-weight:500;text-decoration:none}

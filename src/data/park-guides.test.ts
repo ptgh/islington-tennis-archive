@@ -5,6 +5,7 @@ import { goldenLaneRequest, nextParkRelease, parkCoach, parkGuides, parkGuide } 
 import { otherCourtSites } from './otherCourts.ts';
 import { venues } from './venues.ts';
 import { hubServices } from './hub.ts';
+import { localWeek } from './localWeek.ts';
 import { civilInstant } from './tennisAtlas.ts';
 import { courtCalendar, parkReleaseCalendar } from './tournamentCalendar.ts';
 
@@ -31,6 +32,22 @@ test('London park releases follow the local clock, separate from court availabil
     assert.match(calendar,/TRIGGER:-PT10M/);
     assert.ok(calendar.includes('URL:'+park.booking));
     assert.match(calendar,/TRANSP:TRANSPARENT/);
+  }
+});
+
+test('the proposed match includes the exact London release day across clock and year changes',()=>{
+  for(const now of ['2026-12-26T21:58Z','2027-03-27T23:58Z','2027-10-30T23:58Z'].map(s=>Date.parse(s))){
+    for(const park of parkGuides){
+      const release=nextParkRelease(park,now);
+      const dates=localWeek(now,release?.playStamp);
+      if(!release)assert.equal(dates.length,7);
+      else {
+        assert.ok(dates.length===8||dates.length===9);
+        assert.equal(dates.at(-1)?.stamp,release.playStamp);
+        assert.equal(new Set(dates.map(d=>d.label)).size,dates.length);
+        assert.equal(dates.at(-1)?.day,release.playDay.slice(0,3));
+      }
+    }
   }
 });
 
@@ -79,7 +96,15 @@ test('each park has its own Spin page and coaching drafts stay with the right co
       const email=providerDraft('coaching',park.id,'Lesson?',coach);
       assert.equal(new URL(email!.url).pathname,'alex@tennhicks.co.uk');
       assert.equal(providerDraft('coaching','aske-gardens','Lesson?',coach),undefined);
+    } else if(park.id==='clissold-park'||park.id==='aske-gardens'){
+      const lesson=providerDraft('coaching',park.id,'Lesson?',coach)!;
+      assert.equal(new URL(lesson.url).pathname,'headcoach@hackneytennis.co.uk');
+      assert.equal(providerDraft('coaching','stationers-park','Lesson?',coach),undefined);
+      const shop=hubServices.find(s=>s.id===park.shopId);
+      const gear=providerDraft('gear',park.id,'Restring?',shop)!;
+      assert.equal(new URL(gear.url).pathname,'info@hackneytennis.co.uk');
     } else assert.equal(coach,undefined);
+    if(park.borough==='Haringey')assert.equal(park.morePlayers?.url,'https://www.spintennisapp.com/leagues/haringey');
   }
 });
 

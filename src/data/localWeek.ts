@@ -7,10 +7,12 @@ import type { Venue } from './venues.ts';
 const weekday=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short'});
 const fullDate=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'long',day:'numeric',month:'long'});
 
-export function localWeek(now:number) {
+export function localWeek(now:number,through?:number) {
   // Anchor at UTC noon so each London date occurs once across both clock changes.
   const today=Date.parse(londonDate(new Date(now))+'T12:00:00Z');
-  return Array.from({length:7},(_,i)=>{
+  // At most two more dates for a park opening a week from today or tomorrow.
+  const length=through===undefined?7:Math.min(9,Math.max(7,1+Math.floor((through-today)/86400000)));
+  return Array.from({length},(_,i)=>{
     const date=new Date(today+i*86400000);
     return {stamp:date.getTime(),day:weekday.format(date),number:date.getUTCDate(),label:fullDate.format(date)};
   });

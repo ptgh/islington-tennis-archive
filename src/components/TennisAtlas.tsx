@@ -8,7 +8,7 @@ import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperti
 import { Icon } from './Icon';
 import { AtlasMiniature } from './AtlasMiniature';
 const IconicCourtView = lazy(() => import('./IconicCourtView').then(module => ({ default: module.IconicCourtView })));
-import { ATLAS_CHECKED, LTA_CALENDAR, iconicClubs, readTourFavourites, searchTournaments, londonStartLabel, sessionInLondon, upcomingTournaments, tournamentRegion, tournamentDates, tournamentStatus, tourClock, tourMonths, type IconicClubId, type Tournament, type TournamentFilter } from '../data/tennisAtlas';
+import { ATLAS_CHECKED, LTA_CALENDAR, iconicClubs, readTourFavourites, searchTournaments, londonStartLabel, sessionInLondon, upcomingTournaments, tournamentRegion, tournamentDates, tournamentStatus, tourClock, tourMonths, wtaLinks, type IconicClubId, type Tournament, type TournamentFilter } from '../data/tennisAtlas';
 import type { WeatherSceneKind } from '../scene/createWeather';
 import { sessionCalendar, tournamentCalendar } from '../data/tournamentCalendar';
 import './TennisAtlas.css';
@@ -65,7 +65,8 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
   };
   const cities=[...new Set(events.filter(t=>tournamentRegion(t)===region).map(tourStop))];
   const labelOffsets:Record<string,[number,number]>={
-    Chengdu:[-3,12], Beijing:[-8,-35], Hangzhou:[-20,52], Shanghai:[22,-20], Tokyo:[7,18],
+    Chengdu:[-12,-25], Beijing:[-19,-57], Seoul:[2,-65], Tokyo:[6,-56], Osaka:[31,39],
+    Wuhan:[-4,-25], Shanghai:[35,-23], Hangzhou:[13,49], 'Hong Kong':[-37,25],
     Rosmalen:[-61,-123], Hamburg:[-15,-109], Stockholm:[30,-58],
     Britain:[-62,-62], Basel:[-40,-90], Halle:[10,-56], Vienna:[36,-82],
     Paris:[-83,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
@@ -168,7 +169,8 @@ function SessionTime({event,now}:{event:Tournament;now:number}) {
 function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,saveError}:{saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void}) {
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
+  const wta=wtaLinks(event);
+  const artwork=event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
   const nearby = events.filter(t=>tourStop(t)===tourStop(event));
@@ -177,7 +179,7 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,sa
     encodeURIComponent([event.venue,event.city,event.country].join(', '));
   return <article className="atlas-event-detail" aria-label="Selected tournament">
     {nearby.length>1&&<div className="atlas-filters atlas-stop-options" role="group" aria-label={tourStop(event)+' tournaments'}>
-      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Paris'?t.name:t.city==='Dubai'?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
+      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Paris'?t.name:['Dubai','Beijing','Tokyo'].includes(t.city)?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
     </div>}
     <div className="atlas-event-tools"><span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.category==='Grass season'?'British grass season':`${event.indoor?'Indoor hard':surface==='green-clay'?'Green clay':event.surface} · ${event.category}`}</span>
       <button className="atlas-star" aria-pressed={saved} aria-label={`Save ${event.name} to my diary`} onClick={onSave}>
@@ -199,6 +201,11 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,sa
     </div>
     <p>{event.dateNote}</p>
     <a className="primary-button" href={event.url} target="_blank" rel="noreferrer">Official tournament <Icon name="external" size={16}/></a>
+    {wta&&<nav className="atlas-wta" aria-label="Follow this WTA tournament">
+      <a href={wta.draws} target="_blank" rel="noreferrer">WTA draws <Icon name="external" size={14}/></a>
+      <a href={wta.players} target="_blank" rel="noreferrer">Player list <Icon name="external" size={14}/></a>
+      <small>Entries and draws appear closer to the event.</small>
+    </nav>}
     <SessionTime key={event.id} event={event} now={now}/>
     {parallel&&<button className="text-button atlas-parallel" onClick={()=>onSelect(parallel)}>
       Same dates in {tourNames[parallel.city]??parallel.city} <Icon name="arrow" size={15}/>
@@ -208,7 +215,7 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,sa
     {event.indoor&&<button className="text-button" onClick={onIndoor}><Icon name="court" size={16}/> Play indoors in Islington <Icon name="arrow" size={16}/></button>}
     <div className="atlas-event-links">
       <a className="atlas-source" href={directions} target="_blank" rel="noreferrer">Directions <Icon name="external" size={13}/></a>
-      <a className="atlas-source" href={event.source} target="_blank" rel="noreferrer">Date source <Icon name="external" size={13}/></a>
+      {event.source!==event.url&&<a className="atlas-source" href={event.source} target="_blank" rel="noreferrer">Date source <Icon name="external" size={13}/></a>}
     </div>
   </article>;
 }
