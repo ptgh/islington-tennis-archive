@@ -6,6 +6,7 @@ import { courtStarts, type CourtStart } from '../data/courtInvites';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
 import type { CourtAvailability } from './useCourtAvailability';
 import { freeLabel } from '../data/freeCourts';
+import { bookingTerms } from '../data/nearbyBookings';
 import { bookableVenues } from '../data/venues';
 import { nextParkRelease, parkGuide, parkGuides } from '../data/parkGuides';
 import { Icon } from './Icon';
@@ -35,9 +36,9 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
     if (booking && !park && !venue) return false;
     if (booking && scope==='better' && !venue) return false;
     if (releasesOnly && !openings.has(court.id)) return false;
-    const text = normalisePlace(park
-      ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.morePlayers?.label, park.lessons.label, 'sessions' in park?park.sessions.label:'', park.release?.time, park.shopTitle, park.shopDetail].join(' ')
-      : venue ? [court.name, 'Better', venue.area, venue.setting, venue.surface].join(' ') : court.name);
+    const text = normalisePlace((park
+      ? [court.name, park.formerName, park.borough, park.operator, 'Spin', park.players.label, park.morePlayers?.label, park.lessons.label, park.sessions?.label, park.release?.time, park.shopTitle, park.shopDetail].join(' ')
+      : venue ? [court.name, 'Better', venue.area, venue.setting, venue.surface].join(' ') : court.name)+' '+bookingTerms(court.id));
     return terms.every(term => text.includes(term));
   });
   const local = matches(groups.islington), nearby = matches(groups.nearby);
@@ -84,9 +85,9 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
           onClick={()=>choose(court.id,start)}>
           Use time
         </button>}
-        {planning && !booking && <button className="map-courts__plan" aria-label={`Booking options at ${court.name}`} aria-haspopup="dialog"
+        {!booking && <button className="map-courts__plan" aria-label={planning?`Booking options at ${court.name}`:`Find bookings near ${court.name}`} aria-haspopup="dialog"
           onClick={() => plan(court.id)}>
-          <Icon name="calendar" size={15}/> Booking
+          <Icon name="calendar" size={15}/> {planning?'Booking':'Nearby'}
         </button>}
       </li>;
     })}</ul>
@@ -101,7 +102,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
             <Icon name="calendar" size={15}/><span>Booking</span>
           </button>
           <CloseButton label="Close rallies" onClick={close}/></div>
-        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search rally venues" placeholder="Venue, park or operator"
+        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search rally venues" placeholder="Venue, coaching or hire"
           value={query} onChange={value => { setQuery(value); listRef.current?.scrollTo(0,0); }}/>
       </div>
       <div ref={listRef} className="map-courts__results">

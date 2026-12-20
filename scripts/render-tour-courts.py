@@ -456,6 +456,45 @@ def clay_gallery():
         block('Club flag', (side*13.6+1,11.8,10.58), (2,.13,1.08), copper, .03)
 
 
+def kurpark_stand():
+    """A garden pavilion for the German grass events, illustrated at miniature scale."""
+    mint = paint('Copper roof', '23857c')
+    glass = paint('Garden room glazing', '1b484a')
+    hedge = paint('Linden', '4d8037')
+    rose = paint('Geranium', 'd83b56')
+    block('Garden room', (0,12.85,3.55), (27,2.2,7.26), glass, .09)
+    block('Parapet', (0,11.49,4.3), (28,.61,.53), ivory, .07)
+    for side in (-1,1):
+        block('Gallery roof', (side*8.4,12.25,7.46), (11.7,3.48,.5), mint, .12)
+        for i in range(5):
+            x = side*(3.18+i*2.6)
+            block('Portico', (x,11.42,5.73), (.41,.53,3.1), ivory, .04)
+            block('Capital', (x,11.42,7.07), (.76,.72,.37), ivory, .04)
+            if i<4:
+                block('Window box', (x+side*1.3,11.1,4.76), (2,.59,.45), rose, .14)
+        for i in range(4):
+            y = 9-i*4.15
+            h = 3.4+.68*(3-i)
+            block('Trunk', (side*15.1,y,h/2), (.4,.4,h), wood)
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=(side*15.1,y,h))
+            tree=bpy.context.object
+            tree.scale=(1.34,1.42,2.07)
+            tree.data.materials.append(hedge)
+    block('Clock tower', (0,12,5.1), (5.4,3.5,8.37), ivory, .16)
+    block('Eaves', (0,12,9.13), (5.95,4.14,.35), brass, .08)
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24,ring_count=12,location=(0,12,9.3))
+    dome=bpy.context.object
+    dome.scale=(2.92,2.08,2.36)
+    dome.data.materials.append(mint)
+    block('Finial', (0,12,11.86), (.23,.23,1.92), brass, .1)
+    for r,y,mat in [(1.37,10.18,dark),(1.1,10.09,ivory)]:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32,radius=r,depth=.19,
+            location=(0,y,7.15),rotation=(tau/4,0,0))
+        bpy.context.object.data.materials.append(mat)
+    for a in (-.96,1.1):
+        block('Clock hand', (.39*sin(a),9.95,7.15+.39*cos(a)), (.16,.11,.89), dark).rotation_euler.y=a
+
+
 def summer_stand():
     """Illustrated lawn tennis pavilion for the European grass swing."""
     clay = paint('Terracotta ridge', 'c65934')
@@ -504,6 +543,7 @@ surfaces = (
     ('gulf','30647a','398ccc','398ccc','942f4b'),
     ('florida','298d8e','2254ac','265ab2','ea775d'),
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
+    ('kurpark','1b5d44','91bc55','76a549','155b64'),
     ('summer','367045','95ba55','79a64c','237275'),
 )
 if target and target not in {s[0] for s in surfaces}:
@@ -541,9 +581,11 @@ for name, outside, court, stripe, trim in surfaces:
         florida_stand()
     if name == 'gallery':
         clay_gallery()
+    if name == 'kurpark':
+        kurpark_stand()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','gallery','florida'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','gallery','florida'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

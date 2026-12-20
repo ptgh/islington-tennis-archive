@@ -2,7 +2,7 @@ import { useRef, useState, type Ref } from 'react';
 import { localWeek } from '../data/localWeek';
 import { civilInstant, londonDate } from '../data/tennisAtlas';
 import { courtCalendar, parkReleaseCalendar } from '../data/tournamentCalendar';
-import { goldenLaneRequest, nextParkRelease, parkCoach, parkGuides, type ParkGuide } from '../data/parkGuides';
+import { parkBookingLink, goldenLaneRequest, nextParkRelease, parkCoach, parkGuides, type ParkGuide } from '../data/parkGuides';
 import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
@@ -13,13 +13,14 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef}:{
 }) {
   const [time,setTime]=useState('');
   const day=week.find(d=>d.stamp===stamp);
+  const booking=parkBookingLink(park,day?.stamp);
   const date=day?londonDate(new Date(day.stamp)):'';
   const start=day&&time?civilInstant('Europe/London',date,time):null;
   const coach=parkCoach(park.id);
   const city=park.id==='golden-lane';
   const request=city&&start!==null?goldenLaneRequest(start,now):null;
   const calendar=start===null||(city&&!request?.url)?null:courtCalendar({...park,address:'Tennis courts, London'},
-    {id:date+'-'+time,start,end:start+3600000,setting:'',url:park.booking},new Date(now),park.operator);
+    {id:date+'-'+time,start,end:start+3600000,setting:'',url:booking},new Date(now),park.operator);
   const proposedDay=day&&(!time||calendar)?day.label:'';
   const when=proposedDay?' on '+proposedDay+(calendar?' at '+time+' London time for an hour':''):'';
   const prompt=calendar?'':proposedDay?' What time would suit you?':' What day and time would suit you?';
@@ -41,6 +42,9 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef}:{
         setTime(e.target.value);
       }}/></label>
       {time&&day&&!calendar&&!request&&<small role="status">Choose a future time and check for a clock change.</small>}
+      {booking!==park.booking&&<a href={booking} target="_blank" rel="noreferrer">
+        Check courts for {day?.label} <Icon name="external" size={15}/>
+      </a>}
       {request&&<small role="status">{request.note}</small>}
       {request?.url&&<a href={request.url}>Draft booking email <Icon name="external" size={15}/></a>}
       {calendar&&<a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`} download={`${park.id}-${date}.ics`}>
@@ -50,7 +54,7 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef}:{
       {day&&<button className="text-button" onClick={()=>{setStamp(undefined);setTime('');}}>Clear proposed time</button>}
     </details>
     <MessageDraft key={'play'+when} kind="play" venue={park}
-      initial={`Fancy a hit at ${park.name}${when}?${prompt} We still need to book.\n\n${park.booking}`}/>
+      initial={`Fancy a hit at ${park.name}${when}?${prompt} We still need to book.\n\n${booking}`}/>
     {coach&&coach.url!==park.lessons.url&&<a className="text-button" href={coach.url} target="_blank" rel="noreferrer">
       Lessons with {coach.name} <Icon name="external" size={14}/>
     </a>}
@@ -66,6 +70,8 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
   const [stamp,setStamp]=useState<number>();
   const details=useRef<HTMLDetailsElement>(null);
   const week=localWeek(now,release?.playStamp);
+  const selectedDay=week.find(d=>d.stamp===stamp);
+  const booking=parkBookingLink(park,selectedDay?.stamp);
   function planRelease(playStamp:number){
     setStamp(playStamp);
     const panel=details.current;
@@ -75,7 +81,7 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
     panel.scrollIntoView({block:'center'});
   }
   const links=park.morePlayers?[park.players,park.morePlayers,park.lessons]:[park.players,park.lessons];
-  if('sessions' in park)links.push(park.sessions);
+  if(park.sessions)links.push(park.sessions);
   return <div className="atlas-local atlas-parks">
     <section aria-labelledby="park-heading">
       <span className="atlas-eyebrow">NEAR ISLINGTON · {park.borough.toUpperCase()}</span>
@@ -96,8 +102,8 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
           Court {i+1} <Icon name="external" size={13}/>
         </a>)}
       </nav>}
-      <a className="primary-button" href={park.booking} target="_blank" rel="noreferrer">
-        {park.bookingLabel??'Check courts on ClubSpark'} <Icon name="external" size={16}/>
+      <a className="primary-button" href={booking} target="_blank" rel="noreferrer">
+        {booking!==park.booking?'Check courts for '+selectedDay?.label:park.bookingLabel??'Check courts on ClubSpark'} <Icon name="external" size={16}/>
       </a>
       {release&&<div className="park-release">
         <span className="atlas-eyebrow">NEXT COURT RELEASE · LONDON</span>
@@ -111,7 +117,7 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
             href={'data:text/calendar;charset=utf-8,'+encodeURIComponent(parkReleaseCalendar(park,release,now))}>
             <Icon name="calendar" size={15}/> Add reminder (.ics)
           </a>
-          <a className="text-button" href={release.source} target="_blank" rel="noreferrer">Booking rules <Icon name="external" size={14}/></a>
+          <a className="text-button" href={release.source} target="_blank" rel="noreferrer">{park.id==='regents-park'?'Booking rules & racquet hire':'Booking rules'} <Icon name="external" size={14}/></a>
         </div>
       </div>}
       <div className="park-links">
@@ -131,7 +137,7 @@ export function NearbyParks({park,choose,onHub,now}:{now:number;park:ParkGuide;c
       <span className="atlas-eyebrow">{park.name.toUpperCase()}</span>
       <h3 id="park-people">People & services</h3>
       {links.map(link=><a key={link.url} className="atlas-local-row" href={link.url} target="_blank" rel="noreferrer">
-        <Icon name={link===park.lessons?'person':'people'} size={20}/>
+        <Icon name={link===park.lessons||link===park.sessions?'person':'people'} size={20}/>
         <span><strong>{link.label}</strong><small>{link.detail}</small></span><Icon name="external" size={15}/>
       </a>)}
       <a className="atlas-local-row" href={park.spin} target="_blank" rel="noreferrer">

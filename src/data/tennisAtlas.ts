@@ -35,7 +35,7 @@ export type Tournament = {
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
-  dateNote: string; source: string; url: string; clubId?: IconicClubId;
+  dateNote: string; source: string; url: string; clubId?: IconicClubId; wta?: string;
 };
 
 const atpCalendar = 'https://www.atptour.com/-/media/files/calendar-pdfs/2026/2027-atp-tour-calendar-14-january-2026-updated.pdf#page=2';
@@ -198,10 +198,10 @@ export const tournaments: Tournament[] = [
   { id:'birmingham-2027', name:'Lexus Birmingham Open', city:'Birmingham', country:'UK', venue:'Edgbaston Priory Club', lat:52.459, lng:-1.913,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-05-29', end:'2027-06-06', status:'provisional',
     dateNote:'The British grass season opens in Birmingham while Roland-Garros is still on clay. The LTA has yet to confirm the schedule.', source:LTA_CALENDAR, url:'https://www.lta.org.uk/fan-zone/international/lexus-birmingham-open/' },
-  { id:'queens-2027', name:'HSBC Championships', city:'London', country:'UK', venue:'The Queen’s Club', lat:51.4875, lng:-0.2115,
+  { id:'queens-2027', wta:'https://www.wtatennis.com/tournaments/1111/london/2027/', name:'HSBC Championships', city:'London', country:'UK', venue:'The Queen’s Club', lat:51.4875, lng:-0.2115,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-05', end:'2027-06-20', status:'provisional', clubId:'queens',
     dateNote:'The LTA calendar marks the full window provisional. Qualifying begins 5 June; women’s week is 7–13 June and men’s week 14–20 June.', source:'https://www.lta.org.uk/fan-zone/international/hsbc-championships/residents-information/', url:'https://www.lta.org.uk/fan-zone/international/hsbc-championships/' },
-  { id:'libema-2027', name:'Libéma Open', city:'Rosmalen', country:'Netherlands', venue:'Autotron, ’s-Hertogenbosch', lat:51.713, lng:5.406,
+  { id:'libema-2027', wta:'https://www.wtatennis.com/tournaments/822/s-hertogenbosch/2027/', name:'Libéma Open', city:'Rosmalen', country:'Netherlands', venue:'Autotron, ’s-Hertogenbosch', lat:51.713, lng:5.406,
     category:'ATP & WTA 250', surface:'Grass', year:2027, start:'2027-06-05', end:'2027-06-13', status:'published',
     sessions:{'2027-06-12':['11:00'],'2027-06-13':['12:00']},
     dateNote:'Qualifying opens on 5 June. The first doubles final starts at 11am on Saturday 12 June. On Sunday the women’s final starts at noon, followed by the men’s final from 2.30pm at the earliest.',
@@ -213,21 +213,29 @@ export const tournaments: Tournament[] = [
   { id:'ilkley-2027', name:'Lexus Ilkley Open', city:'Ilkley', country:'UK', venue:'Ilkley Lawn Tennis and Squash Club', lat:53.925, lng:-1.822,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-06', end:'2027-06-13', status:'published',
     dateNote:'A week on grass in West Yorkshire. The event page lists 6–13 June. Qualifying and main draw times are still to come.', source:'https://www.lta.org.uk/fan-zone/international/lexus-ilkley-open/', url:'https://www.lta.org.uk/fan-zone/international/lexus-ilkley-open/' },
-  { id:'nottingham-2027', name:'Lexus Nottingham Open', city:'Nottingham', country:'UK', venue:'Nottingham Tennis Centre', lat:52.935, lng:-1.19,
+  { id:'nottingham-2027', wta:'https://www.wtatennis.com/tournaments/1080/nottingham/2027/', name:'Lexus Nottingham Open', city:'Nottingham', country:'UK', venue:'Nottingham Tennis Centre', lat:52.935, lng:-1.19,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-12', end:'2027-06-20', status:'provisional',
     dateNote:'The women’s tour and the men’s Challenger circuit share the grass courts in Nottingham. Check the LTA for the final schedule.', source:'https://www.lta.org.uk/fan-zone/international/lexus-nottingham-open/visitor-information', url:'https://www.lta.org.uk/fan-zone/international/lexus-nottingham-open/' },
   { id:'halle-2027', name:'Terra Wortmann Open', city:'Halle', country:'Germany', venue:'heristo arena, Halle (Westfalen)', lat:52.064, lng:8.349,
     category:'ATP 500', surface:'Grass', year:2027, start:'2027-06-12', end:'2027-06-20', status:'published',
     dateNote:'The tournament opens on Saturday 12 June. The ATP main draw begins on Monday, during the second week at Queen’s.',
     source:'https://www.terrawortmann-open.de/en/', url:'https://www.terrawortmann-open.de/en/' },
-  { id:'eastbourne-2027', name:'Lexus Eastbourne Open', city:'Eastbourne', country:'UK', venue:'Devonshire Park', lat:50.764, lng:.283,
+  { id:'berlin-2027', name:'Berlin Tennis Open', city:'Berlin', country:'Germany', venue:'Steffi-Graf-Stadion', lat:52.487, lng:13.276,
+    category:'WTA 500', surface:'Grass', year:2027, start:'2027-06-14', end:'2027-06-20', status:'published',
+    dateNote:'The WTA week runs alongside the men’s week at Queen’s. The organiser lists 12 June as the start of the wider tournament.',
+    source:'https://www.wtatennis.com/tournaments/2012/berlin/2027/', url:'https://www.berlintennisopen.com/en/turnier' },
+  { id:'eastbourne-2027', wta:'https://www.wtatennis.com/tournaments/710/eastbourne/2027/', name:'Lexus Eastbourne Open', city:'Eastbourne', country:'UK', venue:'Devonshire Park', lat:50.764, lng:.283,
     category:'Grass season', surface:'Grass', year:2027, start:'2027-06-19', end:'2027-06-26', status:'provisional',
     dateNote:'A final stop by the sea before Wimbledon. Check the visitor guide for qualifying and main draw dates.', source:'https://www.lta.org.uk/fan-zone/international/lexus-eastbourne-open/visitor-information', url:'https://www.lta.org.uk/fan-zone/international/lexus-eastbourne-open/' },
   { id:'mallorca-2027', name:'Mallorca Championships', city:'Santa Ponça', country:'Spain', venue:'Mallorca Country Club', lat:39.515, lng:2.493,
     category:'ATP 250', surface:'Grass', year:2027, start:'2027-06-20', end:'2027-06-26', status:'published',
     dateNote:'Main draw on the island’s grass courts. The Saturday final leaves one day before Wimbledon begins.',
     source:'https://www.mallorcachampionships.com/en/noticias/news/fokina-back-2027', url:'https://www.mallorcachampionships.com/en/home' },
-  { id:'wimbledon-2027', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
+  { id:'bad-homburg-2027', name:'Bad Homburg Open', city:'Bad Homburg', country:'Germany', venue:'TC Bad Homburg, Kurpark', lat:50.23, lng:8.624,
+    category:'WTA 500', surface:'Grass', year:2027, start:'2027-06-20', end:'2027-06-26', status:'published',
+    dateNote:'The organiser lists tickets from 19 June. The WTA week ends on Saturday in the Kurpark, two days before Wimbledon begins.',
+    source:'https://www.wtatennis.com/tournaments/2017/bad-homburg/2027/', url:'https://www.badhomburg-open.de/en/tickets' },
+  { id:'wimbledon-2027', wta:'https://www.wtatennis.com/tournaments/904/wimbledon/2027/', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
   { id:'los-cabos-2027', name:'Mifel Tennis Open', city:'Los Cabos', country:'Mexico', venue:'Cabo Sports Complex', lat:22.975, lng:-109.784,
@@ -320,7 +328,7 @@ export const tournaments: Tournament[] = [
     dateNote:'The tour returns to Paris for indoor hard courts at La Défense. The singles final falls on Sunday 7 November.', source:atpCalendar, url:'https://www.rolexparismasters.com/en/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'indoor' | 'sessions';
+export type TournamentFilter = 'all' | 'slams' | 'wta' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'indoor' | 'sessions';
 
 // Match each word independently, including unaccented city names such as Montreal.
 /** A tournament spanning two months belongs to both diary pages. */
@@ -342,7 +350,7 @@ export function searchTournaments(events:Tournament[],query:string):Tournament[]
   const terms=normalise(query).split(' ').filter(Boolean);
   if(!terms.length)return events;
   return events.filter(t=>{
-    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,t.indoor?'indoor':''].join(' '));
+    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
     return terms.every(term=>entry.includes(term));
   });
 }
@@ -350,8 +358,9 @@ export function searchTournaments(events:Tournament[],query:string):Tournament[]
 // Only edition-specific WTA pages have stable draw and player tabs.
 export function wtaLinks(event:Tournament) {
   const prefix='https://www.wtatennis.com/tournaments/';
-  if(!event.source.startsWith(prefix)||!event.source.endsWith('/'+event.year+'/'))return null;
-  return {draws:event.source+'draws/',players:event.source+'player-list/'};
+  const root=event.wta??event.source;
+  if(!root.startsWith(prefix)||!root.endsWith('/'+event.year+'/'))return null;
+  return {draws:root+'draws/',players:root+'player-list/'};
 }
 
 export function readTourFavourites(raw:string|null):string[] {
@@ -371,6 +380,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north'
 }
 
 const tourZones: Record<string,string> = {
+  Berlin:'Europe/Berlin','Bad Homburg':'Europe/Berlin',
   Seoul:'Asia/Seoul', Wuhan:'Asia/Shanghai', Osaka:'Asia/Tokyo', 'Hong Kong':'Asia/Hong_Kong',
   Chengdu:'Asia/Shanghai', Hangzhou:'Asia/Shanghai', Beijing:'Asia/Shanghai', Shanghai:'Asia/Shanghai', Tokyo:'Asia/Tokyo',
   'Mérida':'America/Merida', Monterrey:'America/Monterrey', Guadalajara:'America/Mexico_City',
@@ -454,7 +464,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
   return tournaments.filter(t => {
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
-    (filter==='all' || (filter==='sessions' && t.sessions) || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
+    (filter==='all' || (filter==='wta' && !!wtaLinks(t)) || (filter==='sessions' && t.sessions) || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
       ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })

@@ -4,6 +4,8 @@ import { civilInstant, londonDate } from './tennisAtlas.ts';
 /** Operator handoffs for existing mapped parks. Keep these out of Better's slot feed. */
 const camden='https://camdenactive.camden.gov.uk/';
 const regents='https://sportsandleisure.royalparks.org.uk/';
+const royalBookings='https://sportsandleisureroyalparks.bookings.flow.onl/';
+const yorkBridge='location/the-regents-park-courts';
 const clubspark='https://clubspark.lta.org.uk/';
 const hill=clubspark+'ParliamentHillFieldsTennisCourts/';
 const city='https://www.cityoflondon.gov.uk/services/health-and-wellbeing/golden-lane-sport-fitness';
@@ -23,7 +25,7 @@ export const parkGuides=[
     id:'clissold-park', name:'Clissold Park', borough:'Hackney', operator:'Hackney Tennis',
     booking:clubspark+'ClissoldParkHackney/Booking/BookByDate',
     note:'Book through Hackney Tennis. For a junior booking, contact the pavilion. Only authorised coaches may teach here.',
-    info:hackney+'booking/clissold-park-courts/',
+    info:hackney+'booking/clissold-park-courts/',infoLabel:'Court facilities & racquet hire',
     players:doubles, morePlayers:singles, release:hackneyRelease,
     lessons:{label:'Adult courses',detail:'Compare levels and find a Hackney Tennis course',url:hackney+'adults/adult-courses/'},
     shopId:'hackney-tennis-shop',shopTitle:'Clissold Park pavilion',shopDetail:'Racquet and ball hire, shop & restringing',
@@ -69,12 +71,14 @@ export const parkGuides=[
   {
     spin:spin+'regents-park-westminster',
     id:'regents-park', name:"The Regent's Park", borough:'Westminster', operator:'The Royal Parks', release:{time:'07:00',source:regents+'faqs'},
-    booking:'https://sportsandleisureroyalparks.bookings.flow.onl/',bookingLabel:'Book with The Royal Parks',
+    booking:royalBookings+yorkBridge+'/tennis',bookingLabel:'York Bridge tennis timetable',
     info:regents+'regents-park/sports-activities',
-    note:'Choose The Courts at York Bridge. Book up to seven days ahead. Only part of the site is visible on our map.',
+    note:'Book up to seven days ahead. Select a day under Plan a hit to open that date at York Bridge. Racquets are available to hire. Bring or buy balls.',
+    morePlayers:{label:'Weekly classes & socials',detail:'Choose match play, coaching or a social session at York Bridge',url:royalBookings+yorkBridge+'/classes'},
+    sessions:{label:'Tennis courses',detail:'Compare courses and levels at The Courts',url:royalBookings+'courses/'+yorkBridge},
     players:{label:'Social tennis tournaments',detail:'Browse the adult programme at The Courts',url:regents+'regents-park/sports-activities/adult-tennis'},
     lessons:{label:'Private lessons',detail:'Find a coach and enquire about a session',url:regents+'private-coaching'},
-    shopId:'all-things-tennis-regents',shopTitle:'All Things Tennis',shopDetail:'Tennis equipment at the York Bridge shop',
+    shopId:'all-things-tennis-regents',shopTitle:'All Things Tennis',shopDetail:'Buy gear here or hire a racquet from The Royal Parks',
   },
   {
     spin:spin+'stationers-park-haringey',
@@ -111,6 +115,12 @@ export function parkCoach(id:string) {
 }
 
 export type ParkGuide = typeof parkGuides[number];
+// Flow accepts a London date on the tennis timetable. Other providers own date selection.
+export function parkBookingLink(park:ParkGuide,stamp?:number){
+  return park.id==='regents-park'&&stamp!==undefined
+    ? park.booking+'/'+londonDate(new Date(stamp))+'/by-time'
+    : park.booking;
+}
 export const parkGuide=(id?:string)=>parkGuides.find(p=>p.id===id);
 
 const shortDate=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',weekday:'short',day:'numeric',month:'short'});

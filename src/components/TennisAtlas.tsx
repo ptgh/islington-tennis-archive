@@ -1,4 +1,7 @@
 import { parkGuide, parkGuides } from '../data/parkGuides';
+import { NearbyBookings } from './NearbyBookings';
+import type { BookingChoice } from '../data/nearbyBookings';
+import { bookableVenues } from '../data/venues';
 import { NearbyParks } from './ParkGuide';
 import { AtlasLocal, type LocalActions } from './AtlasLocal';
 import { DirectorySearch } from './DirectorySearch';
@@ -41,7 +44,7 @@ function LondonMap({clubId,onClub,onExplore,onHome}:{clubId:IconicClubId;onClub:
 // Group nearby stops that would overlap on the regional map.
 // The shared marker follows the selected venue and its choices stay in date order.
 const tourStop=(t:Tournament)=>t.country==='UK'?'Britain':
-  t.country==='Canada'||t.country==='Mexico'?t.country:
+  t.country==='Canada'||t.country==='Mexico'||t.country==='Germany'?t.country:
   t.city==='Miami Gardens'||t.city==='Delray Beach'?'Florida':
   t.city==='Winston-Salem'||t.city==='Charleston'?'Carolinas':
   t.city==='Inglewood'||t.city==='Indian Wells'?'California':t.city;
@@ -51,7 +54,7 @@ const tourNames:Record<string,string>={
 const tourKey='islington-tennis:tour-favourites';
 const regions:TournamentFilter[]=['london','oceania','gulf','asia','south','north','usa'];
 const filters:Record<TournamentFilter|'saved',string>={
-  all:'All events',saved:'Saved',sessions:'Session times',slams:'Grand Slams',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',asia:'East Asia',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',indoor:'Indoor hard',
+  all:'All events',saved:'Saved',sessions:'Session times',slams:'Grand Slams',wta:'WTA draws',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',asia:'East Asia',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',indoor:'Indoor hard',
 };
 
 function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected?:Tournament;onSelect:(t:Tournament)=>void;onHome:()=>void}) {
@@ -68,7 +71,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
     Chengdu:[-12,-25], Beijing:[-19,-57], Seoul:[2,-65], Tokyo:[6,-56], Osaka:[31,39],
     Wuhan:[-4,-25], Shanghai:[35,-23], Hangzhou:[13,49], 'Hong Kong':[-37,25],
     Rosmalen:[-61,-123], Hamburg:[-15,-109], Stockholm:[30,-58],
-    Britain:[-62,-62], Basel:[-40,-90], Halle:[10,-56], Vienna:[36,-82],
+    Britain:[-62,-62], Basel:[-40,-90], Halle:[10,-56], Berlin:[-13,-104], 'Bad Homburg':[10,-29], Vienna:[36,-82],
     Paris:[-83,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
     Madrid:[-40,-10], Barcelona:[-6,-5], 'Roquebrune-Cap-Martin':[42,11],
     'Santa Ponça':[-27,43], Rome:[29,60], Turin:[-17,36], Bologna:[18,-18],
@@ -167,11 +170,19 @@ function SessionTime({event,now}:{event:Tournament;now:number}) {
   </details>;
 }
 
+function DrawLinks({event}:{event:Tournament}) {
+  const wta=wtaLinks(event);
+  return wta?<nav className="atlas-wta" aria-label="Follow this WTA tournament">
+      <a href={wta.draws} target="_blank" rel="noreferrer">WTA draws <Icon name="external" size={14}/></a>
+      <a href={wta.players} target="_blank" rel="noreferrer">Player list <Icon name="external" size={14}/></a>
+      <small>Entries and draws appear closer to the event.</small>
+    </nav>:null;
+}
+
 function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,saveError}:{saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void}) {
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const wta=wtaLinks(event);
-  const artwork=event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
+  const artwork=['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
   const nearby = events.filter(t=>tourStop(t)===tourStop(event));
@@ -202,11 +213,7 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,saved,onSave,sa
     </div>
     <p>{event.dateNote}</p>
     <a className="primary-button" href={event.url} target="_blank" rel="noreferrer">Official tournament <Icon name="external" size={16}/></a>
-    {wta&&<nav className="atlas-wta" aria-label="Follow this WTA tournament">
-      <a href={wta.draws} target="_blank" rel="noreferrer">WTA draws <Icon name="external" size={14}/></a>
-      <a href={wta.players} target="_blank" rel="noreferrer">Player list <Icon name="external" size={14}/></a>
-      <small>Entries and draws appear closer to the event.</small>
-    </nav>}
+    <DrawLinks event={event}/>
     <SessionTime key={event.id} event={event} now={now}/>
     {parallel&&<button className="text-button atlas-parallel" onClick={()=>onSelect(parallel)}>
       Same dates in {tourNames[parallel.city]??parallel.city} <Icon name="arrow" size={15}/>
@@ -226,8 +233,11 @@ export function TennisAtlas({plan,forecast,initialVenueId,onBooking,onHub,now,vi
   const [view,setView]=useState<AtlasView>(initialVenueId?'local':'london'),[clubId,setClubId]=useState<IconicClubId>('wimbledon');
   const [courtOpened,setCourtOpened]=useState(false);
   const [parkId,setParkId]=useState(parkGuide(initialVenueId)?.id??parkGuides[0].id);
-  const [nearby,setNearby]=useState(!!parkGuide(initialVenueId));
-  const park=nearby?parkGuide(parkId):undefined;
+  const [localView,setLocalView]=useState<'parks'|'courts'|'distance'>(parkGuide(initialVenueId)?'parks':
+    initialVenueId&&!bookableVenues.some(v=>v.id===initialVenueId)?'distance':'courts');
+  const [originId,setOriginId]=useState(initialVenueId||plan.venueId||'highbury-fields');
+  const [choice,setChoice]=useState<BookingChoice>('all');
+  const park=localView==='parks'?parkGuide(parkId):undefined;
   const [tourQuery,setTourQuery]=useState('');
   const [month,setMonth]=useState('');
   const [filter,setFilter]=useState<TournamentFilter|'saved'>('all');
@@ -261,6 +271,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,onBooking,onHub,now,vi
       <Icon name="bookmark" size={16}/>{saved.includes(clubEvent.id)?'Saved to my diary':'Save to my diary'}
     </button>
     {saveError&&<small role="status">Saved choices will only last until you close the atlas.</small>}
+    <DrawLinks event={clubEvent}/>
   </>;
   useEffect(()=>{
     const dialog=dialogRef.current,returnFocus=document.activeElement;
@@ -274,7 +285,14 @@ export function TennisAtlas({plan,forecast,initialVenueId,onBooking,onHub,now,vi
     contentRef.current?.scrollTo({top:0});
     dialogRef.current?.querySelector<HTMLButtonElement>(`[data-view="${next}"]`)?.focus({preventScroll:true});
   }
-  function showIndoor(){plan.visit('islington-tennis-centre');setNearby(false);switchView('local');}
+  function showIndoor(){plan.visit('islington-tennis-centre');setLocalView('courts');switchView('local');}
+  function pickBooking(id:string){
+    const destination=parkGuide(id);
+    if(destination){setParkId(destination.id);setLocalView('parks');}
+    else {plan.visit(id);setLocalView('courts');}
+    contentRef.current?.scrollTo({top:0});
+    requestAnimationFrame(()=>contentRef.current?.querySelector<HTMLSelectElement>('.atlas-local>section>.tennis-choice')?.focus({preventScroll:true}));
+  }
   function showClub(id:IconicClubId){setClubId(id);switchView('court');}
   function showEvent(id:string){setEventId(id);resetDiary();switchView('season');}
   function chooseEvent(event:Tournament){
@@ -306,10 +324,12 @@ export function TennisAtlas({plan,forecast,initialVenueId,onBooking,onHub,now,vi
       {courtOpened&&<div className="atlas-court-container" hidden={view!=='court'}><Suspense fallback={<p role="status" className="atlas-court-loading">Opening the courts…</p>}><IconicCourtView onIndoor={showIndoor} naturalTime={naturalTime} viewSettings={viewSettings} onViewSettings={onViewSettings} active={view==='court'} clubId={clubId} onEvent={showEvent} lightingTime={lightingTime} onLightingTime={onLightingTime} event={clubEvent} diaryAction={view==='court'?clubDiary:null} night={night} motionRunning={motionRunning} weather={weather} windMph={windMph} onNight={onNight} onMotion={onMotion} onSwitch={setClubId}/></Suspense></div>}
       {view==='court'?null:view==='local'?<>
         <div className="atlas-local-switch" role="group" aria-label="Where to play">
-          <button aria-pressed={!park} onClick={()=>setNearby(false)}>Islington</button>
-          <button aria-pressed={!!park} onClick={()=>setNearby(true)}>Nearby parks <span>{parkGuides.length}</span></button>
+          <button aria-pressed={localView==='courts'} onClick={()=>setLocalView('courts')}>Islington</button>
+          <button aria-pressed={localView==='parks'} onClick={()=>setLocalView('parks')}>Nearby parks <span>{parkGuides.length}</span></button>
+          <button aria-pressed={localView==='distance'} onClick={()=>setLocalView('distance')}>By distance</button>
         </div>
-        {park?<NearbyParks now={now} park={park} choose={setParkId} onHub={onHub}/>
+        {localView==='distance'?<NearbyBookings originId={originId} choice={choice} onOrigin={setOriginId} onChoice={setChoice} onPick={pickBooking}/>
+          :park?<NearbyParks now={now} park={park} choose={setParkId} onHub={onHub}/>
           :<AtlasLocal forecast={forecast} night={night} plan={plan} now={now} onHub={onHub} onBooking={onBooking}/>}
       </>:view==='london'?<>
         <div className="atlas-feature"><LondonMap clubId={clubId} onClub={setClubId} onExplore={id=>{setClubId(id);switchView('court');}} onHome={onHome}/><article className="atlas-club-detail" key={clubId}>

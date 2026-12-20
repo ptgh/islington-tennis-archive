@@ -14,7 +14,7 @@ import { AboutDialog } from './components/AboutDialog';
 import { HubDirectory, HubNavigation, ServiceDetail, BusRouteDetail } from './components/HubDirectory';
 import { MapCredit } from './components/MapCredit';
 import { Icon } from './components/Icon';
-import { filterVenues, type Filter } from './data/venues';
+import { bookableVenues, filterVenues, type Filter } from './data/venues';
 import { hubServices, matchingServices, servicesForVenue, type HubSection } from './data/hub';
 import { busRoutes } from './data/busRoutes';
 import { PlayDirectory, PlayDetail } from './components/PlayTogether';
@@ -235,7 +235,7 @@ export default function App() {
   }
   function openAtlas(venueId?:string){
     clearForDialog();
-    if(venueId&&!parkGuide(venueId))courtPlan.visit(venueId);
+    if(venueId&&bookableVenues.some(v=>v.id===venueId))courtPlan.visit(venueId);
     setAtlasVenue(venueId);
     setAtlas(true);
   }
@@ -386,9 +386,7 @@ export default function App() {
     {!visitId&&<div className="mobile-panel-toggle map-bottom-actions"><button className="pill" onClick={()=>setPanelOpen(!panelOpen)} aria-controls="court-browser" aria-expanded={panelOpen}><Icon name={panelOpen?'layers':'court'} size={18}/>{panelOpen?'Explore map':'Tennis hub'}</button><MapStations {...cardProps('stations')} labels={stations} onLabels={()=>setStations(!stations)} onLocate={(lat,lng,name)=>{clearTimeout(restoreTimer.current);restoreSheet.current=false;setCard(null);setPanelOpen(false);setServiceId(null);setRouteId(null);setStations(true);const arrival=stationArrival(name,lat,lng,30);locateMap(arrival.lat,arrival.lng,arrival.zoom);setLocatedPlace({...arrival,name});}}/></div>}
     {visited&&<div className="visit-bar"><div><strong>{visited.name}</strong>{'action' in visited && visited.action==='book'
       ? <button className="visit-booking" onClick={()=>openBooking(visited.id)}>{nextFree[visited.id]?`Listed ${freeLabel(nextFree[visited.id].start)} · Booking`:'Times & booking'} <Icon name="arrow" size={13}/></button>
-      : visitedPark
-        ? <button className="visit-booking" aria-haspopup="dialog" onClick={event=>{event.currentTarget.focus({preventScroll:true});openAtlas(visited.id);}}>{visitedPark.release?`Booking · ${visitedPark.release.time} release`:'Booking & play'} <Icon name="arrow" size={13}/></button>
-        : <span>Miniature rally</span>}</div><button className="mini-tennis-launch" aria-haspopup="dialog" onClick={()=>openMiniTennis(visited.id)}><Icon name="play" size={15}/> Play mini tennis</button><button ref={practiceButton} className="practice-launch" aria-expanded={practiceOpen} onClick={()=>{if(!practiceOpen)clearForDialog();setPracticeOpen(!practiceOpen);}}><Icon name="ball" size={15}/> Practice</button><button ref={leaveVisitButton} onClick={leaveVisit}><Icon name="back" size={16}/> Back to map</button></div>}
+      : <button className="visit-booking" aria-haspopup="dialog" onClick={event=>{event.currentTarget.focus({preventScroll:true});openAtlas(visited.id);}}>{visitedPark?.release?`Booking · ${visitedPark.release.time} release`:visitedPark?'Booking & play':'Nearby bookings'} <Icon name="arrow" size={13}/></button>}</div><button className="mini-tennis-launch" aria-haspopup="dialog" onClick={()=>openMiniTennis(visited.id)}><Icon name="play" size={15}/> Play mini tennis</button><button ref={practiceButton} className="practice-launch" aria-expanded={practiceOpen} onClick={()=>{if(!practiceOpen)clearForDialog();setPracticeOpen(!practiceOpen);}}><Icon name="ball" size={15}/> Practice</button><button ref={leaveVisitButton} onClick={leaveVisit}><Icon name="back" size={16}/> Back to map</button></div>}
     {visited&&practiceOpen&&<CourtPractice venueId={visited.id} venueName={visited.name} onClose={()=>{setPracticeOpen(false);practiceButton.current?.focus({preventScroll:true});}}/>}
     <div className="place-title"><h2>Islington</h2><p>London, at play.</p><span className="title-rule"/></div>
     <div className="map-toolbar" aria-label="Map controls"><QualityControl settings={viewSettings} onChange={setViewSettings} {...cardProps('quality')}/><div className="zoom-buttons"><button aria-label="Zoom in" title="Zoom in" onClick={()=>map.current?.zoomIn()}><Icon name="plus"/></button><button aria-label="Zoom out" title="Zoom out" onClick={()=>map.current?.zoomOut()}><Icon name="minus"/></button></div><MapViewControl {...cardProps('view')} onOrbit={(yaw,pitch)=>map.current?.orbit(yaw,pitch)} onReset={resetMapView}/><button className="icon-button" aria-label="Reset map view" title="Reset map view" onClick={resetMapView}><Icon name="reset"/></button></div>

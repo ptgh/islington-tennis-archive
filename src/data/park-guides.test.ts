@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { providerDraft } from './courtMessages.ts';
-import { goldenLaneRequest, nextParkRelease, parkCoach, parkGuides, parkGuide } from './parkGuides.ts';
+import { parkBookingLink, goldenLaneRequest, nextParkRelease, parkCoach, parkGuides, parkGuide } from './parkGuides.ts';
 import { otherCourtSites } from './otherCourts.ts';
 import { venues } from './venues.ts';
 import { hubServices } from './hub.ts';
@@ -62,7 +62,7 @@ test('nearby park bookings use named mapped courts and stay separate from Better
     assert.equal(parkGuide(p.id),p);
     if(p.id==='golden-lane') assert.equal(p.booking,'https://www.cityoflondon.gov.uk/services/health-and-wellbeing/golden-lane-sport-fitness');
     else if(p.id==='waterlow-park') assert.equal(p.booking,'https://camdenactive.camden.gov.uk/sports/waterlow/');
-    else if(p.id==='regents-park') assert.equal(p.booking,'https://sportsandleisureroyalparks.bookings.flow.onl/');
+    else if(p.id==='regents-park') assert.equal(p.booking,'https://sportsandleisureroyalparks.bookings.flow.onl/location/the-regents-park-courts/tennis');
     else assert.match(p.booking,/^https:\/\/clubspark\.lta\.org\.uk\/[^/]+\/Booking\/BookBy(Date|Court)$/i);
     for(const url of [p.info,p.players.url,p.lessons.url]){
       assert.ok(['https://www.cityoflondon.gov.uk','https://clubspark.lta.org.uk','https://www.hackneytennis.co.uk',
@@ -104,7 +104,7 @@ test('each park has its own Spin page and coaching drafts stay with the right co
       const gear=providerDraft('gear',park.id,'Restring?',shop)!;
       assert.equal(new URL(gear.url).pathname,'info@hackneytennis.co.uk');
     } else if(park.id==='finsbury-park'||park.id==='stationers-park'){
-      assert.ok('sessions' in park);
+      assert.ok(park.sessions);
       assert.match(park.sessions.url,/TennisforAll1\/Coaching\/Adult\?PageView=Calendar$/);
       const lesson=providerDraft('coaching',park.id,'Lesson?',coach)!;
       assert.equal(new URL(lesson.url).pathname,'hello@tennisforall.org.uk');
@@ -115,6 +115,17 @@ test('each park has its own Spin page and coaching drafts stay with the right co
     } else assert.equal(coach,undefined);
     if(park.borough==='Haringey')assert.equal(park.morePlayers?.url,'https://www.spintennisapp.com/leagues/haringey');
   }
+});
+
+test('York Bridge keeps the London day through summer midnight and separates classes from court hire',()=>{
+  const park=parkGuide('regents-park')!;
+  const stamp=Date.parse('2027-06-17T23:30:00Z');
+  assert.equal(parkBookingLink(park,stamp),park.booking+'/2027-06-18/by-time');
+  assert.equal(parkBookingLink(park),park.booking);
+  assert.match(park.morePlayers!.url,/the-regents-park-courts\/classes$/);
+  assert.ok(park.sessions);
+  assert.match(park.sessions.url,/courses\/location\/the-regents-park-courts$/);
+  for(const other of parkGuides.filter(p=>p!==park))assert.equal(parkBookingLink(other,stamp),other.booking);
 });
 
 test('Waterlow links each court number to its own Camden Active calendar',()=>{

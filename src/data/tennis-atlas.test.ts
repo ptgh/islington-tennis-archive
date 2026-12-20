@@ -113,11 +113,23 @@ test('the British grass season spans six events with every stop on London time',
   assert.deepEqual(grass.filter(t=>t.status==='published').map(t=>t.city),['Ilkley','London']);
 });
 
+test('grass draws cover mixed and women’s events without replacing the date sources',()=>{
+  const grass=upcomingTournaments('2026-12-20','wta').filter(t=>t.surface==='Grass');
+  assert.equal(grass.length,7);
+  assert.deepEqual(searchTournaments(upcomingTournaments('2026-12-20','grass'),'WTA'),grass);
+  for(const t of grass) {
+    assert.match(wtaLinks(t)!.players,/\/2027\/player-list\/$/);
+    assert.match(wtaLinks(t)!.draws,/\/2027\/draws\/$/);
+    if(t.clubId)assert.notEqual(t.source,t.wta);
+  }
+  assert.deepEqual(grass.filter(t=>t.country==='Germany').map(t=>t.start),['2027-06-14','2027-06-20']);
+});
+
 test('continental grass venues have local dates, final starts and London conversions',()=>{
   const grass=upcomingTournaments('2026-12-19','grass');
-  assert.equal(grass.length,10);
+  assert.equal(grass.length,12);
   const stops=grass.filter(t=>t.country!=='UK');
-  assert.deepEqual(stops.map(t=>t.city),['Rosmalen','Stuttgart','Halle','Santa Ponça']);
+  assert.deepEqual(stops.map(t=>t.city),['Rosmalen','Stuttgart','Halle','Berlin','Santa Ponça','Bad Homburg']);
   for (const t of stops) {
     assert.equal(tournamentRegion(t),'europe');
     assert.match(sessionInLondon(t,t.end!,'12:00')!,/11:00/);

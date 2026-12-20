@@ -375,3 +375,32 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .weekly-start input,.park-proposal input{font:inherit;font-size:16px;min-height:44px;max-width:100%;background:#faf9f1;border:1px solid #cbd7bf;color:var(--ink);padding:6px 10px;border-radius:9px}
 .park-proposal>small{display:block;margin-block:8px}
 @media(max-width:380px){.park-proposal{padding-inline:8px}.park-calendars a{font-size:12px;gap:4px}}
+
+.atlas-distance-map{position:relative;max-width:clamp(284px,calc(75dvh - 328px),320px);margin:auto;padding:22px;border-radius:16px;overflow:hidden;background:#e2e8d4}
+.atlas-distance-map>div{position:relative}
+.atlas-distance-map img,.atlas-distance-map svg{position:absolute;inset:0;width:100%;height:100%}
+.atlas-distance-map img{opacity:.78;box-shadow:0 0 12px 9px #adb89f}
+.atlas-distance-map::before{content:"↑ N";position:absolute;top:8px;left:12px;z-index:1;font-size:11px;color:#39533b}
+.atlas-distance-map a{position:absolute;bottom:0;right:6px;background:#f8f7eef0;color:var(--ink);font-size:10px;padding:5px 8px;border-radius:6px 6px 0 0}
+.atlas-distance-map i{position:absolute;width:35px;height:35px;margin:-17.5px;border:3px solid #bb7134;box-shadow:0 0 0 2px #fff9e6;background:#e4a24566;border-radius:50%}
+.atlas-distance-map button{position:absolute;display:grid;place-items:center;width:40px;height:40px;margin:-20px}
+.atlas-distance b{display:grid;place-items:center;flex:none;width:26px;height:26px;border:1px solid #9dad8f;border-radius:50%;background:#faf9ef;color:var(--ink);font-size:12px;font-weight:600}
+.atlas-distance-map b{box-shadow:0 2px 6px #1f422e44}
+.atlas-distance [data-active=true] b{color:#fff;border-color:#fff;background:var(--ink)}
+.atlas-distance .atlas-local-row[data-active=true]{background:#e5ebda}
+.atlas-distance section:first-child p{text-align:center;margin:9px 0 0}
+@container (min-width:791px){
+  .atlas-distance>section{padding-block:18px}
+  .atlas-distance h3{margin-bottom:12px}
+}
+@media(min-width:980px) and (min-height:815px){
+  .atlas-distance>section:first-child{position:sticky;top:0;align-self:start}
+}
+@container (max-width:340px){
+  .atlas-distance-map button{width:34px;height:34px;margin:-17px}
+}
+@media(max-width:420px){
+  .atlas-local-switch button{padding-inline:6px;font-size:12px}
+  .atlas-local-switch span{display:none}
+  .atlas-distance .atlas-filters{display:grid;grid-template-columns:1fr 1fr}
+}
