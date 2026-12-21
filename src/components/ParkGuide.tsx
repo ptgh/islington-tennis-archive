@@ -8,11 +8,12 @@ import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime}:{
-  initialTime?:string;
+function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime,practice}:{
+  initialTime?:string;practice?:string;
   park:ParkGuide;now:number;week:ReturnType<typeof localWeek>;stamp?:number;
   setStamp:(stamp?:number)=>void;detailsRef:Ref<HTMLDetailsElement>;
 }) {
+  const focus=practice?' '+practice:'';
   const [time,setTime]=useState(initialTime??'');
   const day=week.find(d=>d.stamp===stamp);
   const booking=parkBookingLink(park,day?.stamp);
@@ -56,12 +57,12 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime}:{
       {day&&<button className="text-button" onClick={()=>{setStamp(undefined);setTime('');}}>Clear proposed time</button>}
     </details>
     <MessageDraft key={'play'+when} kind="play" venue={park}
-      initial={`Fancy a hit at ${park.name}${when}?${prompt} We still need to book.\n\n${booking}`}/>
+      initial={`Fancy a hit at ${park.name}${when}?${focus}${prompt} We still need to book.\n\n${booking}`}/>
     {coach&&coach.url!==park.lessons.url&&<a className="text-button" href={coach.url} target="_blank" rel="noreferrer">
       Lessons with {coach.name} <Icon name="external" size={14}/>
     </a>}
     <MessageDraft key={'lesson'+when} kind="coaching" venue={park} service={coach} chooseContact={!coach}
-      initial={`Hi, I’m near ${park.name}. Are you available for a tennis lesson${when}? Could you suggest a court and let me know the fee and who arranges the booking?`}/>
+      initial={`Hi, I’m near ${park.name}. Are you available for a tennis lesson${when}?${focus} Could you suggest a court and let me know the fee and who arranges the booking?`}/>
     <MessageDraft key={'gear'+when} kind="gear" venue={park} chooseContact
       initial={`Hi, I’m planning to play at ${park.name}${when}. Could you restring my racquet beforehand? What would it cost and when could I collect it?`}/>
   </>;
@@ -96,6 +97,7 @@ export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingP
         <div className="atlas-court-actions">
           <button className="text-button" onClick={()=>onHub('map',park.id)}><Icon name="play" size={16}/>Watch a rally here</button>
           <button className="text-button" onClick={()=>onHub('mini',park.id)}><Icon name="ball" size={16}/>Play mini tennis</button>
+          <button className="text-button" onClick={()=>onHub('serve',park.id)}><Icon name="court" size={16}/>Six-serve challenge</button>
         </div>
       </div>
       <div className="park-access" aria-live="polite">
@@ -156,7 +158,7 @@ export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingP
           <small>{park.shopDetail??'Browse nearby tennis shops and services'}</small></span>
         <Icon name="arrow" size={15}/>
       </button>
-      <ParkProposal key={park.id} initialTime={stamp===proposal?.stamp?proposal?.time:undefined} park={park} now={now} week={week} stamp={stamp} setStamp={setStamp} detailsRef={details}/>
+      <ParkProposal key={park.id} practice={proposal?.practice} initialTime={stamp===proposal?.stamp?proposal?.time:undefined} park={park} now={now} week={week} stamp={stamp} setStamp={setStamp} detailsRef={details}/>
       <nav className="park-links" aria-label="Islington tennis hub">
         <button className="text-button" onClick={()=>onHub('partners')}>Player directory <Icon name="arrow" size={14}/></button>
         <button className="text-button" onClick={()=>onHub('coaching')}>Coaches <Icon name="arrow" size={14}/></button>

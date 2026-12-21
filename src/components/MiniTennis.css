@@ -62,15 +62,42 @@
   .app .visit-bar button { padding: 6px 3px; gap: 4px; white-space: normal; line-height: 1.2; }
   .app .visit-bar button svg { flex: none; }
   .app.court-visit:has(.court-practice) :is(.map-toolbar,.traffic-cameras) { visibility: hidden; }
-  .app.court-visit .court-practice {
-    bottom: calc(153px + env(safe-area-inset-bottom));
-    max-height: calc(var(--app-visible-height,100dvh) - 170px - env(safe-area-inset-bottom));
-  }
+}
+@media(min-width:761px) and (max-width:950px){
+  .app .visit-bar:has(.with-views) { max-width:calc(100% - 148px); gap:6px; padding-inline:9px; }
+  .app .visit-bar > .with-views { padding-inline:3px; }
+  .app .visit-bar:has(.with-views) > button { padding-inline:7px; }
+}
+@media(min-width:761px) and (max-width:840px){
+  .app .visit-bar:has(.with-views) > button svg { display:none; }
 }
 @media(max-width:380px){.app .visit-bar button svg{display:none}}
 .map-play-launchers{display:flex;align-items:center;gap:8px;pointer-events:auto}.app .mini-tennis-footer{border-radius:9px;white-space:nowrap}.app .mini-tennis-footer[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .mini-tennis-open .map-layers,.mini-tennis-open .map-note,.mini-tennis-open .mobile-panel-toggle{visibility:hidden}
 @media(max-width:760px){.map-play-launchers{position:fixed;left:calc(var(--app-visible-left,0px) + 19px);top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh) - 20px - env(safe-area-inset-bottom));transform:translateY(-100%);gap:7px}.map-play-launchers .map-courts{position:relative;left:auto;top:auto;transform:none}.app.panel-open .map-play-launchers,.app.court-visit:not(.mini-tennis-open) .map-play-launchers{display:none}.app .mini-tennis-footer{min-height:44px}.app.panel-closed:not(.court-visit) .mobile-panel-toggle{bottom:calc(80px + env(safe-area-inset-bottom))}}
+.app .visit-bar > .with-views:has(.visit-booking) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:2px 10px;
+  align-items:center;
+}
+.app .visit-bar .visit-views {
+  grid-area:1/2/3/3;
+  background:#eef2e7;
+  border:1px solid #c8d3bf;
+  color:#254d3d;
+  border-radius:10px;
+  min-height:44px;
+  appearance:none;
+  background-image:linear-gradient(45deg, transparent 48%, currentColor 50% 70%, transparent 72%),linear-gradient(-45deg, transparent 48%, currentColor 50% 70%, transparent 72%);
+  background-size:5px 6px;
+  background-position:right 13px center, right 9px center;
+  background-repeat:no-repeat;
+  padding-inline:9px 25px;
+  font:500 12px var(--sans,sans-serif);
+  cursor:pointer;
+}
+.app .visit-bar .with-views .visit-booking { white-space:normal; text-align:left; }
 .app .visit-bar .visit-booking {
   min-height: 28px;
   gap: 4px;

@@ -7,7 +7,7 @@ import './MiniTennis.css';
 
 /** App's shared card state still owns the game. The dialog keeps keyboard
  * navigation on the court until the player returns to the map. */
-export function MiniTennis({onClose,pitch,map}:{onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
+export function MiniTennis({onClose,pitch,map,serveDrill}:{serveDrill:boolean;onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
   const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
   const [loaded,setLoaded]=useState(false);
@@ -75,6 +75,6 @@ export function MiniTennis({onClose,pitch,map}:{onClose:()=>void;pitch:MiniCourt
       </button>
       <CloseButton label="Back to the map" onClick={onClose}/>
     </header>
-    <iframe ref={frame} src={`/games/tie-break/index.html?aspect=${pitch.length/pitch.width}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
+    <iframe ref={frame} src={`/games/tie-break/index.html?aspect=${pitch.length/pitch.width}${serveDrill?'&drill=serve':''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
   </dialog>;
 }

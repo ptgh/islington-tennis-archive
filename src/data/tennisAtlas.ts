@@ -79,6 +79,11 @@ export const tournaments: Tournament[] = [
   { id:'united-cup-sydney-2027', name:'United Cup · Sydney', city:'Sydney', country:'Australia', venue:'Ken Rosewall Arena', lat:-33.855, lng:151.072,
     category:'Team tennis', surface:'Hard', year:2027, start:'2027-01-02', end:'2027-01-10', status:'published',
     dateNote:'Sydney hosts its own group matches and quarter-finals, then both semi-finals on 9 January and the final on 10 January.', source:unitedCup, url:'https://www.unitedcup.com/en/sydney/faqs' },
+  { id:'hong-kong-atp-2027', name:'Bank of China Hong Kong Tennis Open', city:'Hong Kong', country:'Hong Kong SAR', venue:'Victoria Park Tennis Centre', lat:22.282, lng:114.19,
+    category:'ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
+    dateNote:'Qualifying opens on Sunday at Victoria Park. The singles main draw starts on 4 January, eight hours ahead of London.',
+    source:'https://www.hkmenstennisopen.com/en/overview/key-facts/', url:'https://www.hkmenstennisopen.com/en/',
+    directory:{players:'https://www.hkmenstennisopen.com/en/players/',draws:'https://www.hkmenstennisopen.com/en/main-draw-singles/',order:'https://www.hkmenstennisopen.com/en/schedules/order-play-today/'} },
   { id:'brisbane-2027', name:'Brisbane International', city:'Brisbane', country:'Australia', venue:'Queensland Tennis Centre', lat:-27.525, lng:153.008,
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
     dateNote:'Both tours play in Brisbane. In January, play here starts an hour later in London than the same local start in Sydney.', source:summerCalendar, url:'https://www.tennis.com.au/brisbane-international' },
@@ -156,6 +161,16 @@ export const tournaments: Tournament[] = [
     category:'WTA 500', surface:'Hard', year:2027, start:'2027-02-22', end:'2027-02-28', status:'published',
     dateNote:'The women play on the Yucatán Peninsula while the men are in Acapulco. A 7pm start in Mérida falls at 1am the next day in London.',
     source:'https://www.wtatennis.com/tournaments/2085/merida/2027/', url:'https://www.wtameridaopen.com/' },
+  { id:'rotterdam-2027', name:'ABN AMRO Open', city:'Rotterdam', country:'Netherlands', venue:'Rotterdam Ahoy', lat:51.883, lng:4.485,
+    category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
+    dateNote:'Qualifying opens the first weekend at Ahoy. The indoor tournament also hosts wheelchair tennis. Times below are session starts, and individual matches can start later.',
+    source:'https://www.abnamro-open.nl/en/tickets', url:'https://www.abnamro-open.nl/en/',
+    directory:{players:'https://www.abnamro-open.nl/en/tennis/players'},
+    sessions:{
+      '2027-02-06':['10:00'],'2027-02-07':['10:00'],'2027-02-08':['11:00','19:30'],
+      '2027-02-09':['11:00','19:30'],'2027-02-10':['11:00','19:30'],'2027-02-11':['11:00','19:30'],
+      '2027-02-12':['11:00','19:30'],'2027-02-13':['13:00','19:30'],
+    } },
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
     category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
@@ -410,7 +425,7 @@ export const tournaments: Tournament[] = [
     dateNote:'The tour returns to Paris for indoor hard courts at La Défense. The singles final falls on Sunday 7 November.', source:atpCalendar, url:'https://www.rolexparismasters.com/en/' },
 ];
 
-export type TournamentFilter = 'all' | 'slams' | 'wta' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'africa' | 'indoor' | 'sessions';
+export type TournamentFilter = 'all' | 'slams' | 'wta' | 'london' | 'sunshine' | 'clay' | 'grass' | 'usa' | 'north' | 'oceania' | 'gulf' | 'asia' | 'south' | 'africa' | 'indoor' | 'sessions' | 'players';
 
 // Match each word independently, including unaccented city names such as Montreal.
 /** A tournament spanning two months belongs to both diary pages. */
@@ -485,7 +500,7 @@ const tourZones: Record<string,string> = {
   Frisco:'America/Chicago', Inglewood:'America/Los_Angeles', Charleston:'America/New_York', Mason:'America/New_York',
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
   Barcelona:'Europe/Madrid', Munich:'Europe/Berlin', Geneva:'Europe/Zurich', Hamburg:'Europe/Berlin',
-  Rosmalen:'Europe/Amsterdam', Stuttgart:'Europe/Berlin', Halle:'Europe/Berlin', 'Santa Ponça':'Europe/Madrid',
+  Rosmalen:'Europe/Amsterdam', Rotterdam:'Europe/Amsterdam', Stuttgart:'Europe/Berlin', Halle:'Europe/Berlin', 'Santa Ponça':'Europe/Madrid',
   Umag:'Europe/Zagreb', 'Båstad':'Europe/Stockholm', Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
   Rouen:'Europe/Paris', Strasbourg:'Europe/Paris', Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
   Turin:'Europe/Rome', Bologna:'Europe/Rome',
@@ -553,7 +568,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
   return tournaments.filter(t => {
     const today=eventDay(t,now);
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
-    (filter==='all' || (filter==='wta' && !!wtaLinks(t)) || (filter==='sessions' && t.sessions) || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
+    (filter==='all' || (filter==='players' && (t.directory || wtaLinks(t))) || (filter==='wta' && !!wtaLinks(t)) || (filter==='sessions' && t.sessions) || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
       ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='africa'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
       (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
   })

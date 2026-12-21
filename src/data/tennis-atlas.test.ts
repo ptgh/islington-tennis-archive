@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.atpqataropen.com','www.croatiaopen.hr','nordeaopen.se','swissopengstaad.ch','www.generaliopen.com','www.delraybeachopen.com','mensclaycourt.com','www.wstennis.com','www.barcelonaopenbancsabadell.com','www.bmwopen.de','www.gonetgenevaopen.com','hamburgopenatp500.com','libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['www.hkmenstennisopen.com','www.abnamro-open.nl','www.atpqataropen.com','www.croatiaopen.hr','nordeaopen.se','swissopengstaad.ch','www.generaliopen.com','www.delraybeachopen.com','mensclaycourt.com','www.wstennis.com','www.barcelonaopenbancsabadell.com','www.bmwopen.de','www.gonetgenevaopen.com','hamburgopenatp500.com','libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -276,7 +276,7 @@ test('published venue starts fall inside the draw and convert to London time',()
   assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
   assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
   assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
-  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027']);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027','rotterdam-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){
@@ -335,10 +335,22 @@ test('North American diary covers both Canadian draws and both Mexican time zone
   assert.deepEqual(searchTournaments(events,' '),events);
 });
 
+test('player lists cover both Hong Kong visits and Rotterdam’s published indoor sessions',()=>{
+  const lists=upcomingTournaments('2026-12-21','players');
+  assert.deepEqual(lists,upcomingTournaments('2026-12-21').filter(t=>t.directory||wtaLinks(t)));
+  const [winter,autumn]=lists.filter(t=>t.city==='Hong Kong');
+  assert.match(winter.directory!.draws!,/main-draw-singles/);
+  assert.match(wtaLinks(autumn)!.players,/1074\/hong-kong/);
+  assert.equal(londonStartLabel(winter,'2027-01-08','13:30'),'05:30');
+  const ahoy=lists.find(t=>t.city==='Rotterdam')!;
+  assert.deepEqual(ahoy.sessions?.['2027-02-13'],['13:00','19:30']);
+  assert.equal(londonStartLabel(ahoy,'2027-02-13','19:30'),'18:30');
+});
+
 test('East Asia keeps simultaneous tournaments distinct and uses each venue clock',()=>{
   const events=upcomingTournaments('2026-12-19','asia');
   const byId=(id:string)=>events.find(e=>e.id===id+'-2027')!;
-  assert.deepEqual(events.map(e=>e.city),['Seoul','Chengdu','Hangzhou','Beijing','Beijing','Tokyo','Shanghai','Wuhan','Osaka','Tokyo','Hong Kong']);
+  assert.deepEqual(events.map(e=>e.city),['Hong Kong','Seoul','Chengdu','Hangzhou','Beijing','Beijing','Tokyo','Shanghai','Wuhan','Osaka','Tokyo','Hong Kong']);
   assert.deepEqual(upcomingTournaments('2027-10-06','asia').map(e=>e.city),['Beijing','Shanghai','Wuhan','Osaka','Tokyo','Hong Kong']);
   const instant=Date.parse('2027-10-05T15:00:00Z');
   const active=upcomingTournaments(instant,'asia');
@@ -367,15 +379,15 @@ test('WTA draws and player lists belong to the right edition and tour',()=>{
 
 test('indoor events have separate Paris draws and respect local clocks over the European change',()=>{
   const indoor=upcomingTournaments('2026-12-19','indoor');
-  assert.deepEqual(indoor.map(t=>t.city),['Frisco','Rouen','Inglewood','Stockholm','Basel','Vienna','Paris']);
+  assert.deepEqual(indoor.map(t=>t.city),['Rotterdam','Frisco','Rouen','Inglewood','Stockholm','Basel','Vienna','Paris']);
   assert.deepEqual(searchTournaments(indoor,'indoor clay').map(t=>t.id),['rouen-2027']);
   const europe=indoor.filter(t=>tournamentRegion(t)==='europe'&&t.surface==='Hard');
   assert.deepEqual(europe.map(t=>[t.start,t.end]),[
-    ['2027-10-18','2027-10-24'],['2027-10-25','2027-10-31'],
+    ['2027-02-06','2027-02-14'],['2027-10-18','2027-10-24'],['2027-10-25','2027-10-31'],
     ['2027-10-25','2027-10-31'],['2027-11-01','2027-11-07'],
   ]);
   for(const stop of europe)assert.match(sessionInLondon(stop,stop.end!,'19:30')!,/18:30/);
-  assert.equal(sessionInLondon(europe[2],'2027-10-31','02:30'),null);
+  assert.equal(sessionInLondon(europe.find(t=>t.city==='Vienna')!,'2027-10-31','02:30'),null);
   assert.deepEqual(searchTournaments(tournaments,'Paris indoor').map(t=>t.id),['paris-masters-2027']);
   assert.deepEqual(upcomingTournaments('2027-11-01','indoor').map(t=>t.id),['paris-masters-2027']);
   assert.deepEqual(upcomingTournaments('2027-11-08','indoor'),[]);

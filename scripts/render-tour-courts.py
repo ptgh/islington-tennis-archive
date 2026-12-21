@@ -547,6 +547,55 @@ def doha_stand():
             block('Spire', (x,13.5,height+.48), (.12,.12,1.52), brass)
 
 
+def hong_kong_stand():
+    """Victoria Park, framed by the hills and a row of bright apartment towers."""
+    jade = paint('Hillside', '246052')
+    teal = paint('Glass', '319ba8')
+    red = paint('Vermilion', 'db3825')
+    stone = paint('Warm concrete', 'e1c190')
+    block('Hill base', (0,14,-.86), (29,4.8,1.12), wood, .23)
+    for x, z in ((-9,10),(-3,12.7),(5,11.4),(10,8.6)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, location=(x,14.7,1))
+        hill = bpy.context.object
+        hill.name = 'Wooded ridge'
+        hill.scale = (6.4,2,z)
+        hill.data.materials.append(jade)
+    for i, height in enumerate((8,11,7,9,12.6,8,10,8,13.3,9)):
+        x = (i-4.5)*2.78
+        block('High rise', (x,13.14,height/2-.3), (2.54,2.1,height), stone if i%3 else teal, .09)
+        for floor in range(5,int(height)):
+            block('Window band', (x,12,floor), (2.23,.24,.65), teal if i%3 else ivory, .03)
+        block('Roof plant', (x+.35,13,height), (1.2,1.25,.66), ivory, .05)
+    for i in range(-5,6):
+        x = i*2.68
+        block('Sunshade', (x,10,5.7), (2.7,3.9,.24), red if i%2 else ivory, .06).rotation_euler.x = -.16
+        block('Support', (x,11.75,4.12), (.2,.2,2.74), dark)
+
+
+def rotterdam_stand():
+    """A cutaway arena with a cable-stayed roof inspired by the Erasmus Bridge."""
+    navy = paint('Steel truss', '143050')
+    aqua = paint('Canal glass', '269994')
+    gold = paint('Amber ribbon', 'ffae26')
+    block('Skyboxes', (0,12,4.7), (29.9,.65,3.7), navy, .1)
+    for i in range(-5,6):
+        x = i*2.68
+        block('Window', (x,11.63,4.98), (2.44,.2,1.95), aqua, .07)
+        block('Amber fascia', (x,11.4,3.94), (2.64,.16,.31), gold)
+        block('Roof panel', (x,10,6.75), (2.64,5.25,.32), navy, .05)
+        block('Roof edge', (x,7.38,6.85), (2.66,.32,.59), ivory, .04)
+        block('Light strip', (x,7.27,6.37), (2.22,.38,.34), gold, .05)
+    def beam(a,b,w):
+        axis = b-a
+        obj = block('Roof stay', (a+b)/2, (w,w,axis.length), ivory, w*.21)
+        obj.rotation_euler = axis.to_track_quat('Z','Y').to_euler()
+    tip = Vector((-8,10,13.8))
+    beam(Vector((-10,10,6.88)), tip, .81)
+    beam(Vector((-14.3,10,6.88)), tip, .54)
+    for i in range(9):
+        beam(tip, Vector((-6+i*2.47,10,6.93)), .18)
+
+
 def bastad_stand():
     """A seaside gallery in Swedish red, with striped awnings and a raised flag."""
     red, tile = paint('Falun red', 'b33729'), paint('Tile', '783525')
@@ -762,6 +811,8 @@ surfaces = (
     ('rabat','ae4b2a','d2693f','dc6f41','3569ae'),
     ('umag','ac4222','ed703b','e86835','1279b1'),
     ('doha','154a79','228abb','268bbb','9d1640'),
+    ('hong-kong','116957','2366bc','286ac0','cf382d'),
+    ('rotterdam','104f4a','148576','148576','eba424'),
     ('bastad','a54224','e97641','e46f3c','155991'),
     ('gstaad','92371f','e6763c','e16a32','4d8ab5'),
     ('kitzbuhel','a8421f','e7773b','d96432','246b59'),
@@ -780,7 +831,7 @@ for name, outside, court, stripe, trim in surfaces:
         bpy.data.objects.remove(obj,do_unlink=True)
     for obj in base:
         if obj.name.startswith(('Parasol pole','Striped canopy')):
-            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen')
+            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen','rotterdam')
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
     if name == 'asia':
@@ -807,6 +858,10 @@ for name, outside, court, stripe, trim in surfaces:
         umag_stand()
     if name == 'doha':
         doha_stand()
+    if name == 'hong-kong':
+        hong_kong_stand()
+    if name == 'rotterdam':
+        rotterdam_stand()
     if name == 'bastad':
         bastad_stand()
     if name in ('gstaad','kitzbuhel'):
@@ -821,10 +876,13 @@ for name, outside, court, stripe, trim in surfaces:
         kurpark_stand()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','bastad','gstaad','kitzbuhel'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha'):
+    if name in ('hong-kong','rotterdam'):
+        camera.data.ortho_scale = 51
+        camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
+    if name in ('umag','doha','hong-kong','rotterdam'):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

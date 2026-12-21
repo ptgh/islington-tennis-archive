@@ -26,11 +26,16 @@ function BookingLinks({id,choice,stamp,onHub,onPreview,returnHere}:{
 }){
   const links=bookingShortcuts(id,choice,stamp);
   if(!links)return null;
-  const {service,courts}=links;
-  const hub=service.hub;
+  const {courts}=links;
+  const services=[links.service];
+  if(choice==='all')for(const key of ['social','lessons','hire'] as const){
+    const service=bookingShortcuts(id,key)?.service;
+    if(service)services.push(service);
+  }
   return <div className="atlas-booking-links">
-    {service.url?<a href={service.url} target="_blank" rel="noreferrer">{service.label} <Icon name="external" size={12}/></a>
-      :hub&&<button onClick={()=>onHub(hub,id)}>{service.label} <Icon name="arrow" size={13}/></button>}
+    {services.map(({label,url,hub})=>url
+      ? <a key={label} href={url} target="_blank" rel="noreferrer">{label} <Icon name="external" size={12}/></a>
+      : hub&&<button key={label} onClick={()=>onHub(hub,id)}>{label} <Icon name="arrow" size={13}/></button>)}
     {courts.map(({label,url})=><a key={url} href={url} target="_blank" rel="noreferrer">{label} <Icon name="external" size={12}/></a>)}
     <button className="atlas-booking-map" data-return={returnHere||undefined} onClick={onPreview}><Icon name="pin" size={14}/> 3D map</button>
   </div>;
@@ -154,7 +159,6 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
         <button className="atlas-local-row" {...actions(r.id)}>
           {marker(r.id,i)}
           <span><strong>{r.name}</strong><small>{distance(r.metres)} · {r.operator}</small>
-            {choice==='all'&&r.services&&<small>{r.services}</small>}
           </span>
           <Icon name="arrow" size={16}/>
         </button>

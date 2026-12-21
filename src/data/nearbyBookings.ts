@@ -4,14 +4,15 @@ import { LIVE_TIME_VENUES, type FreeSlot } from './freeCourts.ts';
 import { courtLocations } from '../scene/boroughGeometry.ts';
 import { venues, bookableVenues } from './venues.ts';
 import { parkBookingLink, parkCoach, parkGuide } from './parkGuides.ts';
-import { servicesForVenue } from './hub.ts';
+import { mappedServices, servicesForVenue } from './hub.ts';
+import { projectPoint } from '../scene/courtGeometry.ts';
 import { playOpportunities, spinCourt } from './play.ts';
 import { londonPreviewTime } from './lightingTime.ts';
 
 export const origins=courtLocations(venues);
 export const bookingChoices={all:'All courts',social:'Group play',lessons:'Coaching',hire:'Racquet hire'};
 export type BookingChoice=keyof typeof bookingChoices;
-export type BookingProposal={stamp:number;time?:string;draft?:MessageKind};
+export type BookingProposal={stamp:number;time?:string;draft?:MessageKind;practice?:string};
 export type BookingComparison={
   originId:string;choice:BookingChoice;proposal?:BookingProposal;previewId?:string;
 };
@@ -31,6 +32,17 @@ const destinations=origins.flatMap(pin=>{
   const services=[social&&bookingChoices.social,lessons&&bookingChoices.lessons,hire&&bookingChoices.hire].filter(Boolean).join(' · ');
   return [{...pin,operator:park?.operator??'Better',social,lessons,hire,services}];
 });
+
+// The borough projection uses one unit per ten metres. Only compare shops
+// that have their own mapped address, never a mobile service's coverage area.
+const stringers=mappedServices.filter(s=>s.kind==='gear'&&s.restringing).map(s=>{
+  const [x,z]=projectPoint(s.lng,s.lat);
+  return {id:s.id,name:s.name,x,z};
+});
+export function nearestStringer(from:{x:number;z:number}){
+  return stringers.map(({id,name,x,z})=>({id,name,metres:Math.round(Math.hypot(x-from.x,z-from.z)*10)}))
+    .sort((a,b)=>a.metres-b.metres)[0];
+}
 
 export function bookingTerms(id:string){
   const site=destinations.find(d=>d.id===id);

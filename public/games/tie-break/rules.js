@@ -22,3 +22,24 @@ export function pointerTarget(point, serve, side) {
 export function canQueueReturn(phase, ball) {
   return phase === 'rally' && !!ball && ball.by === 1 && !ball.hit && ball.t < ball.wS;
 }
+
+// Each placement gets one serve from either side. Score at the bounce,
+// using the same radius as the ring painted onto the court.
+export const serveTargets = [
+  { label: 'Wide', x: -4, y: -3.5 },
+  { label: 'Down the T', x: -5, y: 1 },
+  { label: 'Body', x: -4.6, y: -2.3 },
+  { label: 'Wide', x: -4, y: 3.5 },
+  { label: 'Down the T', x: -5, y: -1 },
+  { label: 'Body', x: -4.6, y: 2.3 },
+];
+export const targetRadius = .88;
+export function hitsTarget(landing, target) {
+  return Math.hypot(landing.x - target.x, landing.y - target.y) <= targetRadius;
+}
+
+export function moveAim(point, key, side) {
+  const dx = key === 'ArrowUp' ? -.6 : key === 'ArrowDown' ? .6 : 0;
+  const dy = key === 'ArrowLeft' ? .6 : key === 'ArrowRight' ? -.6 : 0;
+  return pointerTarget({ x: point.x + dx, y: point.y + dy }, point.serve, side);
+}

@@ -5,7 +5,25 @@ import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts
 import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,targetRadius,hitsTarget,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+
+test('the six serve targets alternate boxes, are reachable and score at the painted radius',()=>{
+ assert.equal(serveTargets.length,6);
+ for(const [i,t] of serveTargets.entries()){
+  const side=i%2?-1:1;
+  assert.deepEqual(pointerTarget(t,true,side),{x:t.x,y:t.y,serve:true});
+  assert.ok(targetIsIn({...t,serve:true},side));
+  assert.ok(hitsTarget({...t,x:t.x+targetRadius-.001},t));
+  assert.equal(hitsTarget({...t,y:t.y+targetRadius+.001},t),false);
+  for(const key of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight']){
+   let aim=pointerTarget(t,true,side);
+   for(let n=0;n<20;n++)aim=moveAim(aim,key,side);
+   assert.ok(targetIsIn(aim,side));
+   assert.ok(aim.x>=-5.2&&aim.x<=-3.4);
+  }
+ }
+ assert.deepEqual(moveAim({x:-9.7,y:0,serve:false},'ArrowUp',1),{x:-9.8,y:0,serve:false});
+});
 
 test('mini tennis keeps tie-break service order and requires a two-point lead',()=>{
  assert.deepEqual(Array.from({length:9},(_,n)=>serverForPoint(0,n)),[0,1,1,0,0,1,1,0,0]);

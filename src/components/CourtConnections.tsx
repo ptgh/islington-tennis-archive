@@ -1,4 +1,4 @@
-import { bookingDistance, bookingShortcuts, origins, rankBookings } from '../data/nearbyBookings';
+import { bookingDistance, bookingShortcuts, nearestStringer, origins, rankBookings } from '../data/nearbyBookings';
 import { bookableVenues } from '../data/venues';
 import type { LocalActions } from './AtlasLocal';
 import { Icon } from './Icon';
@@ -15,6 +15,7 @@ export function CourtConnections({originId,onHub,onPlan}:{
   if(!from)return null;
   const nearest=rankBookings(from,'all')[0];
   if(!nearest)return null;
+  const shop=nearestStringer(from);
   const playerCourt=bookableVenues.find(v=>v.id===from.id);
   return <details className="court-connections">
     <summary>Players, coaching &amp; kit</summary>
@@ -41,6 +42,13 @@ export function CourtConnections({originId,onHub,onPlan}:{
           onClick={()=>onPlan?.(venue.id)}>Court times</button>}
       </div>;
     })}
+    {shop&&<div className="court-connections__row">
+      <button onClick={()=>onHub('shop',shop.id)}>
+        <Icon name="bag" size={17}/>
+        <span>Nearest mapped stringer<small>{shop.name} · {bookingDistance(shop.metres)}</small></span>
+        <Icon name="arrow" size={15}/>
+      </button>
+    </div>}
     <div className="court-connections__links">
       <button onClick={()=>onHub('partners',playerCourt?.id)}>Player directory</button>
       <button onClick={()=>onHub('frame')}>My frame</button>

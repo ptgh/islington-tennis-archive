@@ -1,5 +1,6 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn } from './rules.js';
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn,
+  serveTargets, targetRadius, hitsTarget, moveAim } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 // Match the actual mapped enclosure while keeping the same canvas and
@@ -148,6 +149,7 @@ const pristinePix = new Uint32Array(W * H);
 
 /* ---------- game state ---------- */
 const G = {
+  drill: new URLSearchParams(location.search).get('drill') === 'serve' ? [] : null,
   aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
   ball: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
@@ -162,7 +164,21 @@ const nodes = {
   d: [document.getElementById('d0'), document.getElementById('d1')],
   status: document.getElementById('status'),
 };
+const match = document.getElementById('match');
+const marks = serveTargets.map(() => document.getElementById('marks').appendChild(document.createElement('i')));
 function renderHud() {
+  document.documentElement.classList.toggle('drill', !!G.drill);
+  if (G.drill) {
+    const count = G.drill.length;
+    document.getElementById('attempt').textContent = 'Serve ' + Math.min(count + (G.phase === 'point-end' ? 0 : 1), marks.length) + ' / ' + marks.length;
+    document.getElementById('hits').textContent = 'Hits ' + G.drill.filter(Boolean).length;
+    marks.forEach((mark, i) => {
+      mark.className = i >= count ? '' : G.drill[i] ? 'hit' : 'miss';
+      mark.textContent = i >= count ? '' : G.drill[i] ? '✓' : '×';
+    });
+    match.hidden = count < marks.length;
+    return;
+  }
   document.getElementById('rally-count').textContent = G.rally;
   document.getElementById('best').textContent = G.best;
   for (let t = 0; t < 2; t++) {
@@ -174,19 +190,20 @@ function setStatus(text) {
   if (text === G.status) return;
   G.status = text;
 }
-const totalPoints = () => G.score[0] + G.score[1];
+const totalPoints = () => G.drill ? G.drill.length : G.score[0] + G.score[1];
 const pace = () => clamp(G.rally / PACE_RALLY, 0, 1);
 const botSpeed = () => 4.2;
 
 /* ---------- points ---------- */
 function startPoint() {
   const n = totalPoints();
-  G.server = serverForPoint(G.first, n);
+  G.server = G.drill ? 0 : serverForPoint(G.first, n);
+  if (G.drill) G.aimPoint = null;
   G.side = n % 2 ? -1 : 1;
   G.faults = 0;
   G.rally = 0; G.returns = 0;
-  renderHud();
   readyServe();
+  renderHud();
 }
 function readyServe() {
   const srv = G.who[G.server], rcv = G.who[1 - G.server], sign = G.server === 0 ? 1 : -1;
@@ -264,7 +281,9 @@ function selectedTarget(serve = false) {
   return pointerTarget(G.aimPoint ?? { x: -SHOT_X, y: -G.side * 2.3 }, serve, G.side);
 }
 function aim() {
-  if (G.phase === 'serve-wait' || G.phase === 'toss') return G.server === 0 ? selectedTarget(true) : null;
+  if (G.phase === 'toss') return G.shotTarget;
+  if (G.phase === 'serve-wait') return G.server === 0 ? selectedTarget(true) : null;
+  if (G.drill) return null;
   if (G.phase === 'rally') return G.queuedHit ? G.shotTarget : selectedTarget();
   return null;
 }
@@ -278,7 +297,12 @@ function tap() {
   ensureAudio();
   if (G.phase === 'over') { if (G.timer > .5) resetMatch(); return; }
   if (G.phase === 'point-end') { if (G.timer > .4) startPoint(); return; }
-  if (G.phase === 'serve-wait' && G.server === 0) { G.autoServe = true; return toss(); }
+  if (G.phase === 'serve-wait' && G.server === 0) {
+    // Touch releases the pointer before the toss finishes. Lock the chosen spot now.
+    G.shotTarget = selectedTarget(true);
+    G.autoServe = true;
+    return toss();
+  }
   const b = G.ball;
   if (G.phase === 'rally' && b.by === 1 && !b.hit && !G.queuedHit) {
     G.shotTarget = selectedTarget();
@@ -303,7 +327,17 @@ function pointEnd(winner, text) {
   }
   renderHud();
 }
+function finishServe(hit) {
+  G.drill.push(hit);
+  G.timer = 0;
+  G.phase = G.drill.length === serveTargets.length ? 'over' : 'point-end';
+  if (hit) { G.clap = 1.2; sound('point', 1); }
+  setStatus(G.phase === 'over' ? G.drill.filter(Boolean).length + ' of ' + serveTargets.length + ' on target'
+    : hit ? 'On target' : 'Missed the ring');
+  renderHud();
+}
 function fault(text) {
+  if (G.drill) return finishServe(false);
   G.faults++;
   if (G.faults >= 2) return pointEnd(1 - G.server, 'double fault');
   G.phase = 'fault-wait';
@@ -312,6 +346,7 @@ function fault(text) {
   sound('net', .5);
 }
 function resetMatch() {
+  if (G.drill) G.drill = [];
   G.score = [0, 0];
   G.first = 1 - G.first;
   G.longest = 0;
@@ -343,6 +378,7 @@ function land(b) {
   const far = b.by === 0 ? b.x < 0 : b.x > 0;
   if (b.kind === 'serve') {
     const inBox = far && Math.abs(b.x) <= SERVICE_X && Math.abs(b.y) <= COURT_Y && Math.sign(b.y) === -G.side;
+    if (G.drill) return finishServe(inBox && hitsTarget(b, serveTargets[G.drill.length]));
     if (!inBox) fault('fault');
     return;
   }
@@ -402,7 +438,7 @@ function update(dt) {
   } else if (G.phase === 'toss') {
     b.t += dt;
     if (G.server === 0 && G.autoServe && b.t >= .62) {
-      const target = selectedTarget(true);
+      const target = G.shotTarget;
       strike(0, target.x, target.y, .86, 'serve');
     } else if (G.server === 1 && b.t >= .55) {
       const fails = Math.random() < (G.faults ? .03 : .14);
@@ -497,9 +533,28 @@ function drawTarget(t) {
   drawDots(ring, ok ? SIGNAL : INK);
   drawDots([[p.sx, p.sy], [p.sx - 1, p.sy], [p.sx + 1, p.sy], [p.sx, p.sy - 1], [p.sx, p.sy + 1]], ok ? SIGNAL : INK);
 }
+// Draw onto the clay before the players and the ball, in court coordinates.
+const rings = serveTargets.map(target => {
+  const edge = [], band = [];
+  for (let i = 0; i < 96; i++) {
+    const angle = i * Math.PI / 48;
+    for (const offset of [-.11, 0, .11]) {
+      const radius = targetRadius + offset;
+      const p = project(target.x + radius * Math.cos(angle), target.y + radius * Math.sin(angle), 0);
+      (offset > 0 ? edge : band).push([p.sx, p.sy]);
+    }
+  }
+  return { edge, band };
+});
 function draw() {
   pix.set(bakedPix);
   zb.set(bakedZ);
+  if (G.drill) {
+    const landed = G.phase === 'over' || G.phase === 'point-end';
+    const i = G.drill.length - (landed ? 1 : 0);
+    drawDots(rings[i].edge, INK);
+    drawDots(rings[i].band, landed && !G.drill[i] ? rgb(255, 196, 110) : rgb(152, 255, 210));
+  }
   pendingShadows.length = 0;
   drawCrowd();
   drawPlayer(1);
@@ -524,7 +579,12 @@ function draw() {
     drawDots(dots, PAPER);
   }
   const target = aim();
-  if (target) drawTarget(target);
+  if (target && !G.drill) drawTarget(target);
+  else if (target && (G.aimPoint || G.phase === 'toss' || !coarsePointer.matches)) {
+    const { sx: x, sy: y } = project(target.x, target.y, 0);
+    drawDots([[x-3,y], [x+3,y], [x,y-3], [x,y+3]], INK);
+    drawDots([[x,y], [x-1,y], [x+1,y], [x,y+1], [x,y-1], [x-2,y], [x+2,y], [x,y+2], [x,y-2]], SIGNAL);
+  }
   // Only the empty backdrop becomes transparent; white court lines and highlights stay opaque.
   for (let i = 0; i < pix.length; i++) if (zb[i] < -1e8 && pix[i] === PAPER) pix[i] = 0;
   ctx.putImageData(image, 0, 0);
@@ -554,6 +614,14 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'p' && !e.repeat) { e.preventDefault(); setPaused(!G.paused); }
   if (e.key.toLowerCase() === 'f' && !e.repeat) { e.preventDefault(); fullscreen(); }
   if (e.target.closest('button, a')) return;
+  if (e.key.startsWith('Arrow') && !G.paused && !G.queuedHit && G.phase !== 'toss') {
+    const target = aim();
+    if (target) {
+      e.preventDefault();
+      G.aimPoint = moveAim(target, e.key, G.side);
+      draw();
+    }
+  }
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) { tap(); draw(); } }
 });
 
@@ -621,6 +689,11 @@ const coarsePointer = matchMedia('(pointer: coarse)');
 function renderControls() {
   let hint = G.status;
   if (G.paused) hint = 'Paused · Select Resume to continue';
+  else if (G.drill) {
+    if (G.phase === 'serve-wait') hint = serveTargets[G.drill.length].label +
+      (coarsePointer.matches ? ' · Tap the mint ring' : ' · Click the ring or use arrows + Space');
+    if (G.phase === 'over') hint += ' · Select the court to retry';
+  }
   else if (G.phase === 'serve-wait' && G.server === 0) {
     const action = coarsePointer.matches ? 'Tap the court' : 'Click the court or press Space';
     hint = G.faults ? 'Second serve · ' + action : action + ' to serve';
@@ -676,6 +749,12 @@ function showPanel(id) {
   panel.showModal();
 }
 document.getElementById('help').addEventListener('click', () => showPanel('guide'));
+match.addEventListener('click', () => {
+  G.drill = null;
+  G.aimPoint = null;
+  restart();
+  canvas.focus({preventScroll:true});
+});
 document.getElementById('restart').addEventListener('click', () => {
   if (G.phase !== 'over' && (totalPoints() || G.phase !== 'serve-wait' || G.faults)) showPanel('confirm');
   else { restart(); canvas.focus({preventScroll:true}); }
@@ -692,7 +771,8 @@ document.addEventListener('fullscreenchange', fit);
 fit(); bake(); startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from rival (-) to you (+), y is across court, z is height.',
-  mode: 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
+  mode: G.drill ? 'serve-drill' : 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
+  drill: G.drill && { attempts: G.drill, target: serveTargets[G.drill.length - (G.phase === 'point-end' || G.phase === 'over' ? 1 : 0)], radius: targetRadius },
   score: G.score, server: G.server === 0 ? 'you' : 'rival', faults: G.faults, rally: G.rally, returns: G.returns, best: G.best, status: G.status,
   ball: G.ball && Object.fromEntries(['x','y','z','t','wS','wE','by','held','landed'].map(key => [key, typeof G.ball[key] === 'number' ? +G.ball[key].toFixed(3) : G.ball[key]])),
   shotTarget: G.shotTarget, target: aim(), targetIn: aim() ? isIn(aim()) : null,

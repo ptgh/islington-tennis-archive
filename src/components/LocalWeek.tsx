@@ -23,6 +23,7 @@ export function LocalWeek({now,venues,forecast,initial}:{initial?:BookingProposa
   const outlook=slot&&forecastAtStart(forecast,slot.start,now);
   const spin=venue&&spinCourt(venue.id);
   const when=date.label+(slot?' at '+time+' London time for one hour':'');
+  const focus=initial?.practice?' '+initial.practice:'';
   const where=(venue?.name??'')+(slot&&venue?.timetables?' ('+setting.toLowerCase()+')':'');
   return <details className="local-week">
     <summary><Icon name="calendar" size={19}/><span>Plan the week<small>{slot?date.label+' · '+time:'Courts, sessions & invitations'}</small></span></summary>
@@ -52,9 +53,9 @@ export function LocalWeek({now,venues,forecast,initial}:{initial?:BookingProposa
     </>}
     {venue&&(!time||slot)&&<div key={venue.id+date.stamp+(slot?.id??'')}>
       <MessageDraft kind="play" venue={venue}
-        initial={`Fancy a hit at ${where} on ${when}?${slot?'':' What time works for you?'} We still need to book.\n\n${slot?slot.url:hire.map(h=>h.detail+' · '+h.url).join('\n')}`}/>
+        initial={`Fancy a hit at ${where} on ${when}?${focus}${slot?'':' What time works for you?'} We still need to book.\n\n${slot?slot.url:hire.map(h=>h.detail+' · '+h.url).join('\n')}`}/>
       <MessageDraft kind="coaching" venue={venue} chooseContact
-        initial={`Hi, could I arrange a tennis lesson at ${where} on ${when}? What’s the fee and who books the court?`}/>
+        initial={`Hi, could I arrange a tennis lesson at ${where} on ${when}?${focus} What’s the fee and who books the court?`}/>
       <MessageDraft kind="gear" venue={venue} chooseContact
         initial={`Hi, I’m planning to play at ${where} on ${when}. Could you restring my racquet before then? Please let me know the cost and collection options.`}/>
     </div>}

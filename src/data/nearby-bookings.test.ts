@@ -1,9 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
+import { bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
 import { localHour } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
+
+test('mapped restringing options follow the starting court, excluding mobile and unlocated services',()=>{
+  for(const [id,shop] of [['regents-park','wigmore-sports'],['clissold-park','hackney-tennis-shop']]){
+    const origin=origins.find(o=>o.id===id)!;
+    const result=nearestStringer(origin);
+    assert.equal(result.id,shop);
+    assert.ok(result.metres>0&&result.metres<1500);
+  }
+  assert.ok(origins.every(o=>Number.isFinite(nearestStringer(o)?.metres)));
+});
 
 test('every rally can find public bookings, including sites with no booking link',()=>{
   const ids=[...bookableVenues,...parkGuides].map(v=>v.id).sort();

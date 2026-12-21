@@ -1,7 +1,7 @@
 import { CourtConnections } from './CourtConnections'
 import type { LocalActions } from './AtlasLocal'
 import { CloseButton } from './CloseButton';
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import { parseRacquetProfile, RACQUET_PROFILE_KEY, racquets } from '../data/racquets'
 import './CourtPractice.css'
@@ -36,6 +36,22 @@ const practiceIdeas = {
 export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
   venueId:string; venueName:string; onClose:()=>void; onPlan:(id:string)=>void; onHub:LocalActions['onHub'];
 }) {
+  const sheet = useRef<HTMLElement>(null)
+  // Court names, view choices and the next listed start can wrap independently.
+  useLayoutEffect(() => {
+    const panel = sheet.current, app = panel?.parentElement
+    const bar = app?.querySelector('.visit-bar')
+    if (!panel || !app || !bar) return
+    const fit = () => {
+      const bounds = app.getBoundingClientRect(), top = bar.getBoundingClientRect().top
+      panel.style.setProperty('--practice-bottom', bounds.bottom - top + 10 + 'px')
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(bar)
+    observer.observe(app)
+    return () => observer.disconnect()
+  }, [])
   const [drill, setDrill] = useState<Drill>('serve')
   const [patternIndex, setPatternIndex] = useState(0)
   const [showStory, setShowStory] = useState(false)
@@ -46,11 +62,14 @@ export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
 
   function changeDrill(next: Drill) { setDrill(next); setPatternIndex(0); setShowStory(false) }
 
-  return <section className="court-practice" aria-label={`Practice at ${venueName}`}>
+  return <section ref={sheet} className="court-practice" aria-label={`Practice at ${venueName}`}>
     <header className="court-practice-head"><div><span>COURT-SIDE SKETCH</span><h2>Picture the point.</h2><p>{venueName}</p></div><CloseButton label="Close practice" onClick={onClose} className="court-practice-close"/></header>
-    <CourtConnections originId={venueId} onPlan={onPlan} onHub={onHub}/>
     <p className="court-practice-intro">Choose a pattern to see the racquet position, ball path and landing area. An idea for your next hit, not live tracking.</p>
     <div className="court-practice-drills" aria-label="Choose a drill"><button aria-pressed={drill === 'serve'} onClick={() => changeDrill('serve')}>Serve placement</button><button aria-pressed={drill === 'rally'} onClick={() => changeDrill('rally')}>Rally depth</button></div>
+    <button className="text-button practice-play" onClick={()=>onHub(drill==='serve'?'serve':'mini',venueId)}>
+      <Icon name="play" size={15}/>{drill==='serve'?'Six-serve challenge':'Play a tie-break'} <Icon name="arrow" size={15}/>
+    </button>
+    <CourtConnections originId={venueId} onPlan={onPlan} onHub={onHub}/>
     <aside className="court-practice-idea"><span>{idea.inspiration}</span><strong>{idea.name}</strong><p>{idea.steps}</p><button type="button" aria-expanded={showStory} onClick={() => setShowStory(value => !value)}>{showStory ? 'Close the story' : 'The story behind the idea'} <Icon name="arrow" size={12}/></button>
       {showStory && <div className="court-practice-story">{idea.story.map(paragraph => <p key={paragraph}>{paragraph}</p>)}<a href={idea.source} target="_blank" rel="noreferrer">{idea.sourceLabel} <Icon name="external" size={12}/></a>{'further' in idea && <a href={idea.further} target="_blank" rel="noreferrer">{idea.furtherLabel} <Icon name="external" size={12}/></a>}</div>}
       <small>Inspired by their play and coaching; a modern suggestion, not a historical drill.</small>

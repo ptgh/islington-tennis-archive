@@ -19,6 +19,23 @@ canvas,button{-webkit-tap-highlight-color:transparent}
 .score-divider{color:#c2cebb}
 .rally-strip{gap:18px;border-left:1px solid #ffffff45;padding-left:22px;font-size:13px;color:#dce6d7}
 .rally-strip b{margin-left:4px;font-size:16px;font-weight:550;color:var(--paper)}
+html:not(.drill) :is(#drill-score,.drill-only),.drill :is(#scoreboard,.rally-strip,.match-only){display:none}
+#drill-score,#marks{display:flex;align-items:center;justify-content:center;gap:12px}
+#drill-score{font-size:13px}
+#marks{gap:4px}
+#marks i{display:grid;place-items:center;width:17px;height:17px;border:1px solid #a2b9ac;border-radius:50%;font:700 12px/1 sans-serif}
+#marks .hit{background:#cceba7;color:#14362b;border-color:transparent}
+#marks .miss{background:#f1bb9f;color:#452416;border-color:transparent}
+#match{text-decoration:underline;text-underline-offset:3px;min-height:38px;color:var(--ball)}
+#drill-score:has(#match:not([hidden])) #attempt{display:none}
+@media(max-width:420px){
+  #drill-score{gap:7px;font-size:12px}
+  #marks i{width:14px;height:14px;font-size:10px}
+}
+@media(max-height:364px) and (min-width:465px){
+  #drill-score{flex-wrap:wrap;gap:5px}
+  #marks{order:1}
+}
 #stage{min-height:0;min-width:0;display:grid;grid-template:100% / 100%;place-items:center}
 canvas{display:block;image-rendering:pixelated;touch-action:none;cursor:crosshair}
 #status{margin:0;padding-inline:6px;font-size:13px;text-align:center;pointer-events:none;color:#fffde9;text-shadow:0 1px 4px #102d25}
