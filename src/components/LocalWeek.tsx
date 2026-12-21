@@ -8,34 +8,33 @@ import type { Venue } from '../data/venues';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-export function LocalWeek({now,venues,forecast,initial}:{initial?:BookingProposal;now:number;venues:Venue[];forecast?:CourtForecast}) {
-  const [chosen,setChosen]=useState(initial?.stamp);
-  const [proposal,setProposal]=useState(initial?.time&&venues.length===1
-    ? {venueId:venues[0].id,time:initial.time} : undefined);
+export function LocalWeek({now,venues,forecast,session,onChange}:{
+  session?:BookingProposal;onChange:(day:number,time?:string)=>void;now:number;venues:Venue[];forecast?:CourtForecast;
+}) {
   const [setting,setSetting]=useState<'Indoor'|'Outdoor'>('Indoor');
   const week=localWeek(now);
-  const date=week.find(d=>d.stamp===chosen)??week[0];
+  const date=week.find(d=>d.stamp===session?.stamp)??week[0];
   const {hire,sessions}=weeklyLinks(venues,date);
   const venue=venues.length===1?venues[0]:null;
-  const time=proposal&&venue?.id===proposal.venueId&&date.stamp===chosen?proposal.time:'';
+  const time=date.stamp===session?.stamp?session.time??'':'';
   const slot=venue&&time?proposedHour(venue,date.stamp,time,setting,now):null;
-  const invite=slot&&venue?courtCalendar(venue,slot,new Date(now),undefined,courtPlanNotes(venue.id,initial?.practice)):null;
+  const invite=slot&&venue?courtCalendar(venue,slot,new Date(now),undefined,courtPlanNotes(venue.id,session?.practice)):null;
   const outlook=slot&&forecastAtStart(forecast,slot.start,now);
   const spin=venue&&spinCourt(venue.id);
   const when=date.label+(slot?' at '+time+' London time for one hour':'');
-  const focus=initial?.practice?' '+initial.practice:'';
+  const focus=session?.practice?' '+session.practice:'';
   const where=(venue?.name??'')+(slot&&venue?.timetables?' ('+setting.toLowerCase()+')':'');
   return <details className="local-week">
     <summary><Icon name="calendar" size={19}/><span>Plan the week<small>{slot?date.label+' · '+time:'Courts, sessions & invitations'}</small></span></summary>
     <div className="week-days" role="group" aria-label="Choose a day in London">
       {week.map(d=><button key={d.stamp} aria-label={d.label} aria-pressed={date===d}
-        onClick={()=>setChosen(d.stamp)}>{d.day}<strong>{d.number}</strong></button>)}
+        onClick={()=>onChange(d.stamp)}>{d.day}<strong>{d.number}</strong></button>)}
     </div>
     <strong role="status">{date.label}</strong>
     <small>Usual London times. Check holiday changes and spaces with the organiser.</small>
     {venue&&<>
       <div className="weekly-start">
-        <label>Propose an hour<input type="time" value={time} onChange={e=>{setChosen(date.stamp);setProposal({venueId:venue.id,time:e.target.value});}}/></label>
+        <label>Propose an hour<input type="time" value={time} onChange={e=>onChange(date.stamp,e.target.value)}/></label>
         {time&&venue.timetables&&<div className="atlas-filters" role="group" aria-label="Court setting">
           {(['Indoor','Outdoor'] as const).map(value=><button key={value} aria-pressed={setting===value}
             onClick={()=>setSetting(value)}>{value}</button>)}
@@ -48,7 +47,7 @@ export function LocalWeek({now,venues,forecast,initial}:{initial?:BookingProposa
           <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(invite)}`} download={`tennis-${venue.id}.ics`}>Save tentative hour (.ics) <Icon name="arrow" size={14}/></a>
           <small>Includes booking, player and local service links.</small>
         </>}
-        {time&&<button className="text-button" onClick={()=>setProposal(undefined)}>Clear time</button>}
+        {time&&<button className="text-button" onClick={()=>onChange(date.stamp,'')}>Clear time</button>}
       </div>
       {spin&&<a href={spin} target="_blank" rel="noreferrer"><span>Find players on Spin<small>{venue.name}</small></span><Icon name="external" size={15}/></a>}
     </>}

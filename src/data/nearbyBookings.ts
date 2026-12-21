@@ -14,7 +14,7 @@ export const bookingChoices={all:'All courts',social:'Group play',lessons:'Coach
 export type BookingChoice=keyof typeof bookingChoices;
 export type BookingProposal={stamp:number;time?:string;draft?:MessageKind;practice?:string};
 export type BookingComparison={
-  originId:string;choice:BookingChoice;proposal?:BookingProposal;previewId?:string;
+  originId:string;choice:BookingChoice;proposal?:BookingProposal;previewId?:string;earliestFirst?:boolean;
 };
 
 // A rally can be a starting point even when the site has no public booking.
@@ -112,6 +112,11 @@ export function nextListedStart(id:string,{fresh,slots,now}:{fresh:boolean;slots
     until=Math.min(until,londonPreviewTime(new Date(stamp+86400000),0));
   }
   if(venue&&from<until)return courtStarts(venue,slots,from,until)[0];
+}
+
+// Stable sort keeps distance order for equal starts and for unlisted venues.
+export function byListedStart(a:{listed?:{start:number}},b:{listed?:{start:number}}) {
+  return (a.listed?.start??Number.MAX_SAFE_INTEGER)-(b.listed?.start??Number.MAX_SAFE_INTEGER);
 }
 
 export function rankBookings(from:{x:number;z:number},choice:BookingChoice) {

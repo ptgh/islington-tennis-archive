@@ -231,8 +231,9 @@ function TeamSheets({event,query,now,follow}:{event:Tournament;query:string;now:
 
 type PlanPractice=(id:string,request?:BookingProposal)=>void;
 
-function PracticePlan({now,originId,surface,onPlan,onCompare}:{
-  now:number;originId:string;surface:Tournament['surface'];onPlan:PlanPractice;onCompare:(choice:BookingChoice,proposal:BookingProposal)=>void;
+function PracticePlan({now,originId,surface,onPlan,onCompare,onHub}:{
+  onHub:LocalActions['onHub'];
+  now:number;originId:string;surface:Tournament['surface'];onPlan:PlanPractice;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void;
 }){
   const [stamp,setStamp]=useState<number>();
   const [time,setTime]=useState('');
@@ -247,37 +248,57 @@ function PracticePlan({now,originId,surface,onPlan,onCompare}:{
     :'I’d like to practise body serves, wide serves and deep returns.';
   const proposal={stamp:day.stamp,draft,practice,time:time||undefined};
   const invalid=!!time&&!localHour(day.stamp,time,now);
-  return <div className="atlas-practice-plan">
-    <label>London practice date
-      <select value={day.stamp} onChange={e=>setStamp(Number(e.target.value))}>
-        {week.map(d=><option key={d.stamp} value={d.stamp}>{d.day} {d.number}</option>)}
-      </select>
-    </label>
-    <label>Start in London
-      <input type="time" aria-label="Proposed London start" aria-invalid={invalid} value={time} onChange={e=>setTime(e.target.value)}/>
-    </label>
-    <small>{invalid?'Pick a future hour that fits on the same London date.':'Time is optional. Check the proposed hour with the operator.'}</small>
-    <label className="atlas-recipient">Write to
-      <select value={draft} onChange={e=>setDraft(e.target.value as MessageKind)}>
-        <option value="play">Player</option>
-        <option value="coaching">Coach</option>
-        <option value="gear">Stringer</option>
-      </select>
-    </label>
-    <button className="primary-button" disabled={invalid} onClick={()=>onPlan(venue.id,proposal)}>
-      Draft for {venue.name} <Icon name="arrow" size={15}/>
-    </button>
-    <button className="text-button" disabled={invalid} onClick={()=>onCompare(draft==='coaching'?'lessons':'all',proposal)}>
-      Compare courts for this session <Icon name="arrow" size={15}/>
-    </button>
-  </div>;
+  const prepared=stamp!==undefined||time!==''||draft!=='play'?proposal:undefined;
+  return <>
+    <div className="atlas-practice-plan">
+      <label>London practice date
+        <select value={day.stamp} onChange={e=>setStamp(Number(e.target.value))}>
+          {week.map(d=><option key={d.stamp} value={d.stamp}>{d.day} {d.number}</option>)}
+        </select>
+      </label>
+      <label>Start in London
+        <input type="time" aria-label="Proposed London start" aria-invalid={invalid} value={time} onChange={e=>setTime(e.target.value)}/>
+      </label>
+      <small>{invalid?'Pick a future hour on this date. Drills will keep the date only.':'Time is optional. Check the proposed hour with the operator.'}</small>
+      <label className="atlas-recipient">Write to
+        <select value={draft} onChange={e=>setDraft(e.target.value as MessageKind)}>
+          <option value="play">Player</option>
+          <option value="coaching">Coach</option>
+          <option value="gear">Stringer</option>
+        </select>
+      </label>
+      <button className="primary-button" disabled={invalid} onClick={()=>onPlan(venue.id,proposal)}>
+        Draft for {venue.name} <Icon name="arrow" size={15}/>
+      </button>
+      <button className="text-button" disabled={invalid} onClick={()=>onCompare(draft==='coaching'?'lessons':'all',proposal)}>
+        Compare courts for this session <Icon name="arrow" size={15}/>
+      </button>
+      <small>Finish a drill to add a practice goal to your plan.</small>
+      <div className="atlas-court-actions">
+        <button className="text-button" onClick={()=>onHub('mini',originId)}><Icon name="ball" size={16}/> Play mini tennis here</button>
+        <button className="text-button" onClick={()=>onHub('serve',originId,undefined,proposal)}><Icon name="court" size={16}/> Six-serve challenge</button>
+        <button className="text-button" onClick={()=>onHub('return',originId,undefined,proposal)}><Icon name="court" size={16}/> Six-return challenge</button>
+        <button className="text-button" onClick={()=>onHub('plus',originId,undefined,proposal)}><Icon name="ball" size={16}/> Serve + 1</button>
+      </div>
+    </div>
+    <CourtConnections originId={originId} onHub={onHub} onPlan={invalid?undefined:id=>onPlan(id,prepared)}/>
+    <small>Compare venues by distance</small>
+    <div className="atlas-filters" role="group" aria-label="Compare public courts near Islington">
+      {(Object.keys(bookingChoices) as BookingChoice[]).map(key=>
+        <button key={key} disabled={invalid} onClick={()=>onCompare(key,prepared)}>{key==='all'?'Find a court':bookingChoices[key]} <Icon name="arrow" size={13}/></button>)}
+    </div>
+  </>;
 }
 
-function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,saveError}:{tourQuery:string;onPlayer:(player:string)=>void;onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void}) {
+function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,onSaveStops,saveError}:{tourQuery:string;onPlayer:(player:string)=>void;onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:string[];onSave:()=>void;onSaveStops:(ids:string[])=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void}) {
   const player=matchedEntry(event,tourQuery);
+  const stops=player?searchTournaments(events,player):[];
+  const allSaved=stops.every(t=>saved.includes(t.id));
+  const isSaved=saved.includes(event.id);
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide','Auckland','Canberra'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
+  const artwork=event.city==='Buenos Aires'?'buenos-aires':event.city==='Rio de Janeiro'?'rio':
+    event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide','Auckland','Canberra'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
     ['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
@@ -290,8 +311,8 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
       {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Kitzbühel'||t.city==='Båstad'?t.city+' · '+t.category:t.city==='Paris'?t.name:['Doha','Dubai','Beijing','Tokyo','Hong Kong'].includes(t.city)?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
     </div>}
     <div className="atlas-event-tools"><span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.category==='Grass season'?'British grass season':`${event.indoor?'Indoor '+event.surface.toLowerCase():surface==='green-clay'?'Green clay':event.surface} · ${event.category}`}</span>
-      <button className="atlas-star" aria-pressed={saved} aria-label={`Save ${event.name} to my diary`} onClick={onSave}>
-        <Icon name="bookmark" size={16}/>{saved?'Saved':'Save'}
+      <button className="atlas-star" aria-pressed={isSaved} aria-label={`Save ${event.name} to my diary`} onClick={onSave}>
+        <Icon name="bookmark" size={16}/>{isSaved?'Saved':'Save'}
       </button>
     </div>
     {saveError&&<small role="status">Saved choices will only last until you close the atlas.</small>}
@@ -319,9 +340,12 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
         </select>
       </label>
       {player&&<div className="atlas-filters" aria-label="Matching tour stops">
-        {searchTournaments(events,player).map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city}</button>)}
+        {stops.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city}</button>)}
       </div>}
-      <small>Selected entries only. See the official player list for the full field.</small>
+      {stops.length>1&&<button className="text-button" disabled={allSaved} onClick={()=>onSaveStops(stops.map(t=>t.id))}>
+        <Icon name="bookmark" size={15}/> {allSaved?`All ${stops.length} stops saved`:`Save all ${stops.length} stops to my diary`}
+      </button>}
+      <small>Selected entries only. Check the tournament site for updates and match times.</small>
     </details>}
     {event.teams&&<TeamSheets key={'teams-'+event.id+tourQuery} event={event} query={tourQuery} now={now}
       follow={(name,stop)=>{onPlayer(name);onSelect(stop);}}/>}
@@ -342,19 +366,7 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
           {origins.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </label>
-      <div className="atlas-court-actions">
-        <button className="text-button" onClick={()=>onHub('mini',comparison.originId)}><Icon name="ball" size={16}/> Play mini tennis here</button>
-        <button className="text-button" onClick={()=>onHub('serve',comparison.originId)}><Icon name="court" size={16}/> Six-serve challenge</button>
-        <button className="text-button" onClick={()=>onHub('return',comparison.originId)}><Icon name="court" size={16}/> Six-return challenge</button>
-        <button className="text-button" onClick={()=>onHub('plus',comparison.originId)}><Icon name="ball" size={16}/> Serve + 1</button>
-      </div>
-      <PracticePlan now={now} originId={comparison.originId} surface={event.surface} onPlan={onPlan} onCompare={onCompare}/>
-      <CourtConnections originId={comparison.originId} onHub={onHub} onPlan={onPlan}/>
-      <small>Compare venues by distance</small>
-      <div className="atlas-filters" role="group" aria-label="Compare public courts near Islington">
-        {(Object.keys(bookingChoices) as BookingChoice[]).map(key=>
-          <button key={key} onClick={()=>onCompare(key)}>{key==='all'?'Find a court':bookingChoices[key]} <Icon name="arrow" size={13}/></button>)}
-      </div>
+      <PracticePlan onHub={onHub} now={now} originId={comparison.originId} surface={event.surface} onPlan={onPlan} onCompare={onCompare}/>
     </details>
     <div className="atlas-event-links">
       <a className="atlas-source" href={directions} target="_blank" rel="noreferrer">Directions <Icon name="external" size={13}/></a>
@@ -392,10 +404,12 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   const months=view==='season'?tourMonths(upcoming):[];
   const activeMonth=months.includes(month)?month:'';
   const events=filter==='saved'?favourites:filter==='all'?upcoming:upcomingTournaments(now,filter);
-  function toggleSaved(id:string){
-    const ids=saved.includes(id)?saved.filter(item=>item!==id):[...saved,id];
+  function saveDiary(ids:string[]){
     setSaved(ids);
     try{localStorage.setItem(tourKey,JSON.stringify(ids));setSaveError(false);}catch{setSaveError(true);}
+  }
+  function toggleSaved(id:string){
+    saveDiary(saved.includes(id)?saved.filter(item=>item!==id):[...saved,id]);
     // Keep the current tournament in view when the last saved stop is removed.
     if(filter==='saved'&&favourites.length===1){setEventId(id);setFilter('all');}
   }
@@ -506,7 +520,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         <div className="atlas-local-switch" role="group" aria-label="Where to play">
           <button aria-pressed={localView==='courts'} onClick={()=>{setProposal(undefined);setLocalView('courts');}}>Islington</button>
           <button aria-pressed={localView==='parks'} onClick={()=>{setProposal(undefined);setLocalView('parks');}}>Nearby parks <span>{parkGuides.length}</span></button>
-          <button aria-pressed={localView==='distance'} onClick={()=>setLocalView('distance')}>By distance</button>
+          <button aria-pressed={localView==='distance'} onClick={()=>setLocalView('distance')}>Compare</button>
         </div>
         {localView==='distance'?<NearbyBookings onHub={onHub} onPreview={onPreview} comparison={comparison} onChange={setComparison} times={times} forecast={forecast} onPick={pickBooking}/>
           :park?<NearbyParks proposal={proposal} now={now} park={park} choose={setParkId} onHub={onHub}/>
@@ -528,7 +542,8 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         <div className="atlas-feature">
           <TourMap key={selected?.id} events={listed} selected={selected} onSelect={chooseEvent} onHome={onHome}/>
           {selected
-            ? <EventDetails tourQuery={tourQuery} onPlayer={name=>{setEventId(selected.id);setFilter('all');setMonth('');setTourQuery(name);}} saved={saved.includes(selected.id)} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
+            ? <EventDetails tourQuery={tourQuery} onPlayer={name=>{setEventId(selected.id);setFilter('all');setMonth('');setTourQuery(name);}} saved={saved}
+                onSaveStops={ids=>saveDiary([...new Set([...saved,...ids])])} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
                 events={listed} onSelect={chooseEvent} event={selected} now={now} onClub={showClub}
                 comparison={comparison} onChange={setComparison} onHub={onHub}
                 onPlan={(id,request)=>{switchView('local');pickBooking(id,undefined,request);}}

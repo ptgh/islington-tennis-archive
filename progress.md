@@ -93,3 +93,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Linked the local player, coaching and gear menus to nearby court plans. Verified both a listed Better start and an editable proposed hour, practice notes, tentative calendar links and local message previews.
 - Modelled Auckland and Canberra in Blender. Checked the player links between both fields and Melbourne, and Canberra’s previous-evening London start.
 - Verified the second corner with five arrow presses and replay with normal map motion. A simulated stale feed offered no times. Checked Chromium and WebKit with emulated phone windows. No physical devices, bookings, payments or outgoing messages. The guide data regenerated without changes. The production build and all 388 tests passed.
+
+## Clay swing and targeted retries
+- Added previous and next controls to the court picker. Checked all 11 Highbury Fields views, wraparound, enlarged play, short landscape controls and keyboard focus on return.
+- Players can tap a missed target or use keys 1–6 to retry a missed attempt. Serve + 1 replays the original pair from the correct side. The full retry and restart choices remain available.
+- Preserved the chosen local date, time and recipient through practice. Checked the suggested practice focus in player and coach drafts and tentative calendar entries. Gear enquiries keep the time without the drill notes.
+- Added an earliest listed start order alongside distance for nearby bookings. Verified map numbering and return to the sorted list, including venues with no listed times.
+- Modelled Buenos Aires and Rio in Blender, linked the announced players across stops and checked saving multiple stops to the diary. Checked Hong Kong start times in London.
+- Regenerated guide data with no changes. The production build and all 393 tests passed. Checked Chromium and WebKit with desktop and emulated touch viewports. No physical devices, sent messages, purchases or reservations were involved.

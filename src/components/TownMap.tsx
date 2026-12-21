@@ -342,6 +342,17 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const top=layers?.height?layers.bottom-bounds.top+8:156
         return {left:64,right:width-70,top,bottom:Math.max(top+64,sheet.offsetTop-58)}
       }
+      // Short landscape places the zoom strip beside the visit bar. Frame a
+      // selected court in the clear space above it, away from the booking menu.
+      if(mobile&&height<540&&runtimeRef.current.activeVisitId){
+        const bar=host.parentElement?.querySelector('.visit-bar')?.getBoundingClientRect()
+        const tools=host.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect()
+        if(bar&&tools&&bounds.right-bar.right>180){
+          const top=68, bottom=bar.top-bounds.top-5
+          if(bottom-top<135)return {left:bar.right-bounds.left+5,right:width-12,top,bottom:Math.max(top+60,tools.top-bounds.top-6)}
+          return {left:90,right:width-24,top,bottom}
+        }
+      }
       const panel=sheet?.getBoundingClientRect()
       const panelVisible=!!panel&&!host.parentElement?.classList.contains('panel-closed')&&panel.top<bounds.bottom-5&&!runtimeRef.current.activeVisitId
       const left=!mobile&&panelVisible?panel!.right-bounds.left+28:24

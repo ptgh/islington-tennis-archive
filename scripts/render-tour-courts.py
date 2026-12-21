@@ -178,6 +178,52 @@ def southern_stand():
             scene.collection.objects.link(bpy.data.objects.new('Pennant',mesh))
 
 
+def palermo_stand():
+    """A blue and white canvas gallery between two clay-roofed belvederes."""
+    blue = paint('Celeste', '52b5de')
+    terracotta = paint('Roof tile', 'cb5939')
+    brick = paint('Warm brick', 'ce8153')
+    for i in range(-9,10):
+        x = 1.22*i
+        mat = blue if i%2 else ivory
+        block('Canvas', (x,10.47,6.37), (1.22,5.44,.24), mat).rotation_euler.x = .2
+        block('Valance', (x,7.83,5.61), (1.22,.18,.62), mat, .06)
+        if i%3 == 0:
+            block('Gallery post', (x,8.1,3.16), (.13,.13,5.26), dark)
+    for side in (-1,1):
+        x = 13.35*side
+        block('Brick tower', (x,11.18,3.32), (3.35,3.45,7.25), brick,.1)
+        for z in (4,6.88):
+            block('Stone course', (x,11.18,z), (3.67,3.77,.24), ivory,.04)
+        for dx in (-.75,.75):
+            block('Window', (x+dx,9.4,5.39), (1.05,.18,1.88), dark,.08)
+        bpy.ops.mesh.primitive_cone_add(vertices=4,radius1=3,radius2=.4,depth=1.78,
+                                       location=(x,11.18,7.87),rotation=(0,0,tau/8))
+        bpy.context.object.data.materials.append(terracotta)
+        block('Mast', (x,11.18,9.81), (.13,.13,3.4), brass)
+        for i in range(3):
+            block('Flag', (x+1.32,11.18,11.18-i*.5), (2.65,.1,.5), ivory if i==1 else blue)
+
+
+def rio_stand():
+    """Layers of coastal hills and a gondola above the palm-lined terrace."""
+    palm_grove()
+    amber = paint('Cable car', 'ffc32b')
+    for x,y,w,h,colour in [(-6,13.7,6.4,8.1,'4e9091'),(3.8,13.7,6.1,6.4,'3e8382'),
+                            (8,13.4,4.2,11.3,'376c74'),(-2,12.8,5.5,5.9,'439668'),
+                            (10,12.6,4.9,6.3,'287256')]:
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=(x,y,h*.42))
+        hill = bpy.context.object
+        hill.name = 'Coastal ridge'
+        hill.scale = (w,1.38,h*.58)
+        hill.data.materials.append(paint('Hillside',colour))
+    block('Cable',(-2,12.9,9.42),(21,.1,.11),dark).rotation_euler.y = -.21
+    block('Hanger',(1,12.9,9.65),(.16,.16,.9),dark)
+    block('Gondola',(1,12.9,8.42),(2.55,1.46,1.86),amber,.28)
+    for dx in (-.55,.55):
+        block('Glazing',(1+dx,12.16,8.58),(.89,.12,.91),dark,.05)
+
+
 def park_pavilion():
     """A generic brick pavilion, striped awning and a pair of London plane trees."""
     brick = paint('Terracotta', 'b96242')
@@ -1018,6 +1064,8 @@ surfaces = (
     ('mexico','178b96','275a99','275a99','ec6a39'),
     ('merida','108f8c','2473ad','2578b2','135f60'),
     ('south','aa4b30','e18051','df7446','1e8090'),
+    ('buenos-aires','ac4827','e47942','de7142','2f90b5'),
+    ('rio','ad452a','ea7d45','e0713f','ecb536'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
     ('florida','298d8e','2254ac','265ab2','ea775d'),
@@ -1070,6 +1118,10 @@ for name, outside, court, stripe, trim in surfaces:
         merida_stand()
     if name == 'south':
         southern_stand()
+    if name == 'buenos-aires':
+        palermo_stand()
+    if name == 'rio':
+        rio_stand()
     if name == 'parks':
         park_pavilion()
     if name == 'gulf':
@@ -1105,10 +1157,10 @@ for name, outside, court, stripe, trim in surfaces:
     if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('hong-kong','rotterdam',*oceania):
+    if name in ('hong-kong','rotterdam','buenos-aires','rio',*oceania):
         camera.data.ortho_scale = 51
         camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha','hong-kong','rotterdam',*oceania):
+    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio',*oceania):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

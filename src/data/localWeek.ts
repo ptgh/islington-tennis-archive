@@ -2,6 +2,7 @@ import { casualCoaching, centreDoubles } from './centre.ts';
 import { timetableForDay } from './courtInvites.ts';
 import { filterPlayOpportunities, playOpportunities } from './play.ts';
 import { civilInstant, londonDate } from './tennisAtlas.ts';
+import type { BookingProposal } from './nearbyBookings.ts';
 import type { Venue } from './venues.ts';
 
 const weekday=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short'});
@@ -16,6 +17,38 @@ export function localWeek(now:number,through?:number) {
     const date=new Date(today+i*86400000);
     return {stamp:date.getTime(),day:weekday.format(date),number:date.getUTCDate(),label:fullDate.format(date)};
   });
+}
+
+export type PracticeDrill='serve'|'return'|'plus';
+
+const practiceGoals = {
+  serve:'I’d like to practise serving wide, down the T and to the body.',
+  plus:'I’d like to practise a serve and the first shot after the return.',
+  return:'I’d like to practise deep returns crosscourt, down the line and through the middle.',
+};
+
+// Only recognised game targets can become part of a calendar or enquiry.
+export function drillProposal(drill:PracticeDrill,focus:unknown,now:number,previous?:BookingProposal):BookingProposal {
+  const week=localWeek(now);
+  const day=week.find(d=>d.stamp===previous?.stamp);
+  const time=day&&previous?.time&&localHour(day.stamp,previous.time,now)?previous.time:undefined;
+  let shot;
+  if(drill!=='return'){
+    if(focus==='Wide')shot='wide serves';
+    if(focus==='Body')shot='body serves';
+    if(focus==='Down the T')shot='serves down the T';
+  }
+  if(drill==='plus'){
+    if(focus==='Deep corner')shot='hitting the first shot deep into the corner';
+    if(focus==='Deep middle')shot='hitting the first shot deep through the middle';
+  }
+  if(drill==='return'){
+    if(focus==='Crosscourt')shot='crosscourt returns';
+    if(focus==='Down the line')shot='returns down the line';
+    if(focus==='Deep middle')shot='returns deep through the middle';
+  }
+  const practice=practiceGoals[drill]+(shot?' Could we focus on '+shot+'?':'');
+  return {stamp:(day??week[1]).stamp,time,draft:previous?.draft,practice};
 }
 
 /** A proposed hour must fit on one London day and have an unambiguous start. */

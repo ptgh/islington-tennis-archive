@@ -54,6 +54,7 @@
   .app .visit-bar {
     display: grid;
     grid-template-columns: 1.25fr 1fr 1.1fr;
+    container: visit / inline-size;
     bottom: calc(30px + env(safe-area-inset-bottom));
     padding: 9px;
     gap: 6px;
@@ -78,11 +79,27 @@
 .app .visit-bar > .with-views:has(.visit-booking) {
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:max-content max-content;
   gap:2px 10px;
   align-items:center;
 }
-.app .visit-bar .visit-picker { grid-area:1/2/3/3; position:relative; display:flex; }
-.visit-picker svg { position:absolute; width:38px; height:36px; left:5px; top:4px; pointer-events:none; }
+.app .visit-bar .visit-picker { grid-area:1/2/3/3; display:flex; gap:4px; }
+.visit-picker label { position:relative; display:flex; }
+.app .visit-picker .visit-step { padding:0; width:44px; }
+/* In short landscape the zoom controls share this row. Use the actual bar width. */
+@container visit (max-width:425px) {
+  .app .visit-picker .visit-step:first-child { display:none; }
+}
+@container visit (max-width:315px) {
+  .app .visit-picker .visit-step { display:none; }
+}
+@media(min-width:761px) and (max-width:985px) {
+  .app .visit-picker .visit-step:first-child { display:none; }
+}
+@media(min-width:761px) and (max-width:830px) {
+  .app .visit-picker .visit-step { display:none; }
+}
+.visit-picker label svg { position:absolute; width:38px; height:36px; left:5px; top:4px; pointer-events:none; }
 .app .visit-bar .visit-views {
   background:#eef2e7;
   border:1px solid #c8d3bf;
@@ -98,10 +115,19 @@
   font:500 12px var(--sans,sans-serif);
   cursor:pointer;
 }
-@media(max-width:374px),(min-width:761px) and (max-width:915px) {
-  .visit-picker svg { display:none; }
+@container visit (max-width:375px) {
+  .visit-picker label svg { display:none; }
   .app .visit-bar .visit-views { padding-left:9px; }
 }
+@container visit (max-width:270px) {
+  .app .visit-bar > .with-views:has(.visit-booking) { padding-inline:0; column-gap:4px; }
+  .app .visit-bar .visit-booking svg { display:none; }
+}
+@media(min-width:761px) and (max-width:915px) {
+  .visit-picker label svg { display:none; }
+  .app .visit-bar .visit-views { padding-left:9px; }
+}
+.app .visit-picker .visit-step svg { display:block; }
 .app .visit-bar .with-views .visit-booking { white-space:normal; text-align:left; }
 .app .visit-bar .visit-booking {
   min-height: 28px;

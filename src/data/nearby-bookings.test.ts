@@ -1,10 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courtPlanNotes, bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
+import { courtPlanNotes, byListedStart, bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
-import { localHour } from './localWeek.ts';
+import { drillProposal, localHour, localWeek } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
+
+test('drills keep a proposed London session and use only recognised goals for that drill',()=>{
+  const now=Date.parse('2027-01-07T12:00Z');
+  const week=localWeek(now);
+  const request={stamp:week[3].stamp,time:'14:30',draft:'coaching' as const};
+  const {practice,...session}=drillProposal('plus','Deep corner',now,request);
+  assert.deepEqual(session,request);
+  assert.match(practice!,/first shot deep into the corner/);
+  assert.match(drillProposal('return','Deep middle',now).practice!,/focus on returns deep/);
+  assert.match(drillProposal('serve','Down the T',now).practice!,/focus on serves down the T/);
+  assert.equal(drillProposal('serve','Down the line',now).practice,drillProposal('serve',undefined,now).practice);
+  assert.doesNotMatch(drillProposal('plus','mailto:unexpected',now).practice!,/mailto/);
+  const expired=drillProposal('plus',undefined,Date.parse('2027-01-10T15:00Z'),request);
+  assert.equal(expired.stamp,request.stamp);
+  assert.equal(expired.time,undefined);
+  assert.equal(expired.draft,'coaching');
+  assert.equal(drillProposal('serve',undefined,now).stamp,week[1].stamp);
+});
 
 test('proposed court calendars carry the practice and public links for the chosen venue',()=>{
   const venue=bookableVenues.find(v=>v.id==='highbury-fields')!;
@@ -130,6 +148,11 @@ test('distance shortcuts match each venue, its services and its supported bookin
   assert.equal(bookingShortcuts('islington-tennis-centre','hire')?.service.hub,'hire');
   assert.equal(bookingShortcuts('highbury-fields','social')?.service.hub,'play');
   assert.equal(bookingShortcuts('rosemary-gardens','lessons')?.service.hub,'coaching');
+});
+
+test('earliest listed puts matching starts first and retains distance ties and unlisted courts',()=>{
+  const rows=[undefined,120,90,90,undefined,105].map((start,id)=>({id,listed:start?{start}:undefined}));
+  assert.deepEqual(rows.sort(byListedStart).map(r=>r.id),[2,3,5,1,0,4]);
 });
 
 test('a selected London day respects both clock changes, freshness and the 48-hour limit',()=>{

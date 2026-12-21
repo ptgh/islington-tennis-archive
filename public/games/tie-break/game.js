@@ -1,6 +1,6 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn,
-  drillTargets, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
+  drillTargets, practiceFocus, retryRing, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 // Match the actual mapped enclosure while keeping the same canvas and
@@ -153,7 +153,7 @@ let targets = drillTargets(challenge);
 const G = {
   drill: ['serve','return','plus'].includes(challenge) ? [] : null,
   follow: false,
-  bounce: null, landings: [], aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
+  bounce: null, landings: [], misses: [], focus: undefined, aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
   ball: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
   who: [
@@ -328,10 +328,13 @@ function returnShot(target) {
   // Short placements need more arc to clear the net; deep shots travel faster.
   strike(0, target.x, target.y, lerp(SLOW_T, FAST_T, pace()) + (11 + target.x) * .035, 'rally');
 }
-function tap() {
+function tap(point) {
   if (G.paused) { setPaused(false); return; }
   ensureAudio();
-  if (G.phase === 'over') { if (G.timer > .5) resetMatch(); return; }
+  if (G.phase === 'over') {
+    if (G.timer > .5) resetMatch(G.drill ? retryRing(G.misses, point) : undefined);
+    return;
+  }
   if (G.phase === 'point-end') { if (G.timer > .4) startPoint(); return; }
   if (returning() && G.phase === 'serve-wait') return toss();
   if (returning() && G.phase === 'toss' && !G.queuedHit) {
@@ -392,11 +395,14 @@ function scoreBounce(ball, legal) {
   finishAttempt(hit, targetCorrection(ball, target));
 }
 function finishAttempt(hit, correction) {
+  // Record which shot failed before advancing to the next pair.
+  if (!hit) G.misses.push({target: currentTarget(), attempt: targets[G.drill.length]});
   G.landings.push(G.bounce);
   G.drill.push(hit);
   G.timer = 0;
   G.phase = G.drill.length === targets.length ? 'over' : 'point-end';
   if (hit) { G.clap = 1.2; sound('point', 1); }
+  if (G.phase === 'over') G.focus = practiceFocus(G.misses.map(miss => miss.target.label));
   const result = plusOne() ? (targets.length === 1 ? ' pair won' : ' pairs won') : ' on target';
   setStatus(G.phase === 'over' ? G.drill.filter(Boolean).length + ' of ' + targets.length + result
     : hit ? 'On target' : correction);
@@ -418,6 +424,8 @@ function resetMatch(round) {
     G.drill = [];
   }
   G.landings = [];
+  G.misses = [];
+  G.focus = undefined;
   G.score = [0, 0];
   G.first = 1 - G.first;
   G.longest = 0;
@@ -688,7 +696,7 @@ canvas.addEventListener('pointermove', event => { if (!event.isPrimary) return; 
 canvas.addEventListener('pointerleave', () => { G.aimPoint = null; });
 canvas.addEventListener('pointerdown', e => {
   if (e.button !== 0 || !e.isPrimary) return;
-  e.preventDefault(); canvas.focus({ preventScroll: true }); pointAt(e); tap(); draw();
+  e.preventDefault(); canvas.focus({ preventScroll: true }); pointAt(e); tap(G.aimPoint); draw();
 });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keyboard; });
 document.addEventListener('keydown', e => {
@@ -702,6 +710,11 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'p' && !e.repeat) { e.preventDefault(); setPaused(!G.paused); }
   if (e.key.toLowerCase() === 'f' && !e.repeat) { e.preventDefault(); fullscreen(); }
   if (e.target.closest('button, a')) return;
+  if (G.drill && G.phase === 'over' && !G.paused && !e.repeat && /^[1-6]$/.test(e.key)) {
+    const index = Number(e.key) - 1;
+    if (G.drill[index] === false) { e.preventDefault(); restart([targets[index]]); }
+    return;
+  }
   if (e.key.startsWith('Arrow') && !G.paused && !G.queuedHit && (G.phase !== 'toss' || returning())) {
     const target = aim();
     if (target) {
@@ -786,7 +799,10 @@ function renderControls() {
       hint = G.queuedHit ? 'Return ready' : 'Aim for the mint ring · ' + (coarsePointer.matches ? 'Tap to return' : 'Click or press Space');
     } else if (G.phase === 'serve-wait') hint = (plusOne() ? 'Serve + 1 · ' : '') + targets[G.drill.length].label +
       (coarsePointer.matches ? ' · Tap the mint ring' : ' · Click the ring or use arrows + Space');
-    if (G.phase === 'over') hint += ' · Select the court for all six';
+    if (G.phase === 'over') {
+      if (!G.focus) hint += ' · Select the court for all six';
+      else hint += ' · Focus · ' + G.focus + (coarsePointer.matches ? ' · Tap a ring to retry' : ' · Click a ring to retry');
+    }
   }
   else if (G.phase === 'serve-wait' && G.server === 0) {
     const action = coarsePointer.matches ? 'Tap the court' : 'Click the court or press Space';
@@ -845,7 +861,7 @@ function showPanel(id) {
 document.getElementById('help').addEventListener('click', () => showPanel('guide'));
 retry.addEventListener('click', () => {
   if (!G.drill || G.phase !== 'over') return;
-  const missed = targets.filter((_, i) => !G.drill[i]);
+  const missed = G.misses.map(miss => miss.attempt);
   if (missed.length) restart(missed);
   canvas.focus({preventScroll:true});
 });
@@ -856,7 +872,7 @@ switchDrill.addEventListener('click', () => {
 });
 plan.addEventListener('click', () => {
   if (!plan.hidden && G.drill && G.phase === 'over') {
-    window.parent.postMessage({type:'islington-tennis:plan-practice', drill:challenge}, location.origin);
+    window.parent.postMessage({type:'islington-tennis:plan-practice', drill:challenge, focus:G.focus}, location.origin);
   }
 });
 document.getElementById('match').addEventListener('click', () => {
@@ -882,7 +898,7 @@ fit(); bake(); startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from rival (-) to you (+), y is across court, z is height.',
   mode: G.drill ? challenge + '-drill' : 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
-  drill: G.drill && { attempts: G.drill, landings: G.landings, total: targets.length, bounce: G.bounce, target: currentTarget(), follow: G.follow, radius: targetRadius },
+  drill: G.drill && { attempts: G.drill, landings: G.landings, focus: G.focus, total: targets.length, bounce: G.bounce, target: currentTarget(), follow: G.follow, radius: targetRadius },
   score: G.score, server: G.server === 0 ? 'you' : 'rival', faults: G.faults, rally: G.rally, returns: G.returns, best: G.best, status: G.status,
   ball: G.ball && Object.fromEntries(['x','y','z','t','wS','wE','by','held','landed'].map(key => [key, typeof G.ball[key] === 'number' ? +G.ball[key].toFixed(3) : G.ball[key]])),
   shotTarget: G.shotTarget, target: aim(), targetIn: aim() ? isIn(aim()) : null,

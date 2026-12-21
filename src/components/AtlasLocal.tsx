@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CourtForecast } from '../data/weather';
 import type { CourtPlan } from './useCourtPlan';
 import { courtStarts, timetableForDay } from '../data/courtInvites';
@@ -18,13 +19,17 @@ export type LocalActions = {
   initialVenueId?:string;
   forecast?:CourtForecast;
   plan:CourtPlan;
-  onHub: (destination:LocalDestination,venueId?:string,courtId?:number) => void;
+  onHub: (destination:LocalDestination,venueId?:string,courtId?:number,proposal?:BookingProposal) => void;
   onBooking: (id:string) => void;
 };
 
 // Scope the session finder and the open times together, without changing saved planner preferences.
 export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times, proposal, listedPractice }: LocalActions & { listedPractice?:string; proposal?:BookingProposal; now: number; night: boolean; times:CourtAvailability }) {
   const {period,venueId}=plan;
+  // The weekly planner and the drills share the date. A time belongs to its venue.
+  const [stamp,setStamp]=useState(proposal?.stamp);
+  const [hour,setHour]=useState({venueId,time:proposal?.time});
+  const session=stamp===undefined?undefined:{...proposal,stamp,time:hour.venueId===venueId?hour.time:undefined};
   const venue=courts.find(v=>v.id===venueId);
   // The scene is illustrative. Never map a Better slot to a numbered enclosure.
   const rally=venue && courtsNearVenue(venue.lat,venue.lng).find(c=>!night||c.lit);
@@ -88,13 +93,14 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
         <div className="atlas-court-actions">
           <button className="text-button" onClick={()=>onHub('map',venueId,rally?.id)}><Icon name="pin" size={16}/> {rally?'Watch a rally here':'See the courts on the map'}</button>
           <button className="text-button" onClick={()=>onHub('mini',venueId,rally?.id)}><Icon name="ball" size={16}/> Play mini tennis</button>
-          <button className="text-button" onClick={()=>onHub('serve',venueId,rally?.id)}><Icon name="court" size={16}/> Six-serve challenge</button>
-          <button className="text-button" onClick={()=>onHub('return',venueId,rally?.id)}><Icon name="court" size={16}/> Six-return challenge</button>
-          <button className="text-button" onClick={()=>onHub('plus',venueId,rally?.id)}><Icon name="ball" size={16}/> Serve + 1</button>
+          <button className="text-button" onClick={()=>onHub('serve',venueId,rally?.id,session)}><Icon name="court" size={16}/> Six-serve challenge</button>
+          <button className="text-button" onClick={()=>onHub('return',venueId,rally?.id,session)}><Icon name="court" size={16}/> Six-return challenge</button>
+          <button className="text-button" onClick={()=>onHub('plus',venueId,rally?.id,session)}><Icon name="ball" size={16}/> Serve + 1</button>
         </div>
       </>}
       {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}
-      <LocalWeek initial={proposal} forecast={forecast} now={now} venues={venue?[venue]:courts}/>
+      <LocalWeek session={session} forecast={forecast} now={now} venues={venue?[venue]:courts}
+        onChange={(day,time)=>{setStamp(day);if(time!==undefined)setHour({venueId,time});}}/>
       <button className="primary-button" onClick={()=>onHub('courts')}>Browse the court directory <Icon name="arrow" size={17}/></button>
     </section>
     <section aria-labelledby="local-people">

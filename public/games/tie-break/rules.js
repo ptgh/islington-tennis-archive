@@ -56,7 +56,29 @@ export function drillTargets(challenge) {
       return { ...target, side, follow };
     });
 }
+// A round has at most six attempts. When tied, suggest the first miss.
+export function practiceFocus(misses) {
+  let best = 0, focus;
+  for (const label of misses) {
+    const count = misses.filter(item => item === label).length;
+    if (count > best) { best = count; focus = label; }
+  }
+  return focus;
+}
 export const targetRadius = .88;
+// The same deep ring can follow several different serves. Replay each missed
+// pair from its own side. A little picking tolerance leaves scoring unchanged.
+export function retryRing(misses, point) {
+  if (!point) return;
+  let closest, distance = targetRadius + .45;
+  for (const {target} of misses) {
+    const d = Math.hypot(point.x - target.x, point.y - target.y);
+    if (d < distance) { closest = target; distance = d; }
+  }
+  if (closest) return misses.filter(({target}) => target.x === closest.x && target.y === closest.y)
+    .map(({attempt}) => attempt);
+}
+
 export function hitsTarget(landing, target) {
   return Math.hypot(landing.x - target.x, landing.y - target.y) <= targetRadius;
 }

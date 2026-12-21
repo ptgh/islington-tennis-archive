@@ -5,7 +5,25 @@ import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts
 import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+
+test('practice focus favours repeated misses, breaking ties in order of play',()=>{
+  assert.equal(practiceFocus([]),undefined);
+  assert.equal(practiceFocus(['Down the T','Deep corner']),'Down the T');
+  assert.equal(practiceFocus(['Wide','Deep middle','Deep middle']),'Deep middle');
+  assert.equal(practiceFocus(['Body','Wide','Wide','Body']),'Body');
+});
+
+test('picking a missed ring replays the original pairs, even for a shared landing spot',()=>{
+  const pairs=drillTargets('plus');
+  const misses=[0,1,3].map(i=>({attempt:pairs[i],target:pairs[i].follow}));
+  assert.deepEqual(retryRing(misses,{x:-8.7,y:3}),[pairs[0],pairs[1]]);
+  assert.deepEqual(retryRing(misses,{x:-8.8,y:-3}),[pairs[3]]);
+  assert.equal(retryRing(misses,{x:0,y:0}),undefined);
+  assert.equal(retryRing(misses,undefined),undefined);
+  const serves=[pairs[0],pairs[2]].map(attempt=>({attempt,target:attempt}));
+  assert.deepEqual(retryRing(serves,{x:-4.4,y:-2.6}),[pairs[2]]);
+});
 
 test('Serve + 1 alternates sides and follows each legal serve with a reachable deep target',()=>{
   const pairs=drillTargets('plus');

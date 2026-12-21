@@ -8,13 +8,12 @@ import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime,practice}:{
-  initialTime?:string;practice?:string;
+function ParkProposal({park,now,week,stamp,setStamp,detailsRef,time,setTime,practice}:{
+  time:string;setTime:(time:string)=>void;practice?:string;
   park:ParkGuide;now:number;week:ReturnType<typeof localWeek>;stamp?:number;
   setStamp:(stamp?:number)=>void;detailsRef:Ref<HTMLDetailsElement>;
 }) {
   const focus=practice?' '+practice:'';
-  const [time,setTime]=useState(initialTime??'');
   const day=week.find(d=>d.stamp===stamp);
   const booking=parkBookingLink(park,day?.stamp);
   const date=day?londonDate(new Date(day.stamp)):'';
@@ -71,6 +70,8 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime,pract
 export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingProposal;now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
   const release=nextParkRelease(park,now);
   const [stamp,setStamp]=useState(proposal?.stamp);
+  const [time,setTime]=useState(proposal?.time??'');
+  const session=stamp===undefined?undefined:{...proposal,stamp,time};
   const details=useRef<HTMLDetailsElement>(null);
   const week=localWeek(now,release?.playStamp);
   const selectedDay=week.find(d=>d.stamp===stamp);
@@ -89,7 +90,7 @@ export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingP
     <section aria-labelledby="park-heading">
       <span className="atlas-eyebrow">NEAR ISLINGTON · {park.borough.toUpperCase()}</span>
       <h3 id="park-heading">Court booking</h3>
-      <select className="tennis-choice" aria-label="Choose a nearby park" value={park.id} onChange={e=>{setStamp(undefined);choose(e.target.value);}}>
+      <select className="tennis-choice" aria-label="Choose a nearby park" value={park.id} onChange={e=>{setStamp(undefined);setTime('');choose(e.target.value);}}>
         {parkGuides.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
       <div className="park-scene">
@@ -97,8 +98,9 @@ export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingP
         <div className="atlas-court-actions">
           <button className="text-button" onClick={()=>onHub('map',park.id)}><Icon name="play" size={16}/>Watch a rally here</button>
           <button className="text-button" onClick={()=>onHub('mini',park.id)}><Icon name="ball" size={16}/>Play mini tennis</button>
-          <button className="text-button" onClick={()=>onHub('serve',park.id)}><Icon name="court" size={16}/>Six-serve challenge</button>
-          <button className="text-button" onClick={()=>onHub('return',park.id)}><Icon name="court" size={16}/>Six-return challenge</button>
+          <button className="text-button" onClick={()=>onHub('serve',park.id,undefined,session)}><Icon name="court" size={16}/>Six-serve challenge</button>
+          <button className="text-button" onClick={()=>onHub('return',park.id,undefined,session)}><Icon name="court" size={16}/>Six-return challenge</button>
+          <button className="text-button" onClick={()=>onHub('plus',park.id,undefined,session)}><Icon name="ball" size={16}/>Serve + 1</button>
         </div>
       </div>
       <div className="park-access" aria-live="polite">
@@ -159,7 +161,7 @@ export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingP
           <small>{park.shopDetail??'Browse nearby tennis shops and services'}</small></span>
         <Icon name="arrow" size={15}/>
       </button>
-      <ParkProposal key={park.id} practice={proposal?.practice} initialTime={stamp===proposal?.stamp?proposal?.time:undefined} park={park} now={now} week={week} stamp={stamp} setStamp={setStamp} detailsRef={details}/>
+      <ParkProposal key={park.id} practice={proposal?.practice} time={time} setTime={setTime} park={park} now={now} week={week} stamp={stamp} setStamp={setStamp} detailsRef={details}/>
       <nav className="park-links" aria-label="Islington tennis hub">
         <button className="text-button" onClick={()=>onHub('partners')}>Player directory <Icon name="arrow" size={14}/></button>
         <button className="text-button" onClick={()=>onHub('coaching')}>Coaches <Icon name="arrow" size={14}/></button>

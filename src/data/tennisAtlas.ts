@@ -82,6 +82,8 @@ const summerEntries=['Aryna Sabalenka','Alexander Zverev','Elena Rybakina','Alex
 const aucklandEntries=['Elina Svitolina','Iva Jovic','Alexandra Eala','Xinyu Wang','Magda Linette','Sonay Kartal',
   'Janice Tjen','Caty McNally','Camila Osorio','Tommy Paul','Jakub Menšík','Brandon Nakashima','Luciano Darderi',
   'Alejandro Tabilo','Cameron Norrie','Sebastián Báez'];
+const southEntries=['Lorenzo Musetti','Casper Ruud','Flavio Cobolli'];
+const buenosAiresEntries=[...southEntries,'Ignacio Buse','Francisco Cerúndolo'];
 const canberraMelbourne=['Marin Čilić','Mananchaya Sawangkaew','Viktorija Golubic'];
 const hobartEntries=['Paula Badosa','Clara Tauson','Elisabetta Cocciaretto','Peyton Stearns','Xinyu Wang','Sonay Kartal',
   'Magda Linette','Alycia Parks','Maya Joint','Taylah Preston','Daria Snigur','Camila Osorio'];
@@ -140,7 +142,11 @@ export const tournaments: Tournament[] = [
   { id:'hong-kong-atp-2027', name:'Bank of China Hong Kong Tennis Open', city:'Hong Kong', country:'Hong Kong SAR', venue:'Victoria Park Tennis Centre', lat:22.282, lng:114.19,
     category:'ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
     dateNote:'Qualifying opens on Sunday at Victoria Park. The singles main draw starts on 4 January, eight hours ahead of London.',
-    source:'https://www.hkmenstennisopen.com/en/overview/key-facts/', url:'https://www.hkmenstennisopen.com/en/',
+    sessionCourt:'Victoria Park', sessions:{
+      '2027-01-03':['12:00'],'2027-01-04':['11:00'],'2027-01-05':['13:30'],'2027-01-06':['13:30'],
+      '2027-01-07':['13:30'],'2027-01-08':['13:30'],'2027-01-09':['13:30'],'2027-01-10':['13:00'],
+    },
+    source:'https://www.hkmenstennisopen.com/en/schedules/tournament-schedule/', url:'https://www.hkmenstennisopen.com/en/',
     directory:{players:'https://www.hkmenstennisopen.com/en/players/',draws:'https://www.hkmenstennisopen.com/en/main-draw-singles/',order:'https://www.hkmenstennisopen.com/en/schedules/order-play-today/'} },
   { id:'brisbane-2027', name:'Brisbane International', city:'Brisbane', country:'Australia', venue:'Queensland Tennis Centre', lat:-27.525, lng:153.008,
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
@@ -189,7 +195,7 @@ export const tournaments: Tournament[] = [
     dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
   { id:'australian-open-2027', directory:{players:'https://ausopen.com/articles/news/australian-open-2027-entry-lists-revealed',playersYear:2027,
       draws:'https://ausopen.com/draws',order:'https://ausopen.com/schedule'},
-    entries:[...new Set([...summerEntries,...hobartEntries,...adelaideEntries,...aucklandEntries,...canberraMelbourne,'Carlos Alcaraz','Emma Raducanu','Talia Gibson',
+    entries:[...new Set([...summerEntries,...hobartEntries,...adelaideEntries,...aucklandEntries,...canberraMelbourne,...buenosAiresEntries,'Carlos Alcaraz','Emma Raducanu','Talia Gibson',
       'Holger Rune','Loïs Boisson','Thanasi Kokkinakis'])].sort((a,b)=>a.localeCompare(b,'en')),
     name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
@@ -200,10 +206,14 @@ export const tournaments: Tournament[] = [
     source:'https://www.mubadalaabudhabiopen.com/faqs/', url:'https://www.mubadalaabudhabiopen.com/' },
   { id:'buenos-aires-2027', name:'Argentina Open', city:'Buenos Aires', country:'Argentina', venue:'Buenos Aires Lawn Tennis Club', lat:-34.569, lng:-58.425,
     category:'ATP 250', surface:'Clay', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
+    entries:buenosAiresEntries,
+    directory:{players:'https://iebmasargentinaopen.com/se-presento-oficialmente-el-ieb-argentina-open-2027/',playersYear:2027},
     dateNote:'The South American clay swing opens at the Lawn Tennis Club in Palermo. Dates include the opening weekend.',
     source:'https://iebmasargentinaopen.com/about/', url:'https://iebmasargentinaopen.com/' },
   { id:'rio-2027', name:'Rio Open', city:'Rio de Janeiro', country:'Brazil', venue:'Jockey Club Brasileiro', lat:-22.973, lng:-43.224,
     category:'ATP 500', surface:'Clay', year:2027, start:'2027-02-13', end:'2027-02-21', status:'published',
+    entries:[...southEntries,'João Fonseca'],
+    directory:{players:'https://www.rioopen.com/en/noticias/news/rio-open-confirma-musetti-para-a-edicao-2027',playersYear:2027},
     dateNote:'Qualifying opens on 13 February. The main draw begins on Monday, with the singles final on Sunday 21 February.',
     source:'https://www.rioopen.com/pt-br/informacoes/faq', url:'https://www.rioopen.com/pt-br/informacoes/faq',
     sessions:{

@@ -431,6 +431,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-distance p a{color:inherit}
 .atlas-distance .atlas-practice-note{display:flex;align-items:center;gap:9px;margin:10px 0 14px;font-size:13px;color:var(--ink)}
 .atlas-practice-note svg{flex:none}
+.atlas-local .atlas-order button{min-height:44px}
 .atlas-booking-day{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:7px 0 12px}
 .atlas-booking-day h3{flex:1 0 auto;margin:0}
 .atlas-booking-day .tennis-choice{width:auto;max-width:100%;margin:0;min-height:44px;font-size:13px}
@@ -457,7 +458,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-practice-plan button{grid-column:1/-1;min-height:44px;white-space:normal}
 .atlas-practice>label{display:block;font-size:12px;color:#526952}
 .atlas-practice>label select{display:block;width:100%;margin-top:6px}
-.atlas-practice>.atlas-court-actions{margin-top:4px}
+.atlas-practice-plan .atlas-court-actions{grid-column:1/-1}
 .atlas-court-actions{display:flex;flex-wrap:wrap;gap:0 20px}
 .atlas-court-actions .text-button{min-height:44px}
 .atlas-distance>section:first-child:has(.court-connections[open]){position:static}

@@ -3,8 +3,8 @@ import { MapLayers } from './components/MapLayers';
 import { MapStations } from './components/MapStations';
 import {stationArrival} from './data/stationEntrances';
 import { parkGuide } from './data/parkGuides';
-import { localWeek } from './data/localWeek';
-import type { BookingComparison } from './data/nearbyBookings';
+import { drillProposal, localWeek, type PracticeDrill } from './data/localWeek';
+import type { BookingComparison, BookingProposal } from './data/nearbyBookings';
 import { MapCourts } from './components/MapCourts';
 import { chooseMiniCourt, type MiniCourt } from './scene/miniCourt';
 import { courtViews, courtsNearVenue, otherCourtPins, watchableCourts } from './scene/boroughGeometry';
@@ -38,7 +38,7 @@ import { Weather } from './components/Weather';
 import type { LocalDestination } from './components/AtlasLocal';
 import { TennisAtlas } from './components/TennisAtlas';
 import { RacquetStudio } from './components/RacquetStudio';
-import { MiniTennis, type PracticeDrill } from './components/MiniTennis';
+import { MiniTennis } from './components/MiniTennis';
 import { CourtPractice } from './components/CourtPractice';
 import { LightingControl } from './components/LightingControl';
 import { skyPosition } from './scene/sceneAtmosphere';
@@ -175,10 +175,10 @@ export default function App() {
     if(plannedVenue&&plannedStart)pinWeather[plannedVenue.id]=forecastAtStart(forecast,plannedStart.start,availability.now);
   }
   const [card,setCard]=useState<MapCard|null>(null);
-  const [gamePitch,setGamePitch]=useState<(MiniCourt & {drill?:PracticeDrill})|null>(null);
+  const [gamePitch,setGamePitch]=useState<(MiniCourt & {drill?:PracticeDrill;proposal?:BookingProposal})|null>(null);
   const miniTennisOpen=card==='mini-tennis';
   const closeMiniTennis=useCallback(()=>setCard(current=>current==='mini-tennis'?null:current),[]);
-  function openMiniTennis(id?:string,courtId?:number,drill?:PracticeDrill){
+  function openMiniTennis(id?:string,courtId?:number,drill?:PracticeDrill,proposal?:BookingProposal){
     const site=id??visitId??selectedId??undefined;
     // A site-wide visit can start on any court. Keep the last direct pick
     // for Play again without restricting taps on the other courts.
@@ -186,7 +186,7 @@ export default function App() {
     const pitch=chooseMiniCourt(map.current?.centre()??{x:0,z:0},site,courtId??replay);
     if(!pitch)return;
     if(id&&id!==visitId)visitCourt(id,courtId);
-    setGamePitch({...pitch,drill});
+    setGamePitch({...pitch,drill,proposal});
     clearForDialog();restoreSheet.current=false;setPanelOpen(false);setCard('mini-tennis');
   }
   const [cameraId,setCameraId]=useState('JamCams_00001.09705');
@@ -262,7 +262,13 @@ export default function App() {
     if(!visited)return [];
     return courtViews('lat' in visited?courtsNearVenue(visited.lat,visited.lng):visited.courts);
   },[visited]);
-  const viewPicker=useRef<HTMLSelectElement>(null);
+  function stepView(step:number){
+    if(!visited)return;
+    // Keep the overview in the loop. Index zero is "All views".
+    const current=views.findIndex(v=>v.id===visitPitch)+1;
+    const next=(current+step+views.length+1)%(views.length+1);
+    visitCourt(visited.id,views[next-1]?.id,visitComparison);
+  }
   const hasDetail=!!(selected||service||route||opportunity||(section==='play'&&partnersOpen));
   function changeSection(next:HubSection){setLocatedPlace(null);document.getElementById('court-browser')?.scrollTo({top:0});setPartnersOpen(false);setCoachVenue(null);setServiceFilters({search:'',level:''});if(visitId||next==='play')map.current?.reset();setPlayId(null);setPlayVenueId(null);setPlayFocusId(null);setPlayFilter('all');setSection(next);setSelectedId(null);setServiceId(null);setRouteId(null);setVisitId(null);setPracticeOpen(false);setPanelOpen(true);if(next==='buses')setShowBuses(true);}
   function select(id:string){setBookingId(null);setLocatedPlace(null);setPlayId(null);setSelectedId(id);setServiceId(null);setRouteId(null);setVisitId(null);setSection('courts');setPanelOpen(true);}
@@ -288,11 +294,11 @@ export default function App() {
     if(!parkGuide(id))select(id);
     visitCourt(id,undefined,{...comparison,previewId:id});
   }
-  function fromAtlas(destination:LocalDestination,venueId?:string,courtId?:number){
+  function fromAtlas(destination:LocalDestination,venueId?:string,courtId?:number,proposal?:BookingProposal){
     setAtlas(false);
     if(destination==='frame'){openMyFrame();return;}
     if((destination==='mini'||destination==='serve'||destination==='return'||destination==='plus')&&venueId){
-      openMiniTennis(venueId,courtId,destination==='mini'?undefined:destination);
+      openMiniTennis(venueId,courtId,destination==='mini'?undefined:destination,proposal);
       return;
     }
     if(destination==='map'&&venueId){
@@ -359,7 +365,7 @@ export default function App() {
   useEffect(()=>{
     if(visitId){
       map.current?.visitCourt(visitId);
-      if(document.activeElement!==viewPicker.current)leaveVisitButton.current?.focus({preventScroll:true});
+      if(!document.activeElement?.closest('.visit-picker'))leaveVisitButton.current?.focus({preventScroll:true});
     }
     else if(previousVisit.current)document.querySelector<HTMLButtonElement>('.court-visit-button')?.focus({preventScroll:true});
     previousVisit.current=visitId;
@@ -392,7 +398,7 @@ export default function App() {
   },[about,atlas,racquetRoom,miniTennisOpen,visitId,practiceOpen,card,isMobile]);
   return <main className={`app ${night?'night':''} ${panelOpen?'panel-open':'panel-closed'} ${visitId?'court-visit':''} ${card?'card-open':''} ${miniTennisOpen?'mini-tennis-open':''} hub-section-${section}`}>
     <a className="skip-link" href="#court-browser" onClick={()=>setPanelOpen(true)}>Skip to tennis hub</a>
-    <TownMap favourites={section==='courts'?favourites:undefined} locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id,courtId);else visitCourt(id,courtId);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined}
+    <TownMap favourites={section==='courts'?favourites:undefined} locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id,courtId);else visitCourt(id,courtId,id===visitId?visitComparison:undefined);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined}
       pinWeather={pinWeather} proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} visitViews={!miniTennisOpen&&visitPitch===undefined&&views.length>1?views:undefined} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
     <div className="map-vignette"/>
     <TrafficCameras directory={cameraDirectory} {...cardProps('cameras')} selectedId={cameraId} onSelect={selectCamera}/>
@@ -442,15 +448,21 @@ export default function App() {
     {!visitId&&<div className="mobile-panel-toggle map-bottom-actions"><button className="pill" onClick={()=>setPanelOpen(!panelOpen)} aria-controls="court-browser" aria-expanded={panelOpen}><Icon name={panelOpen?'layers':'court'} size={18}/>{panelOpen?'Explore map':'Tennis hub'}</button><MapStations {...cardProps('stations')} labels={stations} onLabels={()=>setStations(!stations)} onLocate={(lat,lng,name)=>{clearTimeout(restoreTimer.current);restoreSheet.current=false;setCard(null);setPanelOpen(false);setServiceId(null);setRouteId(null);setStations(true);const arrival=stationArrival(name,lat,lng,30);locateMap(arrival.lat,arrival.lng,arrival.zoom);setLocatedPlace({...arrival,name});}}/></div>}
     {visited&&<div className="visit-bar"><div className={views.length>1?'with-views':undefined}>
         <strong>{visited.name}</strong>
-        {views.length>1&&<label className="visit-picker">
-          <CourtInset views={views} selected={visitPitch}/>
-          <select className="visit-views" ref={viewPicker} aria-label={`Court view at ${visited.name}`}
-            title="Choose a map view, independent of booking numbers" value={visitPitch??''}
-            onChange={event=>visitCourt(visited.id,event.target.value?Number(event.target.value):undefined,visitComparison)}>
-            <option value="">All views</option>
-            {views.map((court,i)=><option key={court.id} value={court.id}>View {i+1} of {views.length}</option>)}
-          </select>
-        </label>}
+        {views.length>1&&<div className="visit-picker" role="group" aria-label="Browse court views">
+          <button className="visit-step" aria-label="Previous court view" title="Previous court view"
+            onClick={e=>{e.currentTarget.focus({preventScroll:true});stepView(-1);}}><Icon name="back" size={16}/></button>
+          <label>
+            <CourtInset views={views} selected={visitPitch}/>
+            <select className="visit-views" aria-label={`Court view at ${visited.name}`}
+              title="Choose a map view, independent of booking numbers" value={visitPitch??''}
+              onChange={event=>visitCourt(visited.id,event.target.value?Number(event.target.value):undefined,visitComparison)}>
+              <option value="">All views</option>
+              {views.map((court,i)=><option key={court.id} value={court.id}>View {i+1} of {views.length}</option>)}
+            </select>
+          </label>
+          <button className="visit-step" aria-label="Next court view" title="Next court view"
+            onClick={e=>{e.currentTarget.focus({preventScroll:true});stepView(1);}}><Icon name="arrow" size={16}/></button>
+        </div>}
         {'action' in visited && visited.action==='book'
       ? <button className="visit-booking" onClick={()=>openBooking(visited.id)}>{nextFree[visited.id]?`Listed ${freeLabel(nextFree[visited.id].start)} · Booking`:'Times & booking'} <Icon name="arrow" size={13}/></button>
       : <button className="visit-booking" aria-haspopup="dialog" onClick={event=>{event.currentTarget.focus({preventScroll:true});openAtlas(visited.id);}}>{visitedPark?.release?`Booking · ${visitedPark.release.time} release`:visitedPark?'Booking & play':'Nearby bookings'} <Icon name="arrow" size={13}/></button>}</div><button className="mini-tennis-launch" aria-haspopup="dialog" onClick={()=>openMiniTennis(visited.id)}><Icon name="play" size={15}/> Play mini tennis</button><button ref={practiceButton} className="practice-launch" aria-expanded={practiceOpen} onClick={()=>{if(!practiceOpen)clearForDialog();setPracticeOpen(!practiceOpen);}}><Icon name="ball" size={15}/> Practice</button><button ref={leaveVisitButton}
@@ -481,14 +493,9 @@ export default function App() {
     {racquetRoom&&<RacquetStudio onAccount={()=>{setRacquetRoom(false);setAccountRequest(n=>n+1);}} initialView={racquetView} onPartners={()=>{setRacquetRoom(false);changeSection('play');setPartnersOpen(true);}} onClose={()=>setRacquetRoom(false)}/>}
     {askHash!==undefined&&<AskIslington threadId={askHash} minimized={askMinimized} showDock={!visitId&&!card&&!panelOpen&&!about&&!atlas&&!racquetRoom&&!practiceOpen&&!miniTennisOpen} onMinimizedChange={changeAskMinimized} onNavigate={id=>{window.location.hash=`#/ask/${id}`;}} onClose={closeAsk}/>}
     {miniTennisOpen&&gamePitch&&<MiniTennis drill={gamePitch.drill} pitch={gamePitch} map={map} onClose={closeMiniTennis}
-      onPlan={drill=>{
-        const practice=drill==='serve'?'I’d like to practise serving wide, down the T and to the body.'
-          :drill==='plus'?'I’d like to practise a serve and the first shot after the return.'
-          :'I’d like to practise deep returns crosscourt, down the line and through the middle.';
-        const week=localWeek(Date.now());
-        const previous=visitComparison?.proposal;
-        const proposal=previous&&week.some(d=>d.stamp===previous.stamp)?previous:{stamp:week[1].stamp};
-        openAtlas(gamePitch.id,{originId:gamePitch.id,choice:'all',proposal:{...proposal,practice}});
+      onPlan={(drill,focus)=>{
+        const proposal=drillProposal(drill,focus,Date.now(),gamePitch.proposal??visitComparison?.proposal);
+        openAtlas(gamePitch.id,{originId:gamePitch.id,choice:proposal.draft==='coaching'?'lessons':'all',proposal});
       }}/>}
     {about&&<AboutDialog onClose={()=>setAbout(false)}/>}
   </main>;

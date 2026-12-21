@@ -10,7 +10,7 @@ import { londonPreviewTime } from '../data/lightingTime';
 import { localHour, localWeek, weeklyLinks } from '../data/localWeek';
 import { bookableVenues } from '../data/venues';
 import type { LocalActions } from './AtlasLocal';
-import { bookingDistance as distance, bookingChoices, bookingShortcuts, nearestStringer, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
+import { bookingDistance as distance, bookingChoices, bookingShortcuts, byListedStart, nearestStringer, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
 import { boroughBounds, boroughGeography } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 
@@ -94,6 +94,9 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
   const results=rankBookings(from,choice).map(r=>({
     ...r,listed:invalid?undefined:nextListedStart(r.id,times,day?.stamp,hour?.start),
   }));
+  const hasTimes=results.some(r=>r.listed);
+  const earliestFirst=hasTimes&&!!comparison.earliestFirst;
+  if(earliestFirst)results.sort(byListedStart);
   const exact=hour?results.filter(r=>r.listed?.start===hour.start).map(r=>r.id):[];
   const active=results.find(r=>r.id===highlight)??results[0];
   const start=position(from),end=position(active);
@@ -140,7 +143,7 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
       <span className="atlas-eyebrow" role="status">{results.length} VENUES · {bookingChoices[choice].toUpperCase()}</span>
       {day&&proposal?.practice&&<p className="atlas-practice-note"><Icon name="ball" size={19}/>{proposal.practice}</p>}
       <div className="atlas-booking-day">
-        <h3>Closest bookings</h3>
+        <h3>Compare courts</h3>
         <select className="tennis-choice" aria-label="Day to play in London" value={day?.stamp??''}
           onChange={e=>onChange({...comparison,proposal:e.target.value?{...proposal,stamp:Number(e.target.value)}:undefined})}>
           <option value="">Any day</option>
@@ -160,7 +163,11 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
         {time&&<button type="button" className="text-button" onClick={()=>onChange({...comparison,proposal:{...proposal,time:''}})}>Clear time</button>}
         {invalid&&<small role="alert">Choose a future start with a full hour left in the day. Check for a clock change.</small>}
       </div>}
-      <p>Distances are straight lines from {from.name}. {day&&proposal?.draft==='gear'&&'Each shop is the nearest mapped stringer to that venue. '}{day
+      {hasTimes&&<div className="atlas-filters atlas-order" role="group" aria-label="Order courts by">
+        <button aria-pressed={!earliestFirst} onClick={()=>onChange({...comparison,earliestFirst:false})}>Nearest first</button>
+        <button aria-pressed={earliestFirst} onClick={()=>onChange({...comparison,earliestFirst:true})}>Earliest listed</button>
+      </div>}
+      <p>{earliestFirst&&'Listed Better starts come first, followed by other venues in distance order. '}Distances are straight lines from {from.name}. {day&&proposal?.draft==='gear'&&'Each shop is the nearest mapped stringer to that venue. '}{day
         ?proposal?.draft?'Choose a venue to draft a message. Check court availability separately.':'Choose a venue to prepare your plan. Confirm availability with the operator.'
         :'Times are local to London. Confirm availability with the operator.'}</p>
       {results.map((r,i)=><div key={r.id} role="group" aria-label={r.name} className="atlas-booking-result"
