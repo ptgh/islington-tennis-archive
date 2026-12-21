@@ -9,7 +9,7 @@ import { forecastAtStart, type CourtForecast } from '../data/weather';
 import { londonPreviewTime } from '../data/lightingTime';
 import { localHour, localWeek } from '../data/localWeek';
 import type { LocalActions } from './AtlasLocal';
-import { bookingChoices, bookingShortcuts, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
+import { bookingDistance as distance, bookingChoices, bookingShortcuts, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
 import { boroughBounds, boroughGeography } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 
@@ -17,9 +17,6 @@ const {minX,minZ,maxX,maxZ}=boroughBounds;
 const boundary=boroughGeography.boundary.map(([x,z])=>x+','+z).join(' ');
 function position({x,z}:{x:number;z:number}){
   return {left:100*(x-minX)/(maxX-minX)+'%',top:100*(z-minZ)/(maxZ-minZ)+'%'};
-}
-function distance(metres:number){
-  return metres===0?'Here':metres<1000?Math.round(metres/10)*10+' m':(metres/1000).toFixed(1)+' km';
 }
 
 type PickVenue=(id:string,start?:CourtStart,proposal?:BookingProposal)=>void;

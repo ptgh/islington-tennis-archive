@@ -34,7 +34,13 @@ const destinations=origins.flatMap(pin=>{
 
 export function bookingTerms(id:string){
   const site=destinations.find(d=>d.id===id);
-  return site?site.services+(site.hire?' racket hire':'')+(site.social?' social players':''):'';
+  if(!site)return '';
+  return [site.services,'Spin partners players',site.hire?'racket hire gear kit':'',
+    site.social?'social':'',site.lessons?'lessons coaches':''].join(' ');
+}
+
+export function bookingDistance(metres:number){
+  return metres===0?'Here':metres<1000?Math.round(metres/10)*10+' m':(metres/1000).toFixed(1)+' km';
 }
 
 export function matchesBooking(id:string,choice:BookingChoice) {

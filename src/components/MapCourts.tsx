@@ -6,7 +6,8 @@ import { courtStarts, type CourtStart } from '../data/courtInvites';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
 import type { CourtAvailability } from './useCourtAvailability';
 import { freeLabel } from '../data/freeCourts';
-import { bookingChoices, bookingTerms, matchesBooking, type BookingChoice } from '../data/nearbyBookings';
+import type { LocalActions } from './AtlasLocal';
+import { bookingChoices, bookingShortcuts, bookingTerms, matchesBooking, type BookingChoice } from '../data/nearbyBookings';
 import { bookableVenues } from '../data/venues';
 import { nextParkRelease, parkGuide, parkGuides } from '../data/parkGuides';
 import { Icon } from './Icon';
@@ -15,7 +16,7 @@ import './MapLayers.css';
 import type { WatchableCourt } from '../scene/boroughGeometry';
 
 /** Rallies and booking guides share a search field and a single keyboard path. */
-export function MapCourts({ open, onOpenChange, groups, availability, forecast, onListed, onWatch, onPlan, onCompare }: { open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
+export function MapCourts({ open, onOpenChange, groups, availability, forecast, onListed, onWatch, onPlan, onHub, onCompare }: { onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -70,23 +71,29 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
       const release = openings.get(court.id);
       const slot = availability.next[court.id];
       const start = booking && venue && slot ? courtStarts(venue,availability.slots,slot.start,slot.start+1)[0] : undefined;
+      const shortcut = booking && (scope==='all'||service) ? bookingShortcuts(court.id,service??'all')?.service : undefined;
+      const hub = shortcut?.hub;
       const outlook = start && forecastAtStart(forecast,start.start,availability.now);
       const detail = releasesOnly && release ? `For play on ${release.playDay} · ${park?.operator}` : slot ? `Better · Listed ${freeLabel(slot.start)}` : booking ? park?.operator ?? 'Better' :
         court.courts === null ? 'Shared court' : `${court.courts} ${court.courts === 1 ? 'court' : 'courts'}`;
-      return <li key={court.id}>
+      return <li key={court.id} className={shortcut && start ? 'with-start' : undefined}>
         <button onClick={() => booking ? plan(court.id) : onWatch(court.id)} aria-haspopup={booking?'dialog':undefined}>
           <Icon name={booking?'calendar':'play'} size={15}/>
           <span>{court.name}<small>{detail}{start?.setting && ' · '+start.setting}</small>
             {release&&<small className="map-courts__forecast">Next release · {release.day} at {release.time}</small>}
             {outlook&&<small className="map-courts__forecast">{outlook}</small>}
           </span>
-          {booking&&!start&&<Icon name="arrow" size={14}/>}
+          {booking&&!start&&!shortcut&&<Icon name="arrow" size={14}/>}
         </button>
         {start && <button className="map-courts__plan map-courts__start" aria-haspopup="dialog"
           aria-label={`Plan for ${start.day} ${start.time} at ${court.name} ${start.setting}`}
           onClick={()=>choose(court.id,start)}>
           Use time
         </button>}
+        {shortcut?.url?<a className="map-courts__service" href={shortcut.url} target="_blank" rel="noreferrer"
+          aria-label={`${shortcut.label} at ${court.name}`}>{shortcut.label}<Icon name="external" size={13}/></a>
+          :hub&&<button className="map-courts__service" aria-label={`${shortcut.label} at ${court.name}`}
+            onClick={()=>{close();onHub(hub,court.id);}}>{shortcut.label}<Icon name="arrow" size={13}/></button>}
         {!booking && <button className="map-courts__plan" aria-label={planning?`Booking options at ${court.name}`:`Find bookings near ${court.name}`} aria-haspopup="dialog"
           onClick={() => plan(court.id)}>
           <Icon name="calendar" size={15}/> {planning?'Booking':'Nearby'}
@@ -104,7 +111,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
             <Icon name="calendar" size={15}/><span>Booking</span>
           </button>
           <CloseButton label="Close rallies" onClick={close}/></div>
-        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search rally venues" placeholder="Venue, coaching or hire"
+        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search rally venues" placeholder="Venue, players or kit"
           value={query} onChange={value => { setQuery(value); listRef.current?.scrollTo(0,0); }}/>
       </div>
       <div ref={listRef} className="map-courts__results">

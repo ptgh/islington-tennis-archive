@@ -499,6 +499,54 @@ def moroccan_stand(coastal):
         palm_grove()
 
 
+def umag_stand():
+    """Istrian cypresses, a shaded gallery and a red chequered valance."""
+    sea = paint('Adriatic blue', '0077b7')
+    red = paint('Chequer red', 'd73726')
+    stone = paint('Limestone', 'f5dfa8')
+    leaves = [paint('Cypress', '246348'), paint('Cypress tips', '418954')]
+    for side in (-1,1):
+        x = 13.25*side
+        block('Garden bed', (x,10.7,3.15), (3.35,2.4,.65), stone, .15)
+        for j,height in enumerate((3.9,5.6,4.7)):
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,location=(x+(j-1)*1.06,10.83,3.42+height/2))
+            tree = bpy.context.object
+            tree.name = 'Coastal cypress'
+            tree.scale = (.76,.78,height*.55)
+            tree.data.materials.append(leaves[j%2])
+    for i in range(-3,4):
+        block('Column', (i*3.8,11.54,4.68), (.26,.26,3.8), stone, .04)
+    for i in range(-3,3):
+        x = (i+.5)*3.8
+        block('Gallery window', (x,11.73,4.57), (3.69,.11,2.65), sea, .05)
+        block('Window mullion', (x,11.6,4.57), (.09,.13,2.72), ivory)
+        # A folded canopy, with its lower edge facing the players.
+        for side in (-1,1):
+            obj = block('Canvas roof', (x,10.28+side*1.39,6.48), (3.82,2.91,.19), ivory, .06)
+            obj.rotation_euler.x = -side*.26
+        for col in range(6):
+            for row in range(2):
+                tile = block('Chequer', (x+(col-2.5)*3.8/6,7.83+row*.61,6.32+row*.16),
+                             (3.8/6,.64,.07), red if (row+col)%2 else ivory)
+                tile.rotation_euler.x = .26
+
+
+def doha_stand():
+    """An illustrated West Bay skyline behind the Gulf sail canopies."""
+    gulf_stand()
+    claret, glass = paint('Claret', '932047'), paint('Blue glass', '319bb9')
+    block('Skyline plinth', (0,13.43,-.86), (21,3.52,1.12), wood, .24)
+    for i, height in enumerate((8.6,10.6,7.9,12.2,9.8,8.7,10.7)):
+        x = (i-3)*2.86
+        material = claret if i in (1,4) else glass
+        block('Tower', (x,13.5,height/2-.32), (2.65,2.88,height), material, .35)
+        for floor in range(7,int(height+.4)):
+            block('Sunbreak', (x,13.5,floor), (2.72,2.93,.11), ivory, .05)
+        block('Crown', (x,13.5,height-.29), (2.25,2.36,.29), brass, .12)
+        if height>10:
+            block('Spire', (x,13.5,height+.48), (.12,.12,1.52), brass)
+
+
 def bastad_stand():
     """A seaside gallery in Swedish red, with striped awnings and a raised flag."""
     red, tile = paint('Falun red', 'b33729'), paint('Tile', '783525')
@@ -712,6 +760,8 @@ surfaces = (
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
     ('marrakech','a03e22','e3753d','e16b37','168678'),
     ('rabat','ae4b2a','d2693f','dc6f41','3569ae'),
+    ('umag','ac4222','ed703b','e86835','1279b1'),
+    ('doha','154a79','228abb','268bbb','9d1640'),
     ('bastad','a54224','e97641','e46f3c','155991'),
     ('gstaad','92371f','e6763c','e16a32','4d8ab5'),
     ('kitzbuhel','a8421f','e7773b','d96432','246b59'),
@@ -753,6 +803,10 @@ for name, outside, court, stripe, trim in surfaces:
         indoor_stand()
     if name in ('marrakech','rabat'):
         moroccan_stand(name == 'rabat')
+    if name == 'umag':
+        umag_stand()
+    if name == 'doha':
+        doha_stand()
     if name == 'bastad':
         bastad_stand()
     if name in ('gstaad','kitzbuhel'):
@@ -767,9 +821,14 @@ for name, outside, court, stripe, trim in surfaces:
         kurpark_stand()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','bastad','gstaad','kitzbuhel'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
+    if name in ('umag','doha'):
+        bpy.ops.object.light_add(type='AREA', location=(3,0,10))
+        fill = bpy.context.object
+        fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900
+        fill.rotation_euler = (Vector((0,11,5))-fill.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)
     edge.data.materials[0] = paint(name+' surround', outside)
     colours = [paint(name+' field', court), paint(name+' return', stripe)]

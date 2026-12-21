@@ -1,8 +1,16 @@
 .court-connections{margin:10px 0;border-block:1px solid #d6decf;font-size:13px;color:var(--ink)}
 .court-connections>summary{cursor:pointer;font-weight:550;padding-block:13px;min-height:44px}
 .court-connections small{display:block;color:#536d5e;font-size:12px;font-weight:400;line-height:1.4}
-.court-connections>small{margin-bottom:6px}
-.court-connections>:is(button,a){display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 4px;text-align:left;min-height:44px;text-decoration:none;font-weight:550}
-.court-connections>button:disabled{opacity:.52;cursor:default}
-.court-connections>:is(button,a):not(:disabled):hover{background:#e8eedf;border-radius:8px}
+.court-connections>small{margin-bottom:8px}
+.court-connections__row,.court-connections__links{display:flex;align-items:center;gap:8px}
+.court-connections__row+.court-connections__row,.court-connections__links{border-top:1px solid #d6decf}
+.court-connections :is(button,a){display:flex;align-items:center;gap:9px;padding:8px 6px;min-height:44px;border-radius:9px;text-align:left;font:inherit;font-weight:550;text-decoration:none;color:inherit}
+.court-connections :is(button,a) span{flex:1}
 .court-connections svg{flex:none}
+.court-connections .court-connections__plan{background:#e8eedf;width:100%}
+.court-connections__row>:first-child{flex:1;min-width:0}
+.court-connections__links{justify-content:space-between;gap:0}
+.court-connections :is(.court-connections__times,.court-connections__links button){font-size:12px;text-decoration:underline;text-underline-offset:4px;justify-content:center;text-align:center}
+.court-connections .court-connections__times{flex:none;line-height:1.35}
+.court-connections button:disabled{opacity:.52;cursor:default}
+.court-connections :is(button,a):not(:disabled):hover{background:#dde8d3}

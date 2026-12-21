@@ -49,8 +49,10 @@ export function MiniTennis({onClose,pitch,map}:{onClose:()=>void;pitch:MiniCourt
     return()=>{
       window.removeEventListener('message',closeFromGame);
       dialog.close();
-      const previous=returnFocus instanceof HTMLElement&&returnFocus!==document.body&&returnFocus.isConnected&&!returnFocus.closest('[inert]')?returnFocus:null;
-      // The launcher can lose focus when the map hides, before this effect runs.
+      // A direct pitch tap focuses the map canvas. Return to Play so the same
+      // court can be replayed with the keyboard without picking it again.
+      const previous=returnFocus instanceof HTMLElement && returnFocus.isConnected
+        && !returnFocus.matches('body, .town-map__canvas') && !returnFocus.closest('[inert]') ? returnFocus : null;
       const target=previous??document.querySelector<HTMLButtonElement>('.visit-bar .mini-tennis-launch')
         ??document.querySelector<HTMLButtonElement>('.mini-tennis-footer')
         ??document.querySelector<HTMLButtonElement>('.map-courts__trigger');

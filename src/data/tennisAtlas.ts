@@ -36,7 +36,7 @@ export type Tournament = {
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
   /** The tournament's own directory can still be showing the previous edition. */
-  directory?: { players:string; playersYear?:number; draws?:string; order?:string };
+  directory?: { players:string; playersYear?:number; draws?:string; drawsYear?:number; order?:string };
   dateNote: string; source: string; url: string; clubId?: IconicClubId; wta?: string;
 };
 
@@ -124,6 +124,15 @@ export const tournaments: Tournament[] = [
     category:'WTA 1000', surface:'Hard', year:2027, start:'2027-02-07', end:'2027-02-13', status:'published',
     dateNote:'The women move from Abu Dhabi to Doha for a week on outdoor hard courts. Qatar is one hour behind the UAE.',
     source:'https://www.wtatennis.com/tournaments/doha', url:'https://www.wtatennis.com/tournaments/doha' },
+  { id:'doha-atp-2027', name:'Qatar ExxonMobil Open', city:'Doha', country:'Qatar', venue:'Khalifa International Tennis & Squash Complex', lat:25.312, lng:51.515,
+    category:'ATP 500', surface:'Hard', year:2027, start:'2027-02-15', end:'2027-02-20', status:'published',
+    dateNote:'The ATP main draw starts on Monday after the women’s final. Qualifying takes place on 13 and 14 February. The organiser posts the order of play the evening before each day.',
+    source:'https://www.atpqataropen.com/schedule', url:'https://www.atpqataropen.com/',
+    directory:{players:'https://www.atpqataropen.com/players',draws:'https://www.atpqataropen.com/draws',order:'https://www.atpqataropen.com/order-of-play'},
+    sessions:{
+      '2027-02-15':['14:30','19:00'],'2027-02-16':['14:30','19:00'],'2027-02-17':['14:30','19:00'],
+      '2027-02-18':['15:00','19:30'],'2027-02-19':['16:30'],'2027-02-20':['18:00'],
+    } },
   { id:'dubai-wta-2027', name:'Dubai Duty Free Tennis Championships · WTA', city:'Dubai', country:'UAE', venue:'Dubai Duty Free Tennis Stadium', lat:25.243, lng:55.342,
     category:'WTA 1000', surface:'Hard', year:2027, start:'2027-02-14', end:'2027-02-20', status:'published',
     dateNote:'The women open the fortnight in Garhoud. Qualifying takes place on 12 and 13 February before the main draw starts on Sunday.',
@@ -281,6 +290,11 @@ export const tournaments: Tournament[] = [
   { id:'bastad-wta-2027', name:'Nordea Open · Women', ...bastad,
     category:'WTA 125', start:'2027-07-05', end:'2027-07-10',
     dateNote:'The women open the fortnight on red clay in Båstad. Their final falls on the Saturday of Wimbledon finals weekend.' },
+  { id:'umag-2027', name:'Plava Laguna Croatia Open Umag', city:'Umag', country:'Croatia', venue:'ATP Stadium Goran Ivanišević, Stella Maris', lat:45.448, lng:13.5192,
+    category:'ATP 250', surface:'Clay', year:2027, start:'2027-07-09', end:'2027-07-18', status:'published',
+    dateNote:'The full event runs from 9 July at Stella Maris on the Adriatic coast. Main draw matches take place on the stadium court and at Studenac Arena.',
+    source:'https://www.croatiaopen.hr/en/tickets/ulaznice', url:'https://www.croatiaopen.hr/en/',
+    directory:{players:'https://www.croatiaopen.hr/en/players',playersYear:2026,draws:'https://www.croatiaopen.hr/en/tournament/draw',drawsYear:2026} },
   { id:'gstaad-2027', name:'EFG Swiss Open Gstaad', city:'Gstaad', country:'Switzerland', venue:'Roy Emerson Arena', lat:46.4761, lng:7.2849,
     category:'ATP 250', surface:'Clay', year:2027, start:'2027-07-10', end:'2027-07-18', status:'published',
     dateNote:'Summer clay in the Swiss Alps. The arena in the village centre takes its name from five-time champion Roy Emerson.',
@@ -447,7 +461,7 @@ export function tournamentRegion(event:Tournament): 'world' | 'europe' | 'north'
   if(event.country==='UAE'||event.country==='Qatar') return 'gulf';
   if(event.country==='Australia'||event.country==='New Zealand') return 'oceania';
   if(['Canada','Mexico','USA'].includes(event.country)) return 'north';
-  return ['UK','France','Italy','Spain','Sweden','Switzerland','Austria','Germany','Netherlands'].includes(event.country)?'europe':'world';
+  return ['UK','France','Italy','Spain','Croatia','Sweden','Switzerland','Austria','Germany','Netherlands'].includes(event.country)?'europe':'world';
 }
 
 const tourZones: Record<string,string> = {
@@ -472,7 +486,7 @@ const tourZones: Record<string,string> = {
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
   Barcelona:'Europe/Madrid', Munich:'Europe/Berlin', Geneva:'Europe/Zurich', Hamburg:'Europe/Berlin',
   Rosmalen:'Europe/Amsterdam', Stuttgart:'Europe/Berlin', Halle:'Europe/Berlin', 'Santa Ponça':'Europe/Madrid',
-  'Båstad':'Europe/Stockholm', Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
+  Umag:'Europe/Zagreb', 'Båstad':'Europe/Stockholm', Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
   Rouen:'Europe/Paris', Strasbourg:'Europe/Paris', Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
   Turin:'Europe/Rome', Bologna:'Europe/Rome',
 };

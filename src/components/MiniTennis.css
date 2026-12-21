@@ -38,7 +38,7 @@
   .mini-tennis__heading>div>div{display:flex;align-items:center;gap:10px}
   .mini-tennis__heading strong{font-size:19px}
 }
-.app.mini-tennis-open :is(.app-header,.map-footer,.visit-bar,.map-toolbar,.traffic-cameras,.map-bottom-actions,.town-map > :not(canvas)){visibility:hidden}
+.app.mini-tennis-open :is(.app-header,.place-title,.map-footer,.visit-bar,.map-toolbar,.traffic-cameras,.map-bottom-actions,.town-map > :not(canvas)){visibility:hidden}
 .court-mini-play{display:flex;align-items:center;gap:12px;width:100%;padding:12px 15px;margin:8px 0 12px;border:1px solid #c6d3b9;border-radius:13px;background:#e8eedf;color:#28513e;text-align:left}.court-mini-play>span{flex:1;font-size:13px;font-weight:600}.court-mini-play small{display:block;margin-top:3px;font-size:10px;font-weight:400;color:#718267}.court-mini-play:hover{background:#dce8d1}
 .visit-bar .mini-tennis-launch{background:#294e3d;color:#fff9e5;border-color:#294e3d}.visit-bar .mini-tennis-launch:hover{background:#3a624b}
 /* A rally closes the hub, so centre the controls over the full map. */

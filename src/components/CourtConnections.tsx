@@ -1,10 +1,13 @@
-import { bookingShortcuts, origins, rankBookings } from '../data/nearbyBookings';
+import { bookingDistance, bookingShortcuts, origins, rankBookings } from '../data/nearbyBookings';
+import { bookableVenues } from '../data/venues';
 import type { LocalActions } from './AtlasLocal';
 import { Icon } from './Icon';
 import './CourtConnections.css';
 
-/** The nearest lesson, partner directory and racquet loan may be at different
- * venues. Keep the provider and actual destination together on each link. */
+const icons={all:'people',social:'ball',lessons:'person',hire:'bag'} as const;
+
+/** Each service can have a different nearest venue. Always plan at the
+ * destination shown, even when the starting court has no public booking. */
 export function CourtConnections({originId,onHub,onPlan}:{
   originId:string;onHub:LocalActions['onHub'];onPlan?:(id:string)=>void;
 }){
@@ -12,20 +15,36 @@ export function CourtConnections({originId,onHub,onPlan}:{
   if(!from)return null;
   const nearest=rankBookings(from,'all')[0];
   if(!nearest)return null;
+  const playerCourt=bookableVenues.find(v=>v.id===from.id);
   return <details className="court-connections">
     <summary>Players, coaching &amp; kit</summary>
     <small>Nearest options from {from.name} by straight-line distance</small>
-    {(['all','lessons','hire'] as const).map(choice=>{
+    <button className="court-connections__plan" disabled={!onPlan} onClick={()=>onPlan?.(nearest.id)}>
+      <Icon name="calendar" size={17}/>
+      <span>Times &amp; booking<small>{nearest.name} · {bookingDistance(nearest.metres)}</small></span>
+      <Icon name="arrow" size={15}/>
+    </button>
+    {(['all','social','lessons','hire'] as const).map(choice=>{
       const venue=choice==='all'?nearest:rankBookings(from,choice)[0];
       if(!venue)return null;
       const service=bookingShortcuts(venue.id,choice)?.service;
       if(!service)return null;
-      const label=<span>{service.label}<small>{venue.name}</small></span>;
+      const label=<><Icon name={icons[choice]} size={17}/>
+        <span>{service.label}<small>{venue.name} · {bookingDistance(venue.metres)}</small></span></>;
       const hub=service.hub;
-      return service.url
-        ? <a key={choice} href={service.url} target="_blank" rel="noreferrer">{label}<Icon name="external" size={14}/></a>
-        : hub&&<button key={choice} onClick={()=>onHub(hub,venue.id)}>{label}<Icon name="arrow" size={15}/></button>;
+      return <div key={choice} className="court-connections__row">
+        {service.url
+          ? <a href={service.url} target="_blank" rel="noreferrer">{label}<Icon name="external" size={14}/></a>
+          : hub&&<button onClick={()=>onHub(hub,venue.id)}>{label}<Icon name="arrow" size={15}/></button>}
+        {venue.id!==nearest.id&&<button className="court-connections__times" disabled={!onPlan}
+          aria-label={`Court times at ${venue.name} for ${service.label.toLowerCase()}`}
+          onClick={()=>onPlan?.(venue.id)}>Court times</button>}
+      </div>;
     })}
-    <button disabled={!onPlan} onClick={()=>onPlan?.(nearest.id)}><span>Times &amp; booking<small>{nearest.name}</small></span><Icon name="arrow" size={15}/></button>
+    <div className="court-connections__links">
+      <button onClick={()=>onHub('partners',playerCourt?.id)}>Player directory</button>
+      <button onClick={()=>onHub('frame')}>My frame</button>
+      <button onClick={()=>onHub('stringing')}>Stringers</button>
+    </div>
   </details>;
 }

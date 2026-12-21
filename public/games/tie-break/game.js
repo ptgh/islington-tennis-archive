@@ -1,11 +1,12 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn } from './rules.js';
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 // Match the actual mapped enclosure while keeping the same canvas and
 // playing coordinates. Report the clay corners, without the grass margin.
 const aspect = Number(new URLSearchParams(location.search).get('aspect'));
-if (aspect >= 1 && aspect <= 3) {
+const onMap = aspect >= 1 && aspect <= 3;
+if (onMap) {
   const halfWidth = (APRON_X + APRON_Y) / (1 + aspect);
   courtScale.x = halfWidth * aspect / APRON_X;
   courtScale.y = halfWidth / APRON_Y;
@@ -39,11 +40,16 @@ const CLAY = [190, 104, 67], DIRT = [132, 100, 72], LINE = rgb(246, 238, 220);
 const KIND_CLAY = 1, KIND_DIRT = 2;
 
 function groundColor(x, y, ix, iy, i) {
-  const edge = Math.pow(Math.pow(Math.abs(x) / 16.2, 4) + Math.pow(Math.abs(y) / 11, 4), .25);
-  const rough = edge + (noise(x * 1.3, y * 1.3) - .5) * .1;
-  if (rough > 1.04) return 0;
-  if (rough > .94 && hash(ix, iy) < (rough - .94) / .1) return 0;
   const fine = hash(ix, iy), ax = Math.abs(x), ay = Math.abs(y);
+  if (onMap) {
+    // Follow the apron all the way to its corners, with a short irregular verge.
+    const edge = Math.max(ax / APRON_X, ay / APRON_Y);
+    if (edge > MAP_EDGE || edge > MAP_EDGE - .025 * (fine + noise(x * 1.3, y * 1.3))) return 0;
+  } else {
+    const edge = Math.pow(Math.pow(ax / 16.2, 4) + Math.pow(ay / 11, 4), .25);
+    const rough = edge + (noise(x * 1.3, y * 1.3) - .5) * .1;
+    if (rough > 1.04 || (rough > .94 && fine < (rough - .94) / .1)) return 0;
+  }
   if (ax <= APRON_X && ay <= APRON_Y) {
     kinds[i] = KIND_CLAY;
     const baseline = Math.abs(ax - COURT_X) < .09 && ay <= COURT_Y + .09;
@@ -58,7 +64,7 @@ function groundColor(x, y, ix, iy, i) {
     return rgb(...CLAY_TONES[clamp(Math.floor(v * 4 + (bayerAt(ix, iy) - .5) * .6), 0, 3)]);
   }
   const dirt = Math.max(ax - APRON_X, ay - APRON_Y);
-  if (dirt < .2 + noise(x * 2.2, y * 2.2) * .8) {
+  if (dirt < (.2 + noise(x * 2.2, y * 2.2) * .8) * (onMap ? .35 : 1)) {
     kinds[i] = KIND_DIRT;
     return rampOf(DIRT)[clamp(Math.floor(1.5 + (.25 + noise(x * 3, y * 3) * .6) * 2.4 + (bayerAt(ix, iy) - .5) * .9), 1, 4)];
   }
@@ -94,8 +100,8 @@ function bake() {
   growGrass();
   groundZ.set(zb);
 
-  growTree(-15, 2.6, .9, 300);
-  growTree(3, -10.3, .8, 260, 500);
+  growTree(onMap ? -14 : -15, 2.6, .9, 300);
+  growTree(3, onMap ? -9 : -10.3, .8, 260, 500);
   fence(FENCE_X, FENCE_Y, 13.2, FENCE_Y);
   fence(FENCE_X, FENCE_Y, FENCE_X, 8.4);
 

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OrthographicCamera, Vector3 } from 'three';
-import { boroughCourts, courtPicker, highburyNorthCourts } from '../scene/boroughGeometry.ts';
+import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 test('mini tennis keeps tie-break service order and requires a two-point lead',()=>{
  assert.deepEqual(Array.from({length:9},(_,n)=>serverForPoint(0,n)),[0,1,1,0,0,1,1,0,0]);
@@ -55,7 +55,29 @@ test('a tap beats proximity within the venue and never carries to a different si
   assert.equal(chooseMiniCourt(near,'unknown'),null);
 });
 
-test('the game matches the drawn corners of every selectable enclosure from either end',()=>{
+test('the inset covers its own lines and leaves every neighbouring tramline clear of grass',()=>{
+  for (const court of boroughCourts) {
+    const pitch=chooseMiniCourt(court,undefined,court.id)!;
+    const {w,d,ow,od}=boroughCourtDimensions(court);
+    const width=pitch.width*10, length=pitch.length*10;
+    assert.ok(width>=w*1.14-1e-6 && length>d, String(court.id));
+    assert.ok(width*MAP_EDGE<ow && length*MAP_EDGE<od, String(court.id));
+    // Project the other court's full doubles rectangle onto both local axes.
+    const cos=Math.cos(court.rotation),sin=Math.sin(court.rotation);
+    for (const other of boroughCourts) {
+      if (court===other) continue;
+      const dx=(other.x-court.x)*10, dz=(other.z-court.z)*10;
+      const c=Math.abs(Math.cos(other.rotation-court.rotation));
+      const s=Math.abs(Math.sin(other.rotation-court.rotation));
+      const next=boroughCourtDimensions(other);
+      const side=Math.abs(dx*cos-dz*sin)-(width*MAP_EDGE+next.w*c+next.d*s)/2;
+      const end=Math.abs(dx*sin+dz*cos)-(length*MAP_EDGE+next.d*c+next.w*s)/2;
+      assert.ok(Math.max(side,end)>.7,`${court.id} beside ${other.id}`);
+    }
+  }
+});
+
+test('the game matches the inset corners of every selectable enclosure from either end',()=>{
   const pick=courtPicker(venues);
   const camera=new OrthographicCamera(-300,300,210,-210,.1,2000);
   for(const court of boroughCourts){

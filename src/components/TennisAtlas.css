@@ -22,6 +22,7 @@
 .atlas-feature{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(305px,1fr)}
 @media(min-width:761px) and (min-height:660px){
   .atlas-feature .atlas-london{position:sticky;top:0;height:min(675px,calc(var(--app-visible-height,100dvh) - 130px))}
+  .atlas-feature .atlas-tour-map{position:sticky;top:0;height:fit-content;min-height:min(675px,calc(var(--app-visible-height,100dvh) - 130px))}
 }
 @media(min-width:761px) and (max-width:970px){
   .atlas-london .atlas-map-caption{display:none}
@@ -269,7 +270,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-session summary{cursor:pointer;min-height:42px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line)}
 .atlas-session summary::-webkit-details-marker{display:none}
 .atlas-session summary:after{content:'+';margin-left:auto;font-size:18px}
-.atlas-session[open] summary:after{content:'−'}
+.atlas-session[open]>summary:after,.atlas-session .court-connections[open]>summary:after{content:'−'}
 .atlas-session>div{display:grid;grid-template-columns:1.18fr 1fr;gap:8px;margin:10px 0}
 .atlas-session label{font-size:12px;min-width:0}
 .atlas-session input,.atlas-session select{display:block;box-sizing:border-box;width:100%;min-width:0;height:44px;padding:5px 7px;background:#fffdf5;color:inherit;border:1px solid #bdcbb7;border-radius:8px;font-size:14px;margin-top:4px}

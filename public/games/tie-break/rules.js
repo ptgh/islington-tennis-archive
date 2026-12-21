@@ -1,4 +1,6 @@
 // Islington Tennis additions to the MIT-licensed Pixel Plays adaptation.
+// Maximum extent of the grassy fringe relative to the clay in map mode.
+export const MAP_EDGE = 1.08;
 export function serverForPoint(first, points) { return (first + Math.floor((points + 1) / 2)) % 2; }
 export function matchWinner([you, rival]) {
   return Math.max(you, rival) >= 7 && Math.abs(you - rival) >= 2 ? (you > rival ? 0 : 1) : null;

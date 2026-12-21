@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingShortcuts, bookingTerms, matchesBooking, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
+import { bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
 import { localHour } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
@@ -39,6 +39,17 @@ test('rally filters and distance results include exactly the same sites',()=>{
     assert.deepEqual(origins.filter(o=>matchesBooking(o.id,key)).map(o=>o.id).sort(),ids);
     assert.equal(matchesBooking('unknown',key),false);
   }
+});
+
+test('rally searches follow available services and the distance menu uses the same units',()=>{
+  for(const site of rankBookings(origins[0],'all')){
+    const terms=bookingTerms(site.id).toLowerCase();
+    assert.ok(terms.includes('spin')&&terms.includes('partners'));
+    assert.equal(terms.includes('gear'),site.hire);
+    assert.equal(terms.includes('coaches'),site.lessons);
+    assert.equal(terms.includes('social'),site.social);
+  }
+  assert.deepEqual([0,151,1810].map(bookingDistance),['Here','150 m','1.8 km']);
 });
 
 test('distance only offers fresh Better starts in the next 48 hours',()=>{

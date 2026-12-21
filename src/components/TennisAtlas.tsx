@@ -2,6 +2,7 @@ import { parkGuide, parkGuides } from '../data/parkGuides';
 import { localWindow } from './useCourtPlan';
 import { useCourtAvailability } from './useCourtAvailability';
 import type { CourtStart } from '../data/courtInvites';
+import { CourtConnections } from './CourtConnections';
 import { NearbyBookings } from './NearbyBookings';
 import { origins, bookingChoices, type BookingChoice, type BookingComparison, type BookingProposal } from '../data/nearbyBookings';
 import { bookableVenues } from '../data/venues';
@@ -78,7 +79,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
     Britain:[-62,-62], Basel:[-40,-90], Halle:[10,-56], Berlin:[-13,-104], 'Bad Homburg':[10,-29], Vienna:[36,-82],
     Paris:[-83,-17], Rouen:[-74,-9], Strasbourg:[-130,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
     Madrid:[-40,-10], Barcelona:[-6,-5], 'Roquebrune-Cap-Martin':[42,11],
-    'Santa Ponça':[-27,43], Rome:[29,60], Turin:[-17,36], Bologna:[18,-18],
+    'Santa Ponça':[-27,43], Rome:[29,60], Umag:[72,31], Turin:[-17,36], Bologna:[18,-18],
     California:[-26,-13], Frisco:[-27,9], Houston:[1,65], Mason:[-43,-47], Carolinas:[41,51],
     Canada:[-8,-100], Mexico:[-58,56], 'Mérida':[-102,68], 'New York':[27,-51], Washington:[32,6], Florida:[15,107],
     Gstaad:[24,-152], 'Kitzbühel':[-10,-149],
@@ -186,7 +187,7 @@ function DrawLinks({event}:{event:Tournament}) {
     {directory&&<>
       <a href={directory.players} target="_blank" rel="noreferrer">{directory.playersYear?directory.playersYear+' players':'Tournament players'} <Icon name="external" size={14}/></a>
       {directory.order&&<a href={directory.order} target="_blank" rel="noreferrer">Order of play <Icon name="external" size={14}/></a>}
-      {directory.draws&&<a href={directory.draws} target="_blank" rel="noreferrer">All draws <Icon name="external" size={14}/></a>}
+      {directory.draws&&<a href={directory.draws} target="_blank" rel="noreferrer">{directory.drawsYear?directory.drawsYear+' draws':'All draws'} <Icon name="external" size={14}/></a>}
     </>}
     {wta&&<>
       <a href={wta.draws} target="_blank" rel="noreferrer">WTA draws <Icon name="external" size={14}/></a>
@@ -196,10 +197,10 @@ function DrawLinks({event}:{event:Tournament}) {
   </nav>;
 }
 
-function EventDetails({event,events,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,saved,onSave,saveError}:{comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice)=>void}) {
+function EventDetails({event,events,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,saveError}:{onPlan:(id:string)=>void;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice)=>void}) {
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
+  const artwork=event.city==='Umag'||event.city==='Doha'?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
     ['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
@@ -209,7 +210,7 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,comparison,onCh
     encodeURIComponent([event.venue,event.city,event.country].join(', '));
   return <article className="atlas-event-detail" aria-label="Selected tournament">
     {nearby.length>1&&<div className="atlas-filters atlas-stop-options" role="group" aria-label={tourStop(event)+' tournaments'}>
-      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Kitzbühel'||t.city==='Båstad'?t.city+' · '+t.category:t.city==='Paris'?t.name:['Dubai','Beijing','Tokyo'].includes(t.city)?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
+      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Kitzbühel'||t.city==='Båstad'?t.city+' · '+t.category:t.city==='Paris'?t.name:['Doha','Dubai','Beijing','Tokyo'].includes(t.city)?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
     </div>}
     <div className="atlas-event-tools"><span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.category==='Grass season'?'British grass season':`${event.indoor?'Indoor '+event.surface.toLowerCase():surface==='green-clay'?'Green clay':event.surface} · ${event.category}`}</span>
       <button className="atlas-star" aria-pressed={saved} aria-label={`Save ${event.name} to my diary`} onClick={onSave}>
@@ -250,6 +251,8 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,comparison,onCh
         </select>
       </label>
       <button className="text-button" onClick={()=>onHub('mini',comparison.originId)}><Icon name="ball" size={16}/> Play mini tennis here <Icon name="arrow" size={14}/></button>
+      <CourtConnections originId={comparison.originId} onHub={onHub} onPlan={onPlan}/>
+      <small>Compare venues by distance</small>
       <div className="atlas-filters" role="group" aria-label="Compare public courts near Islington">
         {(Object.keys(bookingChoices) as BookingChoice[]).map(key=>
           <button key={key} onClick={()=>onCompare(key)}>{key==='all'?'Find a court':bookingChoices[key]} <Icon name="arrow" size={13}/></button>)}
@@ -418,6 +421,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
             ? <EventDetails saved={saved.includes(selected.id)} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
                 events={listed} onSelect={setEventIdFromTournament} event={selected} now={now} onClub={showClub}
                 comparison={comparison} onChange={setComparison} onHub={onHub}
+                onPlan={id=>{switchView('local');pickBooking(id);}}
                 onIndoor={showIndoor} onCompare={choice=>{setComparison({...comparison,choice,previewId:undefined});setLocalView('distance');switchView('local');}}/>
             : <div className="atlas-empty">
                 {(activeMonth||tourQuery.trim())?<>
