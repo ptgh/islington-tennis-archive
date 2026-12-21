@@ -66,8 +66,8 @@ export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
     <header className="court-practice-head"><div><span>COURT-SIDE SKETCH</span><h2>Picture the point.</h2><p>{venueName}</p></div><CloseButton label="Close practice" onClick={onClose} className="court-practice-close"/></header>
     <p className="court-practice-intro">Choose a pattern to see the racquet position, ball path and landing area. An idea for your next hit, not live tracking.</p>
     <div className="court-practice-drills" aria-label="Choose a drill"><button aria-pressed={drill === 'serve'} onClick={() => changeDrill('serve')}>Serve placement</button><button aria-pressed={drill === 'rally'} onClick={() => changeDrill('rally')}>Rally depth</button></div>
-    <button className="text-button practice-play" onClick={()=>onHub(drill==='serve'?'serve':'mini',venueId)}>
-      <Icon name="play" size={15}/>{drill==='serve'?'Six-serve challenge':'Play a tie-break'} <Icon name="arrow" size={15}/>
+    <button className="text-button practice-play" onClick={()=>onHub(drill==='serve'?'serve':'return',venueId)}>
+      <Icon name="play" size={15}/>{drill==='serve'?'Six-serve challenge':'Six-return challenge'} <Icon name="arrow" size={15}/>
     </button>
     <CourtConnections originId={venueId} onPlan={onPlan} onHub={onHub}/>
     <aside className="court-practice-idea"><span>{idea.inspiration}</span><strong>{idea.name}</strong><p>{idea.steps}</p><button type="button" aria-expanded={showStory} onClick={() => setShowStory(value => !value)}>{showStory ? 'Close the story' : 'The story behind the idea'} <Icon name="arrow" size={12}/></button>

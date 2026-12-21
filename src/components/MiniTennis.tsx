@@ -7,7 +7,7 @@ import './MiniTennis.css';
 
 /** App's shared card state still owns the game. The dialog keeps keyboard
  * navigation on the court until the player returns to the map. */
-export function MiniTennis({onClose,pitch,map,serveDrill}:{serveDrill:boolean;onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
+export function MiniTennis({onClose,pitch,map,drill}:{drill?:'serve'|'return';onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
   const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
   const [loaded,setLoaded]=useState(false);
@@ -63,7 +63,7 @@ export function MiniTennis({onClose,pitch,map,serveDrill}:{serveDrill:boolean;on
   return <dialog ref={root} className={`mini-tennis ${expanded?'is-expanded':''}`} aria-label="Mini tennis"
     onCancel={event=>{event.preventDefault();onClose();}}>
     <header className="mini-tennis__heading">
-      <div><Icon name="ball" size={24}/><div><strong>Mini tennis</strong><span>{pitch.name}</span></div></div>
+      <div><Icon name="ball" size={24}/><div><strong>Mini tennis</strong><span>{pitch.name}{pitch.view&&' · View '+pitch.view}</span></div></div>
       <button className="mini-tennis__size" onClick={()=>{
         setExpanded(value=>!value);
         frame.current?.contentDocument?.querySelector('canvas')?.focus({preventScroll:true});
@@ -75,6 +75,6 @@ export function MiniTennis({onClose,pitch,map,serveDrill}:{serveDrill:boolean;on
       </button>
       <CloseButton label="Back to the map" onClick={onClose}/>
     </header>
-    <iframe ref={frame} src={`/games/tie-break/index.html?aspect=${pitch.length/pitch.width}${serveDrill?'&drill=serve':''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
+    <iframe ref={frame} src={`/games/tie-break/index.html?aspect=${pitch.length/pitch.width}${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
   </dialog>;
 }

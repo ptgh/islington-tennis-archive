@@ -274,6 +274,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-session>div{display:grid;grid-template-columns:1.18fr 1fr;gap:8px;margin:10px 0}
 .atlas-session label{font-size:12px;min-width:0}
 .atlas-session input,.atlas-session select{display:block;box-sizing:border-box;width:100%;min-width:0;height:44px;padding:5px 7px;background:#fffdf5;color:inherit;border:1px solid #bdcbb7;border-radius:8px;font-size:14px;margin-top:4px}
+.atlas-teams label{display:block;margin-top:10px}
+.atlas-teams a{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-underline-offset:4px}
 .atlas-session output{display:block;background:#e9efdf;padding:9px;border-radius:7px;font-weight:500}
 @container(max-width:720px){
  .atlas-tour-map.oceania .atlas-world-canvas{margin:115px 0 140px}
@@ -399,7 +401,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-distance h3{margin-bottom:12px}
 }
 @media(min-width:980px) and (min-height:815px){
-  .atlas-distance>section:first-child{position:sticky;top:0;align-self:start}
+  .atlas-local>section[aria-labelledby="local-people"],.atlas-distance>section:first-child{position:sticky;top:0;align-self:start}
 }
 @container (max-width:340px){
   .atlas-distance-map button{width:34px;height:34px;margin:-17px}
@@ -437,6 +439,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-booking-result .atlas-booking-time{margin-block:5px 0}
 .atlas-practice>.atlas-filters{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
 .atlas-session>.atlas-practice-plan{grid-template-columns:1.2fr 1fr;align-items:end;padding-top:10px;border-top:1px solid var(--line)}
+.atlas-practice-plan small,.atlas-practice-plan .atlas-recipient{grid-column:1/-1}
 .atlas-practice-plan button{grid-column:1/-1;min-height:44px;white-space:normal}
 .atlas-practice>label{display:block;font-size:12px;color:#526952}
 .atlas-practice>label select{display:block;width:100%;margin-top:6px}

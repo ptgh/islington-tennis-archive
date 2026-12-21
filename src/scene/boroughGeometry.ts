@@ -39,21 +39,40 @@ export function watchableCourts(venues:LocatedVenue[]){
 /** Association only affects framing; it never substitutes operator court counts.
  * School/club/park venue pins may be published general locations rather than gates. */
 export function courtsNearVenue(lat:number,lng:number){const [x,z]=projectPoint(lng,lat);return boroughCourts.filter(c=>Math.hypot(c.x-x,c.z-z)<22)}
-/** Some source polygons include run-off (not just the white-line rectangle). */
+/** The same north-to-south views in the picker, visit menu and game. These are independent of operator numbering. */
+export function courtViews(courts:typeof boroughCourts){
+ return [...courts].sort((a,b)=>a.z-b.z||a.x-b.x)
+}
+export function courtSites(venues:{id:string;name:string;lat:number;lng:number}[]){
+ return [
+  ...venues.map(({id,name,lat,lng})=>({id,name,courts:courtsNearVenue(lat,lng)})),
+  ...otherCourtPins,
+ ].map(({id,name,courts})=>({id,name,courts:courtViews(courts)}))
+}
 /** What a point on the ground lands on: every court drawn on the map belongs to a venue or named site. */
 export function courtPicker(venues:{id:string;name:string;lat:number;lng:number}[]){
- const owners=new Map<number,{id:string;name:string}>()
- for(const venue of venues)for(const court of courtsNearVenue(venue.lat,venue.lng))owners.set(court.id,{id:venue.id,name:venue.name})
- for(const site of otherCourtPins)for(const court of site.courts)owners.set(court.id,{id:site.id,name:site.name})
+ const owners=new Map<number,{id:string;name:string;view?:number}>()
+ for(const {id,name,courts} of courtSites(venues)){
+  courts.forEach((court,i)=>owners.set(court.id,{id,name,view:courts.length>1?i+1:undefined}))
+ }
  // The drawn enclosure, plus a finger's width: a court can be narrower than its source polygon.
  const footprints=boroughCourts.flatMap(court=>{
   const owner=owners.get(court.id);if(!owner)return []
-  const {ow,od}=boroughCourtDimensions(court)
-  return [{court,owner:{...owner,courtId:court.id},halfWidth:ow*.05+.06,halfDepth:od*.05+.06,cos:Math.cos(court.rotation),sin:Math.sin(court.rotation)}]
+  const {w,d,ow,od}=boroughCourtDimensions(court)
+  return [{court,owner:{...owner,courtId:court.id},lineWidth:w*.05,lineDepth:d*.05,halfWidth:ow*.05+.06,halfDepth:od*.05+.06,cos:Math.cos(court.rotation),sin:Math.sin(court.rotation)}]
  })
  return (x:number,z:number)=>{
-  for(const f of footprints){const dx=x-f.court.x,dz=z-f.court.z;if(Math.abs(dx*f.cos-dz*f.sin)<=f.halfWidth&&Math.abs(dx*f.sin+dz*f.cos)<=f.halfDepth)return f.owner}
-  return null
+  // Adjacent courts share run-off. Pick the nearest playing rectangle
+  // inside the touch tolerance, independent of the order in the source.
+  let closest=null, distance=Infinity
+  for(const f of footprints){
+   const dx=x-f.court.x,dz=z-f.court.z
+   const across=Math.abs(dx*f.cos-dz*f.sin),along=Math.abs(dx*f.sin+dz*f.cos)
+   if(across>f.halfWidth||along>f.halfDepth)continue
+   const gap=Math.max(0,across-f.lineWidth)**2+Math.max(0,along-f.lineDepth)**2
+   if(gap<distance){closest=f.owner;distance=gap}
+  }
+  return closest
  }
 }
 export function boroughCourtDimensions(c:{width:number;depth:number}){

@@ -31,8 +31,9 @@
   </nav>
   <dialog id="guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">How to play</h2>
-    <p><strong>Serve</strong> by tapping or clicking a spot on the far court. Your player moves automatically.</p>
-    <p class="drill-only"><strong>Six serves.</strong> Land the ball inside the mint ring. You get one try at each target, alternating sides. A tick marks a hit.</p>
+    <p class="return-only"><strong>Six returns.</strong> Tap the court or press Space to start each serve. Then aim for the mint ring and tap or press Space again before the ball passes you. Your player moves automatically.</p>
+    <p class="serve-only"><strong>Serve</strong> by tapping or clicking a spot on the far court. Your player moves automatically.</p>
+    <p class="drill-only serve-only"><strong>Six serves.</strong> Land the ball inside the mint ring. You get one try at each target, alternating sides. A tick marks a hit.</p>
     <p class="match-only"><strong>Return</strong> by choosing your next target as the ball comes towards you.</p>
     <p><strong>Keyboard</strong> Use left and right to aim across the court, up and down for depth. Press Space or Enter to hit.</p>
     <p class="match-only"><strong>Win</strong> by reaching 7 points with a two-point lead. The yellow dot marks the server. Best counts your returns in one rally.</p>
@@ -40,7 +41,7 @@
     <footer><a href="https://github.com/amirmushichge/pixel-plays" target="_blank" rel="noreferrer">Pixel Plays</a> · Amir Mushich · abhi · <a href="./LICENSE.txt" target="_blank" rel="noreferrer">MIT</a></footer>
   </dialog>
   <dialog id="confirm" aria-labelledby="confirm-heading">
-    <h2 id="confirm-heading">Restart <span class="match-only">tie-break</span><span class="drill-only">serve drill</span>?</h2>
+    <h2 id="confirm-heading">Restart <span class="match-only">tie-break</span><span class="drill-only">challenge</span>?</h2>
     <p>This clears the current score. <span class="match-only">Your best rally stays saved on this device.</span></p>
     <form method="dialog"><button value="cancel" autofocus>Keep playing</button><button value="restart">Restart</button></form>
   </dialog>

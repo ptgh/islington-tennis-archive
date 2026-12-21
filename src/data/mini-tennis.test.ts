@@ -5,7 +5,22 @@ import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts
 import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,targetRadius,hitsTarget,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,targetRadius,hitsTarget,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+
+test('deep return rings stay inside the lines and are reachable by pointer and keyboard',()=>{
+ assert.equal(returnTargets.length,6);
+ for(const [i,t] of returnTargets.entries()){
+  const side=i%2?-1:1;
+  assert.equal(Math.sign(t.y),i<2?side:i<4?-side:0);
+  assert.ok(t.x-targetRadius>-11&&t.x+targetRadius<-6&&Math.abs(t.y)+targetRadius<4.6);
+  assert.deepEqual(pointerTarget(t,false,side),{x:t.x,y:t.y,serve:false});
+  let aim=pointerTarget({x:-7.2,y:-side*2.3},false,side);
+  for(let n=0;n<16&&!hitsTarget(aim,t);n++){
+   aim=moveAim(aim,Math.abs(aim.x-t.x)>.3?'ArrowUp':aim.y<t.y?'ArrowLeft':'ArrowRight',side);
+  }
+  assert.ok(hitsTarget(aim,t));
+ }
+});
 
 test('the six serve targets alternate boxes, are reachable and score at the painted radius',()=>{
  assert.equal(serveTargets.length,6);
@@ -71,6 +86,17 @@ test('a tap beats proximity within the venue and never carries to a different si
   assert.equal(chooseMiniCourt(near,'highbury-fields',tapped.id)?.court.id,tapped.id);
   assert.equal(chooseMiniCourt(near,'spa-fields',tapped.id)?.court.id,138566168);
   assert.equal(chooseMiniCourt(near,'unknown'),null);
+});
+
+test('taps in shared Highbury run-off choose the nearer tramline and keep the same view for play',()=>{
+ const pick=courtPicker(venues);
+ const [a,b]=[30476122,394442292].map(id=>boroughCourts.find(c=>c.id===id)!);
+ for(const [near,far] of [[a,b],[b,a]]){
+  const side=pick(near.x+.47*(far.x-near.x),near.z+.47*(far.z-near.z))!;
+  assert.equal(side.courtId,near.id);
+  assert.ok(side.view);
+  assert.equal(chooseMiniCourt(far,side.id,side.courtId)?.view,side.view);
+ }
 });
 
 test('the inset covers its own lines and leaves every neighbouring tramline clear of grass',()=>{

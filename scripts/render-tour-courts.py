@@ -547,6 +547,68 @@ def doha_stand():
             block('Spire', (x,13.5,height+.48), (.12,.12,1.52), brass)
 
 
+def united_stand(perth):
+    """Two cutaway stands with city motifs for the United Cup."""
+    indigo = paint('Midnight steel', '163153')
+    aqua = paint('Roof glass', '29a9be')
+    gold = paint('Banksia', 'f5ab29')
+    def beam(a, b, w, mat):
+        a, b = Vector(a), Vector(b)
+        obj = block('Truss', (a+b)/2, (w,w,(b-a).length), mat, .03)
+        obj.rotation_euler = (b-a).to_track_quat('Z','Y').to_euler()
+
+    block('Club level', (0,12,4.4), (29.6,1,2.6), indigo, .1)
+    for i in range(-5,6):
+        x = i*2.65
+        block('Box window', (x,11.45,4.55), (2.36,.2,1.55), aqua, .06)
+        block('Fascia', (x,11.3,3.65), (2.62,.3,.35), gold if perth else ivory, .035)
+    if perth:
+        # The changing pitch of the blue folds suggests the angular arena facade.
+        cobalt = paint('Cobalt', '164bbc')
+        blue = paint('Sky blue', '3893df')
+        vertices, faces = [], []
+        for i, height in enumerate((8,11.5,9,10.1,13,10.4,11.7,8.9,7.8)):
+            x = -14.8 + i*3.7
+            vertices.extend([(x,11.65,5.6), (x,10.5+i%2*2,height), (x,7.1,6.3+i%2)])
+            if i:
+                k = i*3
+                faces.extend([(k-3,k,k+1),(k-3,k+1,k-2),(k-2,k+1,k+2),(k-2,k+2,k-1)])
+                beam(vertices[k-1],vertices[k+2],.32,ivory)
+                beam(vertices[k-2],vertices[k+2],.17,indigo)
+                beam(vertices[k-3],vertices[k-1],.19,gold)
+        mesh = bpy.data.meshes.new('Folds')
+        mesh.from_pydata(vertices, [], faces)
+        for mat in (indigo, cobalt, blue, aqua, gold):
+            mesh.materials.append(mat)
+        for face in mesh.polygons:
+            face.material_index = (1,0,2,1,3,1,4,2,2,0,1,3,0,2,1,2)[face.index%16]
+        canopy = bpy.data.objects.new('Folded blue canopy', mesh)
+        scene.collection.objects.link(canopy)
+        canopy.modifiers.new('Panel thickness','SOLIDIFY').thickness = .14
+    else:
+        sandstone = paint('Sandstone', 'eab47d')
+        block('Harbour span', (0,12,5.9), (30,2.1,.58), indigo, .08)
+        for side in (-1,1):
+            for z,w,h in ((6.6,2.1,5.4),(9.56,2.45,.55),(10,1.9,.47)):
+                block('Harbour pylon', (side*13.2,12,z), (w,2.6,h), sandstone,.09)
+            block('Pylon inset', (side*13.2,10.7,8.1), (.95,.2,1.44), indigo,.03)
+        for i in range(-6,7):
+            x = i*2
+            z = 11.5 - 5*(i/6)**2
+            beam((x,12,6),(x,12,z),.16,indigo)
+            if i>-6:
+                for lift in (0,1.36):
+                    beam((x-2,12,last+lift),(x,12,z+lift),.38,indigo)
+                beam((x-2,12,last),(x,12,z+1.36),.18,indigo)
+            last = z
+        for i in range(-3,4):
+            x = i*3.7
+            for side in (-1,1):
+                sail = block('Pleated awning',(x+side*.925,9.28,5.42),(2.13,4.3,.22),ivory,.08)
+                sail.rotation_euler.y = side*.43
+            beam((x,7.2,5.7),(x,11.5,5.7),.23,gold)
+
+
 def hong_kong_stand():
     """Victoria Park, framed by the hills and a row of bright apartment towers."""
     jade = paint('Hillside', '246052')
@@ -811,6 +873,8 @@ surfaces = (
     ('rabat','ae4b2a','d2693f','dc6f41','3569ae'),
     ('umag','ac4222','ed703b','e86835','1279b1'),
     ('doha','154a79','228abb','268bbb','9d1640'),
+    ('perth','103b7f','248ae1','2385da','f0a728'),
+    ('sydney','175067','218cce','2286c5','23abae'),
     ('hong-kong','116957','2366bc','286ac0','cf382d'),
     ('rotterdam','104f4a','148576','148576','eba424'),
     ('bastad','a54224','e97641','e46f3c','155991'),
@@ -831,7 +895,7 @@ for name, outside, court, stripe, trim in surfaces:
         bpy.data.objects.remove(obj,do_unlink=True)
     for obj in base:
         if obj.name.startswith(('Parasol pole','Striped canopy')):
-            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen','rotterdam')
+            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen','rotterdam','sydney','perth')
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
     if name == 'asia':
@@ -858,6 +922,8 @@ for name, outside, court, stripe, trim in surfaces:
         umag_stand()
     if name == 'doha':
         doha_stand()
+    if name in ('sydney','perth'):
+        united_stand(name == 'perth')
     if name == 'hong-kong':
         hong_kong_stand()
     if name == 'rotterdam':
@@ -879,10 +945,10 @@ for name, outside, court, stripe, trim in surfaces:
     if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('hong-kong','rotterdam'):
+    if name in ('hong-kong','rotterdam','perth','sydney'):
         camera.data.ortho_scale = 51
         camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha','hong-kong','rotterdam'):
+    if name in ('umag','doha','hong-kong','rotterdam','perth','sydney'):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

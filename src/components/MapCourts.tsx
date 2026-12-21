@@ -8,6 +8,8 @@ import type { CourtAvailability } from './useCourtAvailability';
 import { freeLabel } from '../data/freeCourts';
 import type { LocalActions } from './AtlasLocal';
 import { bookingChoices, bookingShortcuts, bookingTerms, matchesBooking, type BookingChoice } from '../data/nearbyBookings';
+import { hubServices } from '../data/hub';
+import { playOpportunities } from '../data/play';
 import { bookableVenues } from '../data/venues';
 import { nextParkRelease, parkGuide, parkGuides } from '../data/parkGuides';
 import { Icon } from './Icon';
@@ -15,8 +17,16 @@ import { CloseButton } from './CloseButton';
 import './MapLayers.css';
 import type { WatchableCourt } from '../scene/boroughGeometry';
 
+// Only public directory entries belong in map search. Player cards remain in the signed-in finder.
+const listings=[
+  ...playOpportunities.map(o=>({id:o.id,section:'play' as const,name:o.name,area:o.area,scope:o.kind})),
+  ...hubServices.map(s=>({id:s.id,section:s.kind,name:s.name,area:s.area,
+    scope:s.kind==='coaching'?'lessons':s.id==='centre-racquet-hire'?'hire':'gear',restringing:s.restringing})),
+];
+type ListingSection=typeof listings[number]['section'];
+
 /** Rallies and booking guides share a search field and a single keyboard path. */
-export function MapCourts({ open, onOpenChange, groups, availability, forecast, onListed, onWatch, onPlan, onHub, onCompare }: { onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
+export function MapCourts({ open, onOpenChange, groups, availability, forecast, onListed, onWatch, onPlan, onHub, onCompare, onListing }: { onListing:(section:ListingSection,id:string)=>void; onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -31,7 +41,15 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
       if(next)openings.set(park.id,next);
     }
   }
-  const terms = normalisePlace(query).split(/\s+/);
+  const search=normalisePlace(query);
+  const terms=search.split(/\s+/);
+  const venueSearch=search&&[...groups.islington,...groups.nearby].some(court=>normalisePlace(court.name).includes(search));
+  const found=open&&!venueSearch&&search.length>=3?listings.filter(item=>{
+    if(booking&&scope!=='all'&&item.scope!==scope)return false;
+    const name=normalisePlace(item.name+('restringing' in item&&item.restringing?' stringer stringing restringing':''));
+    const text=name+' '+normalisePlace(item.area);
+    return terms.some(term=>name.includes(term))&&terms.every(term=>text.includes(term));
+  }):[];
   const matches = (courts: WatchableCourt[]) => courts.filter(court => {
     const park = parkGuide(court.id);
     const venue = bookableVenues.find(v=>v.id===court.id);
@@ -111,7 +129,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
             <Icon name="calendar" size={15}/><span>Booking</span>
           </button>
           <CloseButton label="Close rallies" onClick={close}/></div>
-        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search rally venues" placeholder="Venue, players or kit"
+        <DirectorySearch id={`${id}-search`} className="map-courts__search" label="Search courts, groups, coaches and gear" placeholder="Court, group, coach or shop"
           value={query} onChange={value => { setQuery(value); listRef.current?.scrollTo(0,0); }}/>
       </div>
       <div ref={listRef} className="map-courts__results">
@@ -125,11 +143,21 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
           <Icon name="atlas" size={16}/> Compare by distance <Icon name="arrow" size={15}/>
         </button>}
         {booking&&!releasesOnly&&!service&&!query.trim()&&<CompareStarts availability={availability} forecast={forecast} onChoose={choose} fromMap/>}
+        {found.length>0&&<section aria-label="Local directory">
+          <h3>Local directory <span>{found.length}</span></h3>
+          <ul>{found.map(item=><li key={item.id}>
+            <button onClick={()=>{close();onListing(item.section,item.id);}}>
+              <Icon name={item.section==='play'?'people':item.section==='gear'?'bag':'person'} size={15}/>
+              <span>{item.name}<small>{item.section==='play'?'Players':item.section==='gear'?'Gear':'Coaching'} · {item.area}</small></span>
+              <Icon name="arrow" size={14}/>
+            </button>
+          </li>)}</ul>
+        </section>}
         {releasesOnly?list('Next releases · London',byRelease):list('In Islington', local)}
         {booking && local.some(c=>availability.next[c.id])&&<p className="map-courts__source">Better open data (CC BY 4.0). Confirm with Better. {local.some(c=>forecastAtStart(forecast,availability.next[c.id]?.start,availability.now))&&<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Area forecast by Open-Meteo</a>}</p>}
         {!releasesOnly&&list('Beyond Islington', nearby)}
         {releasesOnly&&byRelease.length>0&&<p className="map-courts__source">These are scheduled opening times. Check availability with the park.</p>}
-        {!local.length && !nearby.length && <p role="status">{booking?'No booking links found. Clear the search or turn off Booking.':'No venues match your search.'}</p>}
+        {!local.length && !nearby.length && !found.length && <p role="status">{booking?'No booking links found. Clear the search or turn off Booking.':'No venues match your search.'}</p>}
       </div>
     </section>}
   </div>;

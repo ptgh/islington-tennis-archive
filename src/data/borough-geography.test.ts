@@ -717,7 +717,7 @@ test('every court drawn on the map can be picked, across its whole enclosure and
   }
  }
  const site=otherCourtPins.find(s=>s.id==='parliament-hill')!
- assert.deepEqual(pick(site.courts[0].x,site.courts[0].z),{id:'parliament-hill',name:site.name,courtId:site.courts[0].id})
+ assert.deepEqual(pick(site.courts[0].x,site.courts[0].z),{id:'parliament-hill',name:site.name,courtId:site.courts[0].id,view:5})
  assert.equal(pick(boroughBounds.minX,boroughBounds.minZ),null)
 })
 

@@ -822,8 +822,9 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const playingHere=activeVisitId===court.id&&(activeCourtId===undefined||activeCourtId===court.courtId)
       const action=playingHere?'Play mini tennis':'Watch a rally'
       if(courtHoverAction.current&&courtHoverAction.current.textContent!==action)courtHoverAction.current.textContent=action
-      if(name.textContent!==court.name){
-        name.textContent=court.name
+      const label=court.view?court.name+' · View '+court.view:court.name
+      if(name.textContent!==label){
+        name.textContent=label
         const park=parkGuide(court.id)
         const operator=park?.operator??(bookableVenues.some(v=>v.id===court.id)?'Better':null)
         if(courtHoverOperator.current)courtHoverOperator.current.textContent=operator?'Booking via '+operator+(park?.release?' · Daily release at '+park.release.time:''):''

@@ -35,6 +35,7 @@ export type Tournament = {
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
+  teams?: ReturnType<typeof cupTeam>[];
   /** The tournament's own directory can still be showing the previous edition. */
   directory?: { players:string; playersYear?:number; draws?:string; drawsYear?:number; order?:string };
   dateNote: string; source: string; url: string; clubId?: IconicClubId; wta?: string;
@@ -45,7 +46,14 @@ const atpCalendar = atpCalendarFile+'#page=2';
 const dubaiDates = 'https://dubaidutyfreetennischampionships.com/tickets/available-tickets/ticketing-info/';
 const dubaiSchedule = 'https://dubaidutyfreetennischampionships.com/tournament/schedule/';
 const summerCalendar = 'https://www.tennis.com.au/fan-zone/features-and-media/media-releases/2026/12/03/australian-2027-summer-of-tennis-calendar-locked-in-and-the-countdown-is-on';
-const unitedCup = 'https://www.unitedcup.com/en/about/overview';
+// United Cup group rosters from each country's official team page, 21 December 2026.
+const cupDirectory = {
+  players:'https://www.unitedcup.com/en/scores/teams',
+  order:'https://www.unitedcup.com/en/scores/2027-schedule',
+};
+function cupTeam(group:string,country:string,players:string) {
+  return {group,country,players,url:cupDirectory.players+'/'+country.toLowerCase().replaceAll(' ','-')};
+}
 const bastad = {
   city:'Båstad', country:'Sweden', venue:'Båstad Tennis Stadium', lat:56.435, lng:12.838,
   surface:'Clay', year:2027, status:'published',
@@ -75,10 +83,43 @@ export const tournaments: Tournament[] = [
     dateNote:'Final 8 dates listed in the LTA tournament calendar.', source:LTA_CALENDAR, url:'https://www.lta.org.uk/fan-zone/davis-cup/' },
   { id:'united-cup-perth-2027', name:'United Cup · Perth', city:'Perth', country:'Australia', venue:'RAC Arena', lat:-31.949, lng:115.852,
     category:'Team tennis', surface:'Hard', year:2027, start:'2027-01-01', end:'2027-01-06', status:'published',
-    dateNote:'The mixed teams open in Perth on New Year’s Day. The local quarter-finals are on 6 January, before the competition moves to Sydney for the semi-finals.', source:unitedCup, url:'https://www.unitedcup.com/en/perth/faqs' },
+    directory:cupDirectory,
+    sessions:{
+      '2027-01-01':['10:00','17:00'],'2027-01-02':['10:00','17:00'],'2027-01-03':['10:00','17:00'],
+      '2027-01-04':['10:00','17:00'],'2027-01-05':['10:00'],'2027-01-06':['10:00','17:00'],
+    },
+    teams:[
+      cupTeam('A','USA','Ben Shelton, Keegan Smith, Christian Harrison, Coco Gauff, Varvara Lepchenko, Nicole Melichar-Martinez'),
+      cupTeam('A','Croatia','Dino Prizmic, Matej Dodig, Mate Pavic, Donna Vekic, Lucija Ciric Bagaric'),
+      cupTeam('A','Kazakhstan','Aleksandr Shevchenko, Dmitry Popko, Yulia Putintseva, Zhibek Kulambayeva'),
+      cupTeam('C','Canada','Felix Auger-Aliassime, Alexis Galarneau, Cleeve Harper, Victoria Mboko, Kayla Cross, Gabriela Dabrowski'),
+      cupTeam('C','Denmark','Holger Rune, Elmer Moller, Johannes Ingildsen, Clara Tauson, Emma Kamper'),
+      cupTeam('C','Italy','Flavio Cobolli, Andrea Pellegrino, Filippo Romano, Elisabetta Cocciaretto, Nuria Brancaccio, Angelica Moratelli'),
+      cupTeam('E','Germany','Yannick Hanfmann, Florian Broska, Kevin Krawietz, Tamara Korpatsch, Mona Barthel, Mina Hodzic'),
+      cupTeam('E','Poland','Hubert Hurkacz, Maks Kasnikowski, Jan Zielinski, Maja Chwalinska, Martyna Kubka, Katarzyna Piter'),
+      cupTeam('E','Switzerland','Jerome Kym, Leandro Riedi, Jakub Paul, Belinda Bencic, Susan Bandecchi, Naima Karamoko'),
+    ],
+    dateNote:'The mixed teams open in Perth on New Year’s Day. The local quarter-finals are on 6 January, before the competition moves to Sydney for the semi-finals.', source:'https://www.unitedcup.com/en/perth/gate-opening-times', url:'https://www.unitedcup.com/en/perth/faqs' },
   { id:'united-cup-sydney-2027', name:'United Cup · Sydney', city:'Sydney', country:'Australia', venue:'Ken Rosewall Arena', lat:-33.855, lng:151.072,
     category:'Team tennis', surface:'Hard', year:2027, start:'2027-01-02', end:'2027-01-10', status:'published',
-    dateNote:'Sydney hosts its own group matches and quarter-finals, then both semi-finals on 9 January and the final on 10 January.', source:unitedCup, url:'https://www.unitedcup.com/en/sydney/faqs' },
+    directory:cupDirectory,
+    sessions:{
+      '2027-01-02':['10:30','17:30'],'2027-01-03':['10:30','17:30'],'2027-01-04':['10:30','17:30'],
+      '2027-01-05':['10:30','17:30'],'2027-01-06':['10:30'],'2027-01-07':['17:30'],
+      '2027-01-08':['17:30'],'2027-01-09':['10:30','17:30'],'2027-01-10':['17:30'],
+    },
+    teams:[
+      cupTeam('B','Czechia','Jiri Lehecka, Dalibor Svrcina, Petr Nouza, Linda Noskova, Laura Samson, Jesika Maleckova'),
+      cupTeam('B','Greece','Stefanos Tsitsipas, Ioannis Xilas, Maria Sakkari, Despina Papamichail, Sapfo Sakellaridi'),
+      cupTeam('B','Hungary','Fabian Marozsan, Zsombor Piros, Anna Bondar, Panna Udvardy, Fanny Stollar'),
+      cupTeam('D','Australia','Rinky Hijikata, Alex Bolt, Marc Polmans, Talia Gibson, Ellen Perez, Daria Saville'),
+      cupTeam('D','France','Arthur Fils, Geoffrey Blancaneaux, Manuel Guinard, Diane Parry, Leolia Jeanjean, Fiona Ferro'),
+      cupTeam('D','Great Britain','Arthur Fery, Jan Choinski, Neal Skupski, Emma Raducanu, Francesca Jones, Olivia Nicholls'),
+      cupTeam('F','Argentina','Tomas Martin Etcheverry, Mariano Kestelboim, Guido Andreozzi, Solana Sierra'),
+      cupTeam('F','Belgium','Alexander Blockx, Gauthier Onclin, Sander Gille, Elise Mertens, Polina Bakhmutkina, Magali Kempen'),
+      cupTeam('F','Spain','Rafael Jodar, Nikolas Sanchez Izquierdo, Benjamin Winter Lopez, Paula Badosa'),
+    ],
+    dateNote:'Sydney hosts its own group matches and quarter-finals, then both semi-finals on 9 January and the final on 10 January.', source:'https://www.unitedcup.com/en/sydney/gate-opening-times', url:'https://www.unitedcup.com/en/sydney/faqs' },
   { id:'hong-kong-atp-2027', name:'Bank of China Hong Kong Tennis Open', city:'Hong Kong', country:'Hong Kong SAR', venue:'Victoria Park Tennis Centre', lat:22.282, lng:114.19,
     category:'ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
     dateNote:'Qualifying opens on Sunday at Victoria Park. The singles main draw starts on 4 January, eight hours ahead of London.',
@@ -86,6 +127,7 @@ export const tournaments: Tournament[] = [
     directory:{players:'https://www.hkmenstennisopen.com/en/players/',draws:'https://www.hkmenstennisopen.com/en/main-draw-singles/',order:'https://www.hkmenstennisopen.com/en/schedules/order-play-today/'} },
   { id:'brisbane-2027', name:'Brisbane International', city:'Brisbane', country:'Australia', venue:'Queensland Tennis Centre', lat:-27.525, lng:153.008,
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
+    directory:{players:'https://www.tennis.com.au/brisbane-international/news/2026/12/brisbane-international-2027-full-field-announced',playersYear:2027},
     dateNote:'Both tours play in Brisbane. In January, play here starts an hour later in London than the same local start in Sydney.', source:summerCalendar, url:'https://www.tennis.com.au/brisbane-international' },
   { id:'auckland-2027', name:'ASB Classic', city:'Auckland', country:'New Zealand', venue:'Manuka Doctor Arena', lat:-36.854, lng:174.773,
     category:'ATP & WTA 250', surface:'Hard', year:2027, start:'2027-01-04', end:'2027-01-16', status:'published',
@@ -95,9 +137,11 @@ export const tournaments: Tournament[] = [
     dateNote:'Tennis Australia’s summer calendar lists 4–9 January for the two draws. The venue page includes Sunday 3 January as well.', source:summerCalendar, url:'https://www.tennis.com.au/canberra-international' },
   { id:'hobart-2027', name:'Hobart International', city:'Hobart', country:'Australia', venue:'Domain Tennis Centre', lat:-42.874, lng:147.328,
     category:'WTA 250', surface:'Hard', year:2027, start:'2027-01-09', end:'2027-01-16', status:'published',
+    directory:{players:'https://www.tennis.com.au/hobart-international/news/2026/12/full-field-revealed-for-hobart-international-2027',playersYear:2027},
     dateNote:'The women play above the Hobart waterfront in Tasmania. The final falls the day before the Australian Open main draw begins.', source:summerCalendar, url:'https://www.tennis.com.au/hobart-international' },
   { id:'adelaide-2027', name:'Adelaide International', city:'Adelaide', country:'Australia', venue:'The Drive', lat:-34.921, lng:138.594,
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-11', end:'2027-01-16', status:'published',
+    directory:{players:'https://www.tennis.com.au/adelaide-international/news/2026/12/first-stars-confirmed-for-adelaide-international-2027',playersYear:2027},
     dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
   { id:'australian-open-2027', directory:{players:'https://ausopen.com/players',draws:'https://ausopen.com/draws'},
     name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
@@ -444,13 +488,33 @@ export function tourMonths(events:Tournament[]) {
 
 export const alpineStop=(t:Tournament)=>t.city==='Gstaad'||t.city==='Kitzbühel';
 
+const normalise=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function tourEntry(t:Tournament){
+  return normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,alpineStop(t)?'Alps Alpine':'',wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
+}
+
+// Keep a multi-word search on the same team. The matched roster also opens in the event panel.
+export function matchedTeam(t:Tournament,query:string){
+  if(!t.teams||!query.trim())return;
+  const entry=tourEntry(t);
+  const search=normalise(query);
+  const group=search.match(/\bgroup ([a-z])\b/);
+  const terms=search.replace(group?.[0]??'','').split(' ').filter(term=>term&&!entry.includes(term));
+  if(!terms.length&&!group)return t.teams.find(team=>normalise(team.country)===search);
+  return t.teams.find(team=>{
+    if(group&&team.group.toLowerCase()!==group[1])return false;
+    const country=normalise(team.country+(team.country==='USA'?' United States':''));
+    const names=terms.filter(term=>!country.includes(term));
+    return team.players.split(', ').some(player=>names.every(term=>normalise(player).includes(term)));
+  });
+}
+
 export function searchTournaments(events:Tournament[],query:string):Tournament[] {
-  const normalise=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const terms=normalise(query).split(' ').filter(Boolean);
   if(!terms.length)return events;
   return events.filter(t=>{
-    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,alpineStop(t)?'Alps Alpine':'',wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
-    return terms.every(term=>entry.includes(term));
+    const entry=tourEntry(t);
+    return terms.every(term=>entry.includes(term))||!!matchedTeam(t,query);
   });
 }
 

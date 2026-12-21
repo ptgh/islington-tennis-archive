@@ -5,6 +5,14 @@ import { bookableVenues } from './venues.ts';
 import { localHour } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
 
+test('named group and coaching searches stay with their listed venues',()=>{
+  assert.match(bookingTerms('highbury-fields'),/Weekend mix-ins/);
+  assert.match(bookingTerms('highbury-fields'),/Tennis Coaching with Karen/);
+  assert.match(bookingTerms('islington-tennis-centre'),/Stella Cayer/);
+  assert.doesNotMatch(bookingTerms('highbury-fields'),/Stella Cayer/);
+  assert.match(bookingTerms('waterlow-park'),/Alex Hicks/);
+});
+
 test('mapped restringing options follow the starting court, excluding mobile and unlocated services',()=>{
   for(const [id,shop] of [['regents-park','wigmore-sports'],['clissold-park','hackney-tennis-shop']]){
     const origin=origins.find(o=>o.id===id)!;

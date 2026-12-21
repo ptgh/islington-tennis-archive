@@ -1,18 +1,14 @@
 import { Vector3 } from 'three'
 import { venues } from '../data/venues.ts'
-import { boroughCourtDimensions, boroughCourts, courtsNearVenue, otherCourtPins } from './boroughGeometry.ts'
+import { boroughCourtDimensions, boroughCourts, courtSites } from './boroughGeometry.ts'
 
 type Point = { x: number; z: number }
 
 /** A direct tap always wins. For a site visit choose the enclosure nearest
  * the current view, or the nearest mapped court for the global launcher. */
 export function chooseMiniCourt(centre: Point, siteId?: string, pitchId?: number) {
-  const sites = [
-    ...venues.map(({id,name,lat,lng}) => ({id,name,courts:courtsNearVenue(lat,lng)})),
-    ...otherCourtPins,
-  ]
-  const candidates = sites.filter(site => !siteId || site.id===siteId)
-    .flatMap(({id,name,courts}) => courts.map(court => ({id,name,court})))
+  const candidates = courtSites(venues).filter(site => !siteId || site.id===siteId)
+    .flatMap(({id,name,courts}) => courts.map((court,i) => ({id,name,court,view:courts.length>1?i+1:undefined})))
   const distance = ({court}:typeof candidates[number]) => Math.hypot(court.x-centre.x,court.z-centre.z)
   const match = candidates.find(({court}) => court.id===pitchId)
     ?? candidates.sort((a,b) => distance(a)-distance(b))[0]

@@ -5,7 +5,7 @@ import type { CourtStart } from '../data/courtInvites';
 import { CourtConnections } from './CourtConnections';
 import { NearbyBookings } from './NearbyBookings';
 import type { MessageKind } from '../data/courtMessages';
-import { localWeek } from '../data/localWeek';
+import { localHour, localWeek } from '../data/localWeek';
 import { origins, rankBookings, bookingChoices, type BookingChoice, type BookingComparison, type BookingProposal } from '../data/nearbyBookings';
 import { bookableVenues } from '../data/venues';
 import { NearbyParks } from './ParkGuide';
@@ -17,7 +17,7 @@ import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperti
 import { Icon } from './Icon';
 import { AtlasMiniature } from './AtlasMiniature';
 const IconicCourtView = lazy(() => import('./IconicCourtView').then(module => ({ default: module.IconicCourtView })));
-import { ATLAS_CHECKED, LTA_CALENDAR, alpineStop, iconicClubs, readTourFavourites, searchTournaments, londonStartLabel, sessionInLondon, upcomingTournaments, tournamentRegion, tournamentDates, tournamentStatus, tourClock, tourMonths, wtaLinks, type IconicClubId, type Tournament, type TournamentFilter } from '../data/tennisAtlas';
+import { ATLAS_CHECKED, LTA_CALENDAR, alpineStop, iconicClubs, matchedTeam, readTourFavourites, searchTournaments, londonStartLabel, sessionInLondon, upcomingTournaments, tournamentRegion, tournamentDates, tournamentStatus, tourClock, tourMonths, wtaLinks, type IconicClubId, type Tournament, type TournamentFilter } from '../data/tennisAtlas';
 import type { WeatherSceneKind } from '../scene/createWeather';
 import { sessionCalendar, tournamentCalendar } from '../data/tournamentCalendar';
 import './TennisAtlas.css';
@@ -187,24 +187,43 @@ function DrawLinks({event}:{event:Tournament}) {
   if(!directory&&!wta)return null;
   return <nav className="atlas-wta" aria-label="Tournament players and draws">
     {directory&&<>
-      <a href={directory.players} target="_blank" rel="noreferrer">{directory.playersYear?directory.playersYear+' players':'Tournament players'} <Icon name="external" size={14}/></a>
-      {directory.order&&<a href={directory.order} target="_blank" rel="noreferrer">Order of play <Icon name="external" size={14}/></a>}
+      <a href={directory.players} target="_blank" rel="noreferrer">{event.teams?'All teams':directory.playersYear?directory.playersYear+' players':'Tournament players'} <Icon name="external" size={14}/></a>
+      {directory.order&&<a href={directory.order} target="_blank" rel="noreferrer">{event.teams?`${event.year} schedule`:'Order of play'} <Icon name="external" size={14}/></a>}
       {directory.draws&&<a href={directory.draws} target="_blank" rel="noreferrer">{directory.drawsYear?directory.drawsYear+' draws':event.id==='hong-kong-atp-2027'?'Singles draw':'All draws'} <Icon name="external" size={14}/></a>}
     </>}
     {wta&&<>
       <a href={wta.draws} target="_blank" rel="noreferrer">WTA draws <Icon name="external" size={14}/></a>
       <a href={wta.players} target="_blank" rel="noreferrer">{directory?'WTA players':'Player list'} <Icon name="external" size={14}/></a>
     </>}
-    <small>{directory?.playersYear?'Archive links. Check the year before using a draw.':directory?'Check the year. The tournament may still show the previous edition.':'Entries and draws appear closer to the event.'}</small>
+    <small>{event.teams?'Choose a team below to see its players.':directory?.playersYear===event.year?'Entries can change. Check the latest field before travelling.':directory?.playersYear?'Archive links. Check the year before using a draw.':directory?'Check the year. The tournament may still show the previous edition.':'Entries and draws appear closer to the event.'}</small>
   </nav>;
+}
+
+function TeamSheets({event,query}:{event:Tournament;query:string}) {
+  const match=matchedTeam(event,query);
+  const [country,setCountry]=useState(match?.country??event.teams?.[0]?.country);
+  const team=event.teams?.find(t=>t.country===country);
+  if(!team)return null;
+  return <details className="atlas-session atlas-teams" open={!!match}>
+    <summary>Team sheets · {event.city}</summary>
+    <label>Group stage
+      <select aria-label="United Cup team" value={team.country} onChange={e=>setCountry(e.target.value)}>
+        {event.teams?.map(t=><option key={t.country} value={t.country}>Group {t.group} · {t.country}</option>)}
+      </select>
+    </label>
+    <p aria-live="polite">{team.players}</p>
+    <a href={team.url} target="_blank" rel="noreferrer">{team.country} team page <Icon name="external" size={14}/></a>
+    <small>Listed on 21 December 2026 · Entries can change.</small>
+  </details>;
 }
 
 type PlanPractice=(id:string,request?:BookingProposal)=>void;
 
-function PracticePlan({now,originId,surface,onPlan}:{
-  now:number;originId:string;surface:Tournament['surface'];onPlan:PlanPractice;
+function PracticePlan({now,originId,surface,onPlan,onCompare}:{
+  now:number;originId:string;surface:Tournament['surface'];onPlan:PlanPractice;onCompare:(choice:BookingChoice,proposal:BookingProposal)=>void;
 }){
   const [stamp,setStamp]=useState<number>();
+  const [time,setTime]=useState('');
   const [draft,setDraft]=useState<MessageKind>('play');
   const origin=origins.find(o=>o.id===originId);
   const venue=origin&&rankBookings(origin,draft==='coaching'?'lessons':'all')[0];
@@ -214,34 +233,43 @@ function PracticePlan({now,originId,surface,onPlan}:{
   const practice=surface==='Grass'?'I’d like to practise serving wide and following up with a volley.'
     :surface==='Clay'?'I’d like to work on switching from crosscourt rallies to shots down the line.'
     :'I’d like to practise body serves, wide serves and deep returns.';
+  const proposal={stamp:day.stamp,draft,practice,time:time||undefined};
+  const invalid=!!time&&!localHour(day.stamp,time,now);
   return <div className="atlas-practice-plan">
     <label>London practice date
       <select value={day.stamp} onChange={e=>setStamp(Number(e.target.value))}>
         {week.map(d=><option key={d.stamp} value={d.stamp}>{d.day} {d.number}</option>)}
       </select>
     </label>
-    <label>Write to
+    <label>Start in London
+      <input type="time" aria-label="Proposed London start" aria-invalid={invalid} value={time} onChange={e=>setTime(e.target.value)}/>
+    </label>
+    <small>{invalid?'Pick a future hour that fits on the same London date.':'Time is optional. Check the proposed hour with the operator.'}</small>
+    <label className="atlas-recipient">Write to
       <select value={draft} onChange={e=>setDraft(e.target.value as MessageKind)}>
         <option value="play">Player</option>
         <option value="coaching">Coach</option>
         <option value="gear">Stringer</option>
       </select>
     </label>
-    <button className="primary-button" onClick={()=>onPlan(venue.id,{stamp:day.stamp,draft,practice})}>
+    <button className="primary-button" disabled={invalid} onClick={()=>onPlan(venue.id,proposal)}>
       Draft for {venue.name} <Icon name="arrow" size={15}/>
+    </button>
+    <button className="text-button" disabled={invalid} onClick={()=>onCompare(draft==='coaching'?'lessons':'all',proposal)}>
+      Compare courts for this session <Icon name="arrow" size={15}/>
     </button>
   </div>;
 }
 
-function EventDetails({event,events,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,saveError}:{onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice)=>void}) {
+function EventDetails({event,events,tourQuery,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,saveError}:{tourQuery:string;onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:boolean;onSave:()=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void}) {
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
+  const artwork=event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
     ['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
   const nearby = events.filter(t=>tourStop(t)===tourStop(event));
-  const parallel=event.start&&event.end?events.find(t=>t.id!==event.id&&t.start===event.start&&t.end===event.end&&t.surface===event.surface&&tourStop(t)!==tourStop(event)):undefined;
+  const parallel=event.teams?events.find(t=>t.teams&&t.id!==event.id):event.start&&event.end?events.find(t=>t.id!==event.id&&t.start===event.start&&t.end===event.end&&t.surface===event.surface&&tourStop(t)!==tourStop(event)):undefined;
   const directions = 'https://www.google.com/maps/dir/?api=1&travelmode=transit&destination='+
     encodeURIComponent([event.venue,event.city,event.country].join(', '));
   return <article className="atlas-event-detail" aria-label="Selected tournament">
@@ -269,9 +297,10 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,comparison,onCh
     <p>{event.dateNote}</p>
     <a className="primary-button" href={event.url} target="_blank" rel="noreferrer">Official tournament <Icon name="external" size={16}/></a>
     <DrawLinks event={event}/>
+    {event.teams&&<TeamSheets key={'teams-'+event.id+tourQuery} event={event} query={tourQuery}/>}
     <SessionTime key={event.id} event={event} now={now}/>
     {parallel&&<button className="text-button atlas-parallel" onClick={()=>onSelect(parallel)}>
-      Same dates in {tourNames[parallel.city]??parallel.city} <Icon name="arrow" size={15}/>
+      {event.teams?'United Cup':'Same dates'} in {tourNames[parallel.city]??parallel.city} <Icon name="arrow" size={15}/>
     </button>}
     {calendar&&<div className="atlas-calendar-download"><a className="text-button" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`} download={`${event.id}.ics`}>Download calendar (.ics) <Icon name="arrow" size={16}/></a><small>All-day tournament dates · saved copy, not a live subscription.</small></div>}
     {event.clubId&&<button className="text-button" onClick={()=>{if(event.clubId)onClub(event.clubId);}}>Explore the club miniature <Icon name="arrow" size={16}/></button>}
@@ -289,8 +318,9 @@ function EventDetails({event,events,onSelect,now,onClub,onIndoor,comparison,onCh
       <div className="atlas-court-actions">
         <button className="text-button" onClick={()=>onHub('mini',comparison.originId)}><Icon name="ball" size={16}/> Play mini tennis here</button>
         <button className="text-button" onClick={()=>onHub('serve',comparison.originId)}><Icon name="court" size={16}/> Six-serve challenge</button>
+        <button className="text-button" onClick={()=>onHub('return',comparison.originId)}><Icon name="court" size={16}/> Six-return challenge</button>
       </div>
-      <PracticePlan now={now} originId={comparison.originId} surface={event.surface} onPlan={onPlan}/>
+      <PracticePlan now={now} originId={comparison.originId} surface={event.surface} onPlan={onPlan} onCompare={onCompare}/>
       <CourtConnections originId={comparison.originId} onHub={onHub} onPlan={onPlan}/>
       <small>Compare venues by distance</small>
       <div className="atlas-filters" role="group" aria-label="Compare public courts near Islington">
@@ -458,11 +488,11 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         <div className="atlas-feature">
           <TourMap key={selected?.id} events={listed} selected={selected} onSelect={chooseEvent} onHome={onHome}/>
           {selected
-            ? <EventDetails saved={saved.includes(selected.id)} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
+            ? <EventDetails tourQuery={tourQuery} saved={saved.includes(selected.id)} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
                 events={listed} onSelect={setEventIdFromTournament} event={selected} now={now} onClub={showClub}
                 comparison={comparison} onChange={setComparison} onHub={onHub}
                 onPlan={(id,request)=>{switchView('local');pickBooking(id,undefined,request);}}
-                onIndoor={showIndoor} onCompare={choice=>{setComparison({...comparison,choice,previewId:undefined});setLocalView('distance');switchView('local');}}/>
+                onIndoor={showIndoor} onCompare={(choice,proposal=comparison.proposal)=>{setComparison({...comparison,choice,proposal,previewId:undefined});setLocalView('distance');switchView('local');}}/>
             : <div className="atlas-empty">
                 {(activeMonth||tourQuery.trim())?<>
                   <h3>No tournaments found</h3>
@@ -488,7 +518,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
             <option value="">All months</option>
             {months.map(m=><option key={m} value={m}>{new Date(m+'-01T12:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}
           </select>
-          <DirectorySearch id="atlas-search" className="atlas-search" label="Search tournament dates" placeholder="Tournament, city or venue" value={tourQuery} onChange={setTourQuery}/>
+          <DirectorySearch id="atlas-search" className="atlas-search" label="Search tournament dates" placeholder="Event, city or United Cup player" value={tourQuery} onChange={setTourQuery}/>
           <div className="atlas-filters" aria-label="Tournament filters">
             <select className="tennis-choice atlas-region" aria-label="Tournament region" value={filter!=='saved'&&regions.includes(filter)?filter:''}
               onChange={e=>setFilter(regions.find(r=>r===e.target.value)??'all')}>
@@ -504,7 +534,10 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
             : 'No matches. Try another name or clear your filters.'}
             <button onClick={resetDiary}>Reset</button>
           </p>}
-          <div className="atlas-event-list">{listed.map((event,i)=><button key={event.id} aria-pressed={selected?.id===event.id} onClick={()=>chooseEvent(event)}><span className={`atlas-event-index ${event.surface.toLowerCase()}`}>{String(i+1).padStart(2,'0')}</span><span className="atlas-event-copy"><strong>{saved.includes(event.id)&&<Icon name="bookmark" size={15}/>}{event.name}</strong><span>{event.city} · {event.category}</span></span><span className="atlas-event-when">{tournamentDates(event)}<span>{tournamentStatus(event,now)}</span></span><Icon name="arrow" size={17}/></button>)}</div>
+          <div className="atlas-event-list">{listed.map((event,i)=>{
+            const team=matchedTeam(event,tourQuery);
+            return <button key={event.id} aria-pressed={selected?.id===event.id} onClick={()=>chooseEvent(event)}><span className={`atlas-event-index ${event.surface.toLowerCase()}`}>{String(i+1).padStart(2,'0')}</span><span className="atlas-event-copy"><strong>{saved.includes(event.id)&&<Icon name="bookmark" size={15}/>}{event.name}</strong><span>{event.city} · {team?team.country+' · Group '+team.group:event.category}</span></span><span className="atlas-event-when">{tournamentDates(event)}<span>{tournamentStatus(event,now)}</span></span><Icon name="arrow" size={17}/></button>;
+          })}</div>
           {!events.length&&!activeMonth&&!tourQuery.trim()&&<p role="status">{filter==='saved'?'No upcoming events saved. Choose All events, open a tournament and select Save.':'No upcoming events in this selection.'}</p>}
           {diary&&<a className="text-button atlas-save-diary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(diary)}`} download={`tennis-${filter}.ics`}>Save confirmed events in this list (.ics) <Icon name="arrow" size={16}/></a>}
           <p className="atlas-calendar-note">Saved events stay in this browser. Dates checked {ATLAS_CHECKED}. Events stay listed through the final day in the host city. Downloads are saved copies. Check the official sites for changes.</p>

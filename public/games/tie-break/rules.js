@@ -33,6 +33,15 @@ export const serveTargets = [
   { label: 'Down the T', x: -5, y: -1 },
   { label: 'Body', x: -4.6, y: 2.3 },
 ];
+// Feeds alternate between negative and positive y. Mirror the two wings.
+export const returnTargets = [
+  { label: 'Crosscourt', x: -8.4, y: 3 },
+  { label: 'Crosscourt', x: -8.4, y: -3 },
+  { label: 'Down the line', x: -9, y: -3 },
+  { label: 'Down the line', x: -9, y: 3 },
+  { label: 'Deep middle', x: -9.6, y: 0 },
+  { label: 'Deep middle', x: -9.6, y: 0 },
+];
 export const targetRadius = .88;
 export function hitsTarget(landing, target) {
   return Math.hypot(landing.x - target.x, landing.y - target.y) <= targetRadius;

@@ -65,3 +65,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Checked five hits and one deliberate miss from actual landings, touch release, rotation, keyboard aiming, pause, help, a tie-break after the drill and focus return in Chromium and WebKit. Checked all three Atlas launch routes and the original Highbury pair in normal and enlarged views. Adjusted the Practice sheet to leave room for a wrapping court bar across ten window sizes.
 - Rendered Hong Kong and Rotterdam with Blender and added tournament directories and a player list filter. The first viewport sweep caught a Netherlands label touching Britain in portrait. Adjusted its placement and checked eleven sizes in both browsers.
 - Tour practice now carries a London date, destination and drill into editable local messages. Checked player, coach and restringing drafts, booking links and the nearest mapped shop without sending or booking. The production build and all 377 tests passed. No physical devices tested.
+
+## Return practice and the Australian summer
+- Added six deep returns on alternating serves. Start each feed when ready and aim during the toss or flight. The first bounce decides each hit. Preserve the court footprint, selected view, tie-break and local best.
+- Modelled and rendered Perth and Sydney in Blender. Added United Cup teams, session starts and a proposed London hour for local practice.
+- Overlapping tap areas now resolve to the nearest playing rectangle. Hover, venue selection and the game use the same view number. Checked Highbury view 10 at normal and enlarged size and replayed there after a rally.
+- Checked the six returns with one deliberate miss, keyboard, touch, an early return during the toss, rotation, help, pause, tie-break and restored focus in Chromium and WebKit. Checked the tour, park and Islington launches and ten Practice window sizes. The return challenge leaves the rally best alone.
+- Verified the two United Cup stops, team lookup, the previous London day in a Sydney calendar file, and eleven Atlas window sizes. Checked named directory results and the local hour through comparison and player, coach and stringer drafts. No messages sent or courts booked.
+- Regenerated guide data with no diff. Production build and all 381 tests passed. Browser coverage included emulated phone sizes, with no physical-device testing.

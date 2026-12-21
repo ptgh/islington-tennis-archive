@@ -1,6 +1,6 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn,
-  serveTargets, targetRadius, hitsTarget, moveAim } from './rules.js';
+  serveTargets, returnTargets, targetRadius, hitsTarget, moveAim } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 // Match the actual mapped enclosure while keeping the same canvas and
@@ -148,8 +148,10 @@ function bake() {
 const pristinePix = new Uint32Array(W * H);
 
 /* ---------- game state ---------- */
+const challenge = new URLSearchParams(location.search).get('drill');
+const targets = challenge === 'return' ? returnTargets : serveTargets;
 const G = {
-  drill: new URLSearchParams(location.search).get('drill') === 'serve' ? [] : null,
+  drill: challenge === 'serve' || challenge === 'return' ? [] : null,
   aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
   ball: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
@@ -165,12 +167,14 @@ const nodes = {
   status: document.getElementById('status'),
 };
 const match = document.getElementById('match');
-const marks = serveTargets.map(() => document.getElementById('marks').appendChild(document.createElement('i')));
+const returning = () => !!G.drill && challenge === 'return';
+const marks = targets.map(() => document.getElementById('marks').appendChild(document.createElement('i')));
 function renderHud() {
   document.documentElement.classList.toggle('drill', !!G.drill);
+  document.documentElement.classList.toggle('returns', returning());
   if (G.drill) {
     const count = G.drill.length;
-    document.getElementById('attempt').textContent = 'Serve ' + Math.min(count + (G.phase === 'point-end' ? 0 : 1), marks.length) + ' / ' + marks.length;
+    document.getElementById('attempt').textContent = (returning() ? 'Return ' : 'Serve ') + Math.min(count + (G.phase === 'point-end' ? 0 : 1), marks.length) + ' / ' + marks.length;
     document.getElementById('hits').textContent = 'Hits ' + G.drill.filter(Boolean).length;
     marks.forEach((mark, i) => {
       mark.className = i >= count ? '' : G.drill[i] ? 'hit' : 'miss';
@@ -197,7 +201,7 @@ const botSpeed = () => 4.2;
 /* ---------- points ---------- */
 function startPoint() {
   const n = totalPoints();
-  G.server = G.drill ? 0 : serverForPoint(G.first, n);
+  G.server = G.drill ? (returning() ? 1 : 0) : serverForPoint(G.first, n);
   if (G.drill) G.aimPoint = null;
   G.side = n % 2 ? -1 : 1;
   G.faults = 0;
@@ -234,12 +238,14 @@ function strike(by, x, y, T, kind) {
   const wide = 2 * .8 * up / GRAVITY;
   const W = Math.min(lerp(SLOW_WINDOW, FAST_WINDOW, pace()), wide);
   shot.wS = shot.tc - W / 2; shot.wE = shot.tc + W / 2;
-  G.ball = shot; G.queuedHit = false; if (by === 0) G.autoServe = false;
+  G.ball = shot;
+  if (by === 0 || !returning()) G.queuedHit = false;
+  if (by === 0) G.autoServe = false;
   hitter.swing = .35; hitter.serving = kind === 'serve';
   G.spark = .09; G.sparkAt = { x: b.x, y: b.y, z: b.z };
   G.rally++;
   G.longest = Math.max(G.longest, G.rally);
-  if (by === 0 && kind !== 'serve') { G.returns++; if (G.returns > G.best) { G.best = G.returns; saveBest(G.best); } }
+  if (!G.drill && by === 0 && kind !== 'serve') { G.returns++; if (G.returns > G.best) { G.best = G.returns; saveBest(G.best); } }
   renderHud();
   G.phase = 'rally';
   sound(kind === 'serve' ? 'serve' : 'hit', .4 + pace() * .6);
@@ -281,6 +287,9 @@ function selectedTarget(serve = false) {
   return pointerTarget(G.aimPoint ?? { x: -SHOT_X, y: -G.side * 2.3 }, serve, G.side);
 }
 function aim() {
+  if (returning() && (G.phase === 'serve-wait' || G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
+    return G.queuedHit ? G.shotTarget : selectedTarget();
+  }
   if (G.phase === 'toss') return G.shotTarget;
   if (G.phase === 'serve-wait') return G.server === 0 ? selectedTarget(true) : null;
   if (G.drill) return null;
@@ -297,6 +306,12 @@ function tap() {
   ensureAudio();
   if (G.phase === 'over') { if (G.timer > .5) resetMatch(); return; }
   if (G.phase === 'point-end') { if (G.timer > .4) startPoint(); return; }
+  if (returning() && G.phase === 'serve-wait') return toss();
+  if (returning() && G.phase === 'toss' && !G.queuedHit) {
+    G.shotTarget = selectedTarget();
+    G.queuedHit = true;
+    return;
+  }
   if (G.phase === 'serve-wait' && G.server === 0) {
     // Touch releases the pointer before the toss finishes. Lock the chosen spot now.
     G.shotTarget = selectedTarget(true);
@@ -312,6 +327,7 @@ function tap() {
 }
 function pointEnd(winner, text) {
   if (G.phase === 'point-end' || G.phase === 'over') return;
+  if (returning()) return finishAttempt(false);
   G.score[winner]++;
   const [a, b] = G.score;
   G.timer = 0;
@@ -327,17 +343,17 @@ function pointEnd(winner, text) {
   }
   renderHud();
 }
-function finishServe(hit) {
+function finishAttempt(hit) {
   G.drill.push(hit);
   G.timer = 0;
-  G.phase = G.drill.length === serveTargets.length ? 'over' : 'point-end';
+  G.phase = G.drill.length === targets.length ? 'over' : 'point-end';
   if (hit) { G.clap = 1.2; sound('point', 1); }
-  setStatus(G.phase === 'over' ? G.drill.filter(Boolean).length + ' of ' + serveTargets.length + ' on target'
+  setStatus(G.phase === 'over' ? G.drill.filter(Boolean).length + ' of ' + targets.length + ' on target'
     : hit ? 'On target' : 'Missed the ring');
   renderHud();
 }
 function fault(text) {
-  if (G.drill) return finishServe(false);
+  if (G.drill) return finishAttempt(false);
   G.faults++;
   if (G.faults >= 2) return pointEnd(1 - G.server, 'double fault');
   G.phase = 'fault-wait';
@@ -378,10 +394,11 @@ function land(b) {
   const far = b.by === 0 ? b.x < 0 : b.x > 0;
   if (b.kind === 'serve') {
     const inBox = far && Math.abs(b.x) <= SERVICE_X && Math.abs(b.y) <= COURT_Y && Math.sign(b.y) === -G.side;
-    if (G.drill) return finishServe(inBox && hitsTarget(b, serveTargets[G.drill.length]));
+    if (G.drill && !returning()) return finishAttempt(inBox && hitsTarget(b, targets[G.drill.length]));
     if (!inBox) fault('fault');
     return;
   }
+  if (returning() && b.by === 0) return finishAttempt(far && hitsTarget(b, targets[G.drill.length]));
   if (!far) return pointEnd(1 - b.by, b.by === 0 ? 'net' : 'rival netted it');
   if (Math.abs(b.x) > COURT_X || Math.abs(b.y) > COURT_Y) pointEnd(1 - b.by, b.by === 0 ? 'out' : 'rival hit it out');
 }
@@ -434,13 +451,15 @@ function update(dt) {
 
   if (G.phase === 'serve-wait') {
     me.moved = bot.moved = 0;
-    if (G.server === 1 && G.timer > .85) toss();
+    if (G.server === 1 && !returning() && G.timer > .85) toss();
   } else if (G.phase === 'toss') {
     b.t += dt;
     if (G.server === 0 && G.autoServe && b.t >= .62) {
       const target = G.shotTarget;
       strike(0, target.x, target.y, .86, 'serve');
     } else if (G.server === 1 && b.t >= .55) {
+      // Practise both sides against the same legal feed, without random faults.
+      if (returning()) return strike(1, SERVE_X, -G.side * 2.5, .9, 'serve');
       const fails = Math.random() < (G.faults ? .03 : .14);
       const y = fails ? -G.side * (5.2 + Math.random()) : -G.side * lerp(.9, 3.9, Math.random());
       strike(1, SERVE_X, y, .82, 'serve');
@@ -534,7 +553,7 @@ function drawTarget(t) {
   drawDots([[p.sx, p.sy], [p.sx - 1, p.sy], [p.sx + 1, p.sy], [p.sx, p.sy - 1], [p.sx, p.sy + 1]], ok ? SIGNAL : INK);
 }
 // Draw onto the clay before the players and the ball, in court coordinates.
-const rings = serveTargets.map(target => {
+const rings = targets.map(target => {
   const edge = [], band = [];
   for (let i = 0; i < 96; i++) {
     const angle = i * Math.PI / 48;
@@ -614,7 +633,7 @@ document.addEventListener('keydown', e => {
   if (e.key.toLowerCase() === 'p' && !e.repeat) { e.preventDefault(); setPaused(!G.paused); }
   if (e.key.toLowerCase() === 'f' && !e.repeat) { e.preventDefault(); fullscreen(); }
   if (e.target.closest('button, a')) return;
-  if (e.key.startsWith('Arrow') && !G.paused && !G.queuedHit && G.phase !== 'toss') {
+  if (e.key.startsWith('Arrow') && !G.paused && !G.queuedHit && (G.phase !== 'toss' || returning())) {
     const target = aim();
     if (target) {
       e.preventDefault();
@@ -690,7 +709,11 @@ function renderControls() {
   let hint = G.status;
   if (G.paused) hint = 'Paused · Select Resume to continue';
   else if (G.drill) {
-    if (G.phase === 'serve-wait') hint = serveTargets[G.drill.length].label +
+    if (returning() && G.phase === 'serve-wait') {
+      hint = targets[G.drill.length].label + (coarsePointer.matches ? ' · Tap to receive' : ' · Click or press Space to receive');
+    } else if (returning() && (G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
+      hint = G.queuedHit ? 'Return ready' : 'Aim for the mint ring · ' + (coarsePointer.matches ? 'Tap to return' : 'Click or press Space');
+    } else if (G.phase === 'serve-wait') hint = targets[G.drill.length].label +
       (coarsePointer.matches ? ' · Tap the mint ring' : ' · Click the ring or use arrows + Space');
     if (G.phase === 'over') hint += ' · Select the court to retry';
   }
@@ -771,8 +794,8 @@ document.addEventListener('fullscreenchange', fit);
 fit(); bake(); startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from rival (-) to you (+), y is across court, z is height.',
-  mode: G.drill ? 'serve-drill' : 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
-  drill: G.drill && { attempts: G.drill, target: serveTargets[G.drill.length - (G.phase === 'point-end' || G.phase === 'over' ? 1 : 0)], radius: targetRadius },
+  mode: G.drill ? challenge + '-drill' : 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
+  drill: G.drill && { attempts: G.drill, target: targets[G.drill.length - (G.phase === 'point-end' || G.phase === 'over' ? 1 : 0)], radius: targetRadius },
   score: G.score, server: G.server === 0 ? 'you' : 'rival', faults: G.faults, rally: G.rally, returns: G.returns, best: G.best, status: G.status,
   ball: G.ball && Object.fromEntries(['x','y','z','t','wS','wE','by','held','landed'].map(key => [key, typeof G.ball[key] === 'number' ? +G.ball[key].toFixed(3) : G.ball[key]])),
   shotTarget: G.shotTarget, target: aim(), targetIn: aim() ? isIn(aim()) : null,

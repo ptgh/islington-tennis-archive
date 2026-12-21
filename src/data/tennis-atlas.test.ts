@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tourMonths, searchTournaments, readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, londonStartLabel, sessionInLondon, wtaLinks, upcomingTournaments } from './tennisAtlas.ts';
+import { tourMonths, searchTournaments, matchedTeam, readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, londonStartLabel, sessionInLondon, wtaLinks, upcomingTournaments } from './tennisAtlas.ts';
+
+test('United Cup searches stay on one team and each city lists its own sessions',()=>{
+  const events=tournaments.filter(t=>t.teams);
+  const [perth,sydney]=events;
+  assert.deepEqual(events.map(t=>t.city),['Perth','Sydney']);
+  assert.deepEqual(events.map(t=>[...new Set(t.teams!.map(team=>team.group))]),[['A','C','E'],['B','D','F']]);
+  assert.equal(new Set(events.flatMap(t=>t.teams!.map(team=>team.url))).size,18);
+  assert.deepEqual(events.map(t=>Object.values(t.sessions!).flat().length),[11,14]);
+  assert.deepEqual(searchTournaments(tournaments,'Coco Gauff'),[perth]);
+  assert.deepEqual(searchTournaments(tournaments,'Sydney Raducanu'),[sydney]);
+  assert.equal(matchedTeam(sydney,'Emma Raducanu')?.country,'Great Britain');
+  assert.equal(matchedTeam(sydney,'Greece Raducanu'),undefined);
+  assert.equal(matchedTeam(sydney,'Arthur Raducanu'),undefined);
+  assert.deepEqual(searchTournaments(events,'Group A'),[perth]);
+  assert.deepEqual(searchTournaments(events,'Group D Emma'),[sydney]);
+  assert.equal(matchedTeam(sydney,'Australia')?.country,'Australia');
+  assert.equal(londonStartLabel(sydney,'2027-01-02','10:30'),'23:30 −1 day');
+  assert.equal(londonStartLabel(perth,'2027-01-02','10:00'),'02:00');
+});
 
 test('atlas uses the London calendar day through summer midnight and winter', () => {
   assert.equal(londonDate(new Date('2026-09-27T23:30:00Z')), '2026-09-28');
@@ -96,7 +115,9 @@ test('the clay season runs from South America through Paris to Sweden and the Al
 });
 
 test('Umag uses the Croatian clock and distinguishes archive links from this edition',()=>{
-  const [stop]=searchTournaments(tournaments,'Croatia');
+  const stops=searchTournaments(tournaments,'Croatia');
+  assert.ok(stops.some(t=>t.city==='Perth'));
+  const stop=stops.find(t=>t.country==='Croatia')!;
   assert.equal(stop.city,'Umag');
   assert.equal(stop.directory?.playersYear,2026);
   assert.equal(stop.directory?.drawsYear,2026);
@@ -276,7 +297,7 @@ test('published venue starts fall inside the draw and convert to London time',()
   assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
   assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
   assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
-  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027','rotterdam-2027']);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){

@@ -47,7 +47,9 @@ export function nearestStringer(from:{x:number;z:number}){
 export function bookingTerms(id:string){
   const site=destinations.find(d=>d.id===id);
   if(!site)return '';
-  return [site.services,'Spin partners players',site.hire?'racket hire gear kit':'',
+  const groups=playOpportunities.filter(o=>o.venueIds.includes(id)).map(o=>o.name);
+  const coaches=servicesForVenue(id).filter(s=>s.kind==='coaching').map(s=>s.name);
+  return [site.services,...groups,...coaches,parkCoach(id)?.name,'Spin partners players',site.hire?'racket hire gear kit':'',
     site.social?'social':'',site.lessons?'lessons coaches':''].join(' ');
 }
 

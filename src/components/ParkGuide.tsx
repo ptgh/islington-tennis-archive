@@ -98,6 +98,7 @@ export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingP
           <button className="text-button" onClick={()=>onHub('map',park.id)}><Icon name="play" size={16}/>Watch a rally here</button>
           <button className="text-button" onClick={()=>onHub('mini',park.id)}><Icon name="ball" size={16}/>Play mini tennis</button>
           <button className="text-button" onClick={()=>onHub('serve',park.id)}><Icon name="court" size={16}/>Six-serve challenge</button>
+          <button className="text-button" onClick={()=>onHub('return',park.id)}><Icon name="court" size={16}/>Six-return challenge</button>
         </div>
       </div>
       <div className="park-access" aria-live="polite">
