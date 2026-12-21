@@ -1,43 +1,44 @@
 .mini-tennis{
-  --frame-width:700px;--frame-height:590px;
-  position:fixed;inset:auto;margin:0;padding:0;overflow:hidden;
-  left:calc(var(--app-visible-left,0px) + var(--app-visible-width,100vw)/2);
-  top:calc(var(--app-visible-top,0px) + var(--app-visible-height,100dvh)/2);
-  transform:translate(-50%,-50%);
-  width:min(var(--frame-width),calc(var(--app-visible-width,100vw) - 24px));
-  height:min(var(--frame-height),calc(var(--app-visible-height,100dvh) - 32px));
-  max-width:none;max-height:none;border:1px solid #ffffff70;border-radius:22px;
-  color:var(--ink);background:radial-gradient(ellipse at 50% 54%,#65794dd9,#163c31eb 75%);
-  box-shadow:0 22px 80px #061e1b61;
+  position:fixed;inset:auto;margin:0;border:0;overflow:hidden;box-sizing:border-box;
+  left:var(--app-visible-left,0px);top:var(--app-visible-top,0px);
+  width:var(--app-visible-width,100vw);height:var(--app-visible-height,100dvh);
+  padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  max-width:none;max-height:none;color:var(--ink);background:transparent;box-shadow:none;
+  container:mini / size;
 }
-.mini-tennis[open]{display:flex;flex-direction:column}
-.mini-tennis::backdrop{background:#0c262552;backdrop-filter:blur(3px)}
-.mini-tennis.is-expanded{--frame-width:1000px;--frame-height:790px}
-.mini-tennis__heading{display:flex;align-items:center;gap:10px;padding:9px 12px 9px 21px;background:var(--paper);flex:none}
-.mini-tennis__heading>div{display:flex;align-items:center;gap:15px;flex:1;min-width:0}
-.mini-tennis__heading strong{font:400 28px/1.1 var(--serif);white-space:nowrap}
-.mini-tennis__heading span{font-size:13px;font-weight:500}
-.mini-tennis__heading div span{border-left:1px solid #cbd4c5;padding-left:15px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#4d6456}
-.mini-tennis__size{display:flex;align-items:center;gap:8px;padding:0 12px;min-width:44px;min-height:44px;border-radius:12px;justify-content:center}
+@media(max-height:460px){.mini-tennis{padding-top:max(5px,env(safe-area-inset-top))}}
+.mini-tennis[open]{display:flex;flex-direction:column;gap:8px}
+.mini-tennis::backdrop{background:transparent}
+.mini-tennis__heading{display:flex;align-items:center;gap:8px;flex:none;position:relative;z-index:1;pointer-events:none}
+.mini-tennis__heading>div,.mini-tennis__heading>button{
+  pointer-events:auto;background:var(--paper);box-shadow:0 3px 16px #102d2529;border-radius:14px;
+  display:flex;align-items:center;gap:10px;justify-content:center;min-width:44px;min-height:44px;
+}
+.mini-tennis__heading>div{padding:7px 17px;margin-right:auto;min-width:0}
+.mini-tennis__heading>div>div{min-width:0}
+.mini-tennis__heading strong{font:400 24px/1.05 var(--serif);white-space:nowrap}
+.mini-tennis__heading span{display:block;font-size:12px;font-weight:500}
+.mini-tennis__heading div span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#4d6456}
+.mini-tennis__size{padding:0 14px}
 .mini-tennis__size:hover{background:#e8ecdf}
-.mini-tennis iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:transparent}
-.app.mini-tennis-open :is(.app-header,.map-footer){visibility:hidden}
-@media(max-width:620px){
-  .mini-tennis{--frame-height:calc(64vw + 216px)}
-  .mini-tennis__heading{gap:6px;padding:7px 9px 7px 14px}
-  .mini-tennis__heading>div{display:block}
-  .mini-tennis__heading strong{font-size:23px}
-  .mini-tennis__heading div span{display:block;font-size:12px;padding:0;border:0}
+.mini-tennis iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:transparent;visibility:hidden}
+.mini-tennis iframe.ready{visibility:visible;animation:clay-arrival .48s ease-out}
+@keyframes clay-arrival{from{opacity:0;filter:brightness(1.35)}to{opacity:1;filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.mini-tennis iframe.ready{animation:none}}
+@container mini (min-width:1000px) and (min-height:520px){
+  .mini-tennis__heading{margin-bottom:-66px}
+  .mini-tennis__heading>div{max-width:calc(50% - 190px)}
 }
-@media(max-height:500px){
-  .mini-tennis{height:calc(var(--app-visible-height,100dvh) - 12px);border-radius:16px}
-  .mini-tennis__heading{padding-block:1px}
+@container mini (max-width:675px) or (max-height:500px){
+  .mini-tennis__heading .mini-tennis__size{display:none}
+  .mini-tennis__heading>div{padding:4px 12px}
   .mini-tennis__heading strong{font-size:21px}
 }
-/* Offer enlargement only where the court itself has space to grow. */
-@media(max-width:724px),(max-height:622px){.mini-tennis__size{display:none}}
-@media(max-width:350px){.mini-tennis__heading>svg{display:none}}
-.mini-tennis-open .town-pin,.mini-tennis-open .place-title,.mini-tennis-open .visit-bar,.mini-tennis-open .map-stream-status,.mini-tennis-open .map-toolbar,.mini-tennis-open .traffic-cameras{visibility:hidden}
+@container mini (max-height:420px){
+  .mini-tennis__heading>div>div{display:flex;align-items:center;gap:10px}
+  .mini-tennis__heading strong{font-size:19px}
+}
+.app.mini-tennis-open :is(.app-header,.map-footer,.visit-bar,.map-toolbar,.traffic-cameras,.map-bottom-actions,.town-map > :not(canvas)){visibility:hidden}
 .court-mini-play{display:flex;align-items:center;gap:12px;width:100%;padding:12px 15px;margin:8px 0 12px;border:1px solid #c6d3b9;border-radius:13px;background:#e8eedf;color:#28513e;text-align:left}.court-mini-play>span{flex:1;font-size:13px;font-weight:600}.court-mini-play small{display:block;margin-top:3px;font-size:10px;font-weight:400;color:#718267}.court-mini-play:hover{background:#dce8d1}
 .visit-bar .mini-tennis-launch{background:#294e3d;color:#fff9e5;border-color:#294e3d}.visit-bar .mini-tennis-launch:hover{background:#3a624b}
 /* A rally closes the hub, so centre the controls over the full map. */

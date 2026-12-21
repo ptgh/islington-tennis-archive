@@ -1,7 +1,7 @@
 /** Curated event records, with official sources for each event.
  * Dates are local event dates, not live match schedules. Keep unconfirmed editions undated.
  */
-export const ATLAS_CHECKED = '19–20 December 2026';
+export const ATLAS_CHECKED = '19–21 December 2026';
 export const LTA_CALENDAR = 'https://www.lta.org.uk/fan-zone/event-calendar/';
 
 export type IconicClubId = 'wimbledon' | 'queens';
@@ -36,7 +36,7 @@ export type Tournament = {
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
   /** The tournament's own directory can still be showing the previous edition. */
-  directory?: { players:string; playersYear?:number; draws?:string };
+  directory?: { players:string; playersYear?:number; draws?:string; order?:string };
   dateNote: string; source: string; url: string; clubId?: IconicClubId; wta?: string;
 };
 
@@ -46,6 +46,16 @@ const dubaiDates = 'https://dubaidutyfreetennischampionships.com/tickets/availab
 const dubaiSchedule = 'https://dubaidutyfreetennischampionships.com/tournament/schedule/';
 const summerCalendar = 'https://www.tennis.com.au/fan-zone/features-and-media/media-releases/2026/12/03/australian-2027-summer-of-tennis-calendar-locked-in-and-the-countdown-is-on';
 const unitedCup = 'https://www.unitedcup.com/en/about/overview';
+const bastad = {
+  city:'Båstad', country:'Sweden', venue:'Båstad Tennis Stadium', lat:56.435, lng:12.838,
+  surface:'Clay', year:2027, status:'published',
+  directory:{
+    players:'https://nordeaopen.se/this-is-bastad/tournament/players/',
+    draws:'https://nordeaopen.se/this-is-bastad/tournament/tournament-draw/',
+    order:'https://nordeaopen.se/this-is-bastad/tournament/order-of-play/',
+  },
+  source:'https://nordeaopen.se/this-is-bastad/', url:'https://nordeaopen.se/this-is-bastad/tickets/',
+} as const;
 const kitzDraws = 'https://www.generaliopen.com/de/Turnierraster/';
 const kitzbuhel = {
   city:'Kitzbühel', country:'Austria', venue:'Tennis Stadium Kitzbühel', lat:47.4414, lng:12.4006,
@@ -268,11 +278,17 @@ export const tournaments: Tournament[] = [
     wta:'https://www.wtatennis.com/tournaments/904/wimbledon/2027/', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
+  { id:'bastad-wta-2027', name:'Nordea Open · Women', ...bastad,
+    category:'WTA 125', start:'2027-07-05', end:'2027-07-10',
+    dateNote:'The women open the fortnight on red clay in Båstad. Their final falls on the Saturday of Wimbledon finals weekend.' },
   { id:'gstaad-2027', name:'EFG Swiss Open Gstaad', city:'Gstaad', country:'Switzerland', venue:'Roy Emerson Arena', lat:46.4761, lng:7.2849,
     category:'ATP 250', surface:'Clay', year:2027, start:'2027-07-10', end:'2027-07-18', status:'published',
     dateNote:'Summer clay in the Swiss Alps. The arena in the village centre takes its name from five-time champion Roy Emerson.',
     directory:{players:'https://swissopengstaad.ch/tournament/joueurs-2026/?lang=en',playersYear:2026,draws:'https://swissopengstaad.ch/tournament/draws/?lang=en'},
     source:'https://swissopengstaad.ch/tournament/about-the-tournament/?lang=en', url:'https://swissopengstaad.ch/tournament/programme/?lang=en' },
+  { id:'bastad-atp-2027', name:'Nordea Open · Men', ...bastad,
+    category:'ATP 250', start:'2027-07-11', end:'2027-07-18',
+    dateNote:'The men take over on Sunday. Check the order of play the evening before each visit for start times and court assignments.' },
   { id:'kitzbuhel-wta-2027', name:'Generali Open Ladies', ...kitzbuhel,
     category:'WTA 125', start:'2027-07-11', end:'2027-07-18',
     dateNote:'The women’s singles final overlaps with men’s qualifying. The organiser’s provisional times include the qualifying rounds.',
@@ -456,7 +472,7 @@ const tourZones: Record<string,string> = {
   'New York':'America/New_York', 'Miami Gardens':'America/New_York', Madrid:'Europe/Madrid',
   Barcelona:'Europe/Madrid', Munich:'Europe/Berlin', Geneva:'Europe/Zurich', Hamburg:'Europe/Berlin',
   Rosmalen:'Europe/Amsterdam', Stuttgart:'Europe/Berlin', Halle:'Europe/Berlin', 'Santa Ponça':'Europe/Madrid',
-  Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
+  'Båstad':'Europe/Stockholm', Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
   Rouen:'Europe/Paris', Strasbourg:'Europe/Paris', Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
   Turin:'Europe/Rome', Bologna:'Europe/Rome',
 };

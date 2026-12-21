@@ -1,3 +1,4 @@
+import { CourtConnections } from './CourtConnections';
 import { useState } from 'react';
 import type { CourtAvailability } from './useCourtAvailability';
 import type { CourtStart } from '../data/courtInvites';
@@ -122,6 +123,8 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
       </div>
       <p>{active.name} · {active.metres?distance(active.metres):'Starting court'}</p>
       {exact.length>0&&<p className="atlas-matching-key"><Icon name="clock" size={15}/> Better starts listed at {time}</p>}
+      <CourtConnections originId={from.id} onHub={onHub}
+        onPlan={invalid?undefined:id=>onPick(id,undefined,day?proposal:undefined)}/>
     </section>
     <section>
       <span className="atlas-eyebrow" role="status">{results.length} VENUES · {bookingChoices[choice].toUpperCase()}</span>

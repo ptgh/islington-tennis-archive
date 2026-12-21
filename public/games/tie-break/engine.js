@@ -51,13 +51,17 @@ function noise(x, y) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = ease(x - ix), fy = ease(y - iy);
   return lerp(lerp(hash(ix, iy), hash(ix + 1, iy), fx), lerp(hash(ix, iy + 1), hash(ix + 1, iy + 1), fx), fy);
 }
+// Stretch the court coordinates, never the rendered pixels or player heights.
+const courtScale = { x: 1, y: 1 };
 function project(x, y, z) {
+  x *= courtScale.x;
+  y *= courtScale.y;
   const u = (x - y) / R2, v = (x + y) / R2;
   return { sx: OX + u * S, sy: OY + (v * SIN - z * COS) * S, d: v * COS + z * SIN };
 }
 function unproject(sx, sy) {
   const u = (sx - OX) / S, v = (sy - OY) / (S * SIN);
-  return { x: (u + v) / R2, y: (v - u) / R2 };
+  return { x: (u + v) / R2 / courtScale.x, y: (v - u) / R2 / courtScale.y };
 }
 
 let capture = null; // when set, sphere() records pixels instead of drawing them

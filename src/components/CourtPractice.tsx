@@ -1,3 +1,5 @@
+import { CourtConnections } from './CourtConnections'
+import type { LocalActions } from './AtlasLocal'
 import { CloseButton } from './CloseButton';
 import { useState } from 'react'
 import { Icon } from './Icon'
@@ -31,7 +33,9 @@ const practiceIdeas = {
   },
 } as const
 
-export function CourtPractice({ venueName, onClose }: { venueId: string; venueName: string; onClose: () => void }) {
+export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
+  venueId:string; venueName:string; onClose:()=>void; onPlan:(id:string)=>void; onHub:LocalActions['onHub'];
+}) {
   const [drill, setDrill] = useState<Drill>('serve')
   const [patternIndex, setPatternIndex] = useState(0)
   const [showStory, setShowStory] = useState(false)
@@ -44,6 +48,7 @@ export function CourtPractice({ venueName, onClose }: { venueId: string; venueNa
 
   return <section className="court-practice" aria-label={`Practice at ${venueName}`}>
     <header className="court-practice-head"><div><span>COURT-SIDE SKETCH</span><h2>Picture the point.</h2><p>{venueName}</p></div><CloseButton label="Close practice" onClick={onClose} className="court-practice-close"/></header>
+    <CourtConnections originId={venueId} onPlan={onPlan} onHub={onHub}/>
     <p className="court-practice-intro">Choose a pattern to see the racquet position, ball path and landing area. An idea for your next hit, not live tracking.</p>
     <div className="court-practice-drills" aria-label="Choose a drill"><button aria-pressed={drill === 'serve'} onClick={() => changeDrill('serve')}>Serve placement</button><button aria-pressed={drill === 'rally'} onClick={() => changeDrill('rally')}>Rally depth</button></div>
     <aside className="court-practice-idea"><span>{idea.inspiration}</span><strong>{idea.name}</strong><p>{idea.steps}</p><button type="button" aria-expanded={showStory} onClick={() => setShowStory(value => !value)}>{showStory ? 'Close the story' : 'The story behind the idea'} <Icon name="arrow" size={12}/></button>

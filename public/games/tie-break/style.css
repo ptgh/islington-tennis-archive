@@ -74,3 +74,37 @@ footer a{color:inherit;text-underline-offset:2px;display:inline-block;padding:5p
   .court-tools button{min-height:38px}
   .court-tools svg{display:none}
 }
+
+/* The map is the playing surface. Only the score, hint and tools need a backing. */
+.on-map:not(.standalone) #game{gap:8px;grid-template-rows:auto minmax(0,1fr) 31px auto}
+@media(prefers-reduced-motion:no-preference){
+  /* Open from the diagonal net out to both baselines as the camera lands. */
+  .on-map canvas.landed{animation:open-court .52s cubic-bezier(.25,.7,.35,1)}
+  @keyframes open-court{
+    from{clip-path:polygon(0 91%,100% 13%,100% 17%,0 95%)}
+    to{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+  }
+}
+.on-map .game-heading,.on-map #status,.on-map .court-tools{justify-self:center;border-radius:14px;box-shadow:0 3px 14px #102d2533}
+.on-map .game-heading,.on-map #status{background:#163c32f5;padding-inline:18px}
+.on-map .game-heading{min-height:48px}
+.on-map #status{padding:6px 14px;align-self:center;min-height:30px}
+.on-map #status:empty{visibility:hidden}
+.on-map .court-tools{width:min(100%,560px)}
+.on-map #stage{place-self:center;width:100%;height:100%}
+@media(min-width:676px) and (min-height:440px){
+  .on-map:not(.expanded) #stage{width:80%;height:80%}
+  @media(prefers-reduced-motion:no-preference){.on-map #stage{transition:width .3s ease,height .3s ease}}
+}
+@media(max-width:540px){
+  .on-map .game-heading{gap:10px;padding-inline:10px;min-height:40px}
+  .on-map .rally-strip{padding-left:10px;gap:8px}
+  .on-map #status{font-size:12px;padding-block:3px;display:grid;align-items:center}
+  .on-map:not(.standalone) #game{grid-template-rows:auto minmax(0,1fr) 40px auto}
+}
+@media(max-height:364px) and (min-width:465px){
+  .on-map:not(.standalone) #game{grid-template-rows:auto minmax(0,1fr) 26px;gap:5px}
+  .on-map .game-heading{width:100%;padding:5px}
+  .on-map #status{padding:3px 10px;min-height:22px}
+  .on-map .court-tools{padding:2px 4px}
+}

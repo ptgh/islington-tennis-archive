@@ -499,6 +499,38 @@ def moroccan_stand(coastal):
         palm_grove()
 
 
+def bastad_stand():
+    """A seaside gallery in Swedish red, with striped awnings and a raised flag."""
+    red, tile = paint('Falun red', 'b33729'), paint('Tile', '783525')
+    blue, yellow = paint('Marine blue', '1160a2'), paint('Sunflower', 'ffcd12')
+    glass = paint('Sea glass', '64bbc8')
+    bpy.ops.object.light_add(type='AREA', location=(3,2,11))
+    fill = bpy.context.object
+    fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 3400
+    fill.rotation_euler = (Vector((0,12,6))-fill.location).to_track_quat('-Z','Y').to_euler()
+    block('Gallery footing', (0,13.1,-.86), (29.9,3,1.12), wood, .15)
+    block('Timber gallery', (0,13.1,3.06), (28.7,3.1,6.7), red, .06)
+    for i in range(-6,7):
+        x = i*2.16
+        block('Painted trim', (x,11.46,5.04), (1.74,.25,2.14), ivory, .03)
+        block('Sea window', (x,11.29,5.04), (1.44,.17,1.84), glass)
+        block('Mullion', (x,11.15,5.04), (.12,.14,1.86), ivory)
+        block('Transom', (x,11.15,5.26), (1.44,.14,.11), ivory)
+    block('Eave', (0,11.3,6.28), (29.5,.45,.3), ivory)
+    for side in (-1,1):
+        roof = block('Tiled roof', (0,13.12+side*1.02,7.02), (29.4,2.45,.24), tile, .055)
+        roof.rotation_euler.x = -side*.57
+        for i in range(9):
+            block('Sun shade', (side*9.7+(i-4)*1.06,9.85,4.37), (1.06,3.15,.14),
+                  blue if i%2 else ivory).rotation_euler.x = .22
+        for x in (5.1,14.3):
+            block('Shade post', (side*x,8.42,1.97), (.14,.14,4.02), ivory)
+    block('Flagstaff', (-2,13,9.29), (.18,.18,4.78), ivory, .04)
+    block('Swedish blue', (.07,13,10.25), (4.12,.11,2.56), blue)
+    block('Nordic cross', (-.44,12.92,10.25), (.52,.08,2.56), yellow)
+    block('Nordic cross', (.07,12.91,10.25), (4.12,.09,.52), yellow)
+
+
 def alpine_stand(tyrol):
     """Timber balconies and spruce silhouettes for the two summer clay stops."""
     spruce, pine = paint('Blue spruce', '166450'), paint('New growth', '418256')
@@ -680,6 +712,7 @@ surfaces = (
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
     ('marrakech','a03e22','e3753d','e16b37','168678'),
     ('rabat','ae4b2a','d2693f','dc6f41','3569ae'),
+    ('bastad','a54224','e97641','e46f3c','155991'),
     ('gstaad','92371f','e6763c','e16a32','4d8ab5'),
     ('kitzbuhel','a8421f','e7773b','d96432','246b59'),
     ('alsace','9c4323','df7245','da683e','2c777c'),
@@ -720,6 +753,8 @@ for name, outside, court, stripe, trim in surfaces:
         indoor_stand()
     if name in ('marrakech','rabat'):
         moroccan_stand(name == 'rabat')
+    if name == 'bastad':
+        bastad_stand()
     if name in ('gstaad','kitzbuhel'):
         alpine_stand(name == 'kitzbuhel')
     if name == 'alsace':
@@ -732,7 +767,7 @@ for name, outside, court, stripe, trim in surfaces:
         kurpark_stand()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','gstaad','kitzbuhel'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

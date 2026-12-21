@@ -2,6 +2,18 @@
 import { serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
+// Match the actual mapped enclosure while keeping the same canvas and
+// playing coordinates. Report the clay corners, without the grass margin.
+const aspect = Number(new URLSearchParams(location.search).get('aspect'));
+if (aspect >= 1 && aspect <= 3) {
+  const halfWidth = (APRON_X + APRON_Y) / (1 + aspect);
+  courtScale.x = halfWidth * aspect / APRON_X;
+  courtScale.y = halfWidth / APRON_Y;
+  document.documentElement.classList.add('on-map');
+}
+canvas.dataset.span = (project(APRON_X, -APRON_Y, 0).sx - project(-APRON_X, APRON_Y, 0).sx) / W;
+canvas.dataset.netY = OY / H;
+
 const NET_Y = 5.2, NET_Z = 1.03, FENCE_X = -13.4, FENCE_Y = -8.8, FENCE_Z = 3.2;
 const GRAVITY = 14, BALL_R = .22, BOUNCE_UP = .7, BOUNCE_ALONG = .55;
 const BASE_X = 10.6, REACH_X = 1.3, REACH_Y = .45;
@@ -77,7 +89,7 @@ function bake() {
     const g = unproject(ix + .5, iy + .5), i = iy * W + ix, c = groundColor(g.x, g.y, ix, iy, i);
     if (!c) continue;
     pix[i] = c; ground[i] = 1;
-    zb[i] = (g.x + g.y) / R2 * COS;
+    zb[i] = project(g.x, g.y, 0).d;
   }
   growGrass();
   groundZ.set(zb);
@@ -632,6 +644,10 @@ function frame(now) {
 }
 function restart() { G.first = 1; resetMatch(); if (!document.hidden) setPaused(false); draw(); }
 function fullscreen() {
+  if (window.parent !== window && document.documentElement.classList.contains('on-map')) {
+    window.parent.postMessage({type:'islington-tennis:resize-game'}, location.origin);
+    return;
+  }
   const change = document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.();
   change?.catch(() => {});
 }

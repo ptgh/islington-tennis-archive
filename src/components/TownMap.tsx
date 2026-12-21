@@ -1,3 +1,4 @@
+import { miniCamera, type MiniView } from '../scene/miniCourt'
 import { parkGuide } from '../data/parkGuides'
 import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
@@ -36,6 +37,8 @@ import '../scene/TownMap.css'
 import {places} from '../data/places'
 
 export interface TownMapHandle {
+  centre: () => {x:number; z:number} | undefined
+  miniView: (view: MiniView | null) => void
   zoomIn: () => void
   zoomOut: () => void
   reset: () => void
@@ -92,6 +95,7 @@ interface TownMapProps {
 }
 
 interface SceneHandle {
+  miniView: (view: MiniView | null) => void
   camera: THREE.OrthographicCamera
   controls: OrbitControls
   scene: THREE.Scene
@@ -135,6 +139,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   const siteRefs = useRef(new Map<string, HTMLButtonElement>())
   const courtHoverRef = useRef<HTMLDivElement>(null)
   const courtHoverNameRef = useRef<HTMLElement>(null)
+  const courtHoverAction = useRef<HTMLElement>(null)
   const courtHoverOperator = useRef<HTMLSpanElement>(null)
   const runtimeRef = useRef({ viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, activeCourtId, visibleIds, onReset, onReady, onVisitSite })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
@@ -147,6 +152,12 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   const [busRide,setBusRide]=useState<BusRideStatus|null>(null)
 
   useImperativeHandle(forwardedRef, () => ({
+    centre: () => engineRef.current?.controls.target,
+    miniView(view) {
+      const engine = engineRef.current
+      if (engine) engine.miniView(view)
+      else view?.reveal()
+    },
     lifeLocation(kind){const e=engineRef.current;if(!e)return null;const point=e.world.lifeLocation(kind,e.controls.target);return point?{lat:51.549-point.z/11100,lng:point.x/6900-.115}:null},
     visitVan(){const e=engineRef.current;if(e)e.travel(e.world.vanPosition.clone(),55);},
     zoomIn() {
@@ -254,7 +265,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     controls.minPolarAngle = Math.PI / 7
     controls.maxPolarAngle = Math.PI / 2.65
     controls.minZoom = .1
-    controls.maxZoom = 60
+    const mapMaxZoom = 60
+    controls.maxZoom = mapMaxZoom
     controls.panSpeed = 1
     controls.rotateSpeed = .5
     controls.zoomSpeed = .65
@@ -316,7 +328,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     let homeView: {x:number;z:number;zoom:number}|null = null
     let lastRideUpdate=0
     const followedPosition = new THREE.Vector3(), followedPrevious = new THREE.Vector3(), followedDelta = new THREE.Vector3()
-    const cancelTravel=()=>{journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
+    let game: {view:MiniView; target:THREE.Vector3; offset:THREE.Vector3; zoom:number; width:number; height:number} | null = null
+    const cancelTravel=()=>{if(!game)controls.maxZoom=mapMaxZoom;journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
     const visibleMapFrame=()=>{
       const mobile=width<=760, bounds=host.getBoundingClientRect()
       const sheet=host.parentElement?.querySelector<HTMLElement>('.directory-panel')
@@ -335,11 +348,14 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const bottom=mobile&&panelVisible?panel!.top-bounds.top-28:height-180
       return {left,right,top,bottom:Math.max(top+100,bottom)}
     }
-    const travel=(point:THREE.Vector3,zoom:number,immediate=false,offset=CAMERA_OFFSET)=>{
+    const frameCentre=()=>{
+      const {left,right,top,bottom}=visibleMapFrame()
+      return {x:(left+right)/2,y:(top+bottom)/2}
+    }
+    const travel=(point:THREE.Vector3,zoom:number,immediate=false,offset=CAMERA_OFFSET,aim?:{x:number;y:number})=>{
       followedRoute=null
       setBusRide(null)
-      const available=visibleMapFrame()
-      const x=(available.left+available.right)/2, y=(available.top+available.bottom)/2
+      const {x,y}=aim??frameCentre()
       const previewCamera=camera.clone()
       previewCamera.position.copy(point).add(offset)
       previewCamera.lookAt(point)
@@ -355,12 +371,45 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         camera.position.copy(position);controls.target.copy(target);camera.zoom=zoom
         camera.updateProjectionMatrix();controls.update();frame();return
       }
-      const plan=flightPlan(Math.hypot(target.x-controls.target.x,target.z-controls.target.z),camera.zoom,zoom,camera.right-camera.left,controls.minZoom)
+      // Judge both legs by the wider view so leaving a close-up of one
+      // court doesn't take a detour over the borough to reach its neighbour.
+      const startZoom=aim?Math.min(camera.zoom,zoom):camera.zoom
+      const plan=flightPlan(Math.hypot(target.x-controls.target.x,target.z-controls.target.z),startZoom,zoom,camera.right-camera.left,controls.minZoom)
       // Load a little wider than the final view, so 3D can take over before arrival.
       previewCamera.position.copy(position);previewCamera.lookAt(target);previewCamera.zoom=Math.max(Math.min(zoom,6.5),zoom*.8);previewCamera.updateProjectionMatrix()
       world.prepareFlight(previewCamera,target,width,plan.cruise!==null)
-      journey={start:performance.now(),fromPosition:camera.position.clone(),toPosition:position,fromTarget:controls.target.clone(),toTarget:target,fromZoom:camera.zoom,toZoom:zoom,duration:plan.duration,cruise:plan.cruise}
+      journey={start:performance.now(),fromPosition:camera.position.clone(),toPosition:position,fromTarget:controls.target.clone(),toTarget:target,fromZoom:camera.zoom,toZoom:zoom,duration:aim&&plan.cruise===null?850:plan.duration,cruise:plan.cruise}
       needsFrame=true
+    }
+    // Use the same world, orbit and streaming flight as a watched rally. The
+    // canvas supplies the net centre and clay width after each HUD reflow.
+    const miniView=(view:MiniView|null)=>{
+      if(!view){
+        if(!game)return
+        const saved=game
+        game=null
+        controls.enableDamping=!reducedMotion.matches
+        const visit=runtimeRef.current.activeVisitId
+        if(visit&&(saved.width!==width||saved.height!==height))visitCourt(visit)
+        else travel(saved.target,saved.zoom,false,saved.offset,{x:width/2,y:height/2})
+        return
+      }
+      const first=!game
+      if(!game){
+        const target=(journey?.toTarget??controls.target).clone()
+        const offset=(journey?.toPosition??camera.position).clone().sub(target)
+        game={view,target,offset,zoom:journey?.toZoom??camera.zoom,width,height}
+        // Flush residual pan inertia before locking to the court.
+        controls.enableDamping=false
+        controls.update()
+      }
+      game.view=view
+      const {pitch,x,y,span}=view
+      const {offset,zoom,lift}=miniCamera(pitch,game.offset,span,(camera.right-camera.left)/width)
+      controls.maxZoom=Math.max(mapMaxZoom,zoom)
+      const bounds=host.getBoundingClientRect()
+      travel(new THREE.Vector3(pitch.court.x,0,pitch.court.z),zoom,!first,offset,
+        {x:x-bounds.left,y:y-bounds.top+lift})
     }
     const insideSource=(p:THREE.Vector3)=>p.x>=boroughBounds.minX&&p.x<=boroughBounds.maxX&&p.z>=boroughBounds.minZ&&p.z<=boroughBounds.maxZ
     const followRoute=(id:string)=>{
@@ -373,6 +422,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       return true
     }
     const visitCourt=(id:string,immediate=false)=>{
+      if(game)return
       const venue=venues.find(item=>item.id===id),site=otherCourtPins.find(item=>item.id===id)
       if(!venue&&!site)return
       const points:THREE.Vector3[]=[]
@@ -506,6 +556,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       // Neither that nor a window change may take the camera away from where someone is looking.
       const pinched=(window.visualViewport?.scale??1)>1.01
       const atHome=!homeView||(Math.hypot(controls.target.x-homeView.x,controls.target.z-homeView.z)<.5&&Math.abs(camera.zoom/homeView.zoom-1)<.01)
+      if(changed&&game){miniView(game.view);return}
       if(changed&&runtimeRef.current.activeVisitId&&!pinched)visitCourt(runtimeRef.current.activeVisitId,true)
       else if(wasMobile!==(width<=760)&&!pinched&&atHome)reset()
       frame()
@@ -538,7 +589,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     let lightClock = new Date()
     let previousVan=world.vanPosition.clone()
     const frame = () => {
-      if(runtimeRef.current.selectedServiceId==='sweet-spot-stringer'&&runtimeRef.current.followVan&&!journey){const delta=world.vanPosition.clone().sub(previousVan);camera.position.add(delta);controls.target.add(delta);}
+      if(runtimeRef.current.selectedServiceId==='sweet-spot-stringer'&&runtimeRef.current.followVan&&!journey&&!game){const delta=world.vanPosition.clone().sub(previousVan);camera.position.add(delta);controls.target.add(delta);}
       previousVan.copy(world.vanPosition)
       if (destroyed || !onScreen || runtimeRef.current.suspended) return
       // Resize and data updates can request a frame outside the animation loop.
@@ -563,6 +614,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const mapMessage=world.status.failed?'Street detail unavailable':''
       setMapStatus(previous=>previous===mapMessage?previous:mapMessage)
       composer.render()
+      if(game&&!journey)game.view.reveal()
       const runtime = runtimeRef.current
       pinSpace.length=0
       for (const venue of venues) {
@@ -631,7 +683,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       for(const service of mappedServices)project(geoPosition(service.lat,service.lng).setY(.3),shopRefs.current.get(service.id),runtime.showShops&&runtime.visibleIds.includes(service.id))
 
     }
-    const engine: SceneHandle = { camera, controls, world, scene, sunlight, ambient, renderer, reset, resize, frame, focus, travel, cancelTravel, followRoute, visitCourt }
+    const engine: SceneHandle = { camera, controls, world, scene, sunlight, ambient, renderer, reset, resize, frame, focus, travel, cancelTravel, followRoute, visitCourt, miniView }
     engineRef.current = engine
     // Dev-only handle for pinned-camera render comparisons; stripped from production builds.
     if (import.meta.env.DEV) Object.assign(window, { __town: { engine, runtime: runtimeRef, composer, quality } })
@@ -649,7 +701,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         controls.target.lerpVectors(journey.fromTarget,journey.toTarget,eased)
         camera.zoom=flightZoom(journey.fromZoom,journey.toZoom,journey.cruise,eased)
         camera.updateProjectionMatrix();needsFrame=true
-        if(progress===1){journey=null;world.endFlight()}
+        if(progress===1){journey=null;world.endFlight();if(!game)controls.maxZoom=mapMaxZoom}
       }
       // Panning stops at the surveyed map, so nobody can drift off into empty ground.
       const heldX=THREE.MathUtils.clamp(controls.target.x,boroughBounds.minX,boroughBounds.maxX)-controls.target.x
@@ -703,12 +755,13 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const start = () => {hideCourtHover();cancelTravel();setMoving(true)}
     const end = () => setMoving(false)
     const cameraChanged = () => { hideCourtHover();needsFrame = true }
-    const motionChanged = () => { controls.enableDamping = !reducedMotion.matches }
+    const motionChanged = () => { controls.enableDamping = !game && !reducedMotion.matches }
     controls.addEventListener('start', start)
     controls.addEventListener('end', end)
     controls.addEventListener('change', cameraChanged)
     reducedMotion.addEventListener('change', motionChanged)
     const keydown = (event: KeyboardEvent) => {
+      if(game)return
       hideCourtHover()
       const step = 18 / camera.zoom
       const direction = new THREE.Vector3()
@@ -765,6 +818,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if(!court||!tip||!name){hideCourtHover();return}
       host.classList.add('town-map--over-court')
       coverLabel(siteRefs.current.get(court.id)??null)
+      const {activeVisitId,activeCourtId}=runtimeRef.current
+      const playingHere=activeVisitId===court.id&&(activeCourtId===undefined||activeCourtId===court.courtId)
+      const action=playingHere?'Play mini tennis':'Watch a rally'
+      if(courtHoverAction.current&&courtHoverAction.current.textContent!==action)courtHoverAction.current.textContent=action
       if(name.textContent!==court.name){
         name.textContent=court.name
         const park=parkGuide(court.id)
@@ -902,7 +959,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       </section>}
       {busRide&&<div ref={busPinRef} className="bus-tour-marker" aria-hidden="true" style={{display:'none'}}><span><Icon name="bus" size={14}/> {busRide.id}</span></div>}
       {BOROUGH_NEIGHBOURS.map(place=><div className="borough-neighbour" aria-hidden="true" key={place.name} ref={element=>{if(element)neighbourRefs.current.set(place.name,element);else neighbourRefs.current.delete(place.name)}} style={{display:'none'}}><span>{place.name}</span></div>)}
-      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small>Watch a rally<span ref={courtHoverOperator}/></small></div>
+      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small><small ref={courtHoverAction}>Watch a rally</small><span ref={courtHoverOperator}/></small></div>
       <div className="town-map__labels" aria-label="Courts on the map">
         {venues.map((venue, index) => (
           <button

@@ -1,0 +1,8 @@
+.court-connections{margin:10px 0;border-block:1px solid #d6decf;font-size:13px;color:var(--ink)}
+.court-connections>summary{cursor:pointer;font-weight:550;padding-block:13px;min-height:44px}
+.court-connections small{display:block;color:#536d5e;font-size:12px;font-weight:400;line-height:1.4}
+.court-connections>small{margin-bottom:6px}
+.court-connections>:is(button,a){display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 4px;text-align:left;min-height:44px;text-decoration:none;font-weight:550}
+.court-connections>button:disabled{opacity:.52;cursor:default}
+.court-connections>:is(button,a):not(:disabled):hover{background:#e8eedf;border-radius:8px}
+.court-connections svg{flex:none}

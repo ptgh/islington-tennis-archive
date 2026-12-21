@@ -93,7 +93,10 @@ export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingP
       </select>
       <div className="park-scene">
         <img src="/tour-parks.webp" alt="" width="480" height="320"/>
-        <button className="text-button" onClick={()=>onHub('map',park.id)}><Icon name="play" size={16}/>Watch a rally here<Icon name="arrow" size={14}/></button>
+        <div className="atlas-court-actions">
+          <button className="text-button" onClick={()=>onHub('map',park.id)}><Icon name="play" size={16}/>Watch a rally here</button>
+          <button className="text-button" onClick={()=>onHub('mini',park.id)}><Icon name="ball" size={16}/>Play mini tennis</button>
+        </div>
       </div>
       <div className="park-access" aria-live="polite">
         <strong>{park.operator}</strong>

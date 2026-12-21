@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { OrthographicCamera, Vector3 } from 'three';
+import { boroughCourts, courtPicker, highburyNorthCourts } from '../scene/boroughGeometry.ts';
+import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
+import { venues } from './venues.ts';
+
 const {serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 test('mini tennis keeps tie-break service order and requires a two-point lead',()=>{
@@ -40,4 +45,43 @@ test('incoming flight can queue a return without a narrow timing window',()=>{
  assert.equal(canQueueReturn('rally',{...ball,t:1.2}),false);
  assert.equal(canQueueReturn('point-end',ball),false);
  assert.equal(canQueueReturn('rally',null),false);
+});
+
+test('a tap beats proximity within the venue and never carries to a different site',()=>{
+  const [near,tapped]=highburyNorthCourts;
+  assert.equal(chooseMiniCourt(near)?.court.id,near.id);
+  assert.equal(chooseMiniCourt(near,'highbury-fields',tapped.id)?.court.id,tapped.id);
+  assert.equal(chooseMiniCourt(near,'spa-fields',tapped.id)?.court.id,138566168);
+  assert.equal(chooseMiniCourt(near,'unknown'),null);
+});
+
+test('the game matches the drawn corners of every selectable enclosure from either end',()=>{
+  const pick=courtPicker(venues);
+  const camera=new OrthographicCamera(-300,300,210,-210,.1,2000);
+  for(const court of boroughCourts){
+    const site=pick(court.x,court.z)!;
+    const pitch=chooseMiniCourt(court,site.id,court.id)!;
+    assert.equal(pitch.court.id,court.id);
+    const aspect=pitch.length/pitch.width;
+    assert.ok(aspect>=1&&aspect<=3);
+    for(const sign of [-1,1]){
+      const from={x:sign*275,z:sign*475};
+      const span=620;
+      const {offset,zoom,lift}=miniCamera(pitch,from,span,.5);
+      assert.ok(offset.x*from.x+offset.z*from.z>=0);
+      camera.position.copy(offset);
+      camera.lookAt(0,0,0);
+      camera.zoom=zoom;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      const long=new Vector3(Math.sin(court.rotation),0,Math.cos(court.rotation));
+      if(long.dot(offset)<0)long.negate();
+      const across=new Vector3(-long.z,0,long.x);
+      for(const a of [-1,1])for(const b of [-1,1]){
+        const v=new Vector3(0,.016,0).addScaledVector(long,a*pitch.length/2).addScaledVector(across,b*pitch.width/2).project(camera);
+        assert.ok(Math.abs(v.x*600-span/2*(a*aspect-b)/(aspect+1))<1e-7);
+        assert.ok(Math.abs(-v.y*420+lift-span/4*(a*aspect+b)/(aspect+1))<1e-7);
+      }
+    }
+  }
 });
