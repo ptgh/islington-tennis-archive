@@ -1,3 +1,4 @@
+import type { BookingProposal } from '../data/nearbyBookings';
 import { useState } from 'react';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
 import { spinCourt } from '../data/play';
@@ -7,9 +8,10 @@ import type { Venue } from '../data/venues';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-export function LocalWeek({now,venues,forecast,initialDay}:{initialDay?:number;now:number;venues:Venue[];forecast?:CourtForecast}) {
-  const [chosen,setChosen]=useState(initialDay);
-  const [proposal,setProposal]=useState<{venueId:string;time:string}>();
+export function LocalWeek({now,venues,forecast,initial}:{initial?:BookingProposal;now:number;venues:Venue[];forecast?:CourtForecast}) {
+  const [chosen,setChosen]=useState(initial?.stamp);
+  const [proposal,setProposal]=useState(initial?.time&&venues.length===1
+    ? {venueId:venues[0].id,time:initial.time} : undefined);
   const [setting,setSetting]=useState<'Indoor'|'Outdoor'>('Indoor');
   const week=localWeek(now);
   const date=week.find(d=>d.stamp===chosen)??week[0];

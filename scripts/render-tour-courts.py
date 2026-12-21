@@ -499,6 +499,60 @@ def moroccan_stand(coastal):
         palm_grove()
 
 
+def alpine_stand(tyrol):
+    """Timber balconies and spruce silhouettes for the two summer clay stops."""
+    spruce, pine = paint('Blue spruce', '166450'), paint('New growth', '418256')
+    larch, slate = paint('Larch', '80422b'), paint('Slate', '313947')
+    glass, red = paint('Sky', '70b1cd'), paint('Scarlet', 'd12635')
+    wall, roof = (ivory, spruce) if tyrol else (larch, slate)
+    bpy.ops.object.light_add(type='AREA', location=(0,1,11))
+    fill = bpy.context.object
+    fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 23, 6, 3100
+    fill.rotation_euler = (Vector((0,12,5))-fill.location).to_track_quat('-Z','Y').to_euler()
+    block('Stone foundation', (0,13.1,-.86), (29.9,3,1.12), wood, .15)
+    block('Lodge', (0,13.38,3.32), (20,3.48,7.2), wall, .06)
+    block('Balcony', (0,11.5,4.14), (20.7,1.76,.4), larch, .07)
+    block('Balcony rail', (0,10.74,5.22), (20.7,.23,.21), wood)
+    for i in range(-16,17):
+        block('Baluster', (i*.62,10.74,4.75), (.3,.24,.86), larch)
+    for i in range(-3,4):
+        x = 2.83*i
+        block('Casement', (x,11.53,5.64), (1.86,.32,2.21), glass, .06)
+        block('Glazing bar', (x,11.26,5.65), (.14,.16,2.23), ivory)
+        block('Flower box', (x,10.57,5.06), (1.95,.38,.32), dark, .06)
+        block('Geraniums', (x,10.5,5.37), (1.97,.48,.38), red, .12)
+    for side in (-1,1):
+        block('Long eave', (0,13.38+side*1.58,7.65), (21.5,3.81,.36), roof, .07).rotation_euler.x = -.51*side
+        for j in range(2):
+            x, y, h = side*(11.52+j*2.16), 13.9-j*1.16, 9.13-j*2.62
+            block('Trunk', (x,y,.8), (.43,.43,2.3), larch)
+            for tier in range(3):
+                bpy.ops.mesh.primitive_cone_add(vertices=9, radius1=h*(.25-.046*tier),
+                    depth=h*.49, location=(x,y,h*(.37+.2*tier)))
+                bpy.context.object.data.materials.append(pine if tier==2 else spruce)
+    if tyrol:
+        block('Clock tower', (0,12.84,8.14), (3.6,3.9,4.8), ivory, .06)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=3.36,depth=3.66,
+            location=(0,12.84,12.3), rotation=(0,0,tau/8))
+        bpy.context.object.data.materials.append(spruce)
+        for r,y,mat in ((1.36,10.86,brass),(1.13,10.78,dark)):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=28, radius=r, depth=.14,
+                location=(0,y,8.8), rotation=(tau/4,0,0))
+            bpy.context.object.data.materials.append(mat)
+        for side in (-1,1):
+            block('Hand', (side*.29,10.64,9.06), (.14,.1,.9), ivory).rotation_euler.y = side*.87
+            for i in range(3):
+                block('Bunting', (side*7.1,10.3,5.22-i*.54), (3.1,.18,.54), ivory if i==1 else red)
+    else:
+        block('Swiss pennant', (0,10.24,6.72), (4,.2,4), red, .08)
+        block('Cross', (0,10.06,6.72), (.84,.16,2.8), ivory)
+        for x in (-.91,.91):
+            block('Arm', (x,10.06,6.72), (.98,.16,.84), ivory)
+        for x in (-7,7):
+            block('Chimney', (x,13.8,8.82), (1.16,1.12,3.4), ivory, .06)
+            block('Cap', (x,13.8,10.51), (1.47,1.42,.34), slate, .04)
+
+
 def alsace_stand():
     """Illustrated Alsatian timber gallery behind the clay court."""
     bpy.ops.object.light_add(type='AREA', location=(0,3,10))
@@ -626,6 +680,8 @@ surfaces = (
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
     ('marrakech','a03e22','e3753d','e16b37','168678'),
     ('rabat','ae4b2a','d2693f','dc6f41','3569ae'),
+    ('gstaad','92371f','e6763c','e16a32','4d8ab5'),
+    ('kitzbuhel','a8421f','e7773b','d96432','246b59'),
     ('alsace','9c4323','df7245','da683e','2c777c'),
     ('rouen','974129','d76942','d1653e','335398'),
     ('kurpark','1b5d44','91bc55','76a549','155b64'),
@@ -664,6 +720,8 @@ for name, outside, court, stripe, trim in surfaces:
         indoor_stand()
     if name in ('marrakech','rabat'):
         moroccan_stand(name == 'rabat')
+    if name in ('gstaad','kitzbuhel'):
+        alpine_stand(name == 'kitzbuhel')
     if name == 'alsace':
         alsace_stand()
     if name == 'florida':
@@ -674,7 +732,7 @@ for name, outside, court, stripe, trim in surfaces:
         kurpark_stand()
     if name == 'summer':
         summer_stand()
-    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat'):
+    if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
     bench.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = tuple((n/255)**2.2 for n in bytes.fromhex(trim)) + (1,)

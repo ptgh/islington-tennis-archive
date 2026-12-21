@@ -30,13 +30,13 @@ export const iconicClubs = [
 
 export type Tournament = {
   id: string; name: string; city: string; country: string; venue: string;
-  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 500' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 250' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
+  lat: number; lng: number; category: 'Grand Slam' | 'Tour finals' | 'Team tennis' | 'Grass season' | 'ATP & WTA 500' | 'ATP & WTA 1000' | 'ATP Masters 1000' | 'ATP 250' | 'ATP 500' | 'WTA 1000' | 'WTA 500' | 'WTA 250' | 'WTA 125' | 'ATP & WTA 250' | 'WTA 500 & ATP 250' | 'Challenger & WTA 125';
   surface: 'Hard' | 'Clay' | 'Grass'; indoor?: boolean; year: number;
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
   /** The tournament's own directory can still be showing the previous edition. */
-  directory?: { players:string; draws?:string };
+  directory?: { players:string; playersYear?:number; draws?:string };
   dateNote: string; source: string; url: string; clubId?: IconicClubId; wta?: string;
 };
 
@@ -46,6 +46,13 @@ const dubaiDates = 'https://dubaidutyfreetennischampionships.com/tickets/availab
 const dubaiSchedule = 'https://dubaidutyfreetennischampionships.com/tournament/schedule/';
 const summerCalendar = 'https://www.tennis.com.au/fan-zone/features-and-media/media-releases/2026/12/03/australian-2027-summer-of-tennis-calendar-locked-in-and-the-countdown-is-on';
 const unitedCup = 'https://www.unitedcup.com/en/about/overview';
+const kitzDraws = 'https://www.generaliopen.com/de/Turnierraster/';
+const kitzbuhel = {
+  city:'Kitzbühel', country:'Austria', venue:'Tennis Stadium Kitzbühel', lat:47.4414, lng:12.4006,
+  surface:'Clay', year:2027, status:'published',
+  source:'https://www.generaliopen.com/de/programmuebersicht/', url:'https://www.generaliopen.com/de/',
+} as const;
+
 export const tournaments: Tournament[] = [
   { id:'wta-finals-2026', name:'WTA Finals', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
     category:'Tour finals', surface:'Hard', year:2026, start:'2026-11-08', end:'2026-11-15', status:'published',
@@ -261,6 +268,27 @@ export const tournaments: Tournament[] = [
     wta:'https://www.wtatennis.com/tournaments/904/wimbledon/2027/', name:'The Championships, Wimbledon', city:'London', country:'UK', venue:'All England Lawn Tennis Club', lat:51.4344, lng:-0.214,
     category:'Grand Slam', surface:'Grass', year:2027, start:'2027-06-28', end:'2027-07-11', status:'published', clubId:'wimbledon',
     dateNote:'The Championships fortnight; qualifying takes place separately.', source:LTA_CALENDAR, url:'https://www.wimbledon.com/' },
+  { id:'gstaad-2027', name:'EFG Swiss Open Gstaad', city:'Gstaad', country:'Switzerland', venue:'Roy Emerson Arena', lat:46.4761, lng:7.2849,
+    category:'ATP 250', surface:'Clay', year:2027, start:'2027-07-10', end:'2027-07-18', status:'published',
+    dateNote:'Summer clay in the Swiss Alps. The arena in the village centre takes its name from five-time champion Roy Emerson.',
+    directory:{players:'https://swissopengstaad.ch/tournament/joueurs-2026/?lang=en',playersYear:2026,draws:'https://swissopengstaad.ch/tournament/draws/?lang=en'},
+    source:'https://swissopengstaad.ch/tournament/about-the-tournament/?lang=en', url:'https://swissopengstaad.ch/tournament/programme/?lang=en' },
+  { id:'kitzbuhel-wta-2027', name:'Generali Open Ladies', ...kitzbuhel,
+    category:'WTA 125', start:'2027-07-11', end:'2027-07-18',
+    dateNote:'The women’s singles final overlaps with men’s qualifying. The organiser’s provisional times include the qualifying rounds.',
+    directory:{players:'https://www.generaliopen.com/de/Spielerinnen/',draws:kitzDraws},
+    sessions:{
+      '2027-07-11':['11:00'],'2027-07-12':['11:00'],'2027-07-13':['11:00'],'2027-07-14':['11:00'],
+      '2027-07-15':['11:00'],'2027-07-16':['11:00'],'2027-07-17':['11:30'],'2027-07-18':['11:30'],
+    } },
+  { id:'kitzbuhel-atp-2027', name:'Generali Open Kitzbühel', ...kitzbuhel,
+    category:'ATP 250', start:'2027-07-17', end:'2027-07-24',
+    dateNote:'Men’s qualifying opens on Saturday. Times are provisional. The final Saturday starts with doubles before the singles final.',
+    directory:{players:'https://www.generaliopen.com/de/Spieler/',draws:kitzDraws},
+    sessions:{
+      '2027-07-17':['11:30'],'2027-07-18':['11:30'],'2027-07-19':['11:00'],'2027-07-20':['11:00'],
+      '2027-07-21':['11:00'],'2027-07-22':['11:00'],'2027-07-23':['10:30'],'2027-07-24':['10:30','13:00'],
+    } },
   { id:'los-cabos-2027', name:'Mifel Tennis Open', city:'Los Cabos', country:'Mexico', venue:'Cabo Sports Complex', lat:22.975, lng:-109.784,
     category:'ATP 250', surface:'Hard', year:2027, start:'2027-07-24', end:'2027-07-31', status:'published',
     dateNote:'The summer hard-court swing reaches Baja California Sur. The final Saturday coincides with the start of play in Canada.',
@@ -369,12 +397,14 @@ export function tourMonths(events:Tournament[]) {
   return [...months].sort();
 }
 
+export const alpineStop=(t:Tournament)=>t.city==='Gstaad'||t.city==='Kitzbühel';
+
 export function searchTournaments(events:Tournament[],query:string):Tournament[] {
   const normalise=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const terms=normalise(query).split(' ').filter(Boolean);
   if(!terms.length)return events;
   return events.filter(t=>{
-    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
+    const entry=normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,alpineStop(t)?'Alps Alpine':'',wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
     return terms.every(term=>entry.includes(term));
   });
 }
@@ -408,6 +438,7 @@ const tourZones: Record<string,string> = {
   // Morocco has kept GMT since 20 Sep 2026. Older Casablanca data still adds an hour for these 2027 events.
   // https://siamaroc.onda.ma/eaip/GEN/GEN2.1.pdf
   Marrakech:'UTC', Rabat:'UTC',
+  Gstaad:'Europe/Zurich', 'Kitzbühel':'Europe/Vienna',
   Berlin:'Europe/Berlin','Bad Homburg':'Europe/Berlin',
   Seoul:'Asia/Seoul', Wuhan:'Asia/Shanghai', Osaka:'Asia/Tokyo', 'Hong Kong':'Asia/Hong_Kong',
   Chengdu:'Asia/Shanghai', Hangzhou:'Asia/Shanghai', Beijing:'Asia/Shanghai', Shanghai:'Asia/Shanghai', Tokyo:'Asia/Tokyo',

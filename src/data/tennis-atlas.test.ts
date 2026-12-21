@@ -41,7 +41,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.delraybeachopen.com','mensclaycourt.com','www.wstennis.com','www.barcelonaopenbancsabadell.com','www.bmwopen.de','www.gonetgenevaopen.com','hamburgopenatp500.com','libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['swissopengstaad.ch','www.generaliopen.com','www.delraybeachopen.com','mensclaycourt.com','www.wstennis.com','www.barcelonaopenbancsabadell.com','www.bmwopen.de','www.gonetgenevaopen.com','hamburgopenatp500.com','libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -63,7 +63,7 @@ test('the Sunshine Double links both US events and rolls past the final local da
   assert.deepEqual(upcomingTournaments('2026-12-18','london').map(t=>tournamentRegion(t)),['europe','europe']);
 });
 
-test('the clay season runs from South America through Charleston to Paris', () => {
+test('the clay season runs from South America through Paris to the Alps', () => {
   const clay=upcomingTournaments('2026-12-19','clay');
   assert.deepEqual(clay.map(t=>[t.id,t.start,t.end]),[
     ['buenos-aires-2027','2027-02-06','2027-02-14'],
@@ -83,10 +83,25 @@ test('the clay season runs from South America through Charleston to Paris', () =
     ['hamburg-2027','2027-05-15','2027-05-22'],
     ['strasbourg-2027','2027-05-16','2027-05-22'],
     ['roland-garros-2027','2027-05-23','2027-06-06'],
+    ['gstaad-2027','2027-07-10','2027-07-18'],
+    ['kitzbuhel-wta-2027','2027-07-11','2027-07-18'],
+    ['kitzbuhel-atp-2027','2027-07-17','2027-07-24'],
   ]);
   assert.ok(clay.every(t=>t.status==='published'));
-  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','north','africa',...Array(6).fill('europe'),'africa',...Array(4).fill('europe')]);
-  assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Geneva','Hamburg','Strasbourg','Paris']);
+  assert.deepEqual(clay.map(tournamentRegion),['south','south','south','north','north','africa',...Array(6).fill('europe'),'africa',...Array(7).fill('europe')]);
+  assert.deepEqual(upcomingTournaments('2027-05-03','clay').map(t=>t.city),['Rome','Geneva','Hamburg','Strasbourg','Paris','Gstaad','Kitzbühel','Kitzbühel']);
+});
+
+test('the Alpine stops distinguish the Kitzbühel draws and convert both final days',()=>{
+  const alpine=searchTournaments(tournaments,'alps');
+  assert.deepEqual(alpine.map(t=>t.category),['ATP 250','WTA 125','ATP 250']);
+  const [swiss,women,men]=alpine;
+  assert.equal(swiss.directory?.playersYear,2026);
+  assert.deepEqual(searchTournaments(alpine,'kitzbuhel wta'),[women]);
+  assert.notEqual(women.directory?.players,men.directory?.players);
+  assert.equal(londonStartLabel(women,women.end!,'11:30'),'10:30');
+  assert.deepEqual(men.sessions![men.end!].map(time=>londonStartLabel(men,men.end!,time)),['09:30','12:00']);
+  assert.deepEqual(searchTournaments(upcomingTournaments('2027-07-19'),'Alps'),[men]);
 });
 
 test('the Moroccan stops use Casablanca civil time and their own tour pages',()=>{
@@ -233,7 +248,7 @@ test('published venue starts fall inside the draw and convert to London time',()
   assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
   assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
   assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
-  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','delray-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','libema-2027','munich-2027','rio-2027']);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','delray-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){

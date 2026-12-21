@@ -18,14 +18,22 @@ export function localWeek(now:number,through?:number) {
   });
 }
 
-/** An unreserved hour, independent of the live availability feed. */
-export function proposedHour(venue:Venue, stamp:number, time:string, setting:'Indoor'|'Outdoor', now:number) {
-  if (venue.action!=='book'||venue.access!=='public') return null;
+/** A proposed hour must fit on one London day and have an unambiguous start. */
+export function localHour(stamp:number,time:string,now:number) {
   const day=londonDate(new Date(stamp));
   const start=civilInstant('Europe/London',day,time);
   if(start===null||start<=now)return null;
   const end=start+3600000;
   if(londonDate(new Date(end))!==day)return null;
+  return {day,start,end};
+}
+
+/** An unreserved hour, independent of the live availability feed. */
+export function proposedHour(venue:Venue, stamp:number, time:string, setting:'Indoor'|'Outdoor', now:number) {
+  if (venue.action!=='book'||venue.access!=='public') return null;
+  const hour=localHour(stamp,time,now);
+  if(!hour)return null;
+  const {day,start,end}=hour;
   const activity=venue.timetables?.find(t=>t.label===setting+' courts');
   if(venue.timetables&&!activity)return null;
   const url=timetableForDay(activity?.url??venue.bookingUrl??venue.actionUrl,start);

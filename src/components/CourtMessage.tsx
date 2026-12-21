@@ -54,7 +54,7 @@ export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{k
     }
   }
 
-  return <details className="court-message">
+  return <details className="court-message" data-kind={kind}>
     <summary><Icon name={kind==='gear'?'bag':kind==='play'?'people':'ball'} size={16}/>{titles[kind]}</summary>
     {contacts.length>0&&<select className="tennis-choice" aria-label={kind==='gear'?'Choose a stringer':'Choose a coach'}
       value={recipient} onChange={e=>{setRecipient(e.target.value);setStatus('');}}>

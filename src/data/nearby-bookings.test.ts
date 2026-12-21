@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bookingShortcuts, bookingTerms, matchesBooking, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
+import { localHour } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
 
 test('every rally can find public bookings, including sites with no booking link',()=>{
@@ -92,4 +93,25 @@ test('a selected London day respects both clock changes, freshness and the 48-ho
     assert.equal(nextListedStart(id,{...times,fresh:false},stamp),undefined);
     assert.equal(nextListedStart(id,{...times,now:Date.parse(last)-48*3600000},stamp),undefined);
   }
+});
+
+test('a proposed London hour must be unambiguous, in the future and within the chosen day',()=>{
+  const now=Date.parse('2027-03-27T21:00Z'),stamp=Date.parse('2027-03-28T12:00Z');
+  assert.equal(localHour(stamp,'01:15',now),null);
+  assert.equal(localHour(Date.parse('2027-10-31T12:00Z'),'01:30',now),null);
+  assert.equal(localHour(stamp,'23:15',now),null);
+  assert.equal(localHour(stamp,'16:15',Date.parse('2027-03-28T15:15Z')),null);
+  assert.equal(localHour(stamp,'16:15',now)?.start,Date.parse('2027-03-28T15:15Z'));
+});
+
+test('time comparisons prefer an exact Better start, then a later one on the same day',()=>{
+  const now=Date.parse('2027-03-27T21:00Z'),stamp=Date.parse('2027-03-28T12:00Z');
+  const id='islington-tennis-centre',at=localHour(stamp,'16:15',now)!.start;
+  const slots=[60,-60,0,540].map(minutes=>({venue_id:id,court_name:'Indoor Court 1',
+    remaining_uses:1,start_at:new Date(at+minutes*60000).toISOString()}));
+  const times={now,fresh:true,slots};
+  assert.equal(nextListedStart(id,times,stamp,at)?.start,at);
+  assert.equal(nextListedStart(id,times,stamp,at+60000)?.start,at+3600000);
+  assert.equal(nextListedStart(id,times,stamp,at+61*60000),undefined);
+  assert.equal(nextListedStart(id,{...times,fresh:false},stamp,at),undefined);
 });

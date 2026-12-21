@@ -1,4 +1,5 @@
 import { useRef, useState, type Ref } from 'react';
+import type { BookingProposal } from '../data/nearbyBookings';
 import { localWeek } from '../data/localWeek';
 import { civilInstant, londonDate } from '../data/tennisAtlas';
 import { courtCalendar, parkReleaseCalendar } from '../data/tournamentCalendar';
@@ -7,11 +8,12 @@ import type { LocalActions } from './AtlasLocal';
 import { MessageDraft } from './CourtMessage';
 import { Icon } from './Icon';
 
-function ParkProposal({park,now,week,stamp,setStamp,detailsRef}:{
+function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime}:{
+  initialTime?:string;
   park:ParkGuide;now:number;week:ReturnType<typeof localWeek>;stamp?:number;
   setStamp:(stamp?:number)=>void;detailsRef:Ref<HTMLDetailsElement>;
 }) {
-  const [time,setTime]=useState('');
+  const [time,setTime]=useState(initialTime??'');
   const day=week.find(d=>d.stamp===stamp);
   const booking=parkBookingLink(park,day?.stamp);
   const date=day?londonDate(new Date(day.stamp)):'';
@@ -65,9 +67,9 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef}:{
   </>;
 }
 
-export function NearbyParks({park,choose,onHub,now,initialDay}:{initialDay?:number;now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
+export function NearbyParks({park,choose,onHub,now,proposal}:{proposal?:BookingProposal;now:number;park:ParkGuide;choose:(id:string)=>void;onHub:LocalActions['onHub']}) {
   const release=nextParkRelease(park,now);
-  const [stamp,setStamp]=useState(initialDay);
+  const [stamp,setStamp]=useState(proposal?.stamp);
   const details=useRef<HTMLDetailsElement>(null);
   const week=localWeek(now,release?.playStamp);
   const selectedDay=week.find(d=>d.stamp===stamp);
@@ -151,7 +153,7 @@ export function NearbyParks({park,choose,onHub,now,initialDay}:{initialDay?:numb
           <small>{park.shopDetail??'Browse nearby tennis shops and services'}</small></span>
         <Icon name="arrow" size={15}/>
       </button>
-      <ParkProposal key={park.id} park={park} now={now} week={week} stamp={stamp} setStamp={setStamp} detailsRef={details}/>
+      <ParkProposal key={park.id} initialTime={stamp===proposal?.stamp?proposal?.time:undefined} park={park} now={now} week={week} stamp={stamp} setStamp={setStamp} detailsRef={details}/>
       <nav className="park-links" aria-label="Islington tennis hub">
         <button className="text-button" onClick={()=>onHub('partners')}>Player directory <Icon name="arrow" size={14}/></button>
         <button className="text-button" onClick={()=>onHub('coaching')}>Coaches <Icon name="arrow" size={14}/></button>

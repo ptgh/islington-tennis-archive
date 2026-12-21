@@ -1,3 +1,4 @@
+import type { MessageKind } from './courtMessages.ts';
 import { courtStarts, timetableForDay } from './courtInvites.ts';
 import { LIVE_TIME_VENUES, type FreeSlot } from './freeCourts.ts';
 import { courtLocations } from '../scene/boroughGeometry.ts';
@@ -10,6 +11,10 @@ import { londonPreviewTime } from './lightingTime.ts';
 export const origins=courtLocations(venues);
 export const bookingChoices={all:'All courts',social:'Group play',lessons:'Coaching',hire:'Racquet hire'};
 export type BookingChoice=keyof typeof bookingChoices;
+export type BookingProposal={stamp:number;time?:string;draft?:MessageKind};
+export type BookingComparison={
+  originId:string;choice:BookingChoice;proposal?:BookingProposal;previewId?:string;
+};
 
 // A rally can be a starting point even when the site has no public booking.
 // Only count activities at this site, excluding off-site shops and directories.
@@ -54,10 +59,10 @@ export function bookingShortcuts(id:string, choice:BookingChoice, stamp?:number)
 }
 
 // A selected day is a London civil day, intersected with the same 48-hour snapshot.
-export function nextListedStart(id:string,{fresh,slots,now}:{fresh:boolean;slots:FreeSlot[];now:number},stamp?:number){
+export function nextListedStart(id:string,{fresh,slots,now}:{fresh:boolean;slots:FreeSlot[];now:number},stamp?:number,atOrAfter?:number){
   if(!fresh||!LIVE_TIME_VENUES.includes(id))return;
   const venue=bookableVenues.find(v=>v.id===id);
-  let from=now,until=now+48*3600000;
+  let from=Math.max(now,atOrAfter??now),until=now+48*3600000;
   if(stamp!==undefined){
     from=Math.max(from,londonPreviewTime(new Date(stamp),0));
     until=Math.min(until,londonPreviewTime(new Date(stamp+86400000),0));
