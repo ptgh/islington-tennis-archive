@@ -25,6 +25,9 @@ html:not(.drill) :is(#drill-score,.drill-only),.drill :is(#scoreboard,.rally-str
 #drill-score{font-size:13px}
 #marks{gap:4px}
 #marks i{display:grid;place-items:center;width:17px;height:17px;border:1px solid #a2b9ac;border-radius:50%;font:700 12px/1 sans-serif}
+#marks i[hidden],html:not(.can-retry) #retry,.can-retry #restart{display:none}
+.can-retry #retry{background:#f9e3ce;color:#693b20}
+.can-retry #retry:hover{background:#f4d3b3}
 #marks .hit{background:#cceba7;color:#14362b;border-color:transparent}
 #marks .miss{background:#f1bb9f;color:#452416;border-color:transparent}
 html:not(.drill-done) :is(#switch,#match,#plan),.drill-done :is(#pause,#mute,#help),#plan[hidden]{display:none}

@@ -7,7 +7,8 @@ import { nextParkRelease, parkGuide } from '../data/parkGuides';
 import { parkReleaseCalendar } from '../data/tournamentCalendar';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
 import { londonPreviewTime } from '../data/lightingTime';
-import { localHour, localWeek } from '../data/localWeek';
+import { localHour, localWeek, weeklyLinks } from '../data/localWeek';
+import { bookableVenues } from '../data/venues';
 import type { LocalActions } from './AtlasLocal';
 import { bookingDistance as distance, bookingChoices, bookingShortcuts, nearestStringer, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
 import { boroughBounds, boroughGeography } from '../scene/boroughGeometry';
@@ -84,6 +85,7 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
   const {originId,choice,proposal,previewId}=comparison;
   const week=localWeek(times.now);
   const day=week.find(d=>d.stamp===proposal?.stamp);
+  const sessions=day&&choice!=='hire'?weeklyLinks(bookableVenues,day).sessions.filter(s=>choice==='all'||s.kind===choice):[];
   const time=day?proposal?.time:'';
   const hour=day&&time?localHour(day.stamp,time,times.now):null;
   const invalid=!!time&&!hour;
@@ -171,6 +173,10 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
         </button>
         {!invalid&&<BookingTiming id={r.id} times={times} forecast={forecast} onPick={(id,start)=>onPick(id,start,day?proposal:undefined)} stamp={day?.stamp}
           requested={hour?.start} start={r.listed}/>}
+        {sessions.filter(s=>s.venueId===r.id).map(s=><div key={s.url} className="atlas-booking-time atlas-usual-session">
+          <small>Usual {day?.day} session · Check with organiser<br/>{s.when}</small>
+          <a href={s.url} target="_blank" rel="noreferrer">{s.name} <Icon name="external" size={13}/></a>
+        </div>)}
         <BookingLinks id={r.id} choice={choice} showStringer={!!day&&proposal?.draft==='gear'} stamp={day?.stamp} onHub={onHub}
           returnHere={previewId===r.id} onPreview={()=>onPreview(r.id,comparison)}/>
       </div>)}

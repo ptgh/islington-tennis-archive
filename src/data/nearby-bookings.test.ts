@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
+import { bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
 import { localHour } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
@@ -17,6 +17,10 @@ test('mapped restringing options follow the starting court, excluding mobile and
   for(const [id,shop] of [['regents-park','wigmore-sports'],['clissold-park','hackney-tennis-shop']]){
     const origin=origins.find(o=>o.id===id)!;
     const result=nearestStringer(origin);
+    const shops=rankedStringers(origin);
+    assert.deepEqual(shops.map(s=>s.id).sort(),['hackney-tennis-shop','wigmore-sports']);
+    assert.deepEqual(shops[0],result);
+    assert.ok(shops[0].metres<shops[1].metres);
     assert.equal(result.id,shop);
     assert.ok(result.metres>0&&result.metres<1500);
   }

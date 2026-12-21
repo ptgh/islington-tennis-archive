@@ -23,6 +23,11 @@ test('weekly sessions respect the venue and hand off to the correct activity',()
   const thursday=weeklyLinks(centre,week[3]);
   assert.ok(thursday.sessions[0].url.endsWith('/tennis-drop-in/2027-01-14/by-time'));
   assert.match(thursday.sessions[0].detail,/13:30–15:00/);
+  assert.equal(thursday.sessions[0].kind,'lessons');
+  assert.match(thursday.sessions[0].when,/13:30–15:00/);
+  const wednesday=weeklyLinks(venues,week[2]).sessions;
+  assert.deepEqual(wednesday.map(s=>s.venueId).sort(),['islington-tennis-centre','rosemary-gardens']);
+  assert.ok(wednesday.every(s=>s.kind==='social'));
   assert.equal(weeklyLinks(venues,week[2]).sessions.length,2);
   assert.equal(weeklyLinks(centre,week[2]).sessions.length,1);
   assert.ok(weeklyLinks(venues,week[6]).sessions.some(s=>s.url.includes('weekend-mix-ins')));

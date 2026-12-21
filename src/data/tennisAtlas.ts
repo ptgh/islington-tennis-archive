@@ -78,6 +78,12 @@ const kitzbuhel = {
 const summerEntries=['Aryna Sabalenka','Alexander Zverev','Elena Rybakina','Alex de Minaur','Mirra Andreeva','Daniil Medvedev',
   'Iga Świątek','Naomi Osaka','Taylor Fritz','Jessica Pegula','João Fonseca','Kimberly Birrell'];
 
+// Selected names checked against the Hobart and Adelaide fields and the Melbourne singles lists.
+const hobartEntries=['Paula Badosa','Clara Tauson','Elisabetta Cocciaretto','Peyton Stearns','Xinyu Wang','Sonay Kartal',
+  'Magda Linette','Alycia Parks','Maya Joint','Taylah Preston','Daria Snigur','Camila Osorio'];
+const adelaideEntries=['Mirra Andreeva','Novak Djokovic','Arthur Fery','Belinda Bencic','Victoria Mboko','Elise Mertens',
+  'Tomas Martin Etcheverry','Alejandro Davidovich Fokina','Diana Shnaider','Leylah Fernandez','Maria Sakkari','Zizou Bergs'];
+
 export const tournaments: Tournament[] = [
   { id:'wta-finals-2026', name:'WTA Finals', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
     category:'Tour finals', surface:'Hard', year:2026, start:'2026-11-08', end:'2026-11-15', status:'published',
@@ -152,15 +158,25 @@ export const tournaments: Tournament[] = [
     dateNote:'Tennis Australia’s summer calendar lists 4–9 January for the two draws. The venue page includes Sunday 3 January as well.', source:summerCalendar, url:'https://www.tennis.com.au/canberra-international' },
   { id:'hobart-2027', name:'Hobart International', city:'Hobart', country:'Australia', venue:'Domain Tennis Centre', lat:-42.874, lng:147.328,
     category:'WTA 250', surface:'Hard', year:2027, start:'2027-01-09', end:'2027-01-16', status:'published',
-    directory:{players:'https://www.tennis.com.au/hobart-international/news/2026/12/full-field-revealed-for-hobart-international-2027',playersYear:2027},
-    dateNote:'The women play above the Hobart waterfront in Tasmania. The final falls the day before the Australian Open main draw begins.', source:summerCalendar, url:'https://www.tennis.com.au/hobart-international' },
+    directory:{players:'https://www.tennis.com.au/hobart-international/news/2026/12/full-field-revealed-for-hobart-international-2027',playersYear:2027,
+      order:'https://www.tennis.com.au/hobart-international/tournament/orders-of-play'},
+    entries:hobartEntries,
+    sessionCourt:'Centre Court',
+    sessions:{
+      '2027-01-09':['11:00'],'2027-01-10':['11:00'],'2027-01-11':['12:00','18:30'],'2027-01-12':['12:00','18:30'],
+      '2027-01-13':['12:00','18:30'],'2027-01-14':['13:00','18:30'],'2027-01-15':['13:00'],'2027-01-16':['13:00'],
+    },
+    dateNote:'The women play above the Hobart waterfront in Tasmania. The final falls the day before the Australian Open main draw begins.', source:'https://www.tennis.com.au/hobart-international/visit', url:'https://www.tennis.com.au/hobart-international' },
   { id:'adelaide-2027', name:'Adelaide International', city:'Adelaide', country:'Australia', venue:'The Drive', lat:-34.921, lng:138.594,
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-11', end:'2027-01-16', status:'published',
-    directory:{players:'https://www.tennis.com.au/adelaide-international/news/2026/12/first-stars-confirmed-for-adelaide-international-2027',playersYear:2027},
+    directory:{players:'https://www.tennis.com.au/sa/news/2026/12/16/novak-djokovic-returns-to-adelaide-international-2027',playersYear:2027,
+      order:'https://www.tennis.com.au/adelaide-international/tournament/orders-of-play'},
+    entries:adelaideEntries,
     dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
   { id:'australian-open-2027', directory:{players:'https://ausopen.com/articles/news/australian-open-2027-entry-lists-revealed',playersYear:2027,
       draws:'https://ausopen.com/draws',order:'https://ausopen.com/schedule'},
-    entries:[...summerEntries,'Carlos Alcaraz','Novak Djokovic','Emma Raducanu','Talia Gibson','Holger Rune','Loïs Boisson','Thanasi Kokkinakis'],
+    entries:[...new Set([...summerEntries,...hobartEntries,...adelaideEntries,'Carlos Alcaraz','Emma Raducanu','Talia Gibson',
+      'Holger Rune','Loïs Boisson','Thanasi Kokkinakis'])].sort((a,b)=>a.localeCompare(b,'en')),
     name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
     dateNote:'Opening Week starts on 10 January. The main draw runs from 17 January, with singles finals on 30 and 31 January.', source:summerCalendar, url:'https://ausopen.com/' },

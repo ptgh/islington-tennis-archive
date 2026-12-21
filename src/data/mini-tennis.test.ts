@@ -5,7 +5,20 @@ import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts
 import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+
+test('missed shots retain the original feed side through consecutive retries',()=>{
+ for(const kind of ['serve','return']){
+  const full:{x:number;y:number;side:number}[]=drillTargets(kind);
+  const retries=[full[1],full[3],full[4],full[5]];
+  assert.deepEqual(retries.map(t=>t.side),[-1,-1,1,-1]);
+  for(const t of retries){
+   assert.equal(pointerTarget(t,kind==='serve',t.side).y,t.y);
+   assert.equal(targetIsIn({...t,serve:kind==='serve'},t.side),true);
+  }
+  assert.deepEqual(full.map(({side,...point})=>point),kind==='serve'?serveTargets:returnTargets);
+ }
+});
 
 test('bounce cues bring keyboard aim closer to the target from either side',()=>{
  const target={x:-8,y:0};

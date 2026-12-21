@@ -94,6 +94,11 @@ test('alternative timetables use the same London day and keep centre activities 
 test('local messages carry the chosen time and only a player invite includes the booking link',()=>{
   const [choice]=courtStarts(centre,[{...slot('Indoor Court 1'),end_at:'2027-06-02T09:00:00Z'}],start,start+1);
   assert.equal(courtMessage('play',centre,choice),courtInvitation(centre,choice));
+  const focus='I’d like to practise deep returns.';
+  for(const kind of ['play','coaching'] as const){
+    assert.equal(courtMessage(kind,centre,choice,focus),courtMessage(kind,centre,choice)+'\n\n'+focus);
+  }
+  assert.equal(courtMessage('gear',centre,choice,focus),courtMessage('gear',centre,choice));
   assert.match(courtMessage('coaching',centre,choice),/Islington Tennis Centre \(indoor\).*09:00–10:00 London time/);
   const gear=courtMessage('gear',centre,choice);
   assert.match(gear,/before Wed 2 Jun at 09:00 London time/);

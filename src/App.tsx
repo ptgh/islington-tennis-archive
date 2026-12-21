@@ -251,7 +251,9 @@ export default function App() {
     :section==='coaching'?Object.keys(coachCounts):results.map(v=>v.id),[results,section,playCounts,coachCounts,serviceFilters]);
   const selected=venues.find(v=>v.id===selectedId);
   const service=hubServices.find(s=>s.id===serviceId);
-  const canEnquire=!service||(service.kind==='gear'?service.restringing:service.venueId===plannedVenue?.id);
+  const canEnquire=service
+    ? service.kind==='gear'?service.restringing:service.venueId===plannedVenue?.id
+    : !opportunity||!!plannedVenue&&opportunity.venueIds.includes(plannedVenue.id);
   const route=busRoutes.find(r=>r.id===routeId);
   const visited=venues.find(v=>v.id===visitId)??otherCourtPins.find(site=>site.id===visitId);
   const visitedPark=parkGuide(visited?.id);
@@ -459,9 +461,15 @@ export default function App() {
     {visited&&practiceOpen&&<CourtPractice onPlan={openAtlas} onHub={fromAtlas} venueId={visited.id} venueName={visited.name} onClose={()=>{setPracticeOpen(false);practiceButton.current?.focus({preventScroll:true});}}/>}
     <div className="place-title"><h2>Islington</h2><p>London, at play.</p><span className="title-rule"/></div>
     <div className="map-toolbar" aria-label="Map controls"><QualityControl settings={viewSettings} onChange={setViewSettings} {...cardProps('quality')}/><div className="zoom-buttons"><button aria-label="Zoom in" title="Zoom in" onClick={()=>map.current?.zoomIn()}><Icon name="plus"/></button><button aria-label="Zoom out" title="Zoom out" onClick={()=>map.current?.zoomOut()}><Icon name="minus"/></button></div><MapViewControl {...cardProps('view')} onOrbit={(yaw,pitch)=>map.current?.orbit(yaw,pitch)} onReset={resetMapView}/><button className="icon-button" aria-label="Reset map view" title="Reset map view" onClick={resetMapView}><Icon name="reset"/></button></div>
-    <footer className="map-footer"><div className="map-footer__left"><MapLayers {...cardProps('layers')} onCameras={()=>setCard('cameras')} onQuality={()=>setCard('quality')}><div className="layer-controls"><button className="pill" aria-label="Station labels" aria-pressed={stations} onClick={()=>setStations(!stations)}><span className="roundel tiny"/> Stations</button><button className="pill" aria-pressed={showBuses} onClick={()=>setShowBuses(!showBuses)}><Icon name="bus" size={14}/> Buses</button><button className="pill" aria-pressed={showTrains} onClick={()=>setShowTrains(!showTrains)} title="Miniature trains on mapped surface railways"><Icon name="train" size={14}/> Trains</button><button className="pill" aria-pressed={motionRunning} onClick={()=>setMotionRunning(!motionRunning)}><Icon name={motionRunning?'pause':'play'} size={13}/><span>{motionRunning?'Pause world':'Play world'}</span></button></div></MapLayers><div className="map-play-launchers"><MapCourts {...cardProps('courts')} groups={courtList} forecast={forecast} availability={availability} onListed={planListedTime} onWatch={visitCourt} onPlan={openAtlas} onHub={fromAtlas} onListing={(kind,id)=>{
+    <footer className="map-footer"><div className="map-footer__left"><MapLayers {...cardProps('layers')} onCameras={()=>setCard('cameras')} onQuality={()=>setCard('quality')}><div className="layer-controls"><button className="pill" aria-label="Station labels" aria-pressed={stations} onClick={()=>setStations(!stations)}><span className="roundel tiny"/> Stations</button><button className="pill" aria-pressed={showBuses} onClick={()=>setShowBuses(!showBuses)}><Icon name="bus" size={14}/> Buses</button><button className="pill" aria-pressed={showTrains} onClick={()=>setShowTrains(!showTrains)} title="Miniature trains on mapped surface railways"><Icon name="train" size={14}/> Trains</button><button className="pill" aria-pressed={motionRunning} onClick={()=>setMotionRunning(!motionRunning)}><Icon name={motionRunning?'pause':'play'} size={13}/><span>{motionRunning?'Pause world':'Play world'}</span></button></div></MapLayers><div className="map-play-launchers"><MapCourts {...cardProps('courts')} groups={courtList} courtPlan={courtPlan} activeVenueId={visited?.id??selected?.id??plannedVenue?.id} forecast={forecast} availability={availability} onListed={planListedTime} onWatch={visitCourt} onPlan={openAtlas} onHub={fromAtlas} onListing={(kind,id,venueId)=>{
         changeSection(kind);
-        if(kind==='play')selectPlay(id);else selectService(id);
+        if(kind==='play'){
+          selectPlay(id);
+          if(venueId){setPlayVenueId(venueId);setPlayFocusId(venueId);}
+        }else{
+          selectService(id);
+          if(kind==='coaching'&&venueId)setCoachVenue(venueId);
+        }
       }} onCompare={choice=>{
         const originId=visited?.id??selected?.id??(courtPlan.venueId||'highbury-fields');
         openAtlas(originId,{originId,choice});

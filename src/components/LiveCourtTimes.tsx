@@ -7,7 +7,7 @@ import { courtMessage } from '../data/courtMessages';
 import type { CourtPlan } from './useCourtPlan';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
 import { courtCalendar } from '../data/tournamentCalendar';
-import { courtInvitation, courtStarts, otherTimetables, type CourtStart } from '../data/courtInvites';
+import { courtStarts, otherTimetables, type CourtStart } from '../data/courtInvites';
 import { venues, type Venue } from '../data/venues';
 import type { CourtAvailability } from './useCourtAvailability';
 import { Icon } from './Icon';
@@ -39,10 +39,10 @@ export function useNextFreeCourts(enabled: boolean) {
   return next;
 }
 
-function InviteActions({venue, choice, now}:{venue:Venue;choice:CourtStart;now:number}) {
+function InviteActions({venue, choice, now, practice}:{venue:Venue;choice:CourtStart;now:number;practice?:string}) {
   const calendar=courtCalendar(venue,choice,new Date(now));
   const [result,setResult]=useState<'idle'|'copied'|'manual'>('idle');
-  const message=courtInvitation(venue,choice);
+  const message=courtMessage('play',venue,choice,practice);
   async function copy() {
     try {
       await navigator.clipboard.writeText(message);
@@ -89,10 +89,10 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast,practice}
           <Icon name={selected?'check':'calendar'} size={15}/>
           {selected?'Using this time in the hub':'Use this time in the hub'}
         </button>}
-        {choice&&<InviteActions now={now} key={choice.id} choice={choice} venue={venue}/>}
+        {choice&&<InviteActions practice={practice} now={now} key={choice.id} choice={choice} venue={venue}/>}
         <small>London time. Book separately on Better to secure the court.</small>
         {range&&selected&&choice&&(['play','coaching','gear'] as const).map(kind=>
-          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact={kind!=='play'} initial={courtMessage(kind,venue,choice)+(practice&&kind!=='gear'?'\n\n'+practice:'')}/>
+          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact={kind!=='play'} initial={courtMessage(kind,venue,choice,practice)}/>
         )}
         {choice&&<details className="compare-day">
           <summary>Other courts on {choice.day}

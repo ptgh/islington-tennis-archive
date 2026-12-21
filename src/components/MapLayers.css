@@ -55,6 +55,13 @@ html[data-map-short] :is(.map-courts__local,.map-courts__booking){padding:0}
 .map-courts__scope button{line-height:1.22;min-height:44px;padding:5px 6px;border-radius:9px;font-size:12px;font-weight:500}
 .map-courts__scope button:hover{background:#d5dfc9}
 .map-courts__scope button[aria-pressed=true]{color:#fffdf5;background:var(--ink)}
+.map-courts__venue{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-bottom:8px}
+.map-courts__venue select{min-width:0;margin:0;font-weight:500}
+.map-courts__venue select:only-child{grid-column:1/-1}
+.map-courts__venue button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:6px 8px;border-radius:10px;font-weight:500;font-size:13px;background:#e1ead9}
+.map-courts__venue button:is(:hover,:focus-visible){background:var(--ink);color:var(--paper)}
+.map-courts__venue small{padding-left:8px;color:#526950;font-size:12px}
+@media(pointer:coarse){.map-courts__venue select{font-size:16px}}
 .map-courts__compare{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;font-size:13px;font-weight:500;padding:6px 9px;border:1px solid #ced9c4;border-radius:10px;margin-bottom:8px}
 .map-courts__compare:hover,.map-courts__compare:focus-visible{background:#e1ead9}
 .map-courts__compare svg:last-child{margin-left:auto}

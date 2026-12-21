@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { CourtStart } from '../data/courtInvites';
 import { composeEnquiry, contactChannel, courtMessage, enquiryOptions, providerDraft, stringingDetails, type DraftContact, type MessageKind } from '../data/courtMessages';
-import { bookingDistance, nearestStringer, origins } from '../data/nearbyBookings';
+import { bookingDistance, rankedStringers, origins } from '../data/nearbyBookings';
 import { hubServices, type HubService } from '../data/hub';
 import { parseRacquetProfile, RACQUET_PROFILE_KEY } from '../data/racquets';
 import type { Venue } from '../data/venues';
@@ -26,7 +26,8 @@ export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{k
   const selected=contacts.find(s=>s.id===recipient);
   const direct=providerDraft(kind,venue.id,message,service??selected);
   const origin=chooseContact&&kind==='gear'&&origins.find(o=>o.id===venue.id);
-  const nearest=origin&&nearestStringer(origin);
+  const distances=new Map(origin?rankedStringers(origin).map(s=>[s.id,s.metres]):[]);
+  if(origin)contacts.sort((a,b)=>(distances.get(a.id)??Number.MAX_SAFE_INTEGER)-(distances.get(b.id)??Number.MAX_SAFE_INTEGER));
 
   function toggleSetup() {
     setStatus('');
@@ -63,7 +64,7 @@ export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{k
     {contacts.length>0&&<select className="tennis-choice" aria-label={kind==='gear'?'Choose a stringer':'Choose a coach'}
       value={recipient} onChange={e=>{setRecipient(e.target.value);setStatus('');}}>
       <option value="">{kind==='gear'?'Choose a stringer':'Choose a coach'} (optional)</option>
-      {contacts.map(s=><option key={s.id} value={s.id}>{s.name}{nearest&&s.id===nearest.id?' · '+bookingDistance(nearest.metres)+' from court':''}</option>)}
+      {contacts.map(s=><option key={s.id} value={s.id}>{s.name}{distances.has(s.id)?' · '+bookingDistance(distances.get(s.id)!)+' from court':''}</option>)}
     </select>}
     {selected&&<div className="court-invite">
       <a href={selected.url} target="_blank" rel="noreferrer">{selected.actionLabel} <Icon name="external" size={14}/></a>

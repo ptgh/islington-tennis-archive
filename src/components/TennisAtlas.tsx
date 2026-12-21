@@ -203,11 +203,13 @@ function DrawLinks({event}:{event:Tournament}) {
   </nav>;
 }
 
-function TeamSheets({event,query}:{event:Tournament;query:string}) {
+function TeamSheets({event,query,now,follow}:{event:Tournament;query:string;now:number;follow:(player:string,stop:Tournament)=>void}) {
   const match=matchedTeam(event,query);
   const [country,setCountry]=useState(match?.country??event.teams?.[0]?.country);
   const team=event.teams?.find(t=>t.country===country);
   if(!team)return null;
+  const singles=upcomingTournaments(now).filter(t=>t.entries);
+  const links=team.players.split(', ').flatMap(player=>singles.filter(t=>t.entries?.includes(player)).map(stop=>({player,stop})));
   return <details className="atlas-session atlas-teams" open={!!match}>
     <summary>Team sheets · {event.city}</summary>
     <label>Group stage
@@ -216,6 +218,12 @@ function TeamSheets({event,query}:{event:Tournament;query:string}) {
       </select>
     </label>
     <p aria-live="polite">{team.players}</p>
+    {links.length>0&&<section className="atlas-team-links" aria-label="Singles tournaments for this team">
+      <small>Also entered in singles</small>
+      {links.map(({player,stop})=><button key={player+stop.id} onClick={()=>follow(player,stop)}>
+        <span>{player}</span> <span>{stop.city} <Icon name="arrow" size={13}/></span>
+      </button>)}
+    </section>}
     <a href={team.url} target="_blank" rel="noreferrer">{team.country} team page <Icon name="external" size={14}/></a>
     <small>Listed on 21 December 2026 · Entries can change.</small>
   </details>;
@@ -269,7 +277,7 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
   const player=matchedEntry(event,tourQuery);
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
+  const artwork=event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
     ['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
@@ -315,7 +323,8 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
       </div>}
       <small>Selected entries only. See the official player list for the full field.</small>
     </details>}
-    {event.teams&&<TeamSheets key={'teams-'+event.id+tourQuery} event={event} query={tourQuery}/>}
+    {event.teams&&<TeamSheets key={'teams-'+event.id+tourQuery} event={event} query={tourQuery} now={now}
+      follow={(name,stop)=>{onPlayer(name);onSelect(stop);}}/>}
     <SessionTime key={event.id} event={event} now={now}/>
     {parallel&&<button className="text-button atlas-parallel" onClick={()=>onSelect(parallel)}>
       {event.teams?'United Cup':'Same dates'} in {tourNames[parallel.city]??parallel.city} <Icon name="arrow" size={15}/>
@@ -519,7 +528,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           <TourMap key={selected?.id} events={listed} selected={selected} onSelect={chooseEvent} onHome={onHome}/>
           {selected
             ? <EventDetails tourQuery={tourQuery} onPlayer={name=>{setEventId(selected.id);setFilter('all');setMonth('');setTourQuery(name);}} saved={saved.includes(selected.id)} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
-                events={listed} onSelect={setEventIdFromTournament} event={selected} now={now} onClub={showClub}
+                events={listed} onSelect={chooseEvent} event={selected} now={now} onClub={showClub}
                 comparison={comparison} onChange={setComparison} onHub={onHub}
                 onPlan={(id,request)=>{switchView('local');pickBooking(id,undefined,request);}}
                 onIndoor={showIndoor} onCompare={(choice,proposal=comparison.proposal)=>{setComparison({...comparison,choice,proposal,previewId:undefined});setLocalView('distance');switchView('local');}}/>
@@ -576,5 +585,4 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
       {view!=='court'&&<footer className="atlas-lta"><div><span className="atlas-eyebrow">MORE TENNIS WITH THE LTA</span><p>Discover ways to play, improve your game and follow the British tennis season.</p></div><div><a href="https://www.lta.org.uk/play/" target="_blank" rel="noreferrer">Explore the LTA <Icon name="external" size={15}/></a><a href={LTA_CALENDAR} target="_blank" rel="noreferrer">Full tournament calendar <Icon name="external" size={15}/></a><span>Independent guide · not affiliated with the LTA</span></div></footer>}
     </div>
   </dialog>;
-  function setEventIdFromTournament(event:Tournament){setEventId(event.id);}
 }

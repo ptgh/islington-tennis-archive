@@ -279,6 +279,12 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-entries>.atlas-filters{display:flex}
 .atlas-entries button,.atlas-session>.atlas-next-session{min-height:44px}
 .atlas-session>.atlas-next-session{display:flex;align-items:center;gap:6px;margin-top:6px;text-align:left;font-size:12px}
+.atlas-team-links{background:#e9efdf;border-radius:9px;padding:10px 12px 2px;margin:4px 0}
+.atlas-team-links small{color:#526952}
+.atlas-team-links button{min-height:44px;display:flex;gap:8px;align-items:center;justify-content:space-between;text-align:left;width:100%;font-size:12px}
+.atlas-team-links button+button{border-top:1px solid var(--line)}
+.atlas-team-links button span:last-child{display:flex;align-items:center;gap:5px;font-weight:600}
+.atlas-team-links button:hover span:first-child{text-decoration:underline;text-underline-offset:3px}
 .atlas-teams a{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-underline-offset:4px}
 .atlas-session output{display:block;background:#e9efdf;padding:9px;border-radius:7px;font-weight:500}
 @container(max-width:720px){
@@ -417,6 +423,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 }
 .atlas-booking-time{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:0 4px 12px 44px}
 .atlas-booking-time small{flex:1 1 130px}
+.atlas-usual-session{padding:9px 10px;border-radius:10px;background:#eaf0e3}
+.atlas-usual-session small{white-space:pre-line}
 .atlas-booking-time a,.atlas-booking-time button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 11px;border:1px solid #ced9c4;border-radius:9px;background:var(--paper);font-size:12px;color:var(--ink);text-decoration:none}
 .atlas-booking-time button{background:var(--ink);color:var(--paper)}
 .atlas-booking-time a:hover,.atlas-booking-time button:hover{background:#37624d;color:white}

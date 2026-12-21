@@ -42,6 +42,12 @@ export const returnTargets = [
   { label: 'Deep middle', x: -9.6, y: 0 },
   { label: 'Deep middle', x: -9.6, y: 0 },
 ];
+// Carry the original feed side with each shot. Two missed targets can be on
+// the same wing, even when their landing points coincide in the middle.
+export function drillTargets(challenge) {
+  return (challenge === 'return' ? returnTargets : serveTargets)
+    .map((target, i) => ({ ...target, side: i % 2 ? -1 : 1 }));
+}
 export const targetRadius = .88;
 export function hitsTarget(landing, target) {
   return Math.hypot(landing.x - target.x, landing.y - target.y) <= targetRadius;

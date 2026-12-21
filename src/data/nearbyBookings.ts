@@ -39,9 +39,13 @@ const stringers=mappedServices.filter(s=>s.kind==='gear'&&s.restringing).map(s=>
   const [x,z]=projectPoint(s.lng,s.lat);
   return {id:s.id,name:s.name,x,z};
 });
-export function nearestStringer(from:{x:number;z:number}){
+export function rankedStringers(from:{x:number;z:number}){
   return stringers.map(({id,name,x,z})=>({id,name,metres:Math.round(Math.hypot(x-from.x,z-from.z)*10)}))
-    .sort((a,b)=>a.metres-b.metres)[0];
+    .sort((a,b)=>a.metres-b.metres);
+}
+
+export function nearestStringer(from:{x:number;z:number}){
+  return rankedStringers(from)[0];
 }
 
 export function bookingTerms(id:string){

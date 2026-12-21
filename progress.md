@@ -80,3 +80,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Checked listed Better starts and proposed practice times separately through editable drafts. The nearest mapped stringer now appears alongside each venue when comparing restringing options.
 - Modelled Brisbane and Melbourne in Blender. Checked player links across Brisbane, Melbourne and Sydney, London time conversions and a calendar download. The Pat Rafter Arena starts are provisional.
 - Checked desktop and emulated mobile windows in Chromium and WebKit. Regenerated guide data with no diff. The production build and all 383 tests passed. No physical-device test, real booking or outbound invitation was involved.
+
+## Retry missed shots and plan from a court
+- Marked first bounces in the drill review and added retries for just the missed shots. Checked one missed return, two serves from the same side, consecutive retries, replaying all six, a tie-break, rotation and restored focus on Highbury Fields View 10.
+- Linked the Rallies Local directory to the four public Better venues, listed times, map visits and existing player, coaching and restringing drafts. Checked two mapped shop distances, an expired feed, the weekly social and coaching links, and the practice goal in a copied invite.
+- Built Hobart and Adelaide miniatures in Blender. Linked selected singles entries from United Cup teams. Checked the provisional Hobart starts, London reminders and Adelaide’s half-hour conversion. Adelaide start times remain manual.
+- Regenerated the visitor guide data with no changes. Production build and all 385 tests passed. Checked Chromium and WebKit with emulated phone sizes. No physical device, sent messages or real bookings were involved.

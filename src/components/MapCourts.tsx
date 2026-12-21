@@ -1,13 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CompareStarts } from './CompareStarts';
 import { DirectorySearch, mapResultKeys } from './DirectorySearch';
 import { normalisePlace } from './placeSearch';
 import { courtStarts, type CourtStart } from '../data/courtInvites';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
+import type { CourtPlan } from './useCourtPlan';
 import type { CourtAvailability } from './useCourtAvailability';
 import { freeLabel } from '../data/freeCourts';
 import type { LocalActions } from './AtlasLocal';
-import { bookingChoices, bookingShortcuts, bookingTerms, matchesBooking, type BookingChoice } from '../data/nearbyBookings';
+import { bookingChoices, bookingShortcuts, bookingTerms, bookingDistance, matchesBooking, origins, rankedStringers, type BookingChoice } from '../data/nearbyBookings';
 import { hubServices } from '../data/hub';
 import { playOpportunities } from '../data/play';
 import { bookableVenues } from '../data/venues';
@@ -19,8 +20,8 @@ import type { WatchableCourt } from '../scene/boroughGeometry';
 
 // Only public directory entries belong in map search. Player cards remain in the signed-in finder.
 const listings=[
-  ...playOpportunities.map(o=>({id:o.id,section:'play' as const,name:o.name,area:o.area,scope:o.kind,venueId:o.venueIds.length===1?o.venueIds[0]:undefined})),
-  ...hubServices.map(s=>({id:s.id,section:s.kind,name:s.name,area:s.area,venueId:s.venueId,
+  ...playOpportunities.map(o=>({id:o.id,section:'play' as const,name:o.name,area:o.area,scope:o.kind,venueIds:o.venueIds,venueId:o.venueIds.length===1?o.venueIds[0]:undefined})),
+  ...hubServices.map(s=>({id:s.id,section:s.kind,name:s.name,area:s.area,venueId:s.venueId,venueIds:s.venueId?[s.venueId]:[],
     scope:s.kind==='coaching'?'lessons':s.id==='centre-racquet-hire'?'hire':'gear',restringing:s.restringing})),
 ].map(item=>({...item,venue:bookableVenues.find(v=>v.id===item.venueId)}));
 type ListingSection=typeof listings[number]['section'];
@@ -32,14 +33,29 @@ const shortcuts={
 } as const;
 
 /** Rallies and booking guides share a search field and a single keyboard path. */
-export function MapCourts({ open, onOpenChange, groups, availability, forecast, onListed, onWatch, onPlan, onHub, onCompare, onListing }: { onListing:(section:ListingSection,id:string)=>void; onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
+export function MapCourts({ open, onOpenChange, groups, availability, courtPlan, activeVenueId, forecast, onListed, onWatch, onPlan, onHub, onCompare, onListing }: {
+  courtPlan:CourtPlan; activeVenueId?:string;
+  onListing:(section:ListingSection,id:string,venueId?:string)=>void; onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [mode,setMode]=useState<'watch'|'booking'|'local'>('watch');
   const [section,setSection]=useState<ListingSection>('play');
   const booking=mode==='booking',directory=mode==='local';
+  const [venueId,setVenueId]=useState('');
+  const venue=open&&directory?bookableVenues.find(v=>v.id===venueId):undefined;
   const directoryLink=shortcuts[section];
+  const hubVenue=section==='gear'||(section==='coaching'&&venue&&!matchesBooking(venue.id,'lessons'))?undefined:venue;
+  const {fresh,slots,now}=availability;
+  const starts=useMemo(()=>venue&&fresh?courtStarts(venue,slots,now,now+48*3600000):[],[venue,fresh,slots,now]);
+  const proposed=venue&&courtPlan.venueId===venue.id?courtPlan.chosen:undefined;
+  const origin=venue&&section==='gear'&&origins.find(site=>site.id===venue.id);
+  const distances=new Map(origin?rankedStringers(origin).map(s=>[s.id,s.metres]):[]);
+  function propose(id:string){
+    const start=starts.find(s=>s.id===id);
+    if(venue&&start)courtPlan.choose(venue.id,start,availability.now);
+    else if(proposed)courtPlan.clearTime();
+  }
   const [scope,setScope]=useState<BookingChoice|'better'|'releases'>('all');
   const service=booking&&scope!=='all'&&scope!=='better'&&scope!=='releases'?scope:null;
   const releasesOnly=booking&&scope==='releases';
@@ -55,11 +71,22 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
   const venueSearch=search&&[...groups.islington,...groups.nearby].some(court=>normalisePlace(court.name).includes(search));
   const found=open&&(directory||(!venueSearch&&search.length>=3))?listings.filter(item=>{
     if(directory&&item.section!==section)return false;
+    if(venue){
+      if(item.section==='gear'){
+        const available=item.scope==='hire'?matchesBooking(venue.id,'hire'):item.restringing;
+        if(!available)return false;
+      }else if(!item.venueIds.includes(venue.id))return false;
+    }
     if(booking&&scope!=='all'&&item.scope!==scope)return false;
     const name=normalisePlace(item.name+('restringing' in item&&item.restringing?' stringer stringing restringing':''));
-    const text=name+' '+normalisePlace(item.area+(directory&&item.venue?' '+item.venue.name:''));
+    const at=venue&&item.section!=='gear'?venue:item.venue;
+    const text=name+' '+normalisePlace(item.area+(directory&&at?' '+at.name:''));
     return (directory||terms.some(term=>name.includes(term)))&&terms.every(term=>text.includes(term));
   }):[];
+  if(origin){
+    const distance=(item:typeof found[number])=>item.scope==='hire'?0:distances.get(item.id)??Number.MAX_SAFE_INTEGER;
+    found.sort((a,b)=>distance(a)-distance(b));
+  }
   const matches = (courts: WatchableCourt[]) => courts.filter(court => {
     const park = parkGuide(court.id);
     const venue = bookableVenues.find(v=>v.id===court.id);
@@ -130,7 +157,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
     })}</ul>
   </section>;
   return <div ref={root} className="map-courts" onKeyDown={event => { if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); } }}>
-    <button ref={trigger} className="pill map-courts__trigger" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!open) { setQuery(''); setMode('watch'); setSection('play'); } onOpenChange(!open); }}><Icon name="play" size={14}/> Rallies</button>
+    <button ref={trigger} className="pill map-courts__trigger" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => { if (!open) { setQuery(''); setMode('watch'); setSection('play'); setVenueId(activeVenueId??''); } onOpenChange(!open); }}><Icon name="play" size={14}/> Rallies</button>
     {open && <section id={id} className="map-courts__panel" aria-labelledby={`${id}-title`} onKeyDown={mapResultKeys}>
       <div className="map-courts__header">
         <div className="map-courts__heading"><h2 id={`${id}-title`}>Rallies</h2>
@@ -152,8 +179,28 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
             {(Object.keys(sections) as ListingSection[]).map(key=><button key={key} aria-pressed={section===key}
               onClick={()=>{setSection(key);listRef.current?.scrollTo(0,0);}}>{sections[key]}</button>)}
           </div>
-          <button className="map-courts__compare" onClick={()=>{close();onHub(directoryLink.link);}}>
-            <Icon name={section==='gear'?'bag':section==='play'?'people':'person'} size={16}/> {directoryLink.name} <Icon name="arrow" size={15}/>
+          <div className="map-courts__venue">
+            <select className="tennis-choice" aria-label="Local court" value={venue?.id??''} onChange={e=>setVenueId(e.target.value)}>
+              <option value="">All Islington courts</option>
+              {bookableVenues.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+            {venue&&<>
+              <button onClick={()=>onWatch(venue.id)}><Icon name="play" size={14}/> Watch</button>
+              {starts.length>0?<select className="tennis-choice" aria-label="Propose a listed court time" value={proposed?.id??''} onChange={e=>propose(e.target.value)}>
+                <option value="">Propose a time</option>
+                {starts.map(s=><option key={s.id} value={s.id}>{s.day} · {s.time}{venue.timetables&&s.setting&&' · '+s.setting}</option>)}
+              </select>:<small>Check with Better for times</small>}
+              <button aria-haspopup="dialog" onClick={()=>plan(venue.id)}><Icon name="calendar" size={14}/> {proposed?'Plan':'Times'}</button>
+            </>}
+          </div>
+          {starts.length>0&&<p className="map-courts__source">Better open data (CC BY 4.0) · London time<br/>
+            {proposed?<>{proposed.setting&&proposed.setting+' · '}{proposed.time} proposed. Confirm with Better.</>:'Choose a time to include it in your plan.'}</p>}
+          <button className="map-courts__compare" onClick={()=>{
+            close();
+            if(hubVenue)courtPlan.visit(hubVenue.id);
+            onHub(directoryLink.link,hubVenue?.id);
+          }}>
+            <Icon name={section==='gear'?'bag':section==='play'?'people':'person'} size={16}/> {hubVenue&&section==='coaching'?'Coaching at this venue':directoryLink.name} <Icon name="arrow" size={15}/>
           </button>
         </>}
         {booking&&<div className="map-courts__scope" role="group" aria-label="Booking options">
@@ -169,15 +216,20 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
         {found.length>0&&<section aria-label="Local directory">
           <h3>Local directory <span>{found.length}</span></h3>
           <ul>{found.map(item=>{
-            const venue=directory?item.venue:undefined;
+            const timesAt=directory&&!venue?item.venue:undefined;
+            const metres=distances.get(item.id);
             return <li key={item.id}>
-              <button onClick={()=>{close();onListing(item.section,item.id);}}>
+              <button onClick={()=>{
+                close();
+                if(venue)courtPlan.visit(venue.id);
+                onListing(item.section,item.id,venue?.id);
+              }}>
                 <Icon name={item.section==='play'?'people':item.section==='gear'?'bag':'person'} size={15}/>
-                <span>{item.name}<small>{directory?venue?.name??item.area:(item.section==='coaching'?'Coaching':sections[item.section])+' · '+item.area}</small></span>
-                {!venue&&<Icon name="arrow" size={14}/>}
+                <span>{item.name}<small>{metres!==undefined?bookingDistance(metres)+' straight line · '+item.area:directory?timesAt?.name??item.area:(item.section==='coaching'?'Coaching':sections[item.section])+' · '+item.area}</small></span>
+                {!timesAt&&<Icon name="arrow" size={14}/>}
               </button>
-              {venue&&<button className="map-courts__plan" aria-haspopup="dialog" aria-label={`Court times at ${venue.name} for ${item.name}`}
-                onClick={()=>plan(venue.id)}><Icon name="calendar" size={15}/> Times</button>}
+              {timesAt&&<button className="map-courts__plan" aria-haspopup="dialog" aria-label={`Court times at ${timesAt.name} for ${item.name}`}
+                onClick={()=>plan(timesAt.id)}><Icon name="calendar" size={15}/> Times</button>}
             </li>;
           })}</ul>
         </section>}
@@ -185,7 +237,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, forecast, 
         {booking && local.some(c=>availability.next[c.id])&&<p className="map-courts__source">Better open data (CC BY 4.0). Confirm with Better. {local.some(c=>forecastAtStart(forecast,availability.next[c.id]?.start,availability.now))&&<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Area forecast by Open-Meteo</a>}</p>}
         {!releasesOnly&&list('Beyond Islington', nearby)}
         {releasesOnly&&byRelease.length>0&&<p className="map-courts__source">These are scheduled opening times. Check availability with the park.</p>}
-        {!local.length && !nearby.length && !found.length && <p role="status">{directory?'No local listings match. Try another name or area.':booking?'No booking links found. Clear the search or turn off Booking.':'No venues match your search.'}</p>}
+        {!local.length && !nearby.length && !found.length && <p role="status">{directory?'No local listings match. Try another court or clear the search.':booking?'No booking links found. Clear the search or turn off Booking.':'No venues match your search.'}</p>}
       </div>
     </section>}
   </div>;

@@ -44,7 +44,7 @@ export function proposedHour(venue:Venue, stamp:number, time:string, setting:'In
 type WeekLink={name:string; detail:string; url:string};
 export function weeklyLinks(venues:Venue[], date:ReturnType<typeof localWeek>[number]) {
   const hire:WeekLink[]=[];
-  const sessions:WeekLink[]=[];
+  const sessions:(WeekLink&{venueId:string;kind:'social'|'lessons';when:string})[]=[];
   const social=filterPlayOpportunities(playOpportunities,'today',null,new Date(date.stamp));
   for(const venue of venues){
     if(venue.access!=='public'||venue.action!=='book') continue;
@@ -54,13 +54,14 @@ export function weeklyLinks(venues:Venue[], date:ReturnType<typeof localWeek>[nu
     }
     for(const group of social.filter(o=>o.kind==='social'&&o.venueIds.includes(venue.id))){
       const page=venue.timetables?.find(t=>t.label==='Social tennis');
-      const time=page&&centreDoubles.find(s=>s.days.includes(date.day))?.time;
-      sessions.push({name:group.name,detail:venue.name+' · '+(time||group.when),
+      const when=(page&&centreDoubles.find(s=>s.days.includes(date.day))?.time)||group.when;
+      sessions.push({venueId:venue.id,kind:'social',when,name:group.name,detail:venue.name+' · '+when,
         url:page?timetableForDay(page.url,date.stamp):group.url});
     }
     const coaching=venue.timetables?.find(t=>t.label==='Drop-in tennis');
     if(coaching&&date.day==='Thu'){
-      sessions.push({name:'Drop-in coaching',detail:[venue.name,...casualCoaching.map(([level,time])=>time+' · '+level)].join('\n'),
+      const when=casualCoaching.map(([level,time])=>time+' · '+level).join('\n');
+      sessions.push({venueId:venue.id,kind:'lessons',when,name:'Drop-in coaching',detail:venue.name+'\n'+when,
         url:timetableForDay(coaching.url,date.stamp)});
     }
   }
