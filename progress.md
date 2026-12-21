@@ -86,3 +86,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Linked the Rallies Local directory to the four public Better venues, listed times, map visits and existing player, coaching and restringing drafts. Checked two mapped shop distances, an expired feed, the weekly social and coaching links, and the practice goal in a copied invite.
 - Built Hobart and Adelaide miniatures in Blender. Linked selected singles entries from United Cup teams. Checked the provisional Hobart starts, London reminders and Adelaide’s half-hour conversion. Adelaide start times remain manual.
 - Regenerated the visitor guide data with no changes. Production build and all 385 tests passed. Checked Chromium and WebKit with emulated phone sizes. No physical device, sent messages or real bookings were involved.
+
+## Serve + 1 and local court plans
+- Added six serve and follow-up pairs on the chosen map court. A retry starts with the original serve on its original side. Re-centred keyboard aim for the second shot. Checked early taps, both wings, missed serves and second shots, a missed feed, pause, help, replay, touch and keyboard controls.
+- Matched All views labels to the picker. Checked all 11 Highbury Fields positions, View 10 in play and focus on return. Map view numbers are separate from booking numbers.
+- Linked the local player, coaching and gear menus to nearby court plans. Verified both a listed Better start and an editable proposed hour, practice notes, tentative calendar links and local message previews.
+- Modelled Auckland and Canberra in Blender. Checked the player links between both fields and Melbourne, and Canberra’s previous-evening London start.
+- Verified the second corner with five arrow presses and replay with normal map motion. A simulated stale feed offered no times. Checked Chromium and WebKit with emulated phone windows. No physical devices, bookings, payments or outgoing messages. The guide data regenerated without changes. The production build and all 388 tests passed.

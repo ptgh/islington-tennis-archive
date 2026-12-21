@@ -1,4 +1,4 @@
-import type { BookingProposal } from '../data/nearbyBookings';
+import { courtPlanNotes, type BookingProposal } from '../data/nearbyBookings';
 import { useState } from 'react';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
 import { spinCourt } from '../data/play';
@@ -19,7 +19,7 @@ export function LocalWeek({now,venues,forecast,initial}:{initial?:BookingProposa
   const venue=venues.length===1?venues[0]:null;
   const time=proposal&&venue?.id===proposal.venueId&&date.stamp===chosen?proposal.time:'';
   const slot=venue&&time?proposedHour(venue,date.stamp,time,setting,now):null;
-  const invite=slot&&venue?courtCalendar(venue,slot,new Date(now)):null;
+  const invite=slot&&venue?courtCalendar(venue,slot,new Date(now),undefined,courtPlanNotes(venue.id,initial?.practice)):null;
   const outlook=slot&&forecastAtStart(forecast,slot.start,now);
   const spin=venue&&spinCourt(venue.id);
   const when=date.label+(slot?' at '+time+' London time for one hour':'');
@@ -46,6 +46,7 @@ export function LocalWeek({now,venues,forecast,initial}:{initial?:BookingProposa
           <small>Proposed time only. Check opening hours and availability with Better.</small>
           <a href={slot.url} target="_blank" rel="noreferrer">Check {slot.setting.toLowerCase()} courts <Icon name="external" size={14}/></a>
           <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(invite)}`} download={`tennis-${venue.id}.ics`}>Save tentative hour (.ics) <Icon name="arrow" size={14}/></a>
+          <small>Includes booking, player and local service links.</small>
         </>}
         {time&&<button className="text-button" onClick={()=>setProposal(undefined)}>Clear time</button>}
       </div>

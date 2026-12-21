@@ -78,7 +78,11 @@ const kitzbuhel = {
 const summerEntries=['Aryna Sabalenka','Alexander Zverev','Elena Rybakina','Alex de Minaur','Mirra Andreeva','Daniil Medvedev',
   'Iga Świątek','Naomi Osaka','Taylor Fritz','Jessica Pegula','João Fonseca','Kimberly Birrell'];
 
-// Selected names checked against the Hobart and Adelaide fields and the Melbourne singles lists.
+// Selected names checked against the tournament fields and Melbourne singles lists.
+const aucklandEntries=['Elina Svitolina','Iva Jovic','Alexandra Eala','Xinyu Wang','Magda Linette','Sonay Kartal',
+  'Janice Tjen','Caty McNally','Camila Osorio','Tommy Paul','Jakub Menšík','Brandon Nakashima','Luciano Darderi',
+  'Alejandro Tabilo','Cameron Norrie','Sebastián Báez'];
+const canberraMelbourne=['Marin Čilić','Mananchaya Sawangkaew','Viktorija Golubic'];
 const hobartEntries=['Paula Badosa','Clara Tauson','Elisabetta Cocciaretto','Peyton Stearns','Xinyu Wang','Sonay Kartal',
   'Magda Linette','Alycia Parks','Maya Joint','Taylah Preston','Daria Snigur','Camila Osorio'];
 const adelaideEntries=['Mirra Andreeva','Novak Djokovic','Arthur Fery','Belinda Bencic','Victoria Mboko','Elise Mertens',
@@ -152,10 +156,20 @@ export const tournaments: Tournament[] = [
     dateNote:'Both tours play in Brisbane. In January, play here starts an hour later in London than the same local start in Sydney.', source:summerCalendar, url:'https://www.tennis.com.au/brisbane-international' },
   { id:'auckland-2027', name:'ASB Classic', city:'Auckland', country:'New Zealand', venue:'Manuka Doctor Arena', lat:-36.854, lng:174.773,
     category:'ATP & WTA 250', surface:'Hard', year:2027, start:'2027-01-04', end:'2027-01-16', status:'published',
-    dateNote:'The women play from 4 to 10 January and the men from 11 to 16 January. Qualifying begins on 2 January.', source:'https://www.asbclassic.co.nz/en/information/frequently-asked-questions', url:'https://www.asbclassic.co.nz/en/media/news/full-field-2027' },
+    entries:aucklandEntries,
+    directory:{players:'https://www.asbclassic.co.nz/en/media/news/full-field-2027',playersYear:2027},
+    dateNote:'The women play from 4 to 10 January and the men from 11 to 16 January. Morning matches fall on the previous evening in London.', source:'https://www.asbclassic.co.nz/en/information/frequently-asked-questions', url:'https://www.asbclassic.co.nz/en/media/news/full-field-2027' },
   { id:'canberra-2027', name:'Canberra International', city:'Canberra', country:'Australia', venue:'Canberra Tennis Centre', lat:-35.246, lng:149.135,
-    category:'Challenger & WTA 125', surface:'Hard', year:2027, start:'2027-01-04', end:'2027-01-09', status:'published',
-    dateNote:'Tennis Australia’s summer calendar lists 4–9 January for the two draws. The venue page includes Sunday 3 January as well.', source:summerCalendar, url:'https://www.tennis.com.au/canberra-international' },
+    category:'Challenger & WTA 125', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-09', status:'published',
+    directory:{players:'https://www.tennis.com.au/canberra-international/news/2026/12/grand-slam-champion-leads-workday-canberra-international-draw',playersYear:2027},
+    entries:[...canberraMelbourne,'Federico Cinà','Jan Kumstát','Tristan Schoolkate','Corentin Moutet',
+      'Jéssica Bouzas Maneiro','Renata Zarazúa','Himeno Sakatsume','Simona Waltert'],
+    sessionCourt:'Centre Court',
+    sessions:{
+      '2027-01-03':['10:30'],'2027-01-04':['10:30'],'2027-01-05':['10:30'],'2027-01-06':['10:30'],
+      '2027-01-07':['10:30'],'2027-01-08':['10:30'],'2027-01-09':['11:00'],
+    },
+    dateNote:'Qualifying begins on Sunday 3 January. The main draw opens on Tuesday 5 January, with finals scheduled for Saturday.', source:'https://www.tennis.com.au/canberra-international/tournament', url:'https://www.tennis.com.au/canberra-international' },
   { id:'hobart-2027', name:'Hobart International', city:'Hobart', country:'Australia', venue:'Domain Tennis Centre', lat:-42.874, lng:147.328,
     category:'WTA 250', surface:'Hard', year:2027, start:'2027-01-09', end:'2027-01-16', status:'published',
     directory:{players:'https://www.tennis.com.au/hobart-international/news/2026/12/full-field-revealed-for-hobart-international-2027',playersYear:2027,
@@ -175,7 +189,7 @@ export const tournaments: Tournament[] = [
     dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
   { id:'australian-open-2027', directory:{players:'https://ausopen.com/articles/news/australian-open-2027-entry-lists-revealed',playersYear:2027,
       draws:'https://ausopen.com/draws',order:'https://ausopen.com/schedule'},
-    entries:[...new Set([...summerEntries,...hobartEntries,...adelaideEntries,'Carlos Alcaraz','Emma Raducanu','Talia Gibson',
+    entries:[...new Set([...summerEntries,...hobartEntries,...adelaideEntries,...aucklandEntries,...canberraMelbourne,'Carlos Alcaraz','Emma Raducanu','Talia Gibson',
       'Holger Rune','Loïs Boisson','Thanasi Kokkinakis'])].sort((a,b)=>a.localeCompare(b,'en')),
     name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',

@@ -7,6 +7,21 @@ import { venues } from './venues.ts';
 
 const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
+test('Serve + 1 alternates sides and follows each legal serve with a reachable deep target',()=>{
+  const pairs=drillTargets('plus');
+  assert.equal(pairs.length,6);
+  for(const [i,pair] of pairs.entries()){
+    assert.equal(pair.side,i%2?-1:1);
+    assert.equal(pair.follow.side,pair.side);
+    assert.equal(pointerTarget(pair,true,pair.side).y,pair.y);
+    assert.ok(pair.follow.x<-8);
+    const aimed=pointerTarget(pair.follow,false,pair.side);
+    assert.ok(targetIsIn(aimed,pair.side)&&hitsTarget(aimed,pair.follow));
+    assert.ok(!hitsTarget(pair,pair.follow));
+    assert.equal(pair.follow.y,[3,3,0,-3,-3,0][i]);
+  }
+});
+
 test('missed shots retain the original feed side through consecutive retries',()=>{
  for(const kind of ['serve','return']){
   const full:{x:number;y:number;side:number}[]=drillTargets(kind);

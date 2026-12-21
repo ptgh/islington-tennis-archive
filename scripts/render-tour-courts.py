@@ -547,7 +547,7 @@ def doha_stand():
             block('Spire', (x,13.5,height+.48), (.12,.12,1.52), brass)
 
 
-def australian_stand(city):
+def oceania_stand(city):
     """Cutaway stands with stylised city and roof motifs."""
     perth = city == 'perth'
     indigo = paint('Midnight steel', '163153')
@@ -610,6 +610,53 @@ def australian_stand(city):
                 for dx,dz,r in ((.5,0,1.18),(-.62,-.5,1.34),(0,1,1.09)):
                     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=r,location=(x+dx,y,h+dz))
                     bpy.context.object.data.materials.append(mint if dz>=0 else dark)
+    elif city == 'auckland':
+        # A harbour skyline above two sail-like folds in the grandstand.
+        jade = paint('Harbour green', '168573')
+        for i,h in enumerate((6.7,8.2,9,6.5,7.7,8.4,7,9.4,7.2,8.1)):
+            x = -13.2 + i*2.9
+            block('Harbour skyline',(x,13.3,(h+5)/2),(2.55,2,h-5),indigo,.11)
+            for j in range(6,int(h)):
+                block('Light band',(x,12.24,j),(2.1,.16,.29),aqua,.025)
+        for base,top,z,h,material in ((.8,.43,8,9,ivory),(.65,1.55,11.5,.85,indigo),
+                                      (1.5,1.26,12.24,.66,aqua),(1.26,.52,12.81,.49,ivory),
+                                      (.38,.13,14.2,2.6,indigo)):
+            bpy.ops.mesh.primitive_cone_add(vertices=16,radius1=base,radius2=top,depth=h,location=(2.8,13,z))
+            bpy.context.object.data.materials.append(material)
+        for i in range(4):
+            x = -15+7.5*i
+            mesh = bpy.data.meshes.new('Sail')
+            mesh.from_pydata([(x,6,7),(x+7.5,6,7),(x+3.75,12,10.6),(x,12,6),(x+7.5,12,6)],[],
+                             [(0,1,2),(3,0,2),(1,4,2)])
+            mesh.materials.append(ivory)
+            obj = bpy.data.objects.new('Canvas sail',mesh)
+            scene.collection.objects.link(obj)
+            obj.modifiers.new('Canvas edge','SOLIDIFY').thickness = .16
+            beam((x,6,7),(x+7.5,6,7),.32,jade)
+            beam((x+3.75,12,5),(x+3.75,12,11.15),.21,indigo)
+            for side in (0,7.5):
+                beam((x+side,6,7),(x+3.75,12,10.6),.17,jade)
+    elif city == 'canberra':
+        # A green stepped terrace and a four-leg flag mast recall Capital Hill.
+        gum = paint('Gum leaves','45916b')
+        lime = paint('Summit','96bb54')
+        for j in range(3):
+            block('Garden terrace',(0,13,5.5+j*.66),(26-j*4,2.8,.72),gum if j!=2 else lime,.15)
+        block('Garden pavilion',(0,10.15,6),(20,4,.68),ivory,.13)
+        for x in (-9,-4.5,0,4.5,9):
+            beam((x,8.6,3.6),(x,8.6,6),.28,ivory)
+        for x in (-5,5):
+            for y in (10,14):
+                beam((x,y,6),(0,12,11.75),.34,ivory)
+        beam((0,12,11.4),(0,12,14.5),.23,indigo)
+        block('Blue pennant',(1.55,12,13.45),(3,.14,1.7),indigo,.06)
+        for x,y,z in ((-13,11,8),(12,10,7),(-10,12,7),(14,12,9)):
+            beam((x,y,2),(x,y,z),.38,indigo)
+            for side in (-1,0,1):
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=1.32,location=(x+side,y-side*.36,z-abs(side)*1.25))
+                crown=bpy.context.object
+                crown.scale.z=1.7
+                crown.data.materials.append(lime if side<0 else gum)
     elif city == 'hobart':
         # A layered, folded mountain silhouette behind the open stand.
         fern = paint('Tree line', '317364')
@@ -980,6 +1027,8 @@ surfaces = (
     ('umag','ac4222','ed703b','e86835','1279b1'),
     ('doha','154a79','228abb','268bbb','9d1640'),
     ('adelaide','23397a','268ed5','268ed5','ed6d37'),
+    ('auckland','137d70','1369ae','1476bb','44c6bd'),
+    ('canberra','174877','2289c4','2087bc','ffd260'),
     ('hobart','146c77','197ac9','1877c1','4bd6c1'),
     ('brisbane','14528c','359ad4','3296cf','ecb331'),
     ('melbourne','1047a3','1b90ed','1c8ce8','38c3df'),
@@ -997,7 +1046,7 @@ surfaces = (
 )
 if target and target not in {s[0] for s in surfaces}:
     raise ValueError('Unknown miniature '+target)
-australia = ('sydney','perth','brisbane','melbourne','adelaide','hobart')
+oceania = ('sydney','perth','brisbane','melbourne','adelaide','hobart','canberra','auckland')
 base = set(scene.objects)
 for name, outside, court, stripe, trim in surfaces:
     if target and target != name:
@@ -1006,7 +1055,7 @@ for name, outside, court, stripe, trim in surfaces:
         bpy.data.objects.remove(obj,do_unlink=True)
     for obj in base:
         if obj.name.startswith(('Parasol pole','Striped canopy')):
-            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen','rotterdam',*australia)
+            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen','rotterdam',*oceania)
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
     if name == 'asia':
@@ -1033,8 +1082,8 @@ for name, outside, court, stripe, trim in surfaces:
         umag_stand()
     if name == 'doha':
         doha_stand()
-    if name in australia:
-        australian_stand(name)
+    if name in oceania:
+        oceania_stand(name)
     if name == 'hong-kong':
         hong_kong_stand()
     if name == 'rotterdam':
@@ -1056,10 +1105,10 @@ for name, outside, court, stripe, trim in surfaces:
     if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('hong-kong','rotterdam',*australia):
+    if name in ('hong-kong','rotterdam',*oceania):
         camera.data.ortho_scale = 51
         camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha','hong-kong','rotterdam',*australia):
+    if name in ('umag','doha','hong-kong','rotterdam',*oceania):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

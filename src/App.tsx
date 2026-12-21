@@ -38,7 +38,7 @@ import { Weather } from './components/Weather';
 import type { LocalDestination } from './components/AtlasLocal';
 import { TennisAtlas } from './components/TennisAtlas';
 import { RacquetStudio } from './components/RacquetStudio';
-import { MiniTennis } from './components/MiniTennis';
+import { MiniTennis, type PracticeDrill } from './components/MiniTennis';
 import { CourtPractice } from './components/CourtPractice';
 import { LightingControl } from './components/LightingControl';
 import { skyPosition } from './scene/sceneAtmosphere';
@@ -175,10 +175,10 @@ export default function App() {
     if(plannedVenue&&plannedStart)pinWeather[plannedVenue.id]=forecastAtStart(forecast,plannedStart.start,availability.now);
   }
   const [card,setCard]=useState<MapCard|null>(null);
-  const [gamePitch,setGamePitch]=useState<(MiniCourt & {drill?:'serve'|'return'})|null>(null);
+  const [gamePitch,setGamePitch]=useState<(MiniCourt & {drill?:PracticeDrill})|null>(null);
   const miniTennisOpen=card==='mini-tennis';
   const closeMiniTennis=useCallback(()=>setCard(current=>current==='mini-tennis'?null:current),[]);
-  function openMiniTennis(id?:string,courtId?:number,drill?:'serve'|'return'){
+  function openMiniTennis(id?:string,courtId?:number,drill?:PracticeDrill){
     const site=id??visitId??selectedId??undefined;
     // A site-wide visit can start on any court. Keep the last direct pick
     // for Play again without restricting taps on the other courts.
@@ -291,7 +291,7 @@ export default function App() {
   function fromAtlas(destination:LocalDestination,venueId?:string,courtId?:number){
     setAtlas(false);
     if(destination==='frame'){openMyFrame();return;}
-    if((destination==='mini'||destination==='serve'||destination==='return')&&venueId){
+    if((destination==='mini'||destination==='serve'||destination==='return'||destination==='plus')&&venueId){
       openMiniTennis(venueId,courtId,destination==='mini'?undefined:destination);
       return;
     }
@@ -393,7 +393,7 @@ export default function App() {
   return <main className={`app ${night?'night':''} ${panelOpen?'panel-open':'panel-closed'} ${visitId?'court-visit':''} ${card?'card-open':''} ${miniTennisOpen?'mini-tennis-open':''} hub-section-${section}`}>
     <a className="skip-link" href="#court-browser" onClick={()=>setPanelOpen(true)}>Skip to tennis hub</a>
     <TownMap favourites={section==='courts'?favourites:undefined} locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id,courtId);else visitCourt(id,courtId);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined}
-      pinWeather={pinWeather} proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
+      pinWeather={pinWeather} proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} visitViews={!miniTennisOpen&&visitPitch===undefined&&views.length>1?views:undefined} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
     <div className="map-vignette"/>
     <TrafficCameras directory={cameraDirectory} {...cardProps('cameras')} selectedId={cameraId} onSelect={selectCamera}/>
     <header className="app-header">
@@ -470,9 +470,10 @@ export default function App() {
           selectService(id);
           if(kind==='coaching'&&venueId)setCoachVenue(venueId);
         }
-      }} onCompare={choice=>{
-        const originId=visited?.id??selected?.id??(courtPlan.venueId||'highbury-fields');
-        openAtlas(originId,{originId,choice});
+      }} onCompare={(choice,venueId,draft)=>{
+        const originId=venueId??visited?.id??selected?.id??(courtPlan.venueId||'highbury-fields');
+        const proposal=draft?{stamp:localWeek(availability.now)[1].stamp,draft}:undefined;
+        openAtlas(originId,{originId,choice,proposal});
       }}/><button className="pill mini-tennis-footer" aria-haspopup="dialog" onClick={()=>openMiniTennis()}><Icon name="ball" size={15}/> Mini tennis</button></div></div></footer>
     <LoadingScreen ready={ready}/>
     {ready && <MapCredit className="map-attribution"/>}
@@ -482,6 +483,7 @@ export default function App() {
     {miniTennisOpen&&gamePitch&&<MiniTennis drill={gamePitch.drill} pitch={gamePitch} map={map} onClose={closeMiniTennis}
       onPlan={drill=>{
         const practice=drill==='serve'?'I’d like to practise serving wide, down the T and to the body.'
+          :drill==='plus'?'I’d like to practise a serve and the first shot after the return.'
           :'I’d like to practise deep returns crosscourt, down the line and through the middle.';
         const week=localWeek(Date.now());
         const previous=visitComparison?.proposal;

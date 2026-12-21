@@ -69,6 +69,9 @@ export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
     <button className="text-button practice-play" onClick={()=>onHub(drill==='serve'?'serve':'return',venueId)}>
       <Icon name="play" size={15}/>{drill==='serve'?'Six-serve challenge':'Six-return challenge'} <Icon name="arrow" size={15}/>
     </button>
+    <button className="text-button practice-play" onClick={()=>onHub('plus',venueId)}>
+      <Icon name="ball" size={15}/>Serve + 1 · Play the next ball <Icon name="arrow" size={15}/>
+    </button>
     <CourtConnections originId={venueId} onPlan={onPlan} onHub={onHub}/>
     <aside className="court-practice-idea"><span>{idea.inspiration}</span><strong>{idea.name}</strong><p>{idea.steps}</p><button type="button" aria-expanded={showStory} onClick={() => setShowStory(value => !value)}>{showStory ? 'Close the story' : 'The story behind the idea'} <Icon name="arrow" size={12}/></button>
       {showStory && <div className="court-practice-story">{idea.story.map(paragraph => <p key={paragraph}>{paragraph}</p>)}<a href={idea.source} target="_blank" rel="noreferrer">{idea.sourceLabel} <Icon name="external" size={12}/></a>{'further' in idea && <a href={idea.further} target="_blank" rel="noreferrer">{idea.furtherLabel} <Icon name="external" size={12}/></a>}</div>}

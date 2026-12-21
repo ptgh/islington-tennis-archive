@@ -35,7 +35,7 @@ const shortcuts={
 /** Rallies and booking guides share a search field and a single keyboard path. */
 export function MapCourts({ open, onOpenChange, groups, availability, courtPlan, activeVenueId, forecast, onListed, onWatch, onPlan, onHub, onCompare, onListing }: {
   courtPlan:CourtPlan; activeVenueId?:string;
-  onListing:(section:ListingSection,id:string,venueId?:string)=>void; onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice)=>void }) {
+  onListing:(section:ListingSection,id:string,venueId?:string)=>void; onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice,venueId?:string,draft?:ListingSection)=>void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
@@ -202,6 +202,14 @@ export function MapCourts({ open, onOpenChange, groups, availability, courtPlan,
           }}>
             <Icon name={section==='gear'?'bag':section==='play'?'people':'person'} size={16}/> {hubVenue&&section==='coaching'?'Coaching at this venue':directoryLink.name} <Icon name="arrow" size={15}/>
           </button>
+          {venue&&!proposed&&<button className="map-courts__compare" aria-haspopup="dialog" onClick={()=>{
+            trigger.current?.focus({preventScroll:true});
+            onCompare(section==='coaching'?'lessons':'all',venue.id,section);
+          }}>
+            <Icon name="calendar" size={16}/>
+            {section==='coaching'?'Plan a lesson nearby':section==='gear'?'Compare courts & stringers':'Plan a hit nearby'}
+            <Icon name="arrow" size={15}/>
+          </button>}
         </>}
         {booking&&<div className="map-courts__scope" role="group" aria-label="Booking options">
           {(['all','better','releases','social','lessons','hire'] as const).map(key=><button key={key} aria-pressed={scope===key} onClick={()=>{

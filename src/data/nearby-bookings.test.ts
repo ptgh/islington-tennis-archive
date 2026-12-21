@@ -1,9 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
+import { courtPlanNotes, bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
+import { courtCalendar } from './tournamentCalendar.ts';
 import { localHour } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
+
+test('proposed court calendars carry the practice and public links for the chosen venue',()=>{
+  const venue=bookableVenues.find(v=>v.id==='highbury-fields')!;
+  const goal='Serve + 1, then a deep shot.';
+  const notes=courtPlanNotes(venue.id,goal);
+  assert.match(notes,/spintennisapp\.com\/court\/highbury-fields-islington/);
+  assert.match(notes,/Tennis Coaching with Karen/);
+  assert.doesNotMatch(notes,/Racquet hire|mailto:|tel:|@/);
+  const start=Date.parse('2027-01-03T12:00:00Z');
+  const url=bookingShortcuts(venue.id,'all',start)!.courts[0].url;
+  const calendar=courtCalendar(venue,{id:'test',start,end:start+3600000,url,setting:''},new Date(start-60000),undefined,notes)!;
+  for(const line of calendar.split('\r\n'))assert.ok(new TextEncoder().encode(line).length<=75);
+  const unfolded=calendar.replace(/\r\n /g,'');
+  assert.ok(unfolded.includes('Serve + 1\\, then a deep shot.'));
+  assert.ok(unfolded.includes('STATUS:TENTATIVE'));
+  assert.ok(unfolded.includes('URL:'+url));
+  assert.match(courtPlanNotes('islington-tennis-centre'),/Racquet hire/);
+  assert.match(courtPlanNotes('clissold-park'),/Hackney Tennis Shop/);
+  assert.equal(courtPlanNotes('unknown'), '');
+});
 
 test('named group and coaching searches stay with their listed venues',()=>{
   assert.match(bookingTerms('highbury-fields'),/Weekend mix-ins/);

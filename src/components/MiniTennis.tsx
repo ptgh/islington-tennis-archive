@@ -5,9 +5,11 @@ import { CloseButton } from './CloseButton';
 import { Icon } from './Icon';
 import './MiniTennis.css';
 
+export type PracticeDrill='serve'|'return'|'plus';
+
 /** App's shared card state still owns the game. The dialog keeps keyboard
  * navigation on the court until the player returns to the map. */
-export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:'serve'|'return')=>void;drill?:'serve'|'return';onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
+export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:PracticeDrill)=>void;drill?:PracticeDrill;onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
   const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
   const [loaded,setLoaded]=useState(false);
@@ -42,7 +44,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:'serv
       if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
       if(event.data?.type==='islington-tennis:close-game')onClose();
       if(event.data?.type==='islington-tennis:resize-game')setExpanded(value=>!value);
-      if(event.data?.type==='islington-tennis:plan-practice'&&(event.data.drill==='serve'||event.data.drill==='return')){
+      if(event.data?.type==='islington-tennis:plan-practice'&&(event.data.drill==='serve'||event.data.drill==='return'||event.data.drill==='plus')){
         onPlan(event.data.drill);
       }
     };

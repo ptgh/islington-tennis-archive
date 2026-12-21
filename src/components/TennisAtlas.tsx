@@ -277,7 +277,7 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
   const player=matchedEntry(event,tourQuery);
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
-  const artwork=event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
+  const artwork=event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide','Auckland','Canberra'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
     ['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
@@ -346,6 +346,7 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
         <button className="text-button" onClick={()=>onHub('mini',comparison.originId)}><Icon name="ball" size={16}/> Play mini tennis here</button>
         <button className="text-button" onClick={()=>onHub('serve',comparison.originId)}><Icon name="court" size={16}/> Six-serve challenge</button>
         <button className="text-button" onClick={()=>onHub('return',comparison.originId)}><Icon name="court" size={16}/> Six-return challenge</button>
+        <button className="text-button" onClick={()=>onHub('plus',comparison.originId)}><Icon name="ball" size={16}/> Serve + 1</button>
       </div>
       <PracticePlan now={now} originId={comparison.originId} surface={event.surface} onPlan={onPlan} onCompare={onCompare}/>
       <CourtConnections originId={comparison.originId} onHub={onHub} onPlan={onPlan}/>

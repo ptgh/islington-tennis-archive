@@ -1,5 +1,5 @@
 import { useRef, useState, type Ref } from 'react';
-import type { BookingProposal } from '../data/nearbyBookings';
+import { courtPlanNotes, type BookingProposal } from '../data/nearbyBookings';
 import { localWeek } from '../data/localWeek';
 import { civilInstant, londonDate } from '../data/tennisAtlas';
 import { courtCalendar, parkReleaseCalendar } from '../data/tournamentCalendar';
@@ -23,7 +23,7 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime,pract
   const city=park.id==='golden-lane';
   const request=city&&start!==null?goldenLaneRequest(start,now):null;
   const calendar=start===null||(city&&!request?.url)?null:courtCalendar({...park,address:'Tennis courts, London'},
-    {id:date+'-'+time,start,end:start+3600000,setting:'',url:booking},new Date(now),park.operator);
+    {id:date+'-'+time,start,end:start+3600000,setting:'',url:booking},new Date(now),park.operator,courtPlanNotes(park.id,practice));
   const proposedDay=day&&(!time||calendar)?day.label:'';
   const when=proposedDay?' on '+proposedDay+(calendar?' at '+time+' London time for an hour':''):'';
   const prompt=calendar?'':proposedDay?' What time would suit you?':' What day and time would suit you?';
@@ -53,7 +53,7 @@ function ParkProposal({park,now,week,stamp,setStamp,detailsRef,initialTime,pract
       {calendar&&<a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`} download={`${park.id}-${date}.ics`}>
         Save tentative hour (.ics) <Icon name="arrow" size={15}/>
       </a>}
-      <small>Check the court with {park.operator} before you play. A calendar entry only saves your proposal.</small>
+      <small>Check the court with {park.operator} before you play. The calendar saves your proposal and local tennis links.</small>
       {day&&<button className="text-button" onClick={()=>{setStamp(undefined);setTime('');}}>Clear proposed time</button>}
     </details>
     <MessageDraft key={'play'+when} kind="play" venue={park}

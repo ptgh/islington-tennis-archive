@@ -46,7 +46,15 @@ export const returnTargets = [
 // the same wing, even when their landing points coincide in the middle.
 export function drillTargets(challenge) {
   return (challenge === 'return' ? returnTargets : serveTargets)
-    .map((target, i) => ({ ...target, side: i % 2 ? -1 : 1 }));
+    .map((target, i) => {
+      const side = i % 2 ? -1 : 1;
+      if (challenge !== 'plus') return { ...target, side };
+      // Open up the opposite lane with a wide serve, change sides after
+      // the T, and play deep through the middle after a body serve.
+      const lane = target.label === 'Body' ? 0 : target.label === 'Wide' ? 3 * side : -3 * side;
+      const follow = { label: lane ? 'Deep corner' : 'Deep middle', x: lane ? -8.8 : -9.4, y: lane, side };
+      return { ...target, side, follow };
+    });
 }
 export const targetRadius = .88;
 export function hitsTarget(landing, target) {

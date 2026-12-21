@@ -4,7 +4,7 @@ import { LIVE_TIME_VENUES, type FreeSlot } from './freeCourts.ts';
 import { courtLocations } from '../scene/boroughGeometry.ts';
 import { venues, bookableVenues } from './venues.ts';
 import { parkBookingLink, parkCoach, parkGuide } from './parkGuides.ts';
-import { mappedServices, servicesForVenue } from './hub.ts';
+import { hubServices, mappedServices, servicesForVenue } from './hub.ts';
 import { projectPoint } from '../scene/courtGeometry.ts';
 import { playOpportunities, spinCourt } from './play.ts';
 import { londonPreviewTime } from './lightingTime.ts';
@@ -80,6 +80,26 @@ export function bookingShortcuts(id:string, choice:BookingChoice, stamp?:number)
   if(!venue)return;
   const activities=venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{label:'Check courts',url:venue.bookingUrl??venue.actionUrl}];
   return {service,courts:activities.map(({label,url})=>({label,url:stamp===undefined?url:timetableForDay(url,stamp)}))};
+}
+
+// Calendar files can be forwarded. Only carry the drill and public directory
+// URLs, never the user's message, contact details or saved racquet card.
+export function courtPlanNotes(id:string,practice?:string) {
+  const site=destinations.find(d=>d.id===id);
+  if(!site)return '';
+  const park=parkGuide(id);
+  const players=park?.spin??spinCourt(id);
+  const coach=servicesForVenue(id).find(s=>s.kind==='coaching');
+  const shopId=park?.shopId??(id==='islington-tennis-centre'?'centre-racquet-hire':nearestStringer(site)?.id);
+  const gear=hubServices.find(s=>s.id===shopId);
+  const links=[
+    players&&{label:'Players on Spin',url:players},
+    park?.lessons??(coach&&{label:coach.name,url:coach.url}),
+    gear&&{label:gear.name,url:gear.url},
+  ];
+  const notes=practice?[practice]:[];
+  for(const link of links)if(link&&link.url.startsWith('https://'))notes.push(link.label+' · '+link.url);
+  return notes.join('\n');
 }
 
 // A selected day is a London civil day, intersected with the same 48-hour snapshot.

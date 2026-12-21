@@ -6,6 +6,7 @@ import { MessageDraft } from './CourtMessage';
 import { courtMessage } from '../data/courtMessages';
 import type { CourtPlan } from './useCourtPlan';
 import { forecastAtStart, type CourtForecast } from '../data/weather';
+import { courtPlanNotes } from '../data/nearbyBookings';
 import { courtCalendar } from '../data/tournamentCalendar';
 import { courtStarts, otherTimetables, type CourtStart } from '../data/courtInvites';
 import { venues, type Venue } from '../data/venues';
@@ -40,7 +41,7 @@ export function useNextFreeCourts(enabled: boolean) {
 }
 
 function InviteActions({venue, choice, now, practice}:{venue:Venue;choice:CourtStart;now:number;practice?:string}) {
-  const calendar=courtCalendar(venue,choice,new Date(now));
+  const calendar=courtCalendar(venue,choice,new Date(now),undefined,courtPlanNotes(venue.id,practice));
   const [result,setResult]=useState<'idle'|'copied'|'manual'>('idle');
   const message=courtMessage('play',venue,choice,practice);
   async function copy() {
@@ -55,7 +56,7 @@ function InviteActions({venue, choice, now, practice}:{venue:Venue;choice:CourtS
     {result==='manual'&&<textarea aria-label="Copy this proposed time" readOnly value={message} onFocus={e=>e.target.select()}/>}
   </div>
   {calendar&&<a className="court-reminder" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(calendar)}`} download={`tennis-${venue.id}.ics`}>
-    <Icon name="calendar" size={16}/> Save tentative time (.ics)
+    <Icon name="calendar" size={16}/> Save tentative time & links (.ics)
   </a>}</>;
 }
 

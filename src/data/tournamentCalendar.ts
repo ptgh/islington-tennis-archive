@@ -85,7 +85,7 @@ export function sessionCalendar(event:Tournament, day:string, time:string, now=n
 
 /** A suggestion only. UTC timestamps keep the London slot intact across time zones. */
 export function courtCalendar(venue: Pick<Venue,'id'|'name'|'address'>,
-  choice: Pick<CourtStart,'id'|'start'|'end'|'setting'|'url'>, now: Date, operator?:string): string | null {
+  choice: Pick<CourtStart,'id'|'start'|'end'|'setting'|'url'>, now: Date, operator?:string, notes?:string): string | null {
   if (!choice.end || !Number.isFinite(choice.end) || !Number.isFinite(choice.start) ||
       choice.start <= now.getTime() || choice.end <= choice.start) return null;
   const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
@@ -97,7 +97,7 @@ export function courtCalendar(venue: Pick<Venue,'id'|'name'|'address'>,
     `DTSTAMP:${utc(now.getTime())}`, `DTSTART:${utc(choice.start)}`, `DTEND:${utc(choice.end)}`,
     `SUMMARY:${escapeText('Proposed tennis at '+venue.name+setting)}`,
     `LOCATION:${escapeText(venue.name+', '+venue.address)}`,
-    `DESCRIPTION:${escapeText('Court still to book. Check availability and book '+(operator?'with '+operator:'on Better')+'.\n'+choice.url)}`,
+    `DESCRIPTION:${escapeText('Court still to book. Check availability and book '+(operator?'with '+operator:'on Better')+'.\n'+choice.url+(notes?'\n\n'+notes:''))}`,
     `URL:${choice.url}`, 'STATUS:TENTATIVE', 'TRANSP:TRANSPARENT', 'END:VEVENT', 'END:VCALENDAR',
   ].map(foldLine).join('\r\n') + '\r\n';
 }

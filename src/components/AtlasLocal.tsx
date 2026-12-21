@@ -13,7 +13,7 @@ import { LocalWeek } from './LocalWeek';
 import { LiveCourtTimes } from './LiveCourtTimes';
 import { LIVE_TIME_VENUES, type CourtAvailability } from './useCourtAvailability';
 
-export type LocalDestination = 'courts'|'map'|'mini'|'serve'|'return'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing'|'hire'|'park-shop'|'shop';
+export type LocalDestination = 'courts'|'map'|'mini'|'serve'|'return'|'plus'|'partners'|'play'|'leagues'|'coaching'|'gear'|'frame'|'stringing'|'hire'|'park-shop'|'shop';
 export type LocalActions = {
   initialVenueId?:string;
   forecast?:CourtForecast;
@@ -90,6 +90,7 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
           <button className="text-button" onClick={()=>onHub('mini',venueId,rally?.id)}><Icon name="ball" size={16}/> Play mini tennis</button>
           <button className="text-button" onClick={()=>onHub('serve',venueId,rally?.id)}><Icon name="court" size={16}/> Six-serve challenge</button>
           <button className="text-button" onClick={()=>onHub('return',venueId,rally?.id)}><Icon name="court" size={16}/> Six-return challenge</button>
+          <button className="text-button" onClick={()=>onHub('plus',venueId,rally?.id)}><Icon name="ball" size={16}/> Serve + 1</button>
         </div>
       </>}
       {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}

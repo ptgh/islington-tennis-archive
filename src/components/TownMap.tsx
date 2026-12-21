@@ -83,6 +83,7 @@ interface TownMapProps {
   followVan?: boolean
   activeVisitId: string | null
   activeCourtId?: number
+  visitViews?: {id:number;x:number;z:number}[]
   onSelectService: (id: string) => void
   onReset?: () => void
   onReady?: () => void
@@ -125,7 +126,7 @@ const RALLY_MAX_ZOOM = 44
 /** Quiet map labels hide before they reach the header and the bottom row of buttons. */
 const LABEL_CLEAR_TOP = 110, LABEL_CLEAR_BOTTOM = 90
 
-export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ viewSettings, suspended = false, venues, selectedId, favourites, playCounts, nextFree, pinWeather, proposal, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, activeCourtId, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
+export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ viewSettings, suspended = false, venues, selectedId, favourites, playCounts, nextFree, pinWeather, proposal, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, activeCourtId, visitViews, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
   const hostRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<SceneHandle | null>(null)
   const markerRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -137,6 +138,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   const cameraRefs = useRef(new Map<string, HTMLButtonElement>())
   const neighbourRefs = useRef(new Map<string, HTMLDivElement>())
   const siteRefs = useRef(new Map<string, HTMLButtonElement>())
+  const viewRefs = useRef(new Map<number,{position:THREE.Vector3;label:HTMLSpanElement}>())
   const courtHoverRef = useRef<HTMLDivElement>(null)
   const courtHoverNameRef = useRef<HTMLElement>(null)
   const courtHoverAction = useRef<HTMLElement>(null)
@@ -313,6 +315,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const siteLabelWidths=new Map<string,number>()
     const phoneLayout=window.matchMedia('(max-width:760px)')
     const pinSpace:MapLabelBox[]=[]
+    const viewSpace:{x:number;y:number}[]=[]
     const stationPoints:{x:number;y:number;labelWidth:number;element:HTMLDivElement}[]=[]
     let animation = 0
     let lastDraw = 0
@@ -616,6 +619,14 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       composer.render()
       if(game&&!journey)game.view.reveal()
       const runtime = runtimeRef.current
+      // Map view numbers follow the picker order and leave court taps to the canvas.
+      viewSpace.length=0
+      for(const {position,label} of viewRefs.current.values()){
+        const point=project(position,label,!journey&&!game&&camera.zoom>=2.2)
+        if(!point)continue
+        if(viewSpace.some(p=>Math.hypot(point.x-p.x,point.y-p.y)<22))label.style.display='none'
+        else viewSpace.push(point)
+      }
       pinSpace.length=0
       for (const venue of venues) {
         const pin=markerRefs.current.get(venue.id)
@@ -960,6 +971,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       </section>}
       {busRide&&<div ref={busPinRef} className="bus-tour-marker" aria-hidden="true" style={{display:'none'}}><span><Icon name="bus" size={14}/> {busRide.id}</span></div>}
       {BOROUGH_NEIGHBOURS.map(place=><div className="borough-neighbour" aria-hidden="true" key={place.name} ref={element=>{if(element)neighbourRefs.current.set(place.name,element);else neighbourRefs.current.delete(place.name)}} style={{display:'none'}}><span>{place.name}</span></div>)}
+      {visitViews?.map(({id,x,z},i)=><span className="court-view-number" key={id} aria-hidden="true" style={{display:'none'}}
+        ref={label=>{
+          if(label)viewRefs.current.set(id,{position:new THREE.Vector3(x,.03,z),label})
+          else viewRefs.current.delete(id)
+        }}>{i+1}</span>)}
       <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small><small ref={courtHoverAction}>Watch a rally</small><span ref={courtHoverOperator}/></small></div>
       <div className="town-map__labels" aria-label="Courts on the map">
         {venues.map((venue, index) => (
