@@ -125,6 +125,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
  .atlas-launch{top:167px;right:97px;width:68px}
  .tennis-atlas{width:calc(100vw - 18px);max-width:calc(100vw - 18px);height:calc(100dvh - 18px);max-height:calc(100dvh - 18px);border-radius:18px}
  .atlas-feature{grid-template-columns:minmax(0,1fr)}
+ /* The regional map remounts above the selected event. WebKit can add its height to the scroll offset. */
+ .atlas-content:has(.atlas-tour-map){overflow-anchor:none}
  .atlas-london{min-height:409px}.atlas-club-place{width:min(45%,148px)}.atlas-home-place{width:min(36%,125px)}
  .atlas-club-place strong,.atlas-home-place strong{font-size:20px}.atlas-club-place>span,.atlas-home-place>span{font-size:10px}
  .atlas-london .atlas-map-caption{display:none}.atlas-map-caption span{font-size:10px}
