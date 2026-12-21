@@ -274,7 +274,11 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-session>div{display:grid;grid-template-columns:1.18fr 1fr;gap:8px;margin:10px 0}
 .atlas-session label{font-size:12px;min-width:0}
 .atlas-session input,.atlas-session select{display:block;box-sizing:border-box;width:100%;min-width:0;height:44px;padding:5px 7px;background:#fffdf5;color:inherit;border:1px solid #bdcbb7;border-radius:8px;font-size:14px;margin-top:4px}
-.atlas-teams label{display:block;margin-top:10px}
+.atlas-teams label,.atlas-entries label{display:block;margin-top:10px}
+.atlas-entries select{margin:5px 0 8px}
+.atlas-entries>.atlas-filters{display:flex}
+.atlas-entries button,.atlas-session>.atlas-next-session{min-height:44px}
+.atlas-session>.atlas-next-session{display:flex;align-items:center;gap:6px;margin-top:6px;text-align:left;font-size:12px}
 .atlas-teams a{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-underline-offset:4px}
 .atlas-session output{display:block;background:#e9efdf;padding:9px;border-radius:7px;font-weight:500}
 @container(max-width:720px){
@@ -417,6 +421,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-booking-time button{background:var(--ink);color:var(--paper)}
 .atlas-booking-time a:hover,.atlas-booking-time button:hover{background:#37624d;color:white}
 .atlas-distance p a{color:inherit}
+.atlas-distance .atlas-practice-note{display:flex;align-items:center;gap:9px;margin:10px 0 14px;font-size:13px;color:var(--ink)}
+.atlas-practice-note svg{flex:none}
 .atlas-booking-day{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:7px 0 12px}
 .atlas-booking-day h3{flex:1 0 auto;margin:0}
 .atlas-booking-day .tennis-choice{width:auto;max-width:100%;margin:0;min-height:44px;font-size:13px}

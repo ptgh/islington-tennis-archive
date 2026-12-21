@@ -5,7 +5,17 @@ import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts
 import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,targetRadius,hitsTarget,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+
+test('bounce cues bring keyboard aim closer to the target from either side',()=>{
+ const target={x:-8,y:0};
+ for(const [x,y,cue,key] of [[-7,0,'Aim deeper','ArrowUp'],[-9,0,'Aim shorter','ArrowDown'],
+   [-8,1,'Aim right','ArrowRight'],[-8,-1,'Aim left','ArrowLeft']] as const){
+   const landing={x,y,serve:false};
+   assert.equal(targetCorrection(landing,target),cue);
+   assert.ok(hitsTarget(moveAim(landing,key,1),target));
+ }
+});
 
 test('deep return rings stay inside the lines and are reachable by pointer and keyboard',()=>{
  assert.equal(returnTargets.length,6);

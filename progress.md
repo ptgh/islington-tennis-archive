@@ -73,3 +73,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Checked the six returns with one deliberate miss, keyboard, touch, an early return during the toss, rotation, help, pause, tie-break and restored focus in Chromium and WebKit. Checked the tour, park and Islington launches and ten Practice window sizes. The return challenge leaves the rally best alone.
 - Verified the two United Cup stops, team lookup, the previous London day in a Sydney calendar file, and eleven Atlas window sizes. Checked named directory results and the local hour through comparison and player, coach and stringer drafts. No messages sent or courts booked.
 - Regenerated guide data with no diff. Production build and all 381 tests passed. Browser coverage included emulated phone sizes, with no physical-device testing.
+
+## Court practice and Australian singles
+- Added a first-bounce mark and aiming cues for missed targets. Players can switch drills on the same court, start a tie-break or take the drill into Play locally. The Atlas receives the drill type and keeps the score private.
+- Added a small court layout to the view selector and a Local tab to Rallies for public player activities, coaches and gear. Checked the Highbury Fields pair on View 10 by direct tap and view selection, enlargement, rotation, keyboard and touch, a deliberate miss, replay and focus restoration.
+- Checked listed Better starts and proposed practice times separately through editable drafts. The nearest mapped stringer now appears alongside each venue when comparing restringing options.
+- Modelled Brisbane and Melbourne in Blender. Checked player links across Brisbane, Melbourne and Sydney, London time conversions and a calendar download. The Pat Rafter Arena starts are provisional.
+- Checked desktop and emulated mobile windows in Chromium and WebKit. Regenerated guide data with no diff. The production build and all 383 tests passed. No physical-device test, real booking or outbound invitation was involved.

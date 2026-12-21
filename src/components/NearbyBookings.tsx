@@ -9,7 +9,7 @@ import { forecastAtStart, type CourtForecast } from '../data/weather';
 import { londonPreviewTime } from '../data/lightingTime';
 import { localHour, localWeek } from '../data/localWeek';
 import type { LocalActions } from './AtlasLocal';
-import { bookingDistance as distance, bookingChoices, bookingShortcuts, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
+import { bookingDistance as distance, bookingChoices, bookingShortcuts, nearestStringer, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
 import { boroughBounds, boroughGeography } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 
@@ -21,12 +21,15 @@ function position({x,z}:{x:number;z:number}){
 
 type PickVenue=(id:string,start?:CourtStart,proposal?:BookingProposal)=>void;
 
-function BookingLinks({id,choice,stamp,onHub,onPreview,returnHere}:{
+function BookingLinks({id,choice,stamp,onHub,onPreview,returnHere,showStringer}:{
+  showStringer:boolean;
   id:string;choice:BookingChoice;stamp?:number;onHub:LocalActions['onHub'];onPreview:()=>void;returnHere:boolean;
 }){
   const links=bookingShortcuts(id,choice,stamp);
   if(!links)return null;
   const {courts}=links;
+  const venue=showStringer&&origins.find(site=>site.id===id);
+  const shop=venue&&nearestStringer(venue);
   const services=[links.service];
   if(choice==='all')for(const key of ['social','lessons','hire'] as const){
     const service=bookingShortcuts(id,key)?.service;
@@ -36,6 +39,9 @@ function BookingLinks({id,choice,stamp,onHub,onPreview,returnHere}:{
     {services.map(({label,url,hub})=>url
       ? <a key={label} href={url} target="_blank" rel="noreferrer">{label} <Icon name="external" size={12}/></a>
       : hub&&<button key={label} onClick={()=>onHub(hub,id)}>{label} <Icon name="arrow" size={13}/></button>)}
+    {shop&&<button onClick={()=>onHub('shop',shop.id)} title={shop.name}>
+      <Icon name="bag" size={14}/> {shop.name} · {distance(shop.metres)} <Icon name="arrow" size={13}/>
+    </button>}
     {courts.map(({label,url})=><a key={url} href={url} target="_blank" rel="noreferrer">{label} <Icon name="external" size={12}/></a>)}
     <button className="atlas-booking-map" data-return={returnHere||undefined} onClick={onPreview}><Icon name="pin" size={14}/> 3D map</button>
   </div>;
@@ -130,6 +136,7 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
     </section>
     <section>
       <span className="atlas-eyebrow" role="status">{results.length} VENUES · {bookingChoices[choice].toUpperCase()}</span>
+      {day&&proposal?.practice&&<p className="atlas-practice-note"><Icon name="ball" size={19}/>{proposal.practice}</p>}
       <div className="atlas-booking-day">
         <h3>Closest bookings</h3>
         <select className="tennis-choice" aria-label="Day to play in London" value={day?.stamp??''}
@@ -151,7 +158,7 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
         {time&&<button type="button" className="text-button" onClick={()=>onChange({...comparison,proposal:{...proposal,time:''}})}>Clear time</button>}
         {invalid&&<small role="alert">Choose a future start with a full hour left in the day. Check for a clock change.</small>}
       </div>}
-      <p>Distances are straight lines from {from.name}. {day
+      <p>Distances are straight lines from {from.name}. {day&&proposal?.draft==='gear'&&'Each shop is the nearest mapped stringer to that venue. '}{day
         ?proposal?.draft?'Choose a venue to draft a message. Check court availability separately.':'Choose a venue to prepare your plan. Confirm availability with the operator.'
         :'Times are local to London. Confirm availability with the operator.'}</p>
       {results.map((r,i)=><div key={r.id} role="group" aria-label={r.name} className="atlas-booking-result"
@@ -162,9 +169,9 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
           </span>
           <Icon name="arrow" size={16}/>
         </button>
-        {!invalid&&<BookingTiming id={r.id} times={times} forecast={forecast} onPick={onPick} stamp={day?.stamp}
+        {!invalid&&<BookingTiming id={r.id} times={times} forecast={forecast} onPick={(id,start)=>onPick(id,start,day?proposal:undefined)} stamp={day?.stamp}
           requested={hour?.start} start={r.listed}/>}
-        <BookingLinks id={r.id} choice={choice} stamp={day?.stamp} onHub={onHub}
+        <BookingLinks id={r.id} choice={choice} showStringer={!!day&&proposal?.draft==='gear'} stamp={day?.stamp} onHub={onHub}
           returnHere={previewId===r.id} onPreview={()=>onPreview(r.id,comparison)}/>
       </div>)}
       <p>Listed starts cover the next 48 hours from Better open data (CC BY 4.0). Park reminders mark when booking opens.

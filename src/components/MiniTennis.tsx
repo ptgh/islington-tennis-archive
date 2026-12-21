@@ -7,7 +7,7 @@ import './MiniTennis.css';
 
 /** App's shared card state still owns the game. The dialog keeps keyboard
  * navigation on the court until the player returns to the map. */
-export function MiniTennis({onClose,pitch,map,drill}:{drill?:'serve'|'return';onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
+export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:'serve'|'return')=>void;drill?:'serve'|'return';onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
   const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
   const [loaded,setLoaded]=useState(false);
@@ -38,16 +38,21 @@ export function MiniTennis({onClose,pitch,map,drill}:{drill?:'serve'|'return';on
     return ()=>{observer.disconnect();town?.miniView(null);};
   },[loaded,map,pitch]);
   useEffect(()=>{
-    const dialog=root.current!,returnFocus=document.activeElement;
-    const closeFromGame=(event:MessageEvent)=>{
+    const gameAction=(event:MessageEvent)=>{
       if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
       if(event.data?.type==='islington-tennis:close-game')onClose();
       if(event.data?.type==='islington-tennis:resize-game')setExpanded(value=>!value);
+      if(event.data?.type==='islington-tennis:plan-practice'&&(event.data.drill==='serve'||event.data.drill==='return')){
+        onPlan(event.data.drill);
+      }
     };
+    window.addEventListener('message',gameAction);
+    return()=>window.removeEventListener('message',gameAction);
+  },[onClose,onPlan]);
+  useEffect(()=>{
+    const dialog=root.current!,returnFocus=document.activeElement;
     dialog.showModal();
-    window.addEventListener('message',closeFromGame);
     return()=>{
-      window.removeEventListener('message',closeFromGame);
       dialog.close();
       // A direct pitch tap focuses the map canvas. Return to Play so the same
       // court can be replayed with the keyboard without picking it again.
@@ -58,7 +63,7 @@ export function MiniTennis({onClose,pitch,map,drill}:{drill?:'serve'|'return';on
         ??document.querySelector<HTMLButtonElement>('.map-courts__trigger');
       target?.focus({preventScroll:true});
     };
-  },[onClose]);
+  },[]);
   const sizeLabel=expanded?'Restore court size':'Enlarge court';
   return <dialog ref={root} className={`mini-tennis ${expanded?'is-expanded':''}`} aria-label="Mini tennis"
     onCancel={event=>{event.preventDefault();onClose();}}>

@@ -60,7 +60,7 @@ function InviteActions({venue, choice, now}:{venue:Venue;choice:CourtStart;now:n
 }
 
 /** The same fresh snapshot powers map pins, the two-day list and Play locally. */
-export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:Venue;forecast?:CourtForecast;plan:CourtPlan;availability:CourtAvailability;range?:{start:number;end:number}}) {
+export function LiveCourtTimes({venue,availability,range,plan,forecast,practice}:{practice?:string;venue:Venue;forecast?:CourtForecast;plan:CourtPlan;availability:CourtAvailability;range?:{start:number;end:number}}) {
   const selected=plan.venueId===venue.id?plan.startId:undefined;
   if (!LIVE_TIME_VENUES.includes(venue.id)) return null;
   const {now}=availability;
@@ -92,7 +92,7 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:V
         {choice&&<InviteActions now={now} key={choice.id} choice={choice} venue={venue}/>}
         <small>London time. Book separately on Better to secure the court.</small>
         {range&&selected&&choice&&(['play','coaching','gear'] as const).map(kind=>
-          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact={kind!=='play'} initial={courtMessage(kind,venue,choice)}/>
+          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact={kind!=='play'} initial={courtMessage(kind,venue,choice)+(practice&&kind!=='gear'?'\n\n'+practice:'')}/>
         )}
         {choice&&<details className="compare-day">
           <summary>Other courts on {choice.day}

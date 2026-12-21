@@ -81,8 +81,9 @@
   gap:2px 10px;
   align-items:center;
 }
+.app .visit-bar .visit-picker { grid-area:1/2/3/3; position:relative; display:flex; }
+.visit-picker svg { position:absolute; width:38px; height:36px; left:5px; top:4px; pointer-events:none; }
 .app .visit-bar .visit-views {
-  grid-area:1/2/3/3;
   background:#eef2e7;
   border:1px solid #c8d3bf;
   color:#254d3d;
@@ -93,9 +94,13 @@
   background-size:5px 6px;
   background-position:right 13px center, right 9px center;
   background-repeat:no-repeat;
-  padding-inline:9px 25px;
+  padding-inline:47px 25px;
   font:500 12px var(--sans,sans-serif);
   cursor:pointer;
+}
+@media(max-width:374px),(min-width:761px) and (max-width:915px) {
+  .visit-picker svg { display:none; }
+  .app .visit-bar .visit-views { padding-left:9px; }
 }
 .app .visit-bar .with-views .visit-booking { white-space:normal; text-align:left; }
 .app .visit-bar .visit-booking {

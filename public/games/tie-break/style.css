@@ -27,8 +27,13 @@ html:not(.drill) :is(#drill-score,.drill-only),.drill :is(#scoreboard,.rally-str
 #marks i{display:grid;place-items:center;width:17px;height:17px;border:1px solid #a2b9ac;border-radius:50%;font:700 12px/1 sans-serif}
 #marks .hit{background:#cceba7;color:#14362b;border-color:transparent}
 #marks .miss{background:#f1bb9f;color:#452416;border-color:transparent}
-#match{text-decoration:underline;text-underline-offset:3px;min-height:38px;color:var(--ball)}
-#drill-score:has(#match:not([hidden])) #attempt{display:none}
+html:not(.drill-done) :is(#switch,#match,#plan),.drill-done :is(#pause,#mute,#help),#plan[hidden]{display:none}
+.drill-done #plan{background:var(--ink);color:var(--paper)}
+.drill-done #plan:hover{background:#31614c}
+.drill-done #plan:focus-visible{outline-color:var(--ball)}
+@media(max-width:540px){
+  .drill-done .court-tools button{white-space:normal}
+}
 @media(max-width:420px){
   #drill-score{gap:7px;font-size:12px}
   #marks i{width:14px;height:14px;font-size:10px}

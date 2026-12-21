@@ -18,7 +18,6 @@
     <div class="rally-strip"><span>Rally <b id="rally-count">0</b></span><span title="Most returns in one rally">Best <b id="best">0</b></span></div>
     <div id="drill-score" role="status" aria-atomic="true">
       <strong id="attempt"></strong><span id="marks" aria-hidden="true"></span><span id="hits"></span>
-      <button type="button" id="match" hidden>Play tie-break →</button>
     </div>
   </header>
   <div id="stage"><canvas id="c" tabindex="0" aria-keyshortcuts="Space Enter ArrowLeft ArrowRight ArrowUp ArrowDown" aria-label="Mini tennis court" aria-describedby="status"></canvas></div>
@@ -28,12 +27,16 @@
     <button id="restart" type="button" aria-label="Restart tie-break" title="Restart tie-break"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 1 1 1 7M5 4v6h6"/></svg><span>Restart</span></button>
     <button id="mute" type="button" aria-label="Turn sound on" title="Turn sound on" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-5 4H3v6h3l5 4Z"/><path class="sound-mark" d="M15 8q6 4 0 8"/><path class="mute-mark" d="m16 9 5 6m0-6-5 6"/></svg><span>Sound off</span></button>
     <button id="help" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2m0 3h.01"/></svg><span>How to play</span></button>
+    <button id="switch" type="button"></button>
+    <button id="match" type="button" aria-label="Play tie-break">Tie-break</button>
+    <button id="plan" type="button" aria-label="Plan this drill locally" aria-haspopup="dialog">Plan locally</button>
   </nav>
   <dialog id="guide" aria-labelledby="guide-heading">
     <h2 id="guide-heading">How to play</h2>
     <p class="return-only"><strong>Six returns.</strong> Tap the court or press Space to start each serve. Then aim for the mint ring and tap or press Space again before the ball passes you. Your player moves automatically.</p>
     <p class="serve-only"><strong>Serve</strong> by tapping or clicking a spot on the far court. Your player moves automatically.</p>
     <p class="drill-only serve-only"><strong>Six serves.</strong> Land the ball inside the mint ring. You get one try at each target, alternating sides. A tick marks a hit.</p>
+    <p class="drill-only">The white cross marks your first bounce. After six attempts you can retry, switch drills or play a tie-break.</p>
     <p class="match-only"><strong>Return</strong> by choosing your next target as the ball comes towards you.</p>
     <p><strong>Keyboard</strong> Use left and right to aim across the court, up and down for depth. Press Space or Enter to hit.</p>
     <p class="match-only"><strong>Win</strong> by reaching 7 points with a two-point lead. The yellow dot marks the server. Best counts your returns in one rally.</p>

@@ -1,6 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tourMonths, searchTournaments, matchedTeam, readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, londonStartLabel, sessionInLondon, wtaLinks, upcomingTournaments } from './tennisAtlas.ts';
+import { tourMonths, searchTournaments, matchedTeam, matchedEntry, nextTourSession, readTourFavourites, iconicClubs, londonDate, tournaments, tournamentDates, tournamentStatus, tournamentRegion, tourClock, londonStartLabel, sessionInLondon, wtaLinks, upcomingTournaments } from './tennisAtlas.ts';
+
+test('Australian singles entries follow one player across stops and provisional sessions use arena time',()=>{
+  const [brisbane,melbourne]=searchTournaments(tournaments,'Sabalenka');
+  assert.deepEqual(searchTournaments(tournaments,'Alex de Minaur').map(t=>t.city),['Brisbane','Melbourne']);
+  assert.deepEqual(searchTournaments(tournaments,'Raducanu').map(t=>t.city),['Sydney','Melbourne']);
+  assert.equal(matchedEntry(brisbane,'brisbane swiatek'),'Iga Świątek');
+  assert.equal(matchedEntry(melbourne,'Elena Sabalenka'),undefined);
+  assert.equal(matchedEntry(brisbane,'Hard'),undefined);
+  assert.equal(brisbane.sessionCourt,'Pat Rafter Arena');
+  assert.equal(Object.values(brisbane.sessions!).flat().length,14);
+  assert.deepEqual(nextTourSession(brisbane,Date.parse('2027-01-04T01:00Z')),{date:'2027-01-04',time:'11:00'});
+  assert.deepEqual(nextTourSession(brisbane,Date.parse('2027-01-04T01:01Z')),{date:'2027-01-04',time:'18:30'});
+  assert.equal(londonStartLabel(brisbane,'2027-01-10','14:00'),'04:00');
+  assert.equal(nextTourSession(brisbane,Date.parse('2027-01-10T04:01Z')),undefined);
+  assert.equal(nextTourSession(melbourne,0),undefined);
+});
 
 test('United Cup searches stay on one team and each city lists its own sessions',()=>{
   const events=tournaments.filter(t=>t.teams);
@@ -297,7 +313,7 @@ test('published venue starts fall inside the draw and convert to London time',()
   assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
   assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
   assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
-  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','brisbane-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){

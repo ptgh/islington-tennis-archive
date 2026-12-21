@@ -31,13 +31,24 @@
 .map-courts{position:relative;pointer-events:auto}
 .map-courts__trigger[aria-expanded=true]{background:#244b3d;color:#faf8f0;border-color:#244b3d}
 .map-courts__panel{position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;width:min(340px,calc(var(--app-visible-width,100vw) - 60px));max-height:min(560px,calc(var(--app-visible-height,100dvh) - 178px));border:1px solid #fff9;border-radius:18px;background:var(--paper);box-shadow:0 12px 40px #18342d40;overflow:hidden}
-.map-courts__header{padding:12px 14px;border-bottom:1px solid var(--line)}
-.map-courts__heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.map-courts__booking{display:flex;align-items:center;justify-content:center;gap:6px;margin-left:auto;min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:11px;font-size:12px;font-weight:550;color:var(--ink)}
-.map-courts__booking:hover{background:#e1e9d9}
-.map-courts__booking[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-html[data-map-short] .map-courts__booking span{display:none}
-html[data-map-short] .map-courts__booking{padding:0}
+.map-courts__search input{text-overflow:ellipsis}
+.map-courts__header{container:results-head / inline-size;padding:12px 14px;border-bottom:1px solid var(--line)}
+.map-courts__heading{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.map-courts__local{margin-left:auto}
+:is(.map-courts__local,.map-courts__booking){display:flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 9px;border:1px solid var(--line);border-radius:11px;font-size:12px;font-weight:550;color:var(--ink)}
+:is(.map-courts__local,.map-courts__booking):hover{background:#e1e9d9}
+:is(.map-courts__local,.map-courts__booking)[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+html[data-map-short] :is(.map-courts__local,.map-courts__booking) span{display:none}
+html[data-map-short] :is(.map-courts__local,.map-courts__booking){padding:0}
+@container results-head (max-width:300px){
+  html[data-map-short] .map-courts__header .map-courts__search{padding-left:7px;gap:0}
+  html[data-map-short] .map-courts__search>svg{display:none}
+}
+@container results-head (max-width:298px){
+  .map-courts__heading :is(.map-courts__local,.map-courts__booking) svg{display:none}
+  .map-courts__heading :is(.map-courts__local,.map-courts__booking){padding-inline:5px}
+  html[data-map-short] .map-courts__heading :is(.map-courts__local,.map-courts__booking) svg{display:block}
+}
 .map-courts__panel h2{margin:0;font:400 27px/1.15 var(--serif);color:var(--ink)}
 .map-courts__results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 10px}
 .map-courts__scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;margin:5px 0 8px;border-radius:12px;background:#e7eddf}

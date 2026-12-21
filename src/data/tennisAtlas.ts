@@ -35,6 +35,9 @@ export type Tournament = {
   start?: string; end?: string; status: 'published' | 'provisional' | 'unconfirmed';
   /** Selected session starts from the event's official page, in local time. */
   sessions?: Record<string,string[]>;
+  sessionCourt?: string;
+  /** Selected names from the edition's official singles entry announcement. */
+  entries?: string[];
   teams?: ReturnType<typeof cupTeam>[];
   /** The tournament's own directory can still be showing the previous edition. */
   directory?: { players:string; playersYear?:number; draws?:string; drawsYear?:number; order?:string };
@@ -70,6 +73,10 @@ const kitzbuhel = {
   surface:'Clay', year:2027, status:'published',
   source:'https://www.generaliopen.com/de/programmuebersicht/', url:'https://www.generaliopen.com/de/',
 } as const;
+
+// In both entry lists published on 9 December. These are entries, not a draw or a ranking.
+const summerEntries=['Aryna Sabalenka','Alexander Zverev','Elena Rybakina','Alex de Minaur','Mirra Andreeva','Daniil Medvedev',
+  'Iga Świątek','Naomi Osaka','Taylor Fritz','Jessica Pegula','João Fonseca','Kimberly Birrell'];
 
 export const tournaments: Tournament[] = [
   { id:'wta-finals-2026', name:'WTA Finals', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
@@ -127,7 +134,15 @@ export const tournaments: Tournament[] = [
     directory:{players:'https://www.hkmenstennisopen.com/en/players/',draws:'https://www.hkmenstennisopen.com/en/main-draw-singles/',order:'https://www.hkmenstennisopen.com/en/schedules/order-play-today/'} },
   { id:'brisbane-2027', name:'Brisbane International', city:'Brisbane', country:'Australia', venue:'Queensland Tennis Centre', lat:-27.525, lng:153.008,
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-03', end:'2027-01-10', status:'published',
-    directory:{players:'https://www.tennis.com.au/brisbane-international/news/2026/12/brisbane-international-2027-full-field-announced',playersYear:2027},
+    directory:{players:'https://www.tennis.com.au/brisbane-international/news/2026/12/brisbane-international-2027-full-field-announced',playersYear:2027,
+      order:'https://www.tennis.com.au/brisbane-international/tournament/orders-of-play'},
+    entries:summerEntries,
+    sessionCourt:'Pat Rafter Arena',
+    sessions:{
+      '2027-01-03':['11:00'],'2027-01-04':['11:00','18:30'],'2027-01-05':['11:00','18:30'],
+      '2027-01-06':['11:00','18:30'],'2027-01-07':['11:00','18:30'],'2027-01-08':['11:00','18:30'],
+      '2027-01-09':['11:00','18:30'],'2027-01-10':['14:00'],
+    },
     dateNote:'Both tours play in Brisbane. In January, play here starts an hour later in London than the same local start in Sydney.', source:summerCalendar, url:'https://www.tennis.com.au/brisbane-international' },
   { id:'auckland-2027', name:'ASB Classic', city:'Auckland', country:'New Zealand', venue:'Manuka Doctor Arena', lat:-36.854, lng:174.773,
     category:'ATP & WTA 250', surface:'Hard', year:2027, start:'2027-01-04', end:'2027-01-16', status:'published',
@@ -143,7 +158,9 @@ export const tournaments: Tournament[] = [
     category:'WTA 500 & ATP 250', surface:'Hard', year:2027, start:'2027-01-11', end:'2027-01-16', status:'published',
     directory:{players:'https://www.tennis.com.au/adelaide-international/news/2026/12/first-stars-confirmed-for-adelaide-international-2027',playersYear:2027},
     dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
-  { id:'australian-open-2027', directory:{players:'https://ausopen.com/players',draws:'https://ausopen.com/draws'},
+  { id:'australian-open-2027', directory:{players:'https://ausopen.com/articles/news/australian-open-2027-entry-lists-revealed',playersYear:2027,
+      draws:'https://ausopen.com/draws',order:'https://ausopen.com/schedule'},
+    entries:[...summerEntries,'Carlos Alcaraz','Novak Djokovic','Emma Raducanu','Talia Gibson','Holger Rune','Loïs Boisson','Thanasi Kokkinakis'],
     name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
     dateNote:'Opening Week starts on 10 January. The main draw runs from 17 January, with singles finals on 30 and 31 January.', source:summerCalendar, url:'https://ausopen.com/' },
@@ -509,12 +526,19 @@ export function matchedTeam(t:Tournament,query:string){
   });
 }
 
+export function matchedEntry(t:Tournament,query:string){
+  if(!t.entries)return;
+  const entry=tourEntry(t);
+  const terms=normalise(query).split(' ').filter(term=>term&&!entry.includes(term));
+  if(terms.length)return t.entries.find(player=>terms.every(term=>normalise(player).includes(term)));
+}
+
 export function searchTournaments(events:Tournament[],query:string):Tournament[] {
   const terms=normalise(query).split(' ').filter(Boolean);
   if(!terms.length)return events;
   return events.filter(t=>{
     const entry=tourEntry(t);
-    return terms.every(term=>entry.includes(term))||!!matchedTeam(t,query);
+    return terms.every(term=>entry.includes(term))||!!matchedTeam(t,query)||!!matchedEntry(t,query);
   });
 }
 
@@ -579,6 +603,16 @@ export function tourClock(city:string, now:number) {
 export function sessionInstant(event:Tournament, date:string, time:string):number|null {
   if (!event.start || !event.end || date<event.start || date>event.end) return null;
   return civilInstant(tourZones[event.city],date,time);
+}
+
+/** Dates belong to the host city, including starts that fall a day earlier in London. */
+export function nextTourSession(event:Tournament,now:number) {
+  for(const date of Object.keys(event.sessions??{}).sort()){
+    for(const time of event.sessions![date]){
+      const instant=sessionInstant(event,date,time);
+      if(instant!==null&&instant>=now)return {date,time};
+    }
+  }
 }
 
 export function civilInstant(zone:string, date:string, time:string):number|null {

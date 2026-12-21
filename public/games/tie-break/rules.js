@@ -47,6 +47,13 @@ export function hitsTarget(landing, target) {
   return Math.hypot(landing.x - target.x, landing.y - target.y) <= targetRadius;
 }
 
+// Suggest one adjustment along the court's axes, using the actual first bounce.
+export function targetCorrection(landing, target) {
+  const dx = landing.x - target.x, dy = landing.y - target.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'Aim deeper' : 'Aim shorter';
+  return dy > 0 ? 'Aim right' : 'Aim left';
+}
+
 export function moveAim(point, key, side) {
   const dx = key === 'ArrowUp' ? -.6 : key === 'ArrowDown' ? .6 : 0;
   const dy = key === 'ArrowLeft' ? .6 : key === 'ArrowRight' ? -.6 : 0;

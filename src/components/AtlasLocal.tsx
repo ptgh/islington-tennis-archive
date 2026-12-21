@@ -23,7 +23,7 @@ export type LocalActions = {
 };
 
 // Scope the session finder and the open times together, without changing saved planner preferences.
-export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times, proposal }: LocalActions & { proposal?:BookingProposal; now: number; night: boolean; times:CourtAvailability }) {
+export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times, proposal, listedPractice }: LocalActions & { listedPractice?:string; proposal?:BookingProposal; now: number; night: boolean; times:CourtAvailability }) {
   const {period,venueId}=plan;
   const venue=courts.find(v=>v.id===venueId);
   // The scene is illustrative. Never map a Better slot to a numbered enclosure.
@@ -77,7 +77,7 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
           </button>)}
       </div>
       {venue && <>
-        <LiveCourtTimes forecast={forecast} plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
+        <LiveCourtTimes practice={listedPractice} forecast={forecast} plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
         {(!times.next[venueId] || venue.timetables) && <div className="atlas-local-links">
           {(venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{url:venue.bookingUrl??venue.actionUrl,label:'Better timetable'}]).map(t=>
             <a key={t.url} href={timetableForDay(t.url,range.start)} target="_blank" rel="noreferrer">
