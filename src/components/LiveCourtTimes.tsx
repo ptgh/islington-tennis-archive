@@ -61,13 +61,14 @@ function InviteActions({venue, choice, now, practice}:{venue:Venue;choice:CourtS
 }
 
 /** The same fresh snapshot powers map pins, the two-day list and Play locally. */
-export function LiveCourtTimes({venue,availability,range,plan,forecast,practice}:{practice?:string;venue:Venue;forecast?:CourtForecast;plan:CourtPlan;availability:CourtAvailability;range?:{start:number;end:number}}) {
+export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:Venue;forecast?:CourtForecast;plan:CourtPlan;availability:CourtAvailability;range?:{start:number;end:number}}) {
   const selected=plan.venueId===venue.id?plan.startId:undefined;
   if (!LIVE_TIME_VENUES.includes(venue.id)) return null;
   const {now}=availability;
   const options=courtStarts(venue,availability.slots,Math.max(now,range?.start??0),range?.end??now+2*86400000);
   // If a selected start disappears on refresh, never silently invite someone to a different time.
   const choice=selected?options.find(option=>option.id===selected):options[0];
+  const practice=selected&&choice?plan.practice:undefined;
   const outlook=choice && forecastAtStart(forecast,choice.start,now);
   const alternatives=choice?otherTimetables(venues,venue.id,choice,availability.fresh?availability.slots:[],
     Math.max(now,range?.start??0),range?.end??now+2*86400000):[];
@@ -90,10 +91,11 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast,practice}
           <Icon name={selected?'check':'calendar'} size={15}/>
           {selected?'Using this time in the hub':'Use this time in the hub'}
         </button>}
-        {choice&&<InviteActions practice={practice} now={now} key={choice.id} choice={choice} venue={venue}/>}
+        {practice&&<small>{practice}</small>}
+        {choice&&<InviteActions practice={practice} now={now} key={choice.id+practice} choice={choice} venue={venue}/>}
         <small>London time. Book separately on Better to secure the court.</small>
         {range&&selected&&choice&&(['play','coaching','gear'] as const).map(kind=>
-          <MessageDraft key={kind+venue.id+choice.id} kind={kind} venue={venue} chooseContact={kind!=='play'} initial={courtMessage(kind,venue,choice,practice)}/>
+          <MessageDraft key={kind+venue.id+choice.id+practice} kind={kind} venue={venue} chooseContact={kind!=='play'} initial={courtMessage(kind,venue,choice,practice)}/>
         )}
         {choice&&<details className="compare-day">
           <summary>Other courts on {choice.day}

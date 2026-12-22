@@ -5,7 +5,7 @@ import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts
 import { chooseMiniCourt, miniCamera, miniCourtCorners } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 test('practice focus favours repeated misses, breaking ties in order of play',()=>{
   assert.equal(practiceFocus([]),undefined);
@@ -23,6 +23,25 @@ test('picking a missed ring replays the original pairs, even for a shared landin
   assert.equal(retryRing(misses,undefined),undefined);
   const serves=[pairs[0],pairs[2]].map(attempt=>({attempt,target:attempt}));
   assert.deepEqual(retryRing(serves,{x:-4.4,y:-2.6}),[pairs[2]]);
+});
+
+test('retries remember the exact miss and reveal it only on the right shot',()=>{
+  const [a,b]=drillTargets('plus');
+  const point={x:-6.5,y:3};
+  assert.equal(a.follow.x,b.follow.x);
+  assert.equal(a.follow.y,b.follow.y);
+  const misses=[
+    {attempt:a,target:a.follow,point,correction:targetCorrection(point,a.follow)},
+    {attempt:b,target:b.follow,point:null,correction:'Tap earlier to return'},
+  ];
+  const [first,second]=retryRing(misses,a.follow);
+  assert.equal(retryGuide(misses,first,false),undefined);
+  assert.equal(retryGuide(misses,first,true).point,point);
+  assert.equal(retryGuide(misses,first,true).correction,'Aim deeper');
+  assert.equal(retryGuide(misses,second,true).point,null);
+  assert.equal(retryGuide(misses,second,true).correction,'Tap earlier to return');
+  assert.equal(retryGuide(misses,drillTargets('plus')[0],true),undefined);
+  assert.equal(retryGuide([],a,true),undefined);
 });
 
 test('Serve + 1 alternates sides and follows each legal serve with a reachable deep target',()=>{

@@ -1,7 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { localWeek, proposedHour, weeklyLinks } from './localWeek.ts';
+import { localWeek, plannedDay, proposedHour, weeklyLinks } from './localWeek.ts';
 import { venues } from './venues.ts';
+
+test('a listed time suggests its London day only for a drill at the same venue',()=>{
+  const venueId='highbury-fields';
+  const plan={venueId,chosen:{start:Date.parse('2027-06-07T23:30Z')}};
+  assert.deepEqual(plannedDay(venueId,plan),{stamp:Date.parse('2027-06-08T12:00Z')});
+  assert.equal(plannedDay('spa-fields',plan),undefined);
+  assert.equal(plannedDay(venueId,{venueId}),undefined);
+});
 
 test('London dates and provider links survive the two clock changes',()=>{
   for(const [instant,first] of [['2027-03-27T23:30Z','2027-03-27'],['2027-10-30T23:30Z','2027-10-31']]){

@@ -3,7 +3,7 @@ import { MapLayers } from './components/MapLayers';
 import { MapStations } from './components/MapStations';
 import {stationArrival} from './data/stationEntrances';
 import { parkGuide } from './data/parkGuides';
-import { drillProposal, localWeek, type PracticeDrill } from './data/localWeek';
+import { drillProposal, localWeek, plannedDay, type PracticeDrill } from './data/localWeek';
 import type { BookingComparison, BookingProposal } from './data/nearbyBookings';
 import { MapCourts } from './components/MapCourts';
 import { chooseMiniCourt, type MiniCourt } from './scene/miniCourt';
@@ -257,6 +257,7 @@ export default function App() {
   const route=busRoutes.find(r=>r.id===routeId);
   const visited=venues.find(v=>v.id===visitId)??otherCourtPins.find(site=>site.id===visitId);
   const visitedPark=parkGuide(visited?.id);
+  const visitTime=plannedVenue?.id===visited?.id&&plannedStart?freeLabel(plannedStart.start,availability.now):undefined;
   // These are map views, independent of the operator's booking numbers.
   const views=useMemo(()=>{
     if(!visited)return [];
@@ -440,7 +441,7 @@ export default function App() {
             <button aria-label="Clear proposed time" onClick={()=>{courtPlan.clearTime();document.querySelector<HTMLElement>('#court-browser h1')?.focus({preventScroll:true});}}><Icon name="close" size={15}/></button>
           </div>
           {section!=='courts'&&plannedStart&&canEnquire&&
-            <CourtMessage key={`${section}-${plannedVenue.id}-${plannedStart.id}`} kind={section} service={service} venue={plannedVenue} choice={plannedStart}/>}
+            <CourtMessage key={`${section}-${plannedVenue.id}-${plannedStart.id}-${courtPlan.practice}`} practice={courtPlan.practice} kind={section} service={service} venue={plannedVenue} choice={plannedStart}/>}
         </>}
 
       {selected?<CourtDetail forecast={forecast} saved={favourites.includes(selected.id)} saveError={saveError} onSave={()=>toggleFavourite(selected.id)} plan={courtPlan} key={selected.id} availability={availability} onPlan={()=>openAtlas(selected.id)} initialBooking={bookingId===selected.id} onBookingClose={()=>setBookingId(null)} onMappedHighbury={selected.id==='highbury-fields'?openMappedHighbury:undefined} venue={selected} onBack={()=>setSelectedId(null)} onMiniTennis={()=>openMiniTennis(selected.id)} onVisit={()=>visitCourt(selected.id)} coaching={servicesForVenue(selected.id)} onCoaching={selectService} onPlay={playOpportunities.some(item=>item.venueIds.includes(selected.id))?()=>browsePlayAtVenue(selected.id):undefined}/>:service?<ServiceDetail onPark={openAtlas} followingVan={followVan} onFollowVan={()=>{if(!followVan)map.current?.visitVan();setFollowVan(!followVan);}} service={service} onBack={()=>setServiceId(null)} onCourt={select} onLocate={()=>{if(service.id==='sweet-spot-stringer')map.current?.visitVan();if(service.lat!==undefined&&service.lng!==undefined)locateMap(service.lat,service.lng);}}/>:route?<BusRouteDetail rideUnavailable={rideUnavailable} route={route} onBack={()=>setRouteId(null)} onView={()=>rideRoute(route.id)}/>:opportunity?<PlayDetail venueId={playVenueId} opportunity={opportunity} onBack={()=>setPlayId(null)} onCourt={select} onLocate={locatePlayCourt} venues={venues}/>:section==='play'?<PlayDirectory results={playResults} filter={playFilter} onFilter={setPlayFilter} venueId={playVenueId} onVenue={browsePlayAtVenue} venues={venues} onSelect={selectPlay} onRacquets={openMyFrame} partners={partnersOpen} onPartners={setPartnersOpen}/>:section==='courts'?<CourtDirectory onAvailability={openBooking} planner={planner} onPlanner={setPlanner} plannerError={plannerError} availability={availability} compareIds={compareIds} onCompare={toggleCompare} onClearCompare={()=>setCompareIds([])} facility={facility} onFacility={setFacility} favourites={favourites} onFavourite={toggleFavourite} savedOnly={savedOnly} onSavedOnly={setSavedOnly} saveError={saveError} results={results} allVenues={venues} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} onSelect={select} onAbout={openAbout}/>:<HubDirectory filters={serviceFilters} onFilters={setServiceFilters} venueId={coachVenue} onClearVenue={()=>setCoachVenue(null)} section={section} onService={selectService} onRoute={selectRoute} onRacquets={()=>{clearForDialog();setRacquetView('collection');setRacquetRoom(true);}}/>}
@@ -464,19 +465,23 @@ export default function App() {
             onClick={e=>{e.currentTarget.focus({preventScroll:true});stepView(1);}}><Icon name="arrow" size={16}/></button>
         </div>}
         {'action' in visited && visited.action==='book'
-      ? <button className="visit-booking" onClick={()=>openBooking(visited.id)}>{nextFree[visited.id]?`Listed ${freeLabel(nextFree[visited.id].start)} · Booking`:'Times & booking'} <Icon name="arrow" size={13}/></button>
+      ? <button className="visit-booking" onClick={()=>openBooking(visited.id)}
+          aria-label={visitTime?`Proposed ${visitTime} · Review booking at ${visited.name}`:undefined}>
+          {visitTime?`Proposed ${visitTime}`:nextFree[visited.id]?`Listed ${freeLabel(nextFree[visited.id].start)} · Booking`:'Times & booking'} <Icon name="arrow" size={13}/>
+        </button>
       : <button className="visit-booking" aria-haspopup="dialog" onClick={event=>{event.currentTarget.focus({preventScroll:true});openAtlas(visited.id);}}>{visitedPark?.release?`Booking · ${visitedPark.release.time} release`:visitedPark?'Booking & play':'Nearby bookings'} <Icon name="arrow" size={13}/></button>}</div><button className="mini-tennis-launch" aria-haspopup="dialog" onClick={()=>openMiniTennis(visited.id)}><Icon name="play" size={15}/> Play mini tennis</button><button ref={practiceButton} className="practice-launch" aria-expanded={practiceOpen} onClick={()=>{if(!practiceOpen)clearForDialog();setPracticeOpen(!practiceOpen);}}><Icon name="ball" size={15}/> Practice</button><button ref={leaveVisitButton}
         aria-haspopup={visitComparison?'dialog':undefined}
         onClick={()=>visitComparison?openAtlas(visitComparison.originId,visitComparison):leaveVisit()}>
         <Icon name="back" size={16}/> {visitComparison?'Back to results':'Back to map'}
       </button></div>}
     {visited&&practiceOpen&&<CourtPractice onHub={fromAtlas} venueId={visited.id} venueName={visited.name}
+      proposedTime={visitComparison?.proposal?undefined:visitTime}
       onClose={()=>{setPracticeOpen(false);practiceButton.current?.focus({preventScroll:true});}}
       onPlan={id=>{practiceButton.current?.focus({preventScroll:true});openAtlas(id);}}
       onDraft={(draft,practice)=>{
         const week=localWeek(availability.now);
         const previous=visitComparison?.proposal;
-        const when=previous&&week.some(d=>d.stamp===previous.stamp)?previous:{stamp:week[1].stamp};
+        const when=previous&&week.some(d=>d.stamp===previous.stamp)?previous:plannedDay(visited.id,courtPlan)??{stamp:week[1].stamp};
         practiceButton.current?.focus({preventScroll:true});
         openAtlas(visited.id,{originId:visited.id,choice:draft==='coaching'?'lessons':'all',proposal:{...when,draft,practice}});
       }}/>}
@@ -503,7 +508,7 @@ export default function App() {
     {askHash!==undefined&&<AskIslington threadId={askHash} minimized={askMinimized} showDock={!visitId&&!card&&!panelOpen&&!about&&!atlas&&!racquetRoom&&!practiceOpen&&!miniTennisOpen} onMinimizedChange={changeAskMinimized} onNavigate={id=>{window.location.hash=`#/ask/${id}`;}} onClose={closeAsk}/>}
     {miniTennisOpen&&gamePitch&&<MiniTennis drill={gamePitch.drill} pitch={gamePitch} map={map} onClose={closeMiniTennis}
       onPlan={(drill,focus)=>{
-        const proposal=drillProposal(drill,focus,Date.now(),gamePitch.proposal??visitComparison?.proposal);
+        const proposal=drillProposal(drill,focus,Date.now(),gamePitch.proposal??visitComparison?.proposal??plannedDay(gamePitch.id,courtPlan));
         openAtlas(gamePitch.id,{originId:gamePitch.id,choice:proposal.draft==='coaching'?'lessons':'all',proposal});
       }}/>}
     {about&&<AboutDialog onClose={()=>setAbout(false)}/>}

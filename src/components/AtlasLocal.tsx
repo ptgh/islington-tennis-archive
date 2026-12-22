@@ -24,7 +24,7 @@ export type LocalActions = {
 };
 
 // Scope the session finder and the open times together, without changing saved planner preferences.
-export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times, proposal, listedPractice }: LocalActions & { listedPractice?:string; proposal?:BookingProposal; now: number; night: boolean; times:CourtAvailability }) {
+export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times, proposal }: LocalActions & { proposal?:BookingProposal; now: number; night: boolean; times:CourtAvailability }) {
   const {period,venueId}=plan;
   // The weekly planner and the drills share the date. A time belongs to its venue.
   const [stamp,setStamp]=useState(proposal?.stamp);
@@ -82,7 +82,7 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
           </button>)}
       </div>
       {venue && <>
-        <LiveCourtTimes practice={listedPractice} forecast={forecast} plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
+        <LiveCourtTimes forecast={forecast} plan={plan} key={venueId+period} venue={venue} availability={times} range={range}/>
         {(!times.next[venueId] || venue.timetables) && <div className="atlas-local-links">
           {(venue.timetables?.filter(t=>t.label.endsWith('courts'))??[{url:venue.bookingUrl??venue.actionUrl,label:'Better timetable'}]).map(t=>
             <a key={t.url} href={timetableForDay(t.url,range.start)} target="_blank" rel="noreferrer">

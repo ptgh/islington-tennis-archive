@@ -303,10 +303,19 @@ export const tournaments: Tournament[] = [
     source:'https://www.delraybeachopen.com/en/tickets/single-sessions', url:'https://www.delraybeachopen.com/en/' },
   { id:'indian-wells-2027', name:'BNP Paribas Open', city:'Indian Wells', country:'USA', venue:'Indian Wells Tennis Garden', lat:33.724, lng:-116.305,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-02-28', end:'2027-03-14', status:'published',
-    dateNote:'The first stop of the Sunshine Double. Check the tournament for qualifying and session times.', source:'https://bnpparibasopen.com/visit/faqs', url:'https://bnpparibasopen.com/' },
+    directory:{players:'https://bnpparibasopen.com/players'},
+    sessions:{
+      '2027-02-28':['10:00'], '2027-03-01':['10:00'], '2027-03-02':['10:00'],
+      '2027-03-03':['11:00','18:00'], '2027-03-04':['11:00','18:00'], '2027-03-05':['11:00','18:00'],
+      '2027-03-06':['11:00','18:00'], '2027-03-07':['11:00','18:00'], '2027-03-08':['11:00','18:00'],
+      '2027-03-09':['11:00','18:00'], '2027-03-10':['11:00','18:00'], '2027-03-11':['11:00','18:00'],
+      '2027-03-12':['11:00','18:00'], '2027-03-13':['11:00'], '2027-03-14':['11:00'],
+    },
+    dateNote:'Evening sessions start at 2am the next day in London. California’s clocks go forward on finals Sunday, so play starts an hour earlier for UK viewers.',
+    source:'https://bnpparibasopen.com/schedule/competition', url:'https://bnpparibasopen.com/' },
   { id:'miami-2027', name:'Miami Open', city:'Miami Gardens', country:'USA', venue:'Hard Rock Stadium', lat:25.958, lng:-80.239,
     category:'ATP & WTA 1000', surface:'Hard', year:2027, start:'2027-03-14', end:'2027-03-28', status:'published',
-    dateNote:'The second leg of the Sunshine Double. Dates include qualifying and may change.', source:'https://www.miamiopen.com/faq/', url:'https://www.miamiopen.com/tournament/schedule/' },
+    dateNote:'Finals weekend runs from 26 to 28 March. Check the official schedule for start times. UK clocks go forward on the last Sunday.', source:'https://www.miamiopen.com/multi-session-packages/', url:'https://www.miamiopen.com/tournament/schedule/' },
   { id:'charleston-2027', name:'Credit One Charleston Open', city:'Charleston', country:'USA', venue:'Credit One Stadium', lat:32.862, lng:-79.902,
     category:'WTA 500', surface:'Clay', year:2027, start:'2027-03-27', end:'2027-04-04', status:'published',
     dateNote:'The women’s tour moves onto green clay on Daniel Island. The opening weekend overlaps the Miami finals.', source:'https://www.creditonecharlestonopen.com/tournament/overview/', url:'https://www.creditonecharlestonopen.com/' },
@@ -560,11 +569,12 @@ export function tourMonths(events:Tournament[]) {
   return [...months].sort();
 }
 
+export const sunshineStop=(t:Tournament)=>t.category==='ATP & WTA 1000'&&(t.city==='Indian Wells'||t.city==='Miami Gardens');
 export const alpineStop=(t:Tournament)=>t.city==='Gstaad'||t.city==='Kitzbühel';
 
 const normalise=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 function tourEntry(t:Tournament){
-  return normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,alpineStop(t)?'Alps Alpine':'',wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
+  return normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,alpineStop(t)?'Alps Alpine':'',sunshineStop(t)?'Sunshine Double':'',wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
 }
 
 // Keep a multi-word search on the same team. The matched roster also opens in the event panel.
@@ -725,7 +735,7 @@ export function upcomingTournaments(now: string | number, filter: TournamentFilt
     return (t.end ? t.end >= today : t.year >= Number(today.slice(0,4))) &&
     (filter==='all' || (filter==='players' && (t.directory || wtaLinks(t))) || (filter==='wta' && !!wtaLinks(t)) || (filter==='sessions' && t.sessions) || (filter==='indoor' && t.indoor) || (filter==='slams' && t.category==='Grand Slam') ||
       ((filter==='asia'||filter==='oceania'||filter==='gulf'||filter==='south'||filter==='africa'||filter==='north') && tournamentRegion(t)===filter) || (filter==='usa' && t.country==='USA') || (filter==='london' && t.city==='London') || (filter==='grass' && t.surface==='Grass') || (filter==='clay' && t.surface==='Clay') ||
-      (filter==='sunshine' && (t.city==='Indian Wells'||t.city==='Miami Gardens') && t.category==='ATP & WTA 1000'));
+      (filter==='sunshine' && sunshineStop(t)));
   })
     .sort((a,b)=>(a.start??`${a.year}-12-31`).localeCompare(b.start??`${b.year}-12-31`));
 }

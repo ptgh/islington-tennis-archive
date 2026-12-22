@@ -85,6 +85,13 @@ export function retryRing(misses, point) {
     .map(({attempt}) => attempt);
 }
 
+// Retry rounds reuse the original attempts. Identical rings can belong to
+// different feeds, and a second-shot miss must wait for that shot to come up.
+export function retryGuide(misses, attempt, follow) {
+  const shot = follow ? attempt.follow : attempt;
+  return misses.find(miss => miss.attempt === attempt && miss.target === shot);
+}
+
 export function hitsTarget(landing, target) {
   return Math.hypot(landing.x - target.x, landing.y - target.y) <= targetRadius;
 }

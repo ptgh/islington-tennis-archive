@@ -131,6 +131,16 @@ test('the Sunshine Double links both US events and rolls past the final local da
   assert.deepEqual(stops.map(t=>[t.city,t.start,t.end]),[
     ['Indian Wells','2027-02-28','2027-03-14'],['Miami Gardens','2027-03-14','2027-03-28']
   ]);
+  assert.deepEqual(searchTournaments(upcomingTournaments('2026-12-18'),'sunshine double'),stops);
+  const [desert,miami]=stops;
+  assert.equal(Object.values(desert.sessions!).flat().length,25);
+  assert.equal(desert.directory?.players,'https://bnpparibasopen.com/players');
+  assert.equal(londonStartLabel(desert,'2027-03-12','18:00'),'02:00 +1 day');
+  assert.equal(londonStartLabel(desert,'2027-03-13','11:00'),'19:00');
+  assert.equal(londonStartLabel(desert,'2027-03-14','11:00'),'18:00');
+  assert.equal(miami.sessions,undefined);
+  assert.equal(londonStartLabel(miami,'2027-03-27','13:00'),'17:00');
+  assert.equal(londonStartLabel(miami,'2027-03-28','13:00'),'18:00');
   assert.deepEqual(upcomingTournaments('2027-03-15','sunshine').map(t=>t.city),['Miami Gardens']);
   assert.deepEqual(upcomingTournaments('2027-03-29','sunshine'),[]);
   assert.ok(stops.every(t=>tournamentRegion(t)==='north'));
@@ -352,7 +362,7 @@ test('published venue starts fall inside the draw and convert to London time',()
   assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
   assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
   assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
-  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','brisbane-2027','canberra-2027','dallas-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','hobart-2027','hong-kong-atp-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','montpellier-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','brisbane-2027','canberra-2027','dallas-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','hobart-2027','hong-kong-atp-2027','houston-2027','indian-wells-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','montpellier-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){

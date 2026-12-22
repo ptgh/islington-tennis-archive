@@ -1,5 +1,6 @@
 import { CourtConnections } from './CourtConnections';
 import { useState } from 'react';
+import type { CourtPlan } from './useCourtPlan';
 import type { CourtAvailability } from './useCourtAvailability';
 import type { CourtStart } from '../data/courtInvites';
 import { LIVE_TIME_VENUES } from '../data/freeCourts';
@@ -88,7 +89,8 @@ function BookingTiming({id,times,forecast,onPick,stamp,requested,starts}:{id:str
   </>;
 }
 
-export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forecast,onHub}:{
+export function NearbyBookings({plan,comparison,onChange,onPreview,onPick,times,forecast,onHub}:{
+  plan:CourtPlan;
   onHub:LocalActions['onHub'];comparison:BookingComparison;onChange:(value:BookingComparison)=>void;
   onPreview:(id:string,value:BookingComparison)=>void;onPick:PickVenue;
   times:CourtAvailability;forecast?:CourtForecast;
@@ -106,6 +108,11 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
     const starts=invalid?[]:listedStarts(r.id,times,day?.stamp,hour?.start);
     return {...r,starts,listed:starts[0]};
   });
+  // Use the new comparison's filtered, fresh results. Never replace a missing
+  // selection with another court, duration, setting or a later start.
+  const kept=day&&proposal?.practice&&plan.venueId===originId&&plan.startId
+    ? results.find(r=>r.id===originId)?.starts.find(s=>s.id===plan.startId&&(!hour||s.start===hour.start))
+    : undefined;
   const hasTimes=results.some(r=>r.listed);
   const earliestFirst=hasTimes&&!!comparison.earliestFirst;
   if(earliestFirst)results.sort(byListedStart);
@@ -174,6 +181,10 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
         </select></label>
         {time&&<button type="button" className="text-button" onClick={()=>onChange({...comparison,proposal:{...proposal,time:''}})}>Clear time</button>}
         {invalid&&<small role="alert">Choose a future start with a full hour left in the day. Check for a clock change.</small>}
+      </div>}
+      {kept&&<div className="atlas-booking-time atlas-kept">
+        <small><strong>{from.name}</strong><br/>{[kept.day,kept.time,kept.setting].filter(Boolean).join(' · ')}</small>
+        <button onClick={()=>onPick(originId,kept,proposal)}><Icon name="clock" size={15}/> Keep my time</button>
       </div>}
       {hasTimes&&<div className="atlas-filters atlas-order" role="group" aria-label="Order courts by">
         <button aria-pressed={!earliestFirst} onClick={()=>onChange({...comparison,earliestFirst:false})}>Nearest first</button>

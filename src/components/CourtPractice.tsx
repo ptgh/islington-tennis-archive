@@ -34,7 +34,8 @@ const practiceIdeas = {
   },
 } as const
 
-export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub, onDraft }: {
+export function CourtPractice({ venueId, venueName, proposedTime, onClose, onPlan, onHub, onDraft }: {
+  proposedTime?:string;
   onDraft:(draft:MessageKind,practice:string)=>void;
   venueId:string; venueName:string; onClose:()=>void; onPlan:(id:string)=>void; onHub:LocalActions['onHub'];
 }) {
@@ -97,7 +98,7 @@ export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub, onDr
     <p className="court-practice-pattern-detail">{pattern.detail}</p>
     <div className="practice-local">
       <strong>Plan this pattern nearby</strong>
-      <p>Compare courts and choose a time for your draft.</p>
+      <p>{proposedTime?`Review your proposed time (${proposedTime}) or compare other starts.`:'Compare courts and choose a time for your draft.'}</p>
       <div>
         <button aria-haspopup="dialog" onClick={()=>onDraft('play',pattern.goal)}><Icon name="people" size={16}/>Invite a player</button>
         <button aria-haspopup="dialog" onClick={()=>onDraft('coaching',pattern.goal)}><Icon name="person" size={16}/>Ask a coach</button>

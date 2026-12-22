@@ -1,6 +1,6 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn,
-  drillTargets, practiceFocus, retryRing, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
+  drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 // Match the actual mapped enclosure while keeping the same canvas and
@@ -153,7 +153,7 @@ let targets = drillTargets(challenge);
 const G = {
   drill: ['serve','return','plus','receive'].includes(challenge) ? [] : null,
   follow: false,
-  bounce: null, landings: [], misses: [], focus: undefined, aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
+  bounce: null, landings: [], misses: [], previousMisses: [], focus: undefined, aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
   ball: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
   who: [
@@ -325,6 +325,10 @@ function aim() {
   if (G.phase === 'rally') return G.queuedHit ? G.shotTarget : selectedTarget();
   return null;
 }
+function activeRetry() {
+  if (!G.previousMisses.length || G.queuedHit || G.autoServe || !aim()) return;
+  return retryGuide(G.previousMisses, targets[G.drill.length], G.follow);
+}
 function isIn(target) { return targetIsIn(target, G.side, COURT_Y); }
 function returnShot(target) {
   // Short placements need more arc to clear the net; deep shots travel faster.
@@ -398,7 +402,7 @@ function scoreBounce(ball, legal) {
 }
 function finishAttempt(hit, correction) {
   // Record which shot failed before advancing to the next pair.
-  if (!hit) G.misses.push({target: currentTarget(), attempt: targets[G.drill.length]});
+  if (!hit) G.misses.push({target: currentTarget(), attempt: targets[G.drill.length], point: G.bounce, correction});
   G.landings.push(G.bounce);
   G.drill.push(hit);
   G.timer = 0;
@@ -426,6 +430,7 @@ function resetMatch(round) {
     G.drill = [];
   }
   G.landings = [];
+  G.previousMisses = round ? G.misses : [];
   G.misses = [];
   G.focus = undefined;
   G.score = [0, 0];
@@ -666,6 +671,21 @@ function draw() {
     for (const r of [3, 4]) dots.push([q.sx - r, q.sy], [q.sx + r, q.sy], [q.sx, q.sy - r], [q.sx, q.sy + r]);
     drawDots(dots, PAPER);
   }
+  // Project the previous landing and a dotted line to the edge of the
+  // current ring. A late swing or net error has no landing to show.
+  const retryShot = activeRetry();
+  if (retryShot?.point) {
+    const {point, target} = retryShot;
+    const from = project(point.x, point.y, 0), to = project(target.x, target.y, 0);
+    const dx = to.sx - from.sx, dy = to.sy - from.sy, pixels = Math.hypot(dx, dy);
+    const distance = Math.hypot(target.x - point.x, target.y - point.y);
+    const dots = [];
+    for (let i = 5; i < pixels * (1 - (targetRadius + .3) / distance); i += 4) {
+      dots.push([from.sx + i * dx / pixels, from.sy + i * dy / pixels]);
+    }
+    drawDots(dots, PAPER);
+    drawBounce(point, rgb(255,190,107));
+  }
   // Keep the first-bounce marker readable under the tree shadows.
   if (G.drill && G.phase === 'over') G.landings.forEach((point,i) => {
     if (point) drawBounce(point, G.drill[i] ? rgb(186,255,206) : rgb(255,190,107));
@@ -801,6 +821,13 @@ function renderControls() {
       hint = G.queuedHit ? 'Return ready' : 'Aim for the mint ring · ' + (coarsePointer.matches ? 'Tap to return' : 'Click or press Space');
     } else if (G.phase === 'serve-wait') hint = (plusOne() ? 'Serve + 1 · ' : '') + targets[G.drill.length].label +
       (coarsePointer.matches ? ' · Tap the mint ring' : ' · Click the ring or use arrows + Space');
+    const retryShot = activeRetry();
+    if (retryShot) {
+      const receive = returning() && G.phase === 'serve-wait';
+      const action = coarsePointer.matches ? (receive ? 'Tap to receive' : 'Tap the ring')
+        : (receive ? 'Click or Space to receive' : 'Click the ring or use arrows + Space');
+      hint = retryShot.correction + ' · ' + action;
+    }
     if (G.phase === 'over') {
       if (!G.focus) hint += ' · Select the court for all six';
       else hint += ' · Focus · ' + G.focus + (coarsePointer.matches ? ' · Tap a ring to retry' : ' · Click a ring to retry');
@@ -900,7 +927,7 @@ fit(); bake(); startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from rival (-) to you (+), y is across court, z is height.',
   mode: G.drill ? challenge + '-drill' : 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
-  drill: G.drill && { attempts: G.drill, landings: G.landings, focus: G.focus, total: targets.length, bounce: G.bounce, target: currentTarget(), follow: G.follow, radius: targetRadius },
+  drill: G.drill && { attempts: G.drill, landings: G.landings, focus: G.focus, total: targets.length, bounce: G.bounce, retry: activeRetry(), target: currentTarget(), follow: G.follow, radius: targetRadius },
   score: G.score, server: G.server === 0 ? 'you' : 'rival', faults: G.faults, rally: G.rally, returns: G.returns, best: G.best, status: G.status,
   ball: G.ball && Object.fromEntries(['x','y','z','t','wS','wE','by','held','landed'].map(key => [key, typeof G.ball[key] === 'number' ? +G.ball[key].toFixed(3) : G.ball[key]])),
   shotTarget: G.shotTarget, target: aim(), targetIn: aim() ? isIn(aim()) : null,

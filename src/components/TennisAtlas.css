@@ -86,6 +86,13 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-city strong{font-size:11px;font-weight:500;white-space:nowrap;background:#faf9e9e6;padding:3px 6px;border-radius:5px}
 .atlas-tour-map.europe .atlas-world-canvas{aspect-ratio:86/55;margin:111px 0 142px}
 .atlas-tour-map.europe .atlas-city{transform:translate(-50%,-18px)}
+.atlas-double{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;margin-top:14px;padding:5px;border:1px solid var(--line);border-radius:13px;background:#eff2e8}
+.atlas-double button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:9px;font-size:13px;font-weight:550}
+.atlas-double button:first-child{flex:1 1 auto;text-align:left;line-height:1.4}
+.atlas-double button:hover{background:#e0e9da}
+.atlas-double small{display:block;font-size:11px;font-weight:400;color:#526952}
+.atlas-double .atlas-star{flex:auto;background:var(--paper)}
+.atlas-double .atlas-star:disabled{background:transparent;cursor:default}
 .atlas-parallel{min-height:44px;display:flex;align-items:center;gap:7px}
 .atlas-wta{display:flex;flex-wrap:wrap;gap:0 18px;margin:4px 0 12px}
 .atlas-wta a{display:flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--ink);text-underline-offset:4px}
@@ -422,6 +429,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-distance .atlas-filters{display:grid;grid-template-columns:1fr 1fr}
 }
 .atlas-booking-time{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;margin:0 4px 12px 44px}
+.atlas-booking-time.atlas-kept{padding:10px 12px;border-radius:12px;background:#e8efdf;margin:10px 0;font-variant-numeric:tabular-nums}
+.atlas-booking-time.atlas-kept button{min-height:44px}
 .atlas-booking-time small{flex:1 1 130px}
 .atlas-slot-time{white-space:nowrap;font-variant-numeric:tabular-nums}
 .atlas-usual-session{padding:9px 10px;border-radius:10px;background:#eaf0e3}

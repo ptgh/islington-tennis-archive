@@ -19,6 +19,13 @@ export function localWeek(now:number,through?:number) {
   });
 }
 
+// Carry only the London day into a new drill. The comparison must recheck
+// the actual start, duration and setting before offering the listed time.
+export function plannedDay(venueId:string,plan:{venueId:string;chosen?:{start:number}}) {
+  if(venueId!==plan.venueId||!plan.chosen)return;
+  return {stamp:Date.parse(londonDate(new Date(plan.chosen.start))+'T12:00:00Z')};
+}
+
 export type PracticeDrill='serve'|'return'|'plus'|'receive';
 
 const practiceGoals = {

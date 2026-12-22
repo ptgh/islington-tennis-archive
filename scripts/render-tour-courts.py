@@ -344,6 +344,54 @@ def florida_stand():
     palm_grove()
 
 
+def sunshine_stand(miami):
+    """South Florida's suspended shade canopy or a Coachella Valley ridgeline."""
+    palm_grove()
+    glass = paint('Sky reflections', '199bb4' if miami else '407673')
+    trim = paint('Fascia', 'ff763b' if miami else 'ebb448')
+    wall = paint('Suites', '12556c' if miami else '285d52')
+    block('Club level', (0,12.36,4.47), (29,.93,3.65), wall, .14)
+    block('Ribbon', (0,11.8,4.04), (29,.19,.47), trim, .06)
+    for i in range(-6,7):
+        block('Box', (i*2.17,11.82,5.21), (1.95,.25,1.39), glass, .07)
+    if miami:
+        def cable(a,b,w):
+            mid = (Vector(a)+Vector(b))*.5
+            run = Vector(b)-Vector(a)
+            beam = block('Roof stay',mid,(w,w,run.length),ivory,.03)
+            beam.rotation_euler = run.to_track_quat('Z','Y').to_euler()
+
+        for side in (-1,1):
+            x = side*9.3
+            block('Pylon',(x,12.44,8.35),(.48,.58,8.38),ivory,.07)
+            block('Tip',(x,12.44,12.61),(.55,.63,.38),trim,.07)
+            for i in range(4):
+                cable((x,12.44,12.45),(side*(.35+4.65*i),7.61,8.24),.14)
+                cable((x,12.44,12.45),(side*(.35+4.65*i),13.2,8.24),.13)
+            for i in range(4):
+                block('Upper deck',(side*(2.15+3.3*i),12,7),(.36,.53,2.1),ivory,.04)
+        for i in range(-7,8):
+            block('Canopy',(i*1.98,10.4,7.98),(1.92,5.98,.39),ivory,.06)
+            block('Ribbon board',(i*1.98,7.43,7.56),(1.98,.28,.55),wall,.04)
+            block('Arena light',(i*1.98,7.26,7.54),(1.44,.18,.25),ivory,.04)
+    else:
+        # Two faces per peak, like a folded scenic backdrop on the miniature.
+        light = paint('Sandstone', 'f2ab6d')
+        shade = paint('Sunset', 'b95c50')
+        for i,h in enumerate((7.6,10.4,9.1,12.6,10.2,8.7,9.6)):
+            x = (i-3)*3.7
+            points = [(x-4.2,13,5),(x+.44,12.4,5),(x+4.2,13,5),(x-.53,13.5,h)]
+            mesh = bpy.data.meshes.new('Ridgeline')
+            mesh.from_pydata(points, [], [(0,1,3),(1,2,3)])
+            mesh.materials.append(light)
+            mesh.materials.append(shade)
+            mesh.polygons[1].material_index = 1
+            scene.collection.objects.link(bpy.data.objects.new('Peak',mesh))
+        for i in range(-6,7):
+            block('Sun shade',(i*2.17,11.27,6.45),(2.18,2.47,.28),ivory,.07).rotation_euler.x = .16
+            block('Valance',(i*2.17,10.08,6.12),(2.18,.18,.36),wall,.04)
+
+
 def palm_grove():
     leaf = [paint('Palm',c) for c in ('39815c','8ab548','60a540')]
     for side in (-1,1):
@@ -1114,6 +1162,8 @@ surfaces = (
     ('frisco','11506e','167db7','167db7','df4545'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
+    ('indian-wells','287e67','304bb1','334fb8','47ab77'),
+    ('miami','139891','2267bd','2569c2','5cdae2'),
     ('florida','298d8e','2254ac','265ab2','ea775d'),
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
     ('marrakech','a03e22','e3753d','e16b37','168678'),
@@ -1194,6 +1244,8 @@ for name, outside, court, stripe, trim in surfaces:
         alpine_stand(name == 'kitzbuhel')
     if name == 'alsace':
         alsace_stand()
+    if name in ('miami','indian-wells'):
+        sunshine_stand(name == 'miami')
     if name == 'florida':
         florida_stand()
     if name == 'gallery':
@@ -1205,10 +1257,10 @@ for name, outside, court, stripe, trim in surfaces:
     if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco',*oceania):
+    if name in ('hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells',*oceania):
         camera.data.ortho_scale = 51
         camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco',*oceania):
+    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells',*oceania):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

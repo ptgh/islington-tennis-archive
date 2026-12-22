@@ -108,3 +108,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Return + 1 pairs a deep return with a shot into the open lane. Checked six pairs, early and late aim, missed shots, individual retries by keyboard and touch, replay and the transition to a practice plan. Rechecked Serve + 1 and tie-break play.
 - The practice sketch can now open a nearby comparison with a player, coach or stringer draft. Comparison shows the other listed starts for each venue. Simulated a second, 90-minute Better listing and a stale feed. Checked draft contents, tentative calendar, weather, keyboard focus and the operator link. No messages sent or courts booked.
 - Regenerated guide data with no changes. All 396 tests and the production build passed. Checked desktop Chromium and emulated phone and landscape sizes in Chromium and WebKit. No physical device checks.
+
+## Sunshine Double and guided retries
+- Modelled Indian Wells and Miami in Blender. The Sunshine Double is searchable, both stops can be saved together and the two miniatures link to each other. Checked all 25 published Indian Wells starts and the two March clock changes. Miami retains the manual time converter until individual starts are available.
+- A drill retry uses the previous bounce and correction for that attempt and shot only. Checked keyboard and touch selection, the second shot in Return + 1, replay, the on-court transition, zoom, focus return and clearance at Highbury Fields.
+- Carried a selected Better time and practice goal between the map, comparison, tentative calendar, booking view and hub drafts. Checked player, coach and stringer flows using a simulated 90-minute listing. Changed dates, changed times, expired and removed listings hide the shortcut. Equipment stays opt-in.
+- Regenerated guide data with no changes. All 398 tests and the production build passed. Checked Chromium and WebKit, including narrow and short landscape viewports. One forecast request failed temporarily and recovered on recheck. No physical device, messages sent, bookings or payments.
+- Follow-up for the next tour update is to recheck the Miami schedule for individual session times.

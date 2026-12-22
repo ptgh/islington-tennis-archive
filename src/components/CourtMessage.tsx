@@ -9,8 +9,8 @@ import { Icon } from './Icon';
 
 const titles = { play: 'Invite a player', coaching: 'Ask about a lesson', gear: 'Ask about restringing' };
 
-export function CourtMessage({kind, venue, choice, service}: {kind: MessageKind; venue: Venue; choice: CourtStart; service?:HubService}) {
-  return <MessageDraft kind={kind} venue={venue} service={service} initial={courtMessage(kind,venue,choice)}/>;
+export function CourtMessage({kind, venue, choice, service, practice}: {practice?:string; kind: MessageKind; venue: Venue; choice: CourtStart; service?:HubService}) {
+  return <MessageDraft kind={kind} venue={venue} service={service} initial={courtMessage(kind,venue,choice,practice)}/>;
 }
 
 export function MessageDraft({kind,venue,service,initial,chooseContact=false}:{kind:MessageKind;venue:Pick<Venue,'id'>;service?:DraftContact;initial:string;chooseContact?:boolean}) {

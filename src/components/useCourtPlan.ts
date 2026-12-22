@@ -5,7 +5,7 @@ import { courtStarts, type CourtStart } from '../data/courtInvites';
 import { DEFAULT_PLANNER, playWindow, type PlayPeriod } from '../data/courtPlanner';
 
 type Period = PlayPeriod | 'twoDays';
-type Selection = { venueId: string; period: Period; startId?: string };
+type Selection = { venueId: string; period: Period; startId?: string; practice?: string };
 
 export function localWindow(period: Period, now: number) {
   return period === 'twoDays'
@@ -27,14 +27,15 @@ export function useCourtPlan(availability: CourtAvailability) {
   function changePeriod(period: Period) {
     setPlan(p => p.period === period ? p : { venueId: p.venueId, period });
   }
-  function choose(venueId: string, start: CourtStart, now: number) {
+  function choose(venueId: string, start: CourtStart, now: number, practice?: string) {
     setPlan(p => {
       const periods: Period[] = [p.period, 'next24', 'tomorrow'];
       const period = periods.find(id => {
         const window = localWindow(id, now);
         return start.start >= window.start && start.start < window.end;
       }) ?? 'twoDays';
-      return { venueId, period, startId: start.id };
+      const same = p.venueId === venueId && p.startId === start.id;
+      return { venueId, period, startId: start.id, practice: practice ?? (same ? p.practice : undefined) };
     });
   }
   function clearTime() {
