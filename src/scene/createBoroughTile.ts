@@ -154,6 +154,34 @@ function boroughPaving(base:THREE.MeshStandardMaterial){
  return paving
 }
 
+/** A row of weathered brick edging follows each gravel walk. Fade the
+ * joints at distance and soften the ends where the round path caps meet. */
+function boroughParkPath(base:THREE.MeshStandardMaterial){
+ const path=cloneArchitecturalFinish(base,'#c6bfab'),prepare=path.onBeforeCompile,key=path.customProgramCacheKey()
+ path.onBeforeCompile=(shader,renderer)=>{
+  prepare.call(path,shader,renderer)
+  shader.vertexShader='varying vec2 walkRun;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   float run=length(architectureModel[0].xz)*10.;
+   walkRun=vec2(position.x*run,abs(position.y)*run);
+   #include <project_vertex>`)
+  shader.fragmentShader='varying vec2 walkRun;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   float bank=pathMargin.y-abs(pathMargin.x);
+   float pixel=max(.002,fwidth(pathMargin.x));
+   float runPixel=max(pixel,fwidth(walkRun.x));
+   float joint=abs(fract(walkRun.x/.32)-.5)*.32;
+   float mortar=(1.-smoothstep(.006,.016+runPixel,joint))*(1.-smoothstep(.04,.18,runPixel));
+   float brick=1.-smoothstep(.068,.075+pixel*.6,abs(bank-.125));
+   float ends=smoothstep(.06,.52,walkRun.y-abs(walkRun.x));
+   float strength=ends*(1.-smoothstep(.12,.48,pixel));
+   vec3 clay=diffuseColor.rgb*vec3(.77,.64,.58)*(1.+mortar*.61);
+   diffuseColor.rgb=mix(diffuseColor.rgb,clay,strength*brick);
+   diffuseColor.rgb*=1.+strength*.09*smoothstep(.22,.67,bank);`)
+ }
+ path.customProgramCacheKey=()=>key+'-park-edging-v1'
+ return path
+}
+
 /** Shared, owned finishes keep streamed cells consistent with the established miniature. */
 export function createBoroughMaterials() {
  const finishes=createMiniatureMaterials(.1)
@@ -179,7 +207,7 @@ export function createBoroughMaterials() {
  // Ground finishes already use horizontal UVs at borough scale; retain their
  // shared wetness uniform and path margins instead of replacing the shader.
  const paving=boroughPaving(finishes.paving)
- const parkPath=cloneArchitecturalFinish(finishes.parkPath,'#c6bfab')
+ const parkPath=boroughParkPath(finishes.parkPath)
  const road=boroughAsphalt(finishes.asphalt)
  const roadDay=road.color.clone(),pathDay=parkPath.color.clone()
  const railBallast=createBoroughRailFinish(finishes.ballast)
@@ -208,9 +236,13 @@ export function createBoroughMaterials() {
   shader.fragmentShader='varying vec2 canopyUv;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`#include <alphamap_fragment>
    float radius2 = dot(canopyUv, canopyUv);
    float shade = max(0.0, 1.0 - radius2);
-   diffuseColor.a *= .48 * shade * shade + .52 * exp(-22.0 * radius2);`)
+   // Worn earth and soft, uneven root shadows beneath the crown.
+   float root=radius2*(1.+.17*sin(canopyUv.x*25.)*cos(canopyUv.y*29.));
+   float base=1.-smoothstep(.007,.036,root);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(6.,2.,1.5),base);
+   diffuseColor.a *= .54 * shade * shade + .60 * exp(-18.0 * root) + base*.73;`)
  }
- treeShade.customProgramCacheKey=()=>'borough-tree-shade-v2'
+ treeShade.customProgramCacheKey=()=>'borough-tree-shade-v3'
  const box=new THREE.BoxGeometry(1,1,1),circle=new THREE.CircleGeometry(.5,12);circle.rotateX(-Math.PI/2)
  // The pilot's shared wall material uses vertex tinting. Neutral box colours
  // keep its instanced parapets/chimneys consistent with the merged facades.
@@ -219,6 +251,7 @@ export function createBoroughMaterials() {
  animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,extractor,surround,dormer,flowers,detailPaint,
  setNight(night:boolean){
   // Keep the routes through dark parks legible without lighting the turf.
+  treeShade.color.set(night?'#040804':'#182317')
   road.color.copy(roadDay).multiplyScalar(night?1.28:1)
   parkPath.color.copy(pathDay).multiplyScalar(night?1.48:1)
   busStop.material.emissiveIntensity=night?.19:0
@@ -310,7 +343,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  yield
  const doorTints=new Map<number,THREE.Color>()
  const dormers:THREE.Matrix4[]=[],metre=new THREE.Vector3(.1,.1,.1)
- let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0
+ // Include neighbouring cells in the 50 m courtside detail radius.
+ const cellBounds=boroughGeography.cells.find(cell=>cell.id===cellId)?.bounds
+ const nearbyCourts=cellBounds?boroughCourts.filter(c=>c.x>cellBounds[0]-5&&c.z>cellBounds[1]-5&&c.x<cellBounds[2]+5&&c.z<cellBounds[3]+5):boroughCourts
+ const nearCourt=(x:number,z:number)=>nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
+ let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0
  for(const f of data.buildings){
   if(++done%14===0)yield
   const id=Number(f.id),height=buildingHeight(f.tags,f.points),bounds=roofBounds(f.points),modern=bounds.width>2.2||['industrial','warehouse','commercial'].includes(f.tags?.building??'')
@@ -323,6 +360,16 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    part:(m,x,y,z,w,h,d,angle=0,detail=false)=>part(m,x,y,z,w,h,d,angle,detail?fine:instances)})){detailedBuildings++;yield;continue}
   const seed=houseSeed(id),palette=seed%brick.length,wall=brick[palette]
   const floors=Math.max(1,Math.min(7,Math.round(height/.30))),storey=height/floors
+  // A single entrance and shaded windows on the small buildings in tennis
+  // parks. Leave sheds, utility structures and open shelters alone.
+  const pavilion=height>=.28&&height<.45&&bounds.width>=.3&&bounds.depth<=1.5&&!f.holes?.length
+   &&['yes','retail','kiosk'].includes(f.tags?.building??'')&&nearCourt(bounds.x,bounds.z)
+   &&data.parks.some(p=>containsPoint(bounds.x,bounds.z,p.points)&&!p.holes?.some(h=>containsPoint(bounds.x,bounds.z,h)))
+  let entranceEdge=0,longest=0
+  if(pavilion)for(let i=1;i<f.points.length;i++){
+   const [x,z]=f.points[i],a=f.points[i-1],length=Math.hypot(x-a[0],z-a[1])
+   if(length>longest){longest=length;entranceEdge=i}
+  }
   // On regular low-rise walls the bays replace the extrusion sides. Keep the
   // original shell around courtyards, narrow sheds and oversized storeys.
   const recessed=!modern&&!f.holes?.length&&bounds.width>=.3&&bounds.depth<=12
@@ -372,14 +419,16 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    if(len<.22)continue
    part(cornice,(a[0]+b[0])/2+nx*.012,height+(parapet?.035:0),(a[1]+b[1])/2+nz*.012,len,parapet?.060:.035,.045,angle)
    part(stone,(a[0]+b[0])/2,.04,(a[1]+b[1])/2,len,.065,.025,angle)
-   if(len<.3||height<.45)continue
+   if(len<.3||(height<.45&&!pavilion))continue
    const columns=Math.max(1,Math.min(24,Math.floor(len/(modern?.55:.32)))),span=len/columns
-   const w=recessed?span*bay.width:modern?Math.min(.32,span*.7):.102,h=recessed?storey*bay.height:modern?.17:.145
+   const w=pavilion?.143:recessed?span*bay.width:modern?Math.min(.32,span*.7):.102
+   const h=pavilion?.109:recessed?storey*bay.height:modern?.17:.145
    // A shallow string course above the ground floor, clear of the door hood.
    if(!modern&&floors>=2&&storey>=.26&&columns>=2&&(seed>>>5)%4!==0)
     part(stone,(a[0]+b[0])/2+nx*.008,storey+.012,(a[1]+b[1])/2+nz*.008,len,.014,.023,angle)
    for(let col=0;col<columns;col++){
-    const t=(col+.5)/columns,x=a[0]+dx*t,z=a[1]+dz*t,entrance=!modern&&col%3===0
+    const t=(col+.5)/columns,x=a[0]+dx*t,z=a[1]+dz*t
+    const entrance=pavilion?i===entranceEdge&&col===0:!modern&&col%3===0
     const group=Math.floor(col/3)
     const bayWall=group>0&&columns>=6&&((seed>>>(group+16))&1)?brick[palette^1]:wall
     for(let floor=0;floor<floors;floor++){
@@ -394,10 +443,21 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
       // Slight overlap behind the returns prevents hairline gaps on tilted walls.
       part(glass,x-nx*bay.depth,y,z-nz*bay.depth,w+.001,h+.001,1,outward,panes)
       part(fineTrim,x-nx*(bay.depth-.001),y,z-nz*(bay.depth-.001),w,h,.1,outward,fine)
-      // Stone heads on selected ground-floor openings, above the recess
-      // and below the first-floor course. Reuse the painted trim batch.
+      // A projecting keystone in the centre of the splayed stone head.
       if(floor===0&&((seed>>>12)+group)%3===0)
-       part(cornice,x+nx*.004,y+h/2+.01,z+nz*.004,w+.035,.02,.018,angle)
+       part(cornice,x+nx*.008,y+h*.553,z+nz*.008,.021,.024,.015,angle)
+      // Short cast-iron window guards on selected first-floor sills. Use
+      // the existing close-up metalwork batch, including the two returns.
+      if(floor===1&&floors>=3&&columns>=2&&(seed>>>9)%7===0&&guards<48){
+       const base=y-h*.51,reach=.014
+       for(const side of [-1,1]){
+        part(metal,x+nx*reach,base+.028+side*.022,z+nz*reach,w,.005,.005,angle,fine)
+        part(metal,x+nx*reach/2+side*nz*w*.48,base+.05,z+nz*reach/2-side*nx*w*.48,.005,.005,reach,angle,fine)
+       }
+       for(const offset of [-.48,-.16,.16,.48])
+        part(metal,x+nx*reach+offset*nz*w,base+.027,z+nz*reach-offset*nx*w,.004,.058,.004,angle,fine)
+       guards++
+      }
       continue
      }
      // On uncut shells, set the glass inside a projecting stone reveal.
@@ -406,6 +466,10 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      part(surround.material,x,y,z,w,h,1,outward)
      part(glass,x+nx*d,y,z+nz*d,w+.001,h+.001,1,outward,panes)
      part(fineTrim,x+nx*(d+.001),y,z+nz*(d+.001),w,h,.1,outward,fine)
+     if(pavilion){
+      part(door,x+nx*.032,y+.076,z+nz*.032,w+.049,.012,.068,angle)
+      part(trim,x+nx*.062,y+.064,z+nz*.062,w+.049,.013,.008,angle)
+     }
     }
     if(entrance){
      doorTints.set(instances.get(door)?.length??0,doorColours[((seed>>>21)+group)%doorColours.length])
@@ -457,24 +521,24 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  yield
  const londonDetails=addLondonStreetDetails(data,cellId,{bronze,stone,metal,trim,weatheringSteel,signs:streetSigns,part,collect})
  const crowns:THREE.Matrix4[]=[],crownTints:THREE.Color[]=[]
- // Include neighbouring cells: the 50 m planting radius crosses tile seams.
- const bounds=boroughGeography.cells.find(cell=>cell.id===cellId)?.bounds
- const nearbyCourts=bounds?boroughCourts.filter(c=>c.x>bounds[0]-5&&c.z>bounds[1]-5&&c.x<bounds[2]+5&&c.z<bounds[3]+5):boroughCourts
  let pilotTrees=0,courtsideTrees=0
  function tree(x:number,z:number,index:number,source=false){
   // Stable source IDs vary illustrative mature canopies without moving mapped
   // trunks or consuming the decorative planting stream. Keep three lobes.
   const seed=Math.abs(Math.sin(index*12.9898)*43758.5453)%1
   const pilot=source&&inHighburyPlanting(x,z)&&pilotTrees++<24
-  const courtside=courtsideTrees<32&&nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
+  const courtside=courtsideTrees<32&&nearCourt(x,z)
   if(courtside)courtsideTrees++
   const size=source?.78+seed*.38:.56+(index%7)*.045
-  const breadth=source?.88+seed*.22:1
   // One hue per tree, so a canopy reads as a single plant. Vary the
   // silhouette independently from its colour without moving the trunk.
   const greens=pilot?terraceColours:treeColours
   const colour=greens[Math.abs(index)%greens.length]
   const shape=Math.abs(Math.sin(index*8.73+7)*135.19)%1
+  // Upright, rounded and spreading crowns along the avenues. The lower
+  // lobes follow the limbs and the leader leans into the remaining space.
+  const upright=shape<.22,spreading=shape>.69
+  const breadth=(source?.88+seed*.22:1)*(upright?.84:spreading?1.14:1.04)
   part(trunk,x,size*.38,z,.039,size*.76,.039,index*2.399)
   // Above grass and the overview, below paths, water and playing surfaces.
   const spread=size*breadth*(courtside?1.75:source?1.36:1.18)
@@ -482,7 +546,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   // Layered, offset lobes retain the softer established tree silhouette.
   for(let lobe=0;lobe<3;lobe++){
    const angle=lobe*2.399+index,leader=lobe===2
-   const spread=(courtside?.24+seed*.07:source?.20+seed*.08:.15)*(leader?.58:1)
+   const spread=(courtside?.24+seed*.07:source?.20+seed*.08:.15)*(leader?.46:1)*(upright?.68:spreading?1.13:1)
    // Keep the three permanent courtside forks. Elsewhere two lighter limbs
    // follow the lower lobes only when street-scale detail is visible.
    if(courtside||lobe<2){
@@ -493,11 +557,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    // repeated round silhouette without adding more lobes or shadow proxies.
    const lean=Math.sin(angle*1.53+shape*7)
    const broad=(source?.92+seed*.32:1)*(.84+shape*.16)*(leader?.78+.18*shape:1)
-   const tall=(source?1.15-seed*.29:1)*(1-shape*.19)*(leader?1.08:.84+.11*lean)
-   const lift=.78+lobe*(source?.085:.11)+(leader?.01:.06*lean)
+   const tall=(source?1.15-seed*.29:1)*(1-shape*.19)*(leader?1.08:.88+.11*lean)*(upright?1.14:1)
+   const lift=.78+lobe*(source?.085:.11)+(leader?(upright?.135:spreading?-.068:.024):.078*lean)
    transform.position.set(x+Math.cos(angle)*size*spread,size*lift,z+Math.sin(angle)*size*spread)
    transform.scale.set(size*.38*breadth*broad,size*.46*tall,size*.38*breadth*(source?1.12-seed*.18:1))
-   transform.rotation.set(0,index*2.399+lobe*1.79,0);transform.updateMatrix();crowns.push(transform.matrix.clone())
+   transform.rotation.set(.12*lean,index*2.399+lobe*1.79,.18*Math.sin(angle));transform.updateMatrix();crowns.push(transform.matrix.clone())
    const tint=new THREE.Color(colour).multiplyScalar(.74+lobe*.20+seed*.10)
    if(lobe===2)tint.lerp(newGrowth,courtside?.16:.125)
    crownTints.push(tint)

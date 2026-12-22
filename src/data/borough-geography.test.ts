@@ -80,6 +80,7 @@ test('borough ground keeps horizontal texture projection and shared weather afte
   assert.match(shaders[1].vertexShader,/dot\(architectureWorld\.xz,along\)/,'paving follows the street axis')
   assert.match(shaders[1].vertexShader,/vMapUv=slabUv;\s*vBumpMapUv=slabUv;/,'joints align with the relief')
   assert.match(shaders[1].fragmentShader,/pavingStrip.z-length\(pavingStrip.xy\)/,'wear follows the distance to the edge')
+  assert.match(shaders[2].fragmentShader,/walkRun.y-abs\(walkRun.x\)/,'park edging stops at the round caps')
   for(const i of [0,2])assert.doesNotMatch(shaders[i].vertexShader,/slabUv|pavingStrip/)
   materials.finishes.setRain(true)
   for(const shader of shaders)assert.equal(shader.uniforms.miniatureRainWetness.value,1)
@@ -156,7 +157,9 @@ test('terrace doorways stay clear of window panes and sills on rotated walls',()
     assert.equal(frames.length,panes.length)
     const trim=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.fineTrim) as THREE.InstancedMesh
     assert.equal(trim.geometry,materials.windowFrame)
-    assert.ok(trim.geometry.getAttribute('position').count<=24*3,'at most two boxes worth of triangles')
+    assert.ok(trim.geometry.getAttribute('position').count<=18*3,'keep the profiled sash within its close-up budget')
+    trim.geometry.computeBoundingBox()
+    assert.ok(trim.geometry.boundingBox!.max.z*.1>materials.bay.depth,'stone sill projects beyond the recessed brick face')
     frames.forEach((frame,i)=>{
      const glass=new THREE.Vector3().setFromMatrixPosition(panes[i])
      const face=new THREE.Vector3().setFromMatrixPosition(frame)
@@ -178,6 +181,23 @@ test('terrace doorways stay clear of window panes and sills on rotated walls',()
   }
  }finally{materials.dispose()}
 })
+test('the Highbury Tennis Office gains a single doorway without adding openings to utility sheds',()=>{
+ const cell=boroughGeography.cells.find(c=>c.id==='2_-1')!
+ const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+ const office=data.buildings.find(f=>f.tags?.name==='Tennis Office')!
+ const materials=createBoroughMaterials()
+ try{
+  for(const [feature,expected] of [[office,1],[{...office,tags:{building:'shed'}},0]] as const){
+   const tile=createBoroughTile({buildings:[feature],parks:data.parks,roads:[],trees:[],water:[],railways:[]},materials,undefined,cell.id)
+   try{
+    const count=(material:THREE.Material)=>tile.root.children.reduce((n,o)=>n+(o instanceof THREE.InstancedMesh&&o.material===material?o.count:0),0)
+    assert.equal(count(materials.doorcase.material),expected)
+    assert.equal(count(materials.surround.material),expected*3)
+   }finally{tile.dispose()}
+  }
+ }finally{materials.dispose()}
+})
+
 test('terrace bays keep the wall on its source edge and the glass behind real brick returns',()=>{
  const m=createBoroughMaterials()
  let disposed=0
@@ -363,6 +383,20 @@ test('flower beds follow the path without crossing park edges, islands or occupi
   assert.ok(cell.length<=16)
   for(const [x,z] of cell)assert.ok(boroughCourts.every(c=>Math.hypot(c.x-x,c.z-z)>=Math.max(c.width,c.depth)+.199))
  }
+})
+
+test('the full park planting fits its original clearance, including the back of the bed',()=>{
+ const materials=createBoroughMaterials()
+ try{
+  const p=materials.flowers.getAttribute('position')
+  let tallest=0
+  for(let i=0;i<p.count;i++){
+   assert.ok(Math.hypot(p.getX(i),p.getZ(i))<=2)
+   tallest=Math.max(tallest,p.getY(i))
+  }
+  assert.ok(tallest>1&&tallest<1.2)
+  assert.ok(p.count<=480*3)
+ }finally{materials.dispose()}
 })
 
 test('rich cell walls retain source footprint vertices and pitched detail stays finite',()=>{
@@ -760,7 +794,7 @@ test('every court drawn on the map can be picked, across its whole enclosure and
 })
 
 test('all mapped surfaces follow their source centres and only recorded floodlights illuminate them',()=>{
- const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{})
+ const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{},venues)
  const batches=courts.root.children.filter(o=>o instanceof THREE.InstancedMesh) as THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]
  const camera=new THREE.OrthographicCamera(),matrix=new THREE.Matrix4()
  const lines=batches.filter(m=>m.material.customProgramCacheKey()==='borough-court-line-v1')
@@ -768,6 +802,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
  const furniture=batches.filter(m=>m.geometry!==materials.box)
  const bench=furniture.find(m=>m.geometry===materials.bench.geometry)!
  const kit=furniture.find(m=>m.geometry.name==='Mapped courtside kit')!
+ const gates=furniture.find(m=>m.geometry.name==='Park court gates')!
  const fences=courts.root.children.filter(o=>o.name==='Mapped court fence') as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshStandardMaterial>[]
  const screens=fences.filter(m=>m.material.name==='Mapped court windbreak')
  const posts=furniture.find(m=>m.geometry.name==='Mapped net post')!
@@ -777,7 +812,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
  let disposed=0,screenDisposals=0
  try{
   assert.equal(lines.length,2)
-  assert.equal(furniture.length,6,'one borough batch each for benches, kit, posts, housings, lenses and glow')
+  assert.equal(furniture.length,7,'one borough batch each for benches, kit, gates, posts, housings, lenses and glow')
   assert.ok(screens.length>0&&screens.length<fences.length)
   assert.equal(new Set(screens.map(m=>m.material)).size,1,'end panels share their finish')
   assert.equal(new Set(fences.map(m=>m.material.alphaMap)).size,1,'all panels reuse the same wire texture')
@@ -789,7 +824,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   for(const mesh of furniture){
    mesh.geometry.addEventListener('dispose',()=>disposed++)
    assert.ok(Array.from(mesh.geometry.getAttribute('normal').array).every(Number.isFinite))
-   if(mesh!==bench&&mesh!==kit&&mesh!==posts)assert.equal(mesh.count,lit.length*4)
+   if(mesh!==bench&&mesh!==kit&&mesh!==posts&&mesh!==gates)assert.equal(mesh.count,lit.length*4)
   }
   assert.ok(bench.count>0)
   assert.equal(kit.count,bench.count)
@@ -800,6 +835,26 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   }
   kit.geometry.computeBoundingBox()
   const pick=courtPicker(venues)
+  const publicIds=new Set(venues.filter(v=>v.access==='public').flatMap(v=>courtsNearVenue(v.lat,v.lng).map(c=>c.id)))
+  assert.equal(gates.material,kit.material)
+  gates.geometry.computeBoundingBox()
+  const frame=gates.geometry.boundingBox!
+  assert.ok(frame.min.y===0&&frame.max.y<=2.4)
+  for(let i=0;i<gates.count;i++){
+   gates.getMatrixAt(i,matrix)
+   const origin=new THREE.Vector3().setFromMatrixPosition(matrix)
+   const hit=pick(origin.x,origin.z)!
+   assert.ok(publicIds.delete(hit.courtId),'one gate per public court')
+   const c=boroughCourts.find(c=>c.id===hit.courtId)!
+   const local=origin.sub(new THREE.Vector3(c.x,0,c.z)).applyAxisAngle(new THREE.Vector3(0,1,0),-c.rotation).multiplyScalar(10)
+   const {ow,od}=boroughCourtDimensions(c),pitch=od/Math.ceil(od/3.6)
+   assert.ok(Math.abs(Math.abs(local.x)-ow/2)<.0003&&Math.abs(local.y-.15)<1e-6)
+   const centre=(local.z+od/2)/pitch
+   assert.ok(Math.abs(centre%1-.5)<.0003&&Math.max(-frame.min.x,frame.max.x)<pitch/2,'between two uprights')
+   const landing=new THREE.Vector3(0,0,1.08).applyMatrix4(matrix)
+   assert.equal(pick(landing.x,landing.z),null,'latch faces out to clear space')
+  }
+  assert.equal(publicIds.size,0,'all current public sites have room for their gates')
   for(let i=0;i<bench.count;i++){
    bench.getMatrixAt(i,matrix)
    kit.getMatrixAt(i,accessory)
@@ -846,7 +901,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   courts.setView(camera,2,390)
   assert.equal(glow.visible,false)
  }finally{courts.dispose();materials.dispose()}
- assert.equal(disposed,6,'shared furniture is released once')
+ assert.equal(disposed,7,'shared furniture is released once')
  assert.equal(screenDisposals,1,'shared end panel finish is released once')
 })
 
@@ -859,6 +914,7 @@ test('permanent courtside forks are capped and other trees gain limbs only at st
  assert.equal(stemBounds.min.y,-.5)
  assert.equal(stemBounds.max.y,.5)
  assert.ok(stemBounds.min.z< -3,'a visible fork extends out from the central stem')
+ assert.ok(stemBounds.max.x>2,'a second fork branches out in another direction')
  assert.ok(materials.stem.getAttribute('position').count<=36*3,'retain the shared stem triangle budget')
  const trunkCount=(distance:number)=>{
   const trees=Array.from({length:40},(_,id)=>({id,points:[[court.x+distance,court.z+id*.01]]}))

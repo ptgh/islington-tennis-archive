@@ -248,6 +248,29 @@ moulding([(.43, 0), (.50, .12)], vertical=True)
 moulding([(.435, .006), (.512, .168)], span=.50)
 bmesh.ops.remove_doubles(window, verts=list(window.verts), dist=.0001)
 
+# Borough terraces have deep brick returns. Use the saved jamb faces for
+# a splayed stone head, with the glass and the clubs' sash left untouched.
+town_sash = model("townSash", (.83, .79, .69), 65)
+bpy.data.objects["townSash"].location.z = 1
+
+
+def sash_strip(rows, vertical=False, ends=False):
+    strips = [[town_sash.verts.new((u, -d, -s*w) if vertical else (s*w, -d, u))
+               for s in (-1, 1)] for u, d, w in rows]
+    for a, b in zip(strips, strips[1:]):
+        town_sash.faces.new((a[0], a[1], b[1], b[0]))
+    if ends:
+        town_sash.faces.new([r[0] for r in strips])
+        town_sash.faces.new([r[1] for r in reversed(strips)])
+
+
+# The projecting faces have triangular ends and open backs against the wall.
+sash_strip([(-.57, .31, .583), (-.505, .31, .583), (-.461, .004, .50)], ends=True)
+sash_strip([(.49, .247, .516), (.582, .247, .642), (.588, .004, .642)], ends=True)
+for x in (-.167, .167):
+    sash_strip([(x-.015, .016, .49), (x+.015, .016, .49)], vertical=True)
+sash_strip([(-.022, .039, .5), (.022, .039, .5)])
+
 # Offset the fork and stagger the tips. Recessed shoulders leave pockets
 # of shade between the five boughs without adding facets to each tree.
 crown = model("bough", (.22, .37, .10), 5)
@@ -323,12 +346,16 @@ light.faces.new([light.verts.new(v.co) for v in rings[-1]])
 flashing.faces.new([flashing.verts.new((x, y, .095)) for x, y in
                     ((-.42, -.022), (.42, -.022), (.42, .022), (-.42, .022))])
 
-# A tapered leader and a smaller side shoot. Four sides on the leader
-# leave room for the fork within the old 36 triangles per stem.
+# A flared foot, tapered leader and two staggered branches. Omit the
+# buried ends after calculating normals to keep 36 triangles per stem.
 stem = model("stem", (.28, .19, .12), 11)
-sweep(stem, [(0, 0, .31, 0), (.015, .54, .21, 0),
-             (-.085, 3.65, .17, 0), (.20, 7.6, .063, 0)], 4)
-sweep(stem, [(-.072, 3.48, .109, 0), (-1.32, 6.54, .039, -22)], 3)
+sweep(stem, [(0, 0, .404, 0), (.052, .46, .238, 0),
+             (-.125, 3.19, .177, 0), (.27, 7.6, .055, 0)], 4)
+sweep(stem, [(-.106, 3.03, .137, 0), (-1.48, 6.04, .046, -22)], 3)
+fork_start = len(stem.verts)
+sweep(stem, [(0, 4.24, .108, 0), (1.053, 6.42, .042, 27)], 3)
+bmesh.ops.rotate(stem, cent=Vector(), matrix=Matrix.Rotation(.93, 3, 'Z'),
+                 verts=list(stem.verts)[fork_start:])
 
 # One metre of granite. The run stretches along the existing clipped kerb,
 # while the chamfer and the rise stay the same on either side of the road.
@@ -353,6 +380,15 @@ plate = model("letterplate", (.74, .47, .18), 13.5)
 for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]:
     bm.faces.new([bm.verts.new((x, -.365, z)) for x, z in
                   [(-width, bottom), (width, bottom), (width, top), (-width, top)]])
+
+# Gilt spokes in the fanlight and a faceted brass boss below it.
+for sign in (-1, 1):
+    plate.faces.new([plate.verts.new((sign*x, -.38, z)) for x, z in
+                     [(.037, 2.10), (.073, 2.10), (.26, 2.27), (.219, 2.27)][::sign]])
+boss = [plate.verts.new((.066*cos(i*tau/6), -.37, 1.39+.084*sin(i*tau/6))) for i in range(6)]
+tip = plate.verts.new((0, -.452, 1.395))
+for i in range(6):
+    plate.faces.new((boss[i-1], boss[i], tip))
 
 # Bench accessories share its origin. Three paving flags fit inside the
 # existing 1.02 m clearance radius. Their surface sits at the foot of the seat.
@@ -642,6 +678,27 @@ for i in range(8):
                 mound(flowers, x+.12*k, y+sign*.21+.064*cos(i+k), base+.06,
                       .117, .124, .16+.045*k, i+k, 5)
 
+# Give the park beds a low bank of evergreens and a few lighter flowering
+# sprays behind the spires. All leaves fit the existing two-metre clearance.
+bank = model("parkBank", (.055, .17, .065), 69)
+shoots = model("parkShoots", (.235, .36, .096), 69)
+caps = model("parkBlossom", (.92, .66, .51), 69)
+for i, x in enumerate((-1.16, -.61, -.02, .63, 1.16)):
+    y, h = .56+.13*sin(i*2.32), .78+.23*cos(i*2.8)
+    skirt, shoulder = [], []
+    for k in range(7):
+        a = k*tau/7+i
+        skirt.append(bank.verts.new((x+.578*cos(a), y+.55*sin(a), .022)))
+        shoulder.append(bank.verts.new((x+.44*cos(a), y+.395*sin(a), h*(.63+.12*cos(4*a)))))
+    centre = bank.verts.new((x+.09*sin(i), y, h))
+    for k in range(7):
+        bank.faces.new((skirt[k-1], skirt[k], shoulder[k], shoulder[k-1]))
+        bank.faces.new((shoulder[k-1], shoulder[k], centre))
+    mound(shoots, x+.13, y+.14, h*.57, .34, .32, h*.46, i, 6)
+    if i % 2 == 0:
+        for s in (-1, 1):
+            mound(caps, x+.126*s, y+.093*s, h*.86, .135, .14, .138, i+s, 6)
+
 # The same planting can sit in a raised box outside a show court. Keep
 # the lip below the leaves and the soil just proud of the folded edge.
 trough = model("flowerBox", (.046, .16, .11), 45)
@@ -760,6 +817,23 @@ for piece in (bezel, faceplate, hands):
                      verts=list(piece.verts))
 
 
+# Park court gates sit over the existing wire mesh. Keep the frame inside
+# one fence bay, with a low kick plate, diagonal stay and latch on the outside.
+gate = model("parkGate", (.027, .13, .101), 73)
+fittings = model("gateFittings", (.55, .59, .49), 73)
+gate_trim = model("gateTrim", (.81, .69, .41), 73)
+for sign in (-1, 1):
+    board(gate, sign*.792, 1.19, .10, 2.38, .12)
+    board(gate, sign*.673, 1.092, .069, 2.10, .072)
+    board(gate_trim, sign*.792, 2.299, .11, .086, .134)
+for z, height in [(.166, .247), (1.045, .063), (2.097, .084)]:
+    board(gate, 0, z, 1.283, height, .071)
+rail(gate, [(-.64, .29), (-.556, .29), (.64, 1.979), (.64, 2.06)], .046, -.046)
+for z in (.39, 1.84):
+    board(fittings, -.72, z, .195, .123, .152)
+board(fittings, .673, 1.068, .175, .245, .094, at=-.04)
+board(gate_trim, .581, 1.123, .224, .046, .077, at=-.119)
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
@@ -769,10 +843,15 @@ for name, (mesh, bm) in parts.items():
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
-    elif bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, bay, surround,
+    elif bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, town_sash, bay, surround,
                     inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
-                    mulch, sage, leaf, spires, flowers, dark, green, tips):
+                    mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if bm is stem:
+        bm.normal_update()
+        for face in list(bm.faces):
+            if abs(face.normal.z) > .87:
+                bm.faces.remove(face)
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.
         for face in list(bm.faces):

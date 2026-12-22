@@ -129,7 +129,7 @@ export function createMapStreetlight() {
   return {post,bulb}
 }
 
-export const createMapWindow=()=>model(parts.window)
+export const createMapWindow=()=>model(parts.townSash)
 
 /** This surround fits an uncut wall. The glass sits at the inside lip, clear
  * of the underlying facade. Only X and Y are scaled to the opening. */
@@ -347,6 +347,13 @@ export function bayCornersFit(ring:number[][]) {
 
 export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(parts.lens)})
 
+/** Painted gate leaf in the plane of the fence, with its latch facing +Z. */
+export function createParkGate(){
+  return paintedModel('Park court gates',[
+    [parts.parkGate,'#24534a'],[parts.gateFittings,'#a3b5b0'],[parts.gateTrim,'#eacb84'],
+  ])
+}
+
 /** One accessory mesh per existing court seat, in the same local frame.
  * The paving, holdall and racquet share one instanced draw. */
 export function createMapCourtKit(club?:'wimbledon'|'queens'){
@@ -453,6 +460,7 @@ export function createFlowerBorder(club?:'wimbledon'|'queens'){
     [parts.borderSpires,club==='queens'?'#ee7360':'#ba96e6'],[parts.borderFlowers,'#ffe5a0'],
   ]
   if(club)pieces.push([parts.flowerBox,club==='queens'?'#243f72':'#21553f'],[parts.flowerBoxLip,'#706847'])
+  else pieces.push([parts.parkBank,'#416134'],[parts.parkShoots,'#87a254'],[parts.parkBlossom,'#efba93'])
   return paintedModel(club?'Courtside planters':'Flower borders',pieces)
 }
 

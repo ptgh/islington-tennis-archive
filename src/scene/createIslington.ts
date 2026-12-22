@@ -73,7 +73,7 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  const surroundMaterial=new THREE.MeshStandardMaterial({color:'#a9b69b',roughness:1})
  materials.finishes.applyGroundGrain(surroundMaterial)
  const surround=new THREE.Mesh(surroundGeometry,surroundMaterial);surround.position.copy(base.position).setY(-.04);surround.receiveShadow=true;root.add(surround)
- const courts=createBoroughCourts(materials,invalidate);root.add(courts.root)
+ const courts=createBoroughCourts(materials,invalidate,venues);root.add(courts.root)
  const boundary=createBoroughBoundary();root.add(boundary.root)
  const stations=mapStations.map(s=>({name:s.name,position:project(s.lat,s.lng).setY(.12),lines:s.lines}))
  const traffic=createTrafficSpace()

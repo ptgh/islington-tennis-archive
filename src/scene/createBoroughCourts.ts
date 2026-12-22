@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import { boroughCourts, boroughCourtDimensions } from './boroughGeometry.ts'
+import { boroughCourts, boroughCourtDimensions, courtsNearVenue } from './boroughGeometry.ts'
 import { createClubSurfaces, cloneCourtFinish, courtFenceGeometry, townCourtSurface } from './clubSurfaces.ts'
-import { courtBenchFits, createMapCourtKit, createMapFloodlight, createMapNetPost } from './mapFurniture.ts'
+import { courtBenchFits, createMapCourtKit, createMapFloodlight, createMapNetPost, createParkGate } from './mapFurniture.ts'
 import { createCourtNetGeometries } from './courtNet.ts'
 import { createTownLife } from './createTownLife.ts'
 import type { BoroughMaterials } from './createBoroughTile.ts'
+import type { MapVenue } from './types.ts'
 
 /** A real court line is thinner than a pixel at every map zoom, so it breaks into dots.
  * Hold about one screen pixel, up to a width that still reads as a line on the court. */
@@ -49,7 +50,7 @@ function floodlightGlow(lens:THREE.BufferGeometry,masts:THREE.Matrix4[]){
 function endFenceFinish(wire:THREE.MeshStandardMaterial) {
  const finish=wire.clone()
  finish.name='Mapped court windbreak'
- finish.customProgramCacheKey=()=>'borough-end-fence-v2'
+ finish.customProgramCacheKey=()=>'borough-end-fence-v3'
  finish.onBeforeCompile=shader=>{
   // courtFenceGeometry tiles its UVs every eight metres along the fence.
   shader.vertexShader='varying vec3 fencePoint;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
@@ -73,6 +74,13 @@ function endFenceFinish(wire:THREE.MeshStandardMaterial) {
    float eyelet=(1.0-smoothstep(.012,.012+aa,abs(stud-.031)))*(1.0-smoothstep(.025,.08,aa));
    canvas=mix(canvas,vec3(.12,.25,.18),hemStitch);
    canvas=mix(canvas,vec3(.63,.45,.19),eyelet);
+   // A small, two-colour tennis-ball stencil in the centre of the cloth.
+   vec2 mark=mat2(.8,.6,-.6,.8)*vec2(fencePoint.x,fencePoint.y+.15);
+   float disc=1.-smoothstep(.42-aa*.5,.42+aa*.5,length(mark));
+   float arc=abs(length(vec2(abs(mark.x)-.52,mark.y))-.37);
+   float thread=1.-smoothstep(.017,.038+aa*.45,arc);
+   canvas=mix(canvas,mix(vec3(.31,.45,.18),vec3(.95,.9,.67),thread),
+              disc*(1.-smoothstep(.065,.19,aa)));
    diffuseColor.rgb=mix(diffuseColor.rgb,canvas,cover);
    diffuseColor.a=mix(diffuseColor.a,0.56+0.25*hem+0.17*diffuseColor.a,cover);`)
  }
@@ -80,11 +88,13 @@ function endFenceFinish(wire:THREE.MeshStandardMaterial) {
 }
 
 /** Real court dimensions/orientations. Indoor courts remain inside their mapped halls. */
-export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>void) {
+export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>void,venues:MapVenue[]) {
  const root=new THREE.Group();root.name='Islington mapped tennis courts'
  const surfaces=createClubSurfaces(materials.finishes.hardCourt,invalidate)
  const windbreak=endFenceFinish(surfaces.fence)
  const kit=createMapCourtKit(),kitFinish=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86})
+ const publicCourts=new Set(venues.filter(v=>v.access==='public').flatMap(v=>courtsNearVenue(v.lat,v.lng)))
+ const gate=createParkGate(),gates:THREE.Matrix4[]=[]
  const outer=cloneCourtFinish(surfaces.synthetic);outer.color.set('#42787a')
  // Keep the source surface and shared wear textures. Only the hard-court
  // illustration takes the blue paint, with a green run-off at every site.
@@ -132,7 +142,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  }
  const detailMeshes:THREE.InstancedMesh[]=[]
  const tapeHeight=.055,courtNets=createCourtNetGeometries(1.07,tapeHeight)
- const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post,kit]
+ const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post,kit,gate]
  const fenceEdges:{a:THREE.Vector3;b:THREE.Vector3}[]=[]
  const animated:Parameters<typeof createTownLife>[0]=[]
  const batches=new Map<THREE.Material,THREE.Matrix4[]>(),transform=new THREE.Object3D()
@@ -144,6 +154,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  for(const c of boroughCourts){
   const g=new THREE.Group();g.position.set(c.x,0,c.z);g.rotation.y=c.rotation;g.scale.setScalar(.1);g.updateMatrixWorld(true)
   const {w,d,ow,od}=boroughCourtDimensions(c)
+  let needsGate=publicCourts.has(c)
   const postOffset=w*.57,binding=c.lit?litBinding:materials.white
   const playing=surfaces[townCourtSurface(c.surface)],paint=c.lit?litLine:line
   part(g,surfaces.concrete,0,.06,0,ow+.28,.08,od+.28)
@@ -162,8 +173,22 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
     fenceEdges.push({a,b})
     const width=along?od:ow,fg=courtFenceGeometry(width,2.4);owned.push(fg)
     const fence=new THREE.Mesh(fg,along?surfaces.fence:windbreak);fence.name='Mapped court fence';fence.position.set(along?side*ow/2:0,1.35,along?0:side*od/2);fence.rotation.y=along?Math.PI/2:0;fence.updateMatrix();fence.applyMatrix4(g.matrixWorld);fence.receiveShadow=true;root.add(fence)
-    for(let at=-width/2;at<=width/2+.001;at+=width/Math.ceil(width/3.6))part(g,surfaces.steel,along?side*ow/2:at,1.35,along?at:side*od/2,.055,2.4,.055)
+    const spans=Math.ceil(width/3.6),pitch=width/spans
+    for(let at=-width/2;at<=width/2+.001;at+=pitch)part(g,surfaces.steel,along?side*ow/2:at,1.35,along?at:side*od/2,.055,2.4,.055)
     part(g,surfaces.steel,along?side*ow/2:0,2.55,along?0:side*od/2,along?.05:width,.05,along?width:.05)
+    // An illustrative gate, never a surveyed entrance. Fit one frame between
+    // uprights, away from the bench, only on a side with clear space outside.
+    if(along&&needsGate&&pitch>1.8){
+     for(const end of [1,-1]){
+      const at=end*pitch*(spans%2?1:1.5)
+      const landing=new THREE.Vector3(side*(ow/2+1.08),0,at).applyMatrix4(g.matrixWorld)
+      if(!courtBenchFits(landing.x,landing.z))continue
+      gates.push(new THREE.Matrix4().makeRotationY(side*Math.PI/2)
+       .setPosition(side*ow/2,.15,at).premultiply(g.matrixWorld))
+      needsGate=false
+      break
+     }
+    }
    }
   }
   part(g,paint,0,.19,0,.08,.012,d*.54)
@@ -197,6 +222,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  for(const [material,matrices] of batches)batch(materials.box,material,matrices)
  batch(materials.bench.geometry,materials.bench.material,seats)
  batch(kit,kitFinish,seats)
+ batch(gate,kitFinish,gates)
  batch(post,postFinish,posts)
  batch(housing,surfaces.steel,masts)
  batch(lens,lamp,masts)
