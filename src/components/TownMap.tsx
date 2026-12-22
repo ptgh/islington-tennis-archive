@@ -118,6 +118,11 @@ interface SceneHandle {
 const majorStation = (name:string) => name === 'Highbury & Islington' || name === 'Angel'
 const STATIONS = mapStations.map(s=>({...s,network:stationNetwork(s.lines)}))
 const CAMERA_OFFSET = new THREE.Vector3(275, 480, 475)
+const towerViews=new Map([
+  ['union-chapel',{offset:new THREE.Vector3(-800,530,445),height:2.34,desktop:42,phone:28}],
+  ['clock-tower',{offset:new THREE.Vector3(130,480,835),height:2.53,desktop:51,phone:37}],
+  ['bt-tower',{offset:new THREE.Vector3(425,470,735),height:5.13,desktop:27,phone:20}],
+])
 const DAY_BACKGROUND = '#b8bca8'
 /** Only miniature traffic moves on a still map: 30 frames a second is plenty, and drawing flat out just heats the machine. */
 const IDLE_FRAME_MS = 31
@@ -196,12 +201,26 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     locate(lat,lng,zoom=18) {
       const entry=stationEntrances.find(e=>Math.abs(e.lat-lat)<1e-7&&Math.abs(e.lng-lng)<1e-7)
       const centre=geoPosition(lat,lng)
-      // Frame the hotel as well as the long train shed. The pin stays on the source point.
-      if(places.some(p=>p.id==='st-pancras-station'&&p.lat===lat&&p.lng===lng)){
+      const place=places.find(p=>p.lat===lat&&p.lng===lng)?.id
+      const tower=place&&towerViews.get(place)
+      const phone=(hostRef.current?.clientWidth??0)<=760
+      let offset=entry?new THREE.Vector3(Math.sin(entry.facing)*700,650,Math.cos(entry.facing)*700):undefined
+      // Compose each arrival around its public elevation. The pin stays on the source point.
+      if(place==='st-pancras-station'){
         centre.x+=2.8;centre.z+=5.7
-        if(hostRef.current&&hostRef.current.clientWidth<=760)zoom=Math.min(zoom,12)
+        if(phone)zoom=Math.min(zoom,12)
+      }else if(place==='british-library'){
+        centre.x+=.75;centre.z+=3.72
+        offset=new THREE.Vector3(440,540,690)
+        zoom=Math.min(zoom,phone?11:20)
+      }else if(tower){
+        offset=tower.offset
+        if(place==='union-chapel')centre.x-=.48
+        // Project the middle of the tower onto the camera's ground-plane target.
+        centre.addScaledVector(offset,-tower.height/offset.y).setY(0)
+        zoom=phone?tower.phone:tower.desktop
       }
-      engineRef.current?.travel(centre,zoom,false,entry?new THREE.Vector3(Math.sin(entry.facing)*700,650,Math.cos(entry.facing)*700):undefined)
+      engineRef.current?.travel(centre,zoom,false,offset)
     },
     followRoute(id) { return engineRef.current?.followRoute(id) ?? false },
     orbit(yaw,pitch) {

@@ -919,6 +919,173 @@ for side in (-1, 1):
     rail(truss, [(0, 1.04), (side*1.78, .17), (side*2, .17), (side*.23, 1.04)], .153)
 rail(truss, [(-.074, .17), (.074, .17), (.074, 1.04), (-.074, 1.04)], .14)
 
+# Union Chapel. The wheel is upright on the east gable. Twelve pierced
+# stone petals stand clear of recessed jewel-coloured panes.
+wheel = model("roseStone", (.79, .63, .43), 119)
+rose_blue = model("roseBlue", (.09, .21, .25), 119)
+rose_ruby = model("roseRuby", (.39, .1, .065), 119)
+
+
+def turn_recent(bm, start, angle, axis="Y"):
+    bmesh.ops.rotate(bm, cent=Vector(), matrix=Matrix.Rotation(angle, 3, axis),
+                     verts=list(bm.verts)[start:])
+
+
+def annulus(bm, inner, outer, depth, at, count=32):
+    # Continuous reveal with an open centre. Local face normal is -Y.
+    rings = [[bm.verts.new((r*cos(i*tau/count), y, r*sin(i*tau/count)))
+              for i in range(count)] for r, y in
+             [(inner, at), (outer, at), (outer, at-depth), (inner, at-depth)]]
+    for j, row in enumerate(rings):
+        previous = rings[j-1]
+        for i in range(count):
+            bm.faces.new((row[i-1], row[i], previous[i], previous[i-1]))
+
+
+annulus(wheel, 3.75, 4.28, .37, .02, 36)
+annulus(wheel, 3.49, 3.79, .23, -.06, 36)
+annulus(wheel, .78, 1.05, .31, -.04, 24)
+rail(rose_blue, [(3.78*cos(i*tau/36), 3.78*sin(i*tau/36)) for i in range(36)], .09)
+rail(rose_ruby, [(.84*cos(i*tau/16), .84*sin(i*tau/16)) for i in range(16)], .08, -.106)
+for i in range(12):
+    start = len(wheel.verts)
+    for side in (-1, 1):
+        rail(wheel, [(side*x, z) for x, z in
+                     [(0, .88), (.44, 1.72), (.69, 2.74), (0, 3.48),
+                      (0, 3.22), (.49, 2.69), (.29, 1.77), (0, 1.27)]], .21, -.18)
+    turn_recent(wheel, start, i*tau/12)
+    if not i % 2:
+        start = len(rose_ruby.verts)
+        rail(rose_ruby, [(0, 1.19), (.39, 1.75), (.56, 2.73), (0, 3.4),
+                         (-.56, 2.73), (-.39, 1.75)], .06, -.09)
+        turn_recent(rose_ruby, start, i*tau/12)
+
+# Raised hood, paired panelled doors and glazed tympanum on Compton Terrace.
+porch = model("chapelArch", (.76, .59, .38), 128)
+oak = model("chapelDoors", (.14, .068, .031), 128)
+fan = model("chapelFan", (.066, .15, .19), 128)
+rail(fan, [(-2.5, 3.55), (2.5, 3.55), (2.04, 5.21), (1.14, 6.34),
+           (0, 7.16), (-1.14, 6.34), (-2.04, 5.21)], .19)
+for side in (-1, 1):
+    for i in range(3):
+        n = 2.24 + .29*i
+        rail(porch, [(side*x, z) for x, z in
+                     [(n, 0), (n+.32, 0), (n+.32, 3.7), (n*.91, 5.43+.23*i),
+                      (n*.51, 6.49+.32*i), (0, 7.45+.35*i), (0, 7.08+.35*i),
+                      (n*.48, 6.13+.32*i), (n*.82, 5.24+.23*i), (n, 3.64)]], .46+.29*i)
+        board(porch, side*(n+.16), 3.51, .5, .28, .72+.29*i)
+    board(oak, side*1.14, 1.79, 2.24, 3.58, .29)
+    for x in (.57, 1.67):
+        for z in (.91, 2.62):
+            board(oak, side*x, z, .88, 1.37, .21, at=-.18, bevel=.081)
+    board(porch, side*.93, 4.92, .135, 3.42, .18, side*.58, at=-.21)
+board(porch, 0, 3.55, 4.68, .17, .59)
+board(porch, 0, 5.25, .19, 3.52, .28, at=-.17)
+
+# Open octagonal roof lantern. Separate cap, eight posts and sill.
+lead = model("chapelLantern", (.097, .16, .17), 135)
+posts = model("lanternPosts", (.59, .54, .41), 135)
+sweep(lead, [(0, 0, 2.16, 0), (0, .28, 2.22, 0), (0, .53, 1.77, 0)], 8)
+sweep(lead, [(0, 2.31, 2.16, 0), (0, 2.53, 2.13, 0), (0, 2.89, 1.51, 0),
+             (0, 4.34, .25, 0), (0, 4.74, .09, 0)], 8)
+for i in range(8):
+    board(posts, 1.57*cos(i*tau/8), 1.42, .22, 1.98, .23, at=1.57*sin(i*tau/8))
+
+# Caledonian Market. Each arch projects from a corner, curving back into
+# the tower above the cornice. Both the walk-through and balcony stay open.
+buttress = model("marketArch", (.74, .66, .51), 141)
+board(buttress, 2.54, 2.37, 1.03, 4.74, 1.36)
+for z, w in [(.19, 1.35), (.55, 1.18), (4.14, 1.26), (5.39, 1.29)]:
+    board(buttress, 2.54, z, w, .29, 1.62)
+rail(buttress, [(-3.1, 3.46)] +
+     [(-.34+2.42*cos(tau*(12-i)/24), 3.46+2.42*sin(tau*i/24)) for i in range(13)] +
+     [(3.01, 3.46), (3.01, 6.59), (-3.1, 6.59)], 1.27)
+board(buttress, -.05, 6.63, 6.45, .32, 1.58)
+rail(buttress, [(-3.08, 6.7), (2.72, 6.7), (2.72, 7.18), (1.33, 7.37),
+                (.04, 7.85), (-1.23, 8.78), (-2.39, 10.32), (-3.08, 10.32)], .77)
+rail(buttress, [(-.58, 5.63), (-.08, 5.63), (.13, 6.44), (-.78, 6.44)], 1.56)
+bmesh.ops.create_icosphere(buttress, subdivisions=2, radius=.43, matrix=Matrix.Translation((2.56, 0, 7.43)))
+
+# An enamel face in a dark dial surround. Radial Roman numerals and
+# tapered hands fixed at ten past ten, as in the previous illustration.
+rim_iron = model("marketRim", (.089, .12, .11), 148)
+enamel = model("marketFace", (.91, .86, .7), 148)
+ink = model("marketHands", (.038, .064, .058), 148)
+annulus(rim_iron, 1.71, 1.97, .34, .064, 40)
+annulus(rim_iron, 1.18, 1.22, .052, -.09, 32)
+rail(enamel, [(1.74*cos(tau*i/40), 1.74*sin(tau*i/40)) for i in range(40)], .15)
+for i, digits in enumerate(("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")):
+    start = len(ink.verts)
+    for j, digit in enumerate(digits):
+        x = (j-(len(digits)-1)/2)*.23
+        if digit == "I":
+            board(ink, x, 1.46, .051, .37, .064, at=-.141)
+        else:
+            for side in (-1, 1):
+                board(ink, x+(.044*side if digit=="V" else 0), 1.46, .048, .39, .068,
+                      -side*(.22 if digit=="V" else .43), at=-.14)
+    turn_recent(ink, start, i*tau/12)
+for length, angle in [(1.02, -1.002), (1.48, tau/6)]:
+    start = len(ink.verts)
+    rail(ink, [(-.073, -.21), (.073, -.21), (.087, .74*length), (0, length),
+               (-.087, .74*length)], .07, -.23)
+    turn_recent(ink, start, angle)
+sail = model("marketVane", (.22, .19, .12), 153)
+board(sail, 0, 1.13, .115, 2.26, .115)
+board(sail, -.06, 1.55, 3.18, .102, .13)
+rail(sail, [(1.04, 1.21), (1.84, 1.55), (1.04, 1.89)], .15)
+rail(sail, [(-1.66, 1.16), (-.92, 1.34), (-.92, 1.76), (-1.66, 1.94),
+            (-1.45, 1.55)], .14)
+
+# The British Library. Recessed two-light units with projecting sun hoods,
+# a transom and a louvred upper light. Reuse across the reading-room bays.
+sunshade = model("libraryShade", (.49, .52, .45), 158)
+reading_glass = model("libraryGlass", (.051, .15, .18), 158)
+board(reading_glass, 0, 2.48, 3.55, 4.86, .14)
+for x in (-1.76, 0, 1.76):
+    board(sunshade, x, 2.52, .115, 4.98, .38, at=-.124)
+for z in (.11, 2.51, 4.84):
+    board(sunshade, 0, z, 3.72, .16, .56, at=-.19)
+for z in (3.05, 3.61, 4.17):
+    board(sunshade, 0, z, 3.57, .092, .36, at=-.245)
+rail(sunshade, [(-1.94, 4.91), (1.94, 4.91), (1.94, 5.1), (-1.94, 5.1)], 1.03, -.4)
+
+# BT Tower. Open service platforms with a clear central well, a handrail,
+# alternating braces and a pale edge to each cantilevered deck.
+deck = model("telecomDeck", (.63, .65, .61), 169)
+railing = model("telecomRail", (.18, .23, .24), 169)
+for bm, inner, outer, z, thick in [(deck, 3.04, 7.12, .09, .39),
+                                    (railing, 6.81, 6.96, 1.36, .125)]:
+    start = len(bm.verts)
+    annulus(bm, inner, outer, thick, z, 24)
+    turn_recent(bm, start, tau/4, 'X')
+for i in range(24):
+    start = len(railing.verts)
+    rail(railing, [(-.074, 0), (.074, 0), (.074, 1.4), (-.074, 1.4)], .15, -6.87)
+    board(railing, 0, .69, 2.18, .1, .11, (-1)**i*.61, at=-6.79)
+    turn_recent(railing, start, i*tau/24, 'Z')
+    if i % 2 == 0:
+        start = len(deck.verts)
+        rail(deck, [(3.1, -.18), (6.87, -.18), (3.1, -1.23)], .22)
+        turn_recent(deck, start, i*tau/24, 'Z')
+
+# A tapering lattice aerial, capped by a small red aviation light.
+aerial = model("telecomMast", (.55, .58, .56), 181)
+beacon = model("telecomLight", (.69, .085, .035), 181)
+for i in range(4):
+    start = len(aerial.verts)
+    rail(aerial, [(-1, 0), (-.81, 0), (-.225, 4.79), (-.415, 4.79)], .18, -.9)
+    for j in range(4):
+        a = .9-j*.15
+        direction = (-1)**j
+        rail(aerial, [(-a*direction, j*1.2), ((a-.14)*direction, (j+1)*1.2-.1),
+                      ((a-.14)*direction, (j+1)*1.2+.056), (-a*direction, j*1.2+.156)], .105, -.9)
+    for v in list(aerial.verts)[start:]:
+        v.co.y += v.co.z*.125
+    turn_recent(aerial, start, i*tau/4, 'Z')
+sweep(aerial, [(0, 4.72, .54, 0), (0, 4.94, .54, 0), (0, 5.04, .14, 0), (0, 7.3, .1, 0)])
+sweep(beacon, [(0, 7.18, .23, 0), (0, 7.55, .23, 0), (0, 7.66, .12, 0)])
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

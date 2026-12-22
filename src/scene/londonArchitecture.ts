@@ -1,19 +1,21 @@
 import * as THREE from 'three';
 import {addStationRoofs,kingsAngle,pancrasAngle,stationPoint} from './stationRoofs.ts';
 import {createFootprintGables,createFootprintRoof} from './footprintRoof.ts';
-import {containsPoint,roofBounds,type GeoFeature} from './boroughGeometry.ts';
-import {createLandmarkClock,type RailwayModel} from './mapFurniture.ts';
+import {roofBounds,type GeoFeature} from './boroughGeometry.ts';
+import {createLandmarkClock,type LandmarkModel} from './mapFurniture.ts';
+import {addUnionChapel} from './unionChapel.ts'
+import {addLibrary,addTelecomTower} from './civicLandmarks.ts'
 
 export type LandmarkParts={
  stationBrick:THREE.Material;brick:THREE.Material;concrete:THREE.Material;glass:THREE.Material
- metal:THREE.Material;slate:THREE.Material;detailPaint:THREE.Material;roof:THREE.Material
+ terracotta:THREE.Material;metal:THREE.Material;slate:THREE.Material;detailPaint:THREE.Material;roof:THREE.Material
  trim:THREE.Material;dark:THREE.Material;red:THREE.Material;planting:THREE.Material
  polygon:(f:GeoFeature,m:THREE.Material,y:number,height?:number)=>void
  part:(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle?:number,pitch?:number)=>void
  collect:(m:THREE.Material,g:THREE.BufferGeometry)=>void
- insert:(name:RailwayModel,x:number,y:number,z:number,angle:number,sx?:number,sy?:number,sz?:number)=>void
+ insert:(name:LandmarkModel,x:number,y:number,z:number,angle:number,sx?:number,sy?:number,sz?:number)=>void
 }
-const ids=new Set([-72165470,4256246,4680891,107005576,5022282,
+const ids=new Set([27815160,-72165470,4256246,4680891,107005576,5022282,
  15694166,46821177,46821178,1018561795,-58731892,-58731893,-58731894,-58731895,-58731896,971709486]);
 /** Only the checked source footprints receive a dedicated architectural treatment.
  * Sources: bl.uk/visit/architecture-and-design; standardhotels.com/en-GB/london/properties/london;
@@ -24,8 +26,6 @@ const ids=new Set([-72165470,4256246,4680891,107005576,5022282,
 export function addLondonArchitecture(f:GeoFeature,height:number,api:LandmarkParts){
  const id=Number(f.id);if(!ids.has(id))return false;
  const {stationBrick,brick,concrete,glass,roof,trim,metal,dark,red,polygon,part,collect}=api;
- const bounds={minX:Math.min(...f.points.map(p=>p[0])),maxX:Math.max(...f.points.map(p=>p[0])),minZ:Math.min(...f.points.map(p=>p[1])),maxZ:Math.max(...f.points.map(p=>p[1]))};
- const inside=(x:number,z:number)=>containsPoint(x,z,f.points)&&!f.holes?.some(h=>containsPoint(x,z,h));
  const solid=(m:THREE.Material,h:number)=>polygon(f,m,.012,h);
  function faceBands(h:number,floors:number,wall:THREE.Material,wide=false){
   for(const {x,z,dx,dz,len,nx,nz,angle} of elevations(f)){
@@ -48,8 +48,10 @@ export function addLondonArchitecture(f:GeoFeature,height:number,api:LandmarkPar
    }
   }
  }
- function dial(x:number,y:number,z:number,r:number){
-  collect(api.detailPaint,createLandmarkClock().scale(r,r,r).translate(x,y,z));
+ if(id===27815160){
+  solid(brick,height)
+  addUnionChapel(api,height)
+  return true
  }
  if(id===107005576){
   // Restored concrete grid, dark top floors and the Euston Road red-pill lift.
@@ -63,36 +65,16 @@ export function addLondonArchitecture(f:GeoFeature,height:number,api:LandmarkPar
   return true;
  }
  if(id===5022282){
-  // Retain the source circular base and the established height cap. Upper bands,
-  // equipment galleries and aerials describe the tower without expanding its footprint.
-  solid(concrete,height*.69);polygon(f,glass,height*.69,height*.20);polygon(f,concrete,height*.89,height*.06);
-  const cx=(bounds.minX+bounds.maxX)/2,cz=(bounds.minZ+bounds.maxZ)/2,r=(bounds.maxX-bounds.minX)*.48;
-  for(const level of [.37,.42,.47,.52,.69,.75,.81,.88,.94]){const g=new THREE.CylinderGeometry(r,r,height*.008,32);g.translate(cx,height*level,cz);collect(level<.6?dark:trim,g);}
-  // The old microwave dishes have been removed. Keep today's open gallery frames.
-  for(let i=0;i<12;i++){const t=i*Math.PI/6;part(trim,cx+Math.cos(t)*r,height*.45,cz+Math.sin(t)*r,.018,height*.16,.018);}
-  part(dark,cx,height*.973,cz,.035,height*.054,.035);return true;
+  solid(concrete,height*.25)
+  addTelecomTower(f,api,height)
+  return true
  }
  if(id===4680891){
-  // Reading-room roofs step down towards the piazza. Each strip clips the
-  // source ring; its ridges never replace the outline with a rectangle.
-  solid(brick,height*.46);faceBands(height*.46,3,brick);
-  const clipped=(ring:number[][],cut:number,keepAbove:boolean)=>{
-   const output:number[][]=[];
-   for(let i=0;i<ring.length;i++){
-    const a=ring[i],b=ring[(i+1)%ring.length],ai=keepAbove?a[1]>=cut:a[1]<=cut,bi=keepAbove?b[1]>=cut:b[1]<=cut;
-    if(ai)output.push(a);
-    if(ai!==bi){const t=(cut-a[1])/(b[1]-a[1]);output.push([a[0]+t*(b[0]-a[0]),cut]);}
-   }
-   return output;
-  };
-  for(const [z0,z1,level] of [[199,205,.86],[205,211,.74],[211,217,.62],[217,223,.50]]){
-   const ring=clipped(clipped(f.points.slice(0,-1),z0,true),z1,false);if(ring.length<3)continue;
-   const points=[...ring,ring[0]],piece={...f,points,holes:[]};polygon(piece,brick,.012,height*level);
-   collect(roof,createFootprintRoof(points,roofBounds(points),height*level+.014,.11));
-  }
-  // Clock/ventilation tower placed within the mapped library's rear wing.
-  const tx=-87.5,tz=208.0;if(inside(tx,tz)){part(brick,tx,height*.72,tz,.45,height*.56,.48);part(dark,tx,height*.98,tz,.37,.03,.40);dial(tx,height*.86,tz+.247,.10);for(let i=0;i<5;i++)part(dark,tx-.14+i*.07,height*.955,tz+.25,.017,.14,.012);}
-  return true;
+  // The two elevations are indexed against the current 59-point source ring.
+  if(f.points.length!==59)return false
+  solid(brick,height*.46);faceBands(height*.46,3,brick)
+  addLibrary(f,api,height*.46)
+  return true
  }
  // These source ways describe passages under the square. Drawing them as
  // apartment blocks hides the entrance arches. Keep their original plan below grade.

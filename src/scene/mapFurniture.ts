@@ -420,22 +420,23 @@ export const createLandmarkClock=()=>paintedModel('Enamel clock',[
   [parts.clockBezel,'#bb9459'],[parts.clockFace,'#fff4d4'],[parts.clockHands,'#203e34'],
 ])
 
+// Reuse the station entrance lighting. Only the glass takes the warm
+// emission, leaving iron frames, masonry and slate in the ambient light.
+function glazed(name:string,pieces:Parameters<typeof paintedModel>[1],glass:typeof parts.timber,strength=.57){
+  const g=paintedModel(name,pieces),light=new Float32Array(g.getAttribute('position').count)
+  let start=0
+  for(const [piece] of pieces){
+    const end=start+piece.indices.length
+    if(piece===glass)light.fill(strength,start,end)
+    start=end
+  }
+  g.setAttribute('stationLight',new THREE.BufferAttribute(light,1))
+  return g
+}
+
 /** Metre-sized, painted inserts shared by the two station cells. */
 export function createRailwayDetails(){
   const lancet = [[parts.lancetHood,'#e1c497'],[parts.lancetGlass,'#365055']] as const
-  // Reuse the station entrance lighting. Only the glass takes the warm
-  // emission, leaving iron frames, masonry and slate in the ambient light.
-  function glazed(name:string,pieces:Parameters<typeof paintedModel>[1],glass:typeof parts.timber){
-    const g=paintedModel(name,pieces),light=new Float32Array(g.getAttribute('position').count)
-    let start=0
-    for(const [piece] of pieces){
-      const end=start+piece.indices.length
-      if(piece===glass)light.fill(.57,start,end)
-      start=end
-    }
-    g.setAttribute('stationLight',new THREE.BufferAttribute(light,1))
-    return g
-  }
   return {
     portal:glazed('King’s Cross entrance arches',[
       [parts.portalStone,'#d3b588'],[parts.portalIron,'#223d39'],[parts.portalGlass,'#486969'],
@@ -451,6 +452,35 @@ export function createRailwayDetails(){
   }
 }
 export type RailwayModel=keyof ReturnType<typeof createRailwayDetails>
+
+export function createLandmarkDetails(){
+  return {
+    rose:glazed('Union Chapel rose window',[
+      [parts.roseStone,'#e1c297'],[parts.roseBlue,'#365665'],[parts.roseRuby,'#8a4340'],
+    ],parts.roseRuby,.36),
+    chapelPorch:glazed('Union Chapel recessed doorway',[
+      [parts.chapelArch,'#d9bd92'],[parts.chapelDoors,'#634330'],[parts.chapelFan,'#2b4d51'],
+    ],parts.chapelFan),
+    lantern:paintedModel('Union Chapel roof lantern',[
+      [parts.chapelLantern,'#415459'],[parts.lanternPosts,'#cfbe9f'],
+    ]),
+    marketArch:paintedModel('Caledonian arched buttresses',[[parts.marketArch,'#dfceaa']]),
+    marketClock:glazed('Caledonian enamel dials',[
+      [parts.marketRim,'#464946'],[parts.marketFace,'#fff2d7'],[parts.marketHands,'#1d312e'],
+    ],parts.marketFace,.78),
+    marketVane:paintedModel('Caledonian weather vane',[[parts.marketVane,'#8c7341']]),
+    libraryShade:glazed('Reading room sunshades',[
+      [parts.libraryShade,'#b3b7ae'],[parts.libraryGlass,'#34545a'],
+    ],parts.libraryGlass,.38),
+    btGallery:paintedModel('BT Tower open galleries',[
+      [parts.telecomDeck,'#cdcec1'],[parts.telecomRail,'#607576'],
+    ]),
+    btMast:paintedModel('BT Tower lattice aerial',[
+      [parts.telecomMast,'#bac2bf'],[parts.telecomLight,'#c94035'],
+    ]),
+  }
+}
+export type LandmarkModel=RailwayModel|keyof ReturnType<typeof createLandmarkDetails>
 
 export const createBalconyBracket=()=>paintedModel('Pavilion balcony brackets',[
   [parts.balconyBracket,'#e3d9bf'],

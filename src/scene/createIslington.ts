@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {destinationGeometry,destinationOutline} from './destinationHighlight.ts'
+import {destinationGeometry,destinationOutline,raisedLandmarks} from './destinationHighlight.ts'
 import { boroughBounds, boroughGeography, courtsNearVenue, detailCellLimit, detailCellsInView, type BoroughCell } from './boroughGeometry.ts'
 import { createBoroughBoundary } from './createBoroughBoundary.ts'
 import { BOROUGH_SILL_THICKNESS, buildBoroughTile, createBoroughMaterials, createBoroughTile } from './createBoroughTile.ts'
@@ -36,7 +36,24 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  const highlight=new THREE.Mesh(new THREE.BufferGeometry(),highlightMaterial);highlight.name='Selected source footprint';highlight.visible=false;highlight.renderOrder=5;root.add(highlight)
  const outlineMaterial=new THREE.LineBasicMaterial({color:'#ffe1a1',transparent:true,opacity:.94,depthWrite:false,depthTest:false}),outline=new THREE.LineSegments(new THREE.BufferGeometry(),outlineMaterial);outline.name='Selected footprint perimeter';outline.visible=false;outline.renderOrder=6;root.add(outline)
  let destination:THREE.Vector3|null=null,destinationPark=false,highlightId='',highlightTimer:ReturnType<typeof setTimeout>|undefined
- const refreshHighlight=()=>{if(!destination){highlight.visible=false;outline.visible=false;highlightId='';return;}for(const item of loaded.values()){const feature=item.tile.destinationAt(destination.x,destination.z,destinationPark);if(!feature)continue;const key=String(feature.id);if(key!==highlightId){highlight.geometry.dispose();highlight.geometry=destinationGeometry(feature,destinationPark);outline.geometry.dispose();outline.geometry=destinationOutline(feature,destinationPark);highlightId=key;}highlight.visible=true;outline.visible=true;return;}highlight.visible=false;outline.visible=false}
+ const refreshHighlight=()=>{
+  if(!destination){highlight.visible=false;outline.visible=false;highlightId='';return}
+  for(const item of loaded.values()){
+   const feature=item.tile.destinationAt(destination.x,destination.z,destinationPark)
+   if(!feature)continue
+   const key=String(feature.id)
+   if(key!==highlightId){
+    const raised=!destinationPark&&raisedLandmarks.has(Number(feature.id))
+    highlightMaterial.depthTest=raised
+    outlineMaterial.depthTest=raised
+    highlight.geometry.dispose();highlight.geometry=destinationGeometry(feature,destinationPark)
+    outline.geometry.dispose();outline.geometry=destinationOutline(feature,destinationPark)
+    highlightId=key
+   }
+   highlight.visible=true;outline.visible=true;return
+  }
+  highlight.visible=false;outline.visible=false
+ }
  const materials=createBoroughMaterials(),anchors=new Map<string,THREE.Vector3>(),courtFocusAnchors=new Map<string,THREE.Vector3>()
  for(const venue of venues){const courts=courtsNearVenue(venue.lat,venue.lng),point=courts.length?new THREE.Vector3(courts.reduce((s,c)=>s+c.x,0)/courts.length,.15,courts.reduce((s,c)=>s+c.z,0)/courts.length):project(venue.lat,venue.lng);anchors.set(venue.id,point);courtFocusAnchors.set(venue.id,point.clone())}
  const bounds=boroughBounds,w=bounds.maxX-bounds.minX,h=bounds.maxZ-bounds.minZ

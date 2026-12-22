@@ -273,3 +273,57 @@ test('shared stop flags fit behind the red rings and night finishes restore dayl
  } finally {materials.dispose()}
  assert.equal(releases,2);
 });
+
+test('the piazza remains open between the British Library entrance and the sculpture',()=>{
+ const f=cells.flatMap(c=>c.data.buildings).find(f=>Number(f.id)===4680891)!;
+ const m=createBoroughMaterials(),tile=createBoroughTile({buildings:[f],roads:[],parks:[],trees:[],water:[],railways:[]},m);
+ try{
+  // A horizontal sightline parallel to the five bays, in front of the entrance.
+  // Clipping the concave footprint along world Z used to span this with a wall.
+  const a=f.points[55],b=f.points[54];
+  const along=new THREE.Vector3(b[0]-a[0],0,b[1]-a[1]).normalize();
+  const start=new THREE.Vector3(a[0],.35,a[1]).add(along).add(new THREE.Vector3(-along.z,0,along.x));
+  const end=start.clone().addScaledVector(along,4.5);
+  const meshes=tile.root.children.filter(o=>o instanceof THREE.Mesh);
+  for(const [p,q] of [[start,end],[end,start]]){
+   const ray=new THREE.Raycaster(p,q.clone().sub(p).normalize(),0,p.distanceTo(q));
+   assert.equal(ray.intersectObjects(meshes,false).length,0,'wall crosses the piazza');
+  }
+  const front=new THREE.Raycaster(start,new THREE.Vector3(along.z,0,-along.x),0,1.1);
+  assert.ok(front.intersectObjects(meshes,false).length,'missing south elevation');
+ }finally{tile.dispose();m.dispose();}
+});
+
+test('the four landmark visits share Blender details across tile eviction and clear their labels',()=>{
+ const m=createBoroughMaterials(),details=m.landmarkDetails;
+ const disposed=new Set<THREE.BufferGeometry>();
+ for(const g of Object.values(details))g.addEventListener('dispose',()=>disposed.add(g));
+ try{
+  for(const [id,slug,expected] of [
+   [27815160,'union-chapel',[[details.rose,1],[details.chapelPorch,1],[details.lantern,1]]],
+   [37371124,'clock-tower',[[details.marketArch,8],[details.marketClock,4],[details.marketVane,1]]],
+   [4680891,'british-library',[[details.libraryShade,43]]],
+   [5022282,'bt-tower',[[details.btGallery,5],[details.btMast,1]]],
+  ] as const){
+   const f=cells.flatMap(c=>c.data.buildings).find(f=>Number(f.id)===id)!;
+   const original=JSON.stringify(f);
+   const tile=createBoroughTile({buildings:[f],roads:[],parks:[],trees:[],water:[],railways:[]},m);
+   try{
+    for(const [g,count] of expected){
+     const meshes=tile.root.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh&&o.geometry===g);
+     assert.equal(meshes.reduce((n,mesh)=>n+mesh.count,0),count,g.name);
+     if(g===details.marketClock||g===details.rose)assert.equal(meshes[0].material,m.stationFront.material);
+    }
+    const bounds=new THREE.Box3().setFromObject(tile.root);
+    assert.ok(destinationLabelHeight(places.find(p=>p.id===slug)!)>bounds.max.y,slug);
+    if(slug==='union-chapel'){
+     assert.ok(Math.abs(bounds.max.y-5.182)<.001);
+     assert.ok(tile.root.getObjectByName('London landmark masonry'));
+    }
+    assert.equal(JSON.stringify(f),original);
+   }finally{tile.dispose();}
+   assert.equal(disposed.size,0,'eviction released a shared model');
+  }
+ }finally{m.dispose();}
+ assert.equal(disposed.size,Object.keys(details).length);
+});

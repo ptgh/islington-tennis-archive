@@ -6,8 +6,9 @@ import {stationEntrances} from '../data/stationEntrances.ts'
 // Label anchors clear the illustrative crowns rather than covering the lift,
 // clock or artwork. These are scene coordinates, not measured building heights.
 const labelHeights:Record<string,number>={
- 'kings-cross-station':3.55,'st-pancras-station':3.2,'british-library':1.65,
- 'standard-hotel':3.45,'bt-tower':9.15,'newton-sculpture':.65,'paradigm-sculpture':1.55,
+ 'clock-tower':4.94,'union-chapel':5.33,
+ 'kings-cross-station':3.55,'st-pancras-station':3.2,'british-library':2.87,
+ 'standard-hotel':3.45,'bt-tower':9.55,'newton-sculpture':.65,'paradigm-sculpture':1.55,
 }
 export function destinationLabelHeight(point:{name:string;lat:number;lng:number;wildlife?:boolean}){
  if(point.wildlife)return .3
@@ -28,9 +29,13 @@ export function destinationGeometry(feature:GeoFeature,park=false){
 /** Architectural massing can end below a tower crown. Attach selection to the
  * perimeter's eaves, instead of floating the entire outline at the tallest point. */
 function perimeterHeight(feature:GeoFeature){
- const scale=Number(feature.id)===-72165470?.36:Number(feature.id)===4256246?.54:Number(feature.id)===4680891?.46:Number(feature.id)===5022282?.95:1;
+ const id=Number(feature.id)
+ const scale=id===-72165470?.36:id===4256246?.54:id===4680891?.46:id===5022282?.93:id===37371124?.90:1;
  return buildingHeight(feature.tags,feature.points)*scale;
 }
+// Keep the back of the selection ring behind the stepped roofs and towers.
+export const raisedLandmarks=new Set([27815160,37371124,4680891,5022282])
+
 /** Perimeter only: roof texture and ridge detail remain visible after arrival. */
 export function destinationOutline(feature:GeoFeature,park=false){
  const y=park?.03:perimeterHeight(feature)+.04,points:THREE.Vector3[]=[]
