@@ -5,7 +5,7 @@ import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts
 import { chooseMiniCourt, miniCamera, miniCourtCorners } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 test('practice focus favours repeated misses, breaking ties in order of play',()=>{
   assert.equal(practiceFocus([]),undefined);
@@ -97,6 +97,33 @@ test('Crosscourt to line alternates wings and replays the right feed when two sh
   assert.equal(retryGuide(misses,a,false),undefined);
   assert.equal(retryGuide(misses,a,true),misses[0]);
   assert.equal(retryGuide(misses,b,false),misses[1]);
+});
+
+test('serve and volley mirrors three finishes and intercepts both feeds before the bounce',()=>{
+  const pairs=drillTargets('volley');
+  assert.equal(pairs.length,6);
+  for(const [i,pair] of pairs.entries()){
+    const {side,follow}=pair;
+    assert.equal(side,i%2?-1:1);
+    assert.equal(follow.side,side);
+    assert.equal(pair.label,'Wide');
+    assert.equal(follow.label,['Deep volley','Angled volley','Middle volley'][Math.floor(i/2)]);
+    assert.ok(follow.y===0||Math.sign(follow.y)===side);
+    for(const shot of [pair,follow]){
+      const aim=pointerTarget(shot,shot===pair,side);
+      assert.ok(targetIsIn(aim,side)&&hitsTarget(aim,shot));
+      assert.ok(Math.abs(shot.y)+targetRadius<4.6);
+    }
+    const x=-9.5,y=-side*5,duration=.94;
+    const vx=(6.7-x)/duration,vy=(1.45*side-y)/duration;
+    const contact=volleyContact({x,y,vx,vy});
+    assert.ok(contact.at>0&&contact.at<duration);
+    assert.ok(contact.x>0&&contact.x<6);
+    assert.ok(Math.abs(x+vx*contact.at-contact.x)<1e-8);
+    assert.equal(contact.y,y+vy*contact.at);
+  }
+  const misses=[4,5].map(i=>({attempt:pairs[i],target:pairs[i].follow}));
+  assert.deepEqual(retryRing(misses,pairs[4].follow),pairs.slice(-2));
 });
 
 test('missed shots retain the original feed side through consecutive retries',()=>{

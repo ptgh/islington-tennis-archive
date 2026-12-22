@@ -29,6 +29,7 @@ export function plannedDay(venueId:string,plan:{venueId:string;chosen?:{start:nu
 const practiceGoals = {
   serve:'I’d like to practise serving wide, down the T and to the body.',
   plus:'I’d like to practise a serve and the first shot after the return.',
+  volley:'I’d like to serve wide, move in and volley the return before it bounces.',
   receive:'I’d like to practise a deep return followed by a change of direction.',
   change:'I’d like to return crosscourt, then play down the line from the same side.',
   return:'I’d like to practise deep returns crosscourt, down the line and through the middle.',
@@ -49,6 +50,12 @@ export function drillProposal(drill:PracticeDrill,focus:unknown,now:number,previ
     if(focus==='Wide')shot='wide serves';
     if(focus==='Body')shot='body serves';
     if(focus==='Down the T')shot='serves down the T';
+  }
+  if(drill==='volley'){
+    if(focus==='Wide')shot='wide serves';
+    if(focus==='Deep volley')shot='punching the first volley deep';
+    if(focus==='Angled volley')shot='playing a short angled volley';
+    if(focus==='Middle volley')shot='volleying through the middle';
   }
   if(drill==='plus'){
     if(focus==='Deep corner')shot='hitting the first shot deep into the corner';

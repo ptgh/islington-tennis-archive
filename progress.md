@@ -122,3 +122,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - A change to an active listed time keeps the practice goal in player and coach drafts and the tentative calendar. Tested moving from Highbury Fields to an indoor start at Islington Tennis Centre with simulated listings. The stringer draft uses the new time and omits the drill.
 - Simulated failed street detail and unavailable court times in Chromium and WebKit. Reconnecting reloaded the 21 missing sections in the test view and refreshed the listing. Checked the Atlas at 11 viewport sizes and Mini tennis in portrait and short landscape. No physical device, messages sent, bookings or payments.
 - Regenerating guide data produced no changes. All 401 tests and the production build passed. Vite still reports the Zod annotation and bundle size warnings.
+
+## London grass and Serve & volley
+- Modelled Queen’s and Wimbledon in Blender and linked both events in On tour. Saving the pair and following the link from Grand Slams keeps both clubs reachable.
+- Added Serve & volley to the wide-serve sketch, grass practice plans and both local menus. Six pairs alternate sides. A wide serve opens a deep, angled or middle volley before the bounce.
+- Checked the approach, volley contact, missed serves, missed volleys, late input, retries, pause, help, tie-break and return to Highbury Fields View 10. Also opened the drill at Clissold Park and replayed the US clay flow.
+- In Chromium and mobile WebKit emulation, checked player, coach and stringer drafts, tentative calendar and court link. Checked the Atlas at 11 sizes. No physical device, sends, bookings or payments.
+- All 404 tests and the production build passed. Guide regeneration was unchanged. The existing Zod annotation and bundle size warnings remain.

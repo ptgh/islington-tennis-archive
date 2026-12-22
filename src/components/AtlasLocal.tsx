@@ -99,6 +99,7 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
           <button className="text-button" onClick={()=>onHub('plus',venueId,rally?.id,session)}><Icon name="ball" size={16}/> Serve + 1</button>
           <button className="text-button" onClick={()=>onHub('receive',venueId,rally?.id,session)}><Icon name="ball" size={16}/> Return + 1</button>
           <button className="text-button" onClick={()=>onHub('change',venueId,rally?.id,session)}><Icon name="court" size={16}/> Crosscourt to line</button>
+          <button className="text-button" onClick={()=>onHub('volley',venueId,rally?.id,session)}><Icon name="court" size={16}/> Serve &amp; volley</button>
         </div>
       </>}
       {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}

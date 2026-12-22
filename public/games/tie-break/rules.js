@@ -23,6 +23,12 @@ export function canQueueReturn(phase, ball) {
   return phase === 'rally' && !!ball && ball.by === 1 && !ball.hit && ball.t < ball.wS;
 }
 
+// Meet the approaching feed between the service line and net, before its bounce.
+export function volleyContact({ x, y, vx, vy }) {
+  const at = (2.8 - x) / vx;
+  return { x: 2.8, y: y + vy * at, at };
+}
+
 // Each placement gets one serve from either side. Score at the bounce,
 // using the same radius as the ring painted onto the court.
 export const serveTargets = [
@@ -45,6 +51,16 @@ export const returnTargets = [
 // Carry the original feed side with each shot. Two missed targets can be on
 // the same wing, even when their landing points coincide in the middle.
 export function drillTargets(challenge) {
+  if (challenge === 'volley') {
+    return [
+      { label: 'Deep volley', x: -8.4, width: 2.4 },
+      { label: 'Angled volley', x: -5.2, width: 3.4 },
+      { label: 'Middle volley', x: -7.2, width: 0 },
+    ].flatMap(({label, x, width}) => [1, -1].map(side => ({
+      label: 'Wide', x: -4.4, y: -3.5 * side, side,
+      follow: { label, x, y: width * side, side },
+    })));
+  }
   if (challenge === 'change') {
     // Play the same two shots from both wings, first with room to spare,
     // then deeper and finally closer to the sideline.

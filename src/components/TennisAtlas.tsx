@@ -61,6 +61,7 @@ const tourNames:Record<string,string>={
 const pairedCourts:Record<string,string>={
   'Indian Wells':'indian-wells','Miami Gardens':'miami',Charleston:'charleston',Houston:'houston',
 };
+const pairedCourt=(event:Tournament)=>event.clubId??pairedCourts[event.city];
 const tourKey='islington-tennis:tour-favourites';
 const regions:TournamentFilter[]=['london','oceania','gulf','asia','africa','south','north','usa'];
 const filters:Record<TournamentFilter|'saved',string>={
@@ -279,6 +280,7 @@ function PracticePlan({now,originId,surface,onPlan,onCompare,onHub}:{
       <small>Finish a drill to add a practice goal to your plan.</small>
       <div className="atlas-court-actions">
         {surface==='Clay'&&<button className="text-button" onClick={()=>onHub('change',originId,undefined,proposal)}><Icon name="court" size={16}/> Crosscourt to line</button>}
+        {surface==='Grass'&&<button className="text-button" onClick={()=>onHub('volley',originId,undefined,proposal)}><Icon name="court" size={16}/> Serve &amp; volley</button>}
         <button className="text-button" onClick={()=>onHub('mini',originId)}><Icon name="ball" size={16}/> Play mini tennis here</button>
         <button className="text-button" onClick={()=>onHub('serve',originId,undefined,proposal)}><Icon name="court" size={16}/> Six-serve challenge</button>
         <button className="text-button" onClick={()=>onHub('return',originId,undefined,proposal)}><Icon name="court" size={16}/> Six-return challenge</button>
@@ -305,7 +307,7 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
   const pair=tourPair(event);
   const partner=pair?upcomingTournaments(now).find(t=>t.id!==event.id&&t.year===event.year&&tourPair(t)===pair):undefined;
   const bothSaved=partner&&isSaved&&saved.includes(partner.id);
-  const artwork=pairedCourts[event.city]??(
+  const artwork=pairedCourt(event)??(
     event.city==='Buenos Aires'?'buenos-aires':event.city==='Rio de Janeiro'?'rio':
     event.city==='Hong Kong'?'hong-kong':['Montpellier','Frisco','Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide','Auckland','Canberra'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
     ['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
@@ -361,8 +363,8 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
     <SessionTime key={event.id} event={event} now={now}/>
     {partner&&<div className="atlas-double">
       <button onClick={()=>onSelect(partner)}>
-        <img width="60" height="40" src={`/tour-${pairedCourts[partner.city]}.webp`} alt=""/>
-        <span><small>{pair}</small>{tourNames[partner.city]??partner.city}</span><Icon name="arrow" size={14}/>
+        <img width="60" height="40" src={`/tour-${pairedCourt(partner)}.webp`} alt=""/>
+        <span><small>{pair}</small>{iconicClubs.find(club=>club.id===partner.clubId)?.name??tourNames[partner.city]??partner.city}</span><Icon name="arrow" size={14}/>
       </button>
       <button className="atlas-star" disabled={bothSaved} onClick={()=>onSaveStops([event.id,partner.id])}>
         <Icon name="bookmark" size={15}/>{bothSaved?'Both saved':'Save both'}
@@ -510,8 +512,8 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     const pair=tourPair(event);
     if(!listed.includes(event)&&pair){
       setMonth('');
-      setFilter(pair==='Sunshine Double'?'sunshine':'usa');
-      setTourQuery(pair==='Sunshine Double'?'':pair);
+      setFilter(event.clubId?'london':pair==='Sunshine Double'?'sunshine':'usa');
+      setTourQuery(pair==='US clay week'?pair:'');
     }
     setEventId(event.id);
     // On phones the new details start below the map. Measure after the region changes.

@@ -1,5 +1,5 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn,
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
@@ -151,7 +151,7 @@ const pristinePix = new Uint32Array(W * H);
 let challenge = new URLSearchParams(location.search).get('drill');
 let targets = drillTargets(challenge);
 const G = {
-  drill: ['serve','return','plus','receive','change'].includes(challenge) ? [] : null,
+  drill: ['serve','return','plus','receive','change','volley'].includes(challenge) ? [] : null,
   follow: false,
   bounce: null, landings: [], misses: [], previousMisses: [], focus: undefined, aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
@@ -173,7 +173,8 @@ const plan = document.getElementById('plan');
 plan.hidden = !onMap || window.parent === window;
 const changing = () => !!G.drill && challenge === 'change';
 const returning = () => !!G.drill && (challenge === 'return' || challenge === 'receive' || changing());
-const plusOne = () => !!G.drill && (challenge === 'plus' || challenge === 'receive' || changing());
+const volleying = () => !!G.drill && challenge === 'volley';
+const plusOne = () => !!G.drill && (challenge === 'plus' || challenge === 'receive' || changing() || volleying());
 // The returner plays shots two and four. The server plays one and three.
 const canAimFollow = () => G.follow && G.phase === 'rally' && G.rally < (returning() ? 4 : 3);
 function currentTarget() {
@@ -186,6 +187,7 @@ function renderHud() {
   document.documentElement.classList.toggle('returns', returning());
   document.documentElement.classList.toggle('plus-one', plusOne());
   document.documentElement.classList.toggle('change', changing());
+  document.documentElement.classList.toggle('volley', volleying());
   document.documentElement.classList.toggle('drill-done', !!G.drill && G.phase === 'over');
   const misses = G.drill?.filter(hit => !hit).length;
   const canRetry = G.phase === 'over' && !!misses;
@@ -277,8 +279,14 @@ function strike(by, x, y, T, kind) {
   sound(kind === 'serve' ? 'serve' : 'hit', .4 + pace() * .6);
   if (by === 0) planBot();
   else {
-    const me = G.who[0], c = ballAt(shot, shot.wS);
-    me.tx = c.x + REACH_X; me.ty = c.y + REACH_Y;
+    const me = G.who[0], c = volleying() ? volleyContact(shot) : ballAt(shot, shot.wS);
+    if (volleying()) {
+      shot.wS = shot.wE = c.at;
+      // The volley meets the ball with the racquet extended in front.
+      me.tx = c.x + 1.65; me.ty = c.y + .55;
+    } else {
+      me.tx = c.x + REACH_X; me.ty = c.y + REACH_Y;
+    }
   }
 }
 function ballAt(b, t) {
@@ -296,6 +304,7 @@ function botReturn() {
   const bot = G.who[1], b = G.ball, gap = Math.hypot(bot.tx - bot.x, bot.ty - bot.y);
   b.hit = true;
   // After a successful first shot the partner feeds a repeatable ball.
+  if (G.follow && volleying()) return strike(1, 6.7, G.side * 1.45, .94, 'rally');
   // Crosscourt to line needs a second ball on the same wing as the serve.
   if (G.follow) return strike(1, 7.8, G.side * (changing() ? -2.5 : 1.9), 1.28, 'rally');
   if (gap > BOT_REACH) { b.passed = G.time; return; }
@@ -334,6 +343,7 @@ function activeRetry() {
 }
 function isIn(target) { return targetIsIn(target, G.side, COURT_Y); }
 function returnShot(target) {
+  if (volleying()) return strike(0, target.x, target.y, .68 - target.x * .014, 'volley');
   // Short placements need more arc to clear the net; deep shots travel faster.
   strike(0, target.x, target.y, lerp(SLOW_T, FAST_T, pace()) + (11 + target.x) * .035, 'rally');
 }
@@ -374,7 +384,7 @@ function pointEnd(winner, text) {
   if (G.phase === 'point-end' || G.phase === 'over') return;
   if (returning() || plusOne()) {
     G.bounce = null;
-    return finishAttempt(false, text === 'net' ? 'Into the net' : 'Tap earlier to return');
+    return finishAttempt(false, text === 'net' ? 'Into the net' : volleying() ? 'Aim sooner to volley' : 'Tap earlier to return');
   }
   G.score[winner]++;
   const [a, b] = G.score;
@@ -542,6 +552,10 @@ function update(dt) {
   } else if (G.phase === 'rally' && b) {
     b.t += dt;
     if (b.by === 1 && !b.hit) {
+      if (volleying() && b.t >= b.wS) {
+        if (G.queuedHit) return returnShot(G.shotTarget);
+        return pointEnd(1, 'missed');
+      }
       if (G.queuedHit && b.t >= b.wS + .12) { returnShot(G.shotTarget); return; }
       if (b.t >= b.wS) { me.tx = b.x + REACH_X; me.ty = b.y + REACH_Y; }
       const left = b.wS - b.t;
@@ -552,7 +566,8 @@ function update(dt) {
         return pointEnd(1, b.kind === 'serve' ? 'ace' : 'missed');
       }
     } else if (b.by === 0 && !b.hit) {
-      moveTo(me, BASE_X, 0, 6, dt);
+      if (volleying()) moveTo(me, b.kind === 'serve' ? 5.3 : 3.7, 0, 6, dt);
+      else moveTo(me, BASE_X, 0, 6, dt);
       if (b.t < bot.react) bot.moved = 0;
       else moveTo(bot, bot.tx, bot.ty, plusOne() ? 6 : botSpeed(), dt);
       if (b.landed && b.t >= b.tc) {
@@ -576,6 +591,14 @@ function poseOf(p, ready) {
   const running = p.moved > 1.2;
   const stride = running ? .16 + Math.sin(G.time * 15) * .2 : .2;
   const base = { crouch: running ? .2 : .28, lean: running ? .24 : .18, stance: stride, armL: .55, armR: .5 };
+  if (volleying() && p === G.who[0] && G.follow && G.phase === 'rally') {
+    // Set the racquet as the return comes back, then punch through the ball.
+    if (G.ball.by === 1) return { pose: { ...base, armR: 1.04, armL: .8 }, twist: .08 };
+    if (G.ball.kind === 'volley' && p.swing >= 0) {
+      const t = ease(p.swing);
+      return { pose: { ...base, armR: lerp(1.04, 1.42, t), armL: .65 }, twist: lerp(.08, -.14, t) };
+    }
+  }
   let twist = 0;
   if (p.swing >= 0) {
     const t = ease(p.swing);
@@ -817,13 +840,13 @@ function renderControls() {
   if (G.paused) hint = 'Paused · Select Resume to continue';
   else if (G.drill) {
     if (canAimFollow()) {
-      hint = G.queuedHit ? 'Next shot ready' : currentTarget().label + (coarsePointer.matches ? ' · Tap the new ring' : ' · Click the new ring or use arrows + Space');
+      hint = G.queuedHit ? (volleying() ? 'Volley ready' : 'Next shot ready') : currentTarget().label + (coarsePointer.matches ? ' · Tap the new ring' : ' · Click the new ring or use arrows + Space');
     } else if (returning() && G.phase === 'serve-wait') {
       const pattern = changing() ? 'Crosscourt then down the line' : (plusOne() ? 'Return + 1 · ' : '') + targets[G.drill.length].label;
       hint = pattern + (coarsePointer.matches ? ' · Tap to receive' : ' · Click or press Space to receive');
     } else if (returning() && (G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
       hint = G.queuedHit ? 'Return ready' : 'Aim for the mint ring · ' + (coarsePointer.matches ? 'Tap to return' : 'Click or press Space');
-    } else if (G.phase === 'serve-wait') hint = (plusOne() ? 'Serve + 1 · ' : '') + targets[G.drill.length].label +
+    } else if (G.phase === 'serve-wait') hint = (volleying() ? 'Serve & volley · ' : plusOne() ? 'Serve + 1 · ' : '') + targets[G.drill.length].label +
       (coarsePointer.matches ? ' · Tap the mint ring' : ' · Click the ring or use arrows + Space');
     const retryShot = activeRetry();
     if (retryShot) {

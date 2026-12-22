@@ -580,7 +580,7 @@ export function tourMonths(events:Tournament[]) {
 }
 
 export const sunshineStop=(t:Tournament)=>t.category==='ATP & WTA 1000'&&(t.city==='Indian Wells'||t.city==='Miami Gardens');
-export const tourPair=(t:Tournament)=>sunshineStop(t)?'Sunshine Double':
+export const tourPair=(t:Tournament)=>t.clubId?'London grass':sunshineStop(t)?'Sunshine Double':
   t.id==='charleston-2027'||t.id==='houston-2027'?'US clay week':undefined;
 export const alpineStop=(t:Tournament)=>t.city==='Gstaad'||t.city==='Kitzbühel';
 

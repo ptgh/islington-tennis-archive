@@ -10,7 +10,8 @@ import './CourtPractice.css'
 type Drill = 'serve' | 'rally'
 const patterns = {
   serve: [
-    { name:'Wide serve, open court', goal:'I’d like to practise serving wide and playing the next ball into the open court.', detail:'Serve wide from the deuce side. Recover towards the centre and picture your next ball into the space you have opened.', target:{x:12,y:43,w:23,h:32}, player:{x:68,y:147}, landing:{x:24,y:57}, path:'M68 143 Q58 91 24 57' },
+    { name:'Wide serve, open court', goal:'I’d like to practise serving wide and volleying into the open court.', detail:'Serve wide, follow the ball in and split step as your partner hits. Volley into the open court before the return bounces.', target:{x:12,y:43,w:23,h:32}, player:{x:68,y:147}, landing:{x:24,y:57}, path:'M68 143 Q58 91 24 57',
+      volley:{path:'M51 105 Q61 64 76 21', landing:{x:76,y:21}} },
     { name:'Serve towards the T', goal:'I’d like to practise serving down the T and recovering for the next shot.', detail:'Aim nearer the centre line. Reset your feet after the serve and prepare to meet the return from a balanced position.', target:{x:51,y:43,w:20,h:32}, player:{x:68,y:147}, landing:{x:60,y:57}, path:'M68 143 Q79 98 60 57' },
   ],
   rally: [
@@ -62,7 +63,9 @@ export function CourtPractice({ venueId, venueName, proposedTime, onClose, onPla
   const frame = racquets.find(item => item.id === profile.racquetId)?.name || profile.otherRacquet
   const idea = practiceIdeas[drill]
   const pattern = patterns[drill][patternIndex]
-  const change = 'change' in pattern
+  const volley = 'volley' in pattern ? pattern.volley : undefined
+  const opener = volley ? pattern : 'change' in pattern ? patterns.rally[0] : null
+  const finish = volley ?? pattern
 
   function changeDrill(next: Drill) { setDrill(next); setPatternIndex(0); setShowStory(false) }
 
@@ -81,13 +84,14 @@ export function CourtPractice({ venueId, venueName, proposedTime, onClose, onPla
       {showStory && <div className="court-practice-story">{idea.story.map(paragraph => <p key={paragraph}>{paragraph}</p>)}<a href={idea.source} target="_blank" rel="noreferrer">{idea.sourceLabel} <Icon name="external" size={12}/></a>{'further' in idea && <a href={idea.further} target="_blank" rel="noreferrer">{idea.furtherLabel} <Icon name="external" size={12}/></a>}</div>}
       <small>Inspired by their play and coaching; a modern suggestion, not a historical drill.</small>
     </aside>
-    <div className="court-practice-diagram" role="img" aria-label={change?'Two shots from the same side, first crosscourt and then down the line.':`${pattern.name}: illustrated racquet at the baseline and ball path towards the highlighted landing area`}>
+    <div className="court-practice-diagram" role="img" aria-label={volley?'Serve wide, move forward and volley into the open court.':opener?'Two shots from the same side, first crosscourt and then down the line.':`${pattern.name}: illustrated racquet at the baseline and ball path towards the highlighted landing area`}>
       <div className="practice-court" aria-hidden="true"><div className="practice-court-singles"/><div className="practice-court-net"/><div className="practice-court-service"/><div className="practice-court-centre"/></div>
       <svg className="practice-annotation" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="practice-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5 0 5Z" fill="#f8f0c8"/></marker></defs>
         <rect x={pattern.target.x} y={pattern.target.y} width={pattern.target.w} height={pattern.target.h} rx="3" fill="#e9e7a1" fillOpacity=".48" stroke="#fcf5ce" strokeWidth="1.5"/>
-        {change&&<path d={patterns.rally[0].path} fill="none" stroke="#baffce" strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#practice-arrow)"/>}
-        <path d={pattern.path} fill="none" stroke="#214c40" strokeOpacity=".55" strokeWidth="4" strokeLinecap="round"/><path d={pattern.path} fill="none" stroke="#f8f0c8" strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#practice-arrow)"/>
-        {change?[patterns.rally[0],pattern].map(({landing},i)=><g key={i} transform={`translate(${landing.x} ${landing.y})`}>
+        {volley&&<path d="M68 143 L51 105" stroke="#244b3d" strokeWidth="2" strokeDasharray="2 2" markerEnd="url(#practice-arrow)"/>}
+        {opener&&<path d={opener.path} fill="none" stroke="#baffce" strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#practice-arrow)"/>}
+        <path d={finish.path} fill="none" stroke="#214c40" strokeOpacity=".55" strokeWidth="4" strokeLinecap="round"/><path d={finish.path} fill="none" stroke="#f8f0c8" strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#practice-arrow)"/>
+        {opener?[opener,finish].map(({landing},i)=><g key={i} transform={`translate(${landing.x} ${landing.y})`}>
           <circle r="8" fill={i?'#f2ee94':'#baffce'} stroke="#244b3d" strokeWidth="1.5"/>
           <text textAnchor="middle" y="3.5" fontSize="10" fontWeight="700" fill="#244b3d">{i+1}</text>
         </g>):<circle cx={pattern.landing.x} cy={pattern.landing.y} r="4" fill="#f2ee94" stroke="#fff9df" strokeWidth="1.5"/>}
@@ -101,8 +105,8 @@ export function CourtPractice({ venueId, venueName, proposedTime, onClose, onPla
     </div>
     <div className="court-practice-pattern"><div><span>{String(patternIndex+1).padStart(2,'0')} / {String(patterns[drill].length).padStart(2,'0')}</span><strong>{pattern.name}</strong></div><button type="button" onClick={() => setPatternIndex(index => (index+1)%patterns[drill].length)} aria-label="Show next pattern">Next <Icon name="arrow" size={13}/></button></div>
     <p className="court-practice-pattern-detail">{pattern.detail}</p>
-    {change&&<button className="primary-button" onClick={()=>onHub('change',venueId)}>
-      <Icon name="play" size={15}/>Play Crosscourt to line
+    {opener&&<button className="primary-button" onClick={()=>onHub(volley?'volley':'change',venueId)}>
+      <Icon name="play" size={15}/>{volley?'Play Serve & volley':'Play Crosscourt to line'}
     </button>}
     <div className="practice-local">
       <strong>Plan this pattern nearby</strong>

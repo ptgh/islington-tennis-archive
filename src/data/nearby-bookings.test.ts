@@ -6,6 +6,19 @@ import { courtCalendar } from './tournamentCalendar.ts';
 import { drillProposal, isPracticeDrill, localHour, localWeek } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
 
+test('serve and volley keeps the London session and only hands off playable shot goals',()=>{
+  const now=Date.parse('2027-06-03T12:00Z');
+  const request={stamp:localWeek(now)[2].stamp,time:'14:30',draft:'play' as const};
+  assert.ok(isPracticeDrill('volley'));
+  const {practice,...plan}=drillProposal('volley','Angled volley',now,request);
+  assert.deepEqual(plan,request);
+  assert.match(practice!,/playing a short angled volley/);
+  assert.match(drillProposal('volley','Wide',now).practice!,/wide serves/);
+  assert.match(drillProposal('volley','Deep volley',now).practice!,/punching the first volley deep/);
+  assert.match(drillProposal('volley','Middle volley',now).practice!,/volleying through the middle/);
+  assert.equal(drillProposal('volley','Body',now).practice,drillProposal('volley',undefined,now).practice);
+});
+
 test('a change of direction drill keeps the local plan and targets the right ball',()=>{
   const now=Date.parse('2027-01-07T12:00Z');
   const request={stamp:localWeek(now)[2].stamp,time:'14:30',draft:'coaching' as const};

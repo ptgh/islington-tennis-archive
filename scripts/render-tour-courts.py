@@ -1158,6 +1158,64 @@ def kurpark_stand():
         block('Clock hand', (.39*sin(a),9.95,7.15+.39*cos(a)), (.16,.11,.89), dark).rotation_euler.y=a
 
 
+def london_grass_stand(queens):
+    """A brick pavilion or a roofed show court behind the shared lawn."""
+    glass = paint('Gallery windows', '254756')
+    if queens:
+        brick = paint('Pavilion brick', 'a35238')
+        tile = paint('Tiles', '694341')
+        blue = paint('Balcony rail', '295485')
+        block('Clubhouse', (0,13.2,3.58), (27,3.9,8.1), brick, .1)
+        for side in (-1,1):
+            roof = block('Pitched roof', (0,13.2+side*1.18,8.3), (27.8,2.9,.3), tile)
+            roof.rotation_euler.x = -side*.54
+            for x in (6.5,11.5):
+                block('Chimney', (side*x,13.15,9.53), (.92,.82,2.3), brick, .05)
+                block('Chimney cap', (side*x,13.15,10.7), (1.05,.95,.2), ivory)
+        for i in range(-6,7):
+            block('Stone reveal', (i*2.05,11.22,6.28), (1.48,.3,2.14), ivory)
+            for side in (-1,1):
+                block('Sash', (i*2.05+side*.31,11.04,6.3), (.48,.1,1.74), glass)
+        block('Balcony', (0,10.45,4.84), (27.6,2.25,.28), ivory)
+        block('Balcony rail', (0,9.39,5.24), (27.7,.22,.77), blue)
+        block('Rail cap', (0,9.39,5.65), (27.8,.23,.1), ivory)
+        for x in range(-12,13,3):
+            block('Gallery post', (x,9.4,6.34), (.2,.2,2.44), ivory)
+        block('Bay', (0,10.34,7.1), (4.9,2.45,5.1), brick, .08)
+        for x in (-1.4,0,1.4):
+            block('Bay window', (x,9.09,6.8), (1.1,.17,2.65), ivory)
+            block('Bay glazing', (x,8.98,6.8), (.75,.13,2.25), glass)
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=4, radius2=.65, depth=2.2, location=(0,10.35,10.6), rotation=(0,0,tau/8))
+        bpy.context.object.data.materials.append(tile)
+        block('Flagstaff', (0,10.35,12.9), (.11,.11,3.2), ivory)
+        block('Pennant', (.93,10.35,14), (1.81,.09,1.05), blue)
+        return
+
+    roof = paint('Pale roof', 'dedfd6')
+    violet = paint('Purple trim', '694680')
+    block('Upper gallery', (0,12.4,3.75), (30.5,2,7.9), dark, .28)
+    block('Press windows', (0,11.25,5.87), (29.4,.45,1.95), glass)
+    block('Balcony fascia', (0,10.95,4.46), (30.1,.7,.84), violet)
+    for i in range(-5,6):
+        block('Window mullion', (2.9*i,10.96,5.97), (.16,.32,2.1), ivory)
+    # The two folded ends leave an opening to the sky above the court.
+    for side in (-1,1):
+        block('End gallery', (side*15.4,4,3.64), (1.5,16.5,7.7), dark, .45)
+        for i in range(5):
+            x = side*(11.7+i*.98)
+            block('Folded roof', (x,4.6,8.9-i*.15), (.94,18.1,.6), roof, .23)
+            block('Fold seam', (x,4.6,9.24-i*.15), (.095,18,.095), ivory)
+    block('Grandstand canopy', (0,10.8,7.98), (32.3,6.15,.65), roof, .31)
+    for i in range(-4,5):
+        x = i*2.55
+        block('Roof rib', (x,10.65,8.52), (.18,6.7,.53), ivory, .08)
+        block('Carriage', (x,7.45,8.27), (.6,.55,.74), dark, .14)
+    for side in (-1,1):
+        block('Planting', (side*10.7,7,.46), (5,.88,.92), dark, .2)
+        for i in range(8):
+            block('Flowers', (side*(8.67+.58*i),7,.95), (.53,.55,.4), violet if i%3 else ivory, .15)
+
+
 def summer_stand():
     """Illustrated lawn tennis pavilion for the European grass swing."""
     clay = paint('Terracotta ridge', 'c65934')
@@ -1195,6 +1253,7 @@ target = args[1] if len(args)>1 else None
 surfaces = (
     ('hard','286460','397fbd','397fbd','3574a1'), ('clay','ad5737','d77950','d77950','b65432'),
     ('green-clay','365249','6c8874','6c8874','32816e'), ('grass','33634a','88ad5e','779b4e','604778'),
+    ('queens','437349','8dbd5c','76a54f','3569a3'), ('wimbledon','335941','99c467','82b357','426c4d'),
     ('asia','145a68','317bb9','347cb8','de533c'),
     ('japan','128789','225cac','2865b4','eb4d39'),
     ('indoor','1d3866','2487b4','2487b4','d75140'),
@@ -1304,13 +1363,15 @@ for name, outside, court, stripe, trim in surfaces:
         kurpark_stand()
     if name == 'summer':
         summer_stand()
+    if name in ('queens','wimbledon'):
+        london_grass_stand(name == 'queens')
     if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells','charleston','houston',*oceania):
+    if name in ('hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells','charleston','houston','queens','wimbledon',*oceania):
         camera.data.ortho_scale = 51
         camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells','charleston','houston',*oceania):
+    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells','charleston','houston','queens','wimbledon',*oceania):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

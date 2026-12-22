@@ -90,6 +90,13 @@ test('events remain through their final day, then leave the upcoming calendar', 
   assert.deepEqual(dated.map(t=>t.start), dated.map(t=>t.start).sort());
 });
 
+test('London grass pairs the two club stops while each is still on the calendar',()=>{
+  const londonGrass=(date:string)=>searchTournaments(upcomingTournaments(date),'London grass').map(t=>t.clubId);
+  assert.deepEqual(londonGrass('2027-06-20'),['queens','wimbledon']);
+  assert.deepEqual(londonGrass('2027-06-21'),['wimbledon']);
+  assert.deepEqual(londonGrass('2027-07-12'),[]);
+});
+
 test('London clubs link to their events and the filters separate London from Grand Slams', () => {
   const london=upcomingTournaments('2026-09-27','london');
   assert.deepEqual(london.map(t=>t.clubId), ['queens','wimbledon']);
