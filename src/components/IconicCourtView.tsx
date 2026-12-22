@@ -1,6 +1,12 @@
 import { attachMapOrbitGesture, orbitMapCamera } from '../scene/mapNavigation';
 import type { ViewSettings } from '../data/viewQuality'
-import { createCourtPad, createDormer, createFlowerBorder, createMapBench, createMapCourtKit, createMapNetPost, createChangeoverShade, createRoofExtractor, createUmpireChair } from '../scene/mapFurniture'
+import {
+  createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
+  createDormer, createFlowerBorder, createLandmarkClock, createMapBench, createMapCourtKit,
+  createMapDoorcase, createMapNetPost, createRoofExtractor, createStandAisle, createStandSeat,
+  createUmpireChair, createWallIvy, SASH_GLASS_DEPTH,
+} from '../scene/mapFurniture'
+import { curvedRow, ovalStands, queensEnd, straightRow } from '../scene/standRows'
 import { MapViewControl } from './MapViewControl'
 import { QualityControl } from './QualityControl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -62,7 +68,6 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   scene.fog = haze
   scene.background = new THREE.Color(id === 'wimbledon' ? '#dce7d5' : '#e4e8d7')
   const unitBox = new THREE.BoxGeometry(1, 1, 1)
-  const unitCylinder = new THREE.CylinderGeometry(1, 1, 1, 9)
   // One bevel segment is sufficient for these instanced roadside miniatures.
   const carShell = new RoundedBoxGeometry(1, 1, 1, 1, .08)
   const carCabin = new THREE.BoxGeometry(1, 1, 1)
@@ -99,7 +104,9 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     if (!value) {
       const asphalt = colour === '#85897e' || colour === '#a4a598'
       const base = grassColours.has(colour) ? finishes.parkGrass : colour === '#c9c2ad' ? finishes.parkPath : colour === '#ccc5b0' ? finishes.paving : [...pavingColours, '#ded6c4', '#c2baa6', '#d8ddd7', '#e4e5d4'].includes(colour) ? surfaces.concrete : ['#a9775a', '#986b55', '#ad866b', '#aa7c60', '#ad7759', '#b39a79'].includes(colour) ? finishes.brick : ['#3d5143', '#4d5e56', '#66736c', '#52625c', '#727d73', '#5c6964'].includes(colour) ? finishes.slate : asphalt ? finishes.asphalt : colour === '#a4a191' ? finishes.ballast : colour === '#746b51' ? finishes.timber : colour === '#3f5b49' ? surfaces.steel : null
-      value = colour === '#456b63' ? cloneArchitecturalFinish(finishes.glazing, colour) : base ? (base === finishes.paving || base === finishes.asphalt || base === finishes.parkPath ? cloneArchitecturalFinish(base, colour) : base.clone()) : new THREE.MeshStandardMaterial({ roughness: .9 })
+      // Project courses in metres even on the long walls and curved stadium drum.
+      const projected = base === finishes.brick || base === finishes.paving || base === finishes.asphalt || base === finishes.parkPath
+      value = colour === '#456b63' ? cloneArchitecturalFinish(finishes.glazing, colour) : base ? (projected ? cloneArchitecturalFinish(base, colour) : base.clone()) : new THREE.MeshStandardMaterial({ roughness: .9 })
       value.color.set(colour)
       if (colour === '#50686a') { value.roughness = .3; value.metalness = .08; value.envMapIntensity = .8 }
       if (colour === '#f5f2df') { value.emissive.set('#f5f2df'); value.emissiveIntensity = .12 }
@@ -129,12 +136,6 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     transform.scale.set(thickness, a.distanceTo(b), thickness)
     instance(material(colour))
   }
-  const cylinder = (x: number, y: number, z: number, radius: number, height: number, colour: string) => {
-    transform.position.set(x, y, z)
-    transform.rotation.set(0, 0, 0)
-    transform.scale.set(radius, height, radius)
-    instance(material(colour), true, unitCylinder)
-  }
   const ring = (x: number, y: number, z: number, innerX: number, innerZ: number, outerX: number, outerZ: number, colour: string, sides: number, depth = .15) => {
     const shape = new THREE.Shape()
     const hole = new THREE.Path()
@@ -147,8 +148,10 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       }
     }
     trace(shape, outerX, outerZ, false)
-    trace(hole, innerX, innerZ, true)
-    shape.holes.push(hole)
+    if (innerX > 0 && innerZ > 0) {
+      trace(hole, innerX, innerZ, true)
+      shape.holes.push(hole)
+    }
     const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, steps: 1 }), material(colour))
     mesh.rotation.x = -Math.PI / 2
     mesh.position.set(x, y, z)
@@ -157,36 +160,32 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     mesh.applyMatrix4(placement)
     scene.add(mesh)
   }
-  const seat = (x: number, y: number, z: number, angle: number, colour: string) => {
-    transform.rotation.set(0, angle, 0)
-    transform.position.set(x, y, z)
-    transform.scale.set(.65, .18, .62)
-    instance(material(colour))
-    transform.position.set(x + Math.sin(angle) * .27, y + .3, z + Math.cos(angle) * .27)
-    transform.scale.set(.65, .55, .12)
-    instance(material(colour))
-  }
   const canopy = finishes.foliageGeometry
-  const foliageBatches = new Map<string, THREE.Matrix4[]>()
-  const treeDetailCentres = COURTS[id].map(stop => mappedCourtPosition(id, stop.id))
+  const trunk = createClubTrunk()
+  const crowns:THREE.Matrix4[]=[], tints:THREE.Color[]=[]
+  const newGrowth=new THREE.Color('#b3be6a')
   const tree = (x: number, z: number, size: number, shade: string) => {
-    cylinder(x, size * .58, z, size * .12, size * 1.15, '#746b51')
-    if (!foliageBatches.has(shade)) foliageBatches.set(shade, [])
     // Three silhouettes (round, columnar, spreading) so no two neighbours repeat.
     const kind = Math.floor(Math.abs(Math.sin(x * 12.9 + z * 78.2)) * 3)
-    const spread = kind === 1 ? .28 : kind === 2 ? .62 : .48, lift = kind === 1 ? 1.25 : 1
+    const spread = kind === 1 ? .30 : kind === 2 ? .62 : .48, lift = kind === 1 ? 1.26 : 1
+    // The Blender forks point at the original three side lobes. Rotate the
+    // entire trunk with them and keep each root anchored in the ground.
+    transform.position.set(x,-.24,z)
+    transform.rotation.set(0,-x,0)
+    transform.scale.set(size*spread/.48,size*lift,size*spread/.48)
+    instance(paintKit,true,trunk)
     for (let lobe = 0; lobe < 4; lobe++) {
-      const angle = lobe * 2.399 + x, radius = lobe === 0 ? 0 : size * spread
-      transform.position.set(x + Math.cos(angle) * radius, size * (lobe === 0 ? 1.7 : 1.35 + (kind === 1 ? lobe * .12 : 0)) * lift, z + Math.sin(angle) * radius)
-      transform.rotation.set(0, angle, 0)
-      transform.scale.setScalar(size * (lobe === 0 ? .65 : .46))
+      const leader=lobe===0, angle = lobe * 2.399 + x, radius = leader ? 0 : size * spread
+      const lean=Math.sin(angle*1.4+z)
+      const height=leader?1.69:1.27+lobe*.06+lean*.105
+      transform.position.set(x + Math.cos(angle) * radius, size*height*lift, z + Math.sin(angle) * radius)
+      transform.rotation.set(0, angle, lean*.22)
+      const width=size*(leader?.65:.52)*(kind===1?.82:1)
+      transform.scale.set(width*(1+lean*.13),size*(leader?.69:.55)*lift,width*(1-lean*.11))
       transform.updateMatrix()
-      foliageBatches.get(shade)?.push(placement.clone().multiply(transform.matrix))
-      if(lobe>0){
-        const fork=new THREE.Vector3(x+Math.cos(angle)*radius,size*1.5,z+Math.sin(angle)*radius)
-        beam(new THREE.Vector3(x,size*.8,z),fork,size*.055,'#746b51')
-        if(treeDetailCentres.some(p=>Math.hypot(x-p.x,z-p.z)<115))beam(fork,new THREE.Vector3(x+Math.cos(angle+.3)*radius*1.12,size*1.77,z+Math.sin(angle+.3)*radius*1.12),size*.028,'#746b51')
-      }
+      crowns.push(placement.clone().multiply(transform.matrix))
+      const tint=new THREE.Color(shade).multiplyScalar(leader?1.11:.87+.12*lean)
+      tints.push(leader?tint.lerp(newGrowth,.13):tint)
     }
   }
   // Parked vehicles share geometry and instanced parts, like the façades.
@@ -231,6 +230,35 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   }
   const dormer = (x:number,y:number,z:number,angle:number,detailed:boolean) => prop(detailed?gable:distantGable,x,y,z,angle)
   const border = (x:number,z:number,angle:number) => prop(flowers,x,-.12,z,angle)
+  const plainSash=createClubSash(false), hoodedSash=createClubSash(true), entrance=createMapDoorcase()
+  const ivy=id==='wimbledon'?createWallIvy():null
+  const bracket=id==='queens'?createBalconyBracket():null
+  const clockFace=createLandmarkClock()
+  // Facade helpers work in the local outward-facing frame of each wall.
+  const sash=(y:number,w:number,h:number,hood=false)=>{
+    transform.position.set(0,y,0)
+    transform.rotation.set(0,0,0)
+    transform.scale.set(w,h,1)
+    instance(paintKit,false,hood?hoodedSash:plainSash)
+    transform.position.z=SASH_GLASS_DEPTH
+    instance(material('#456b63'),false,unitPlane)
+  }
+  const doorway=(colour:string)=>{
+    box(0,1.05,.24,.85,2.1,.21,colour,false)
+    prop(entrance.geometry,0,0,0,0,entrance.material)
+  }
+  const dial=(y:number,r:number)=>{
+    transform.position.set(0,y,0);transform.rotation.set(0,0,0);transform.scale.setScalar(r)
+    instance(paintKit,true,clockFace)
+  }
+  const balcony=(x:number,side:number)=>{
+    if(!bracket)return
+    prop(bracket,x,2.65,0)
+    transform.position.set(x,2.79+.43*.5,side*.58)
+    transform.rotation.set(0,0,0)
+    transform.scale.set(.45,.50,.32)
+    instance(paintKit,false,planters)
+  }
   // Fit whole two-metre sections to each run without clipping the corner caps.
   const padRun = (x:number,z:number,angle:number,length:number) => {
     const count=Math.ceil(length/2),span=length/count
@@ -312,28 +340,49 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23 })
   }
   const roofFabric = '#dce1d9'
-  const bowl = (cx: number, cz: number, tiers: number) => {
-    for (let row = 0; row < tiers * 3; row++) {
-      const innerX = 12 + row * 1.48, innerZ = 20 + row * 1.48
-      ring(cx, .48 + row * .6, cz, innerX, innerZ, innerX + 1.6, innerZ + 1.6, row % 2 ? '#416e59' : '#315b4c', 48)
-      for (let sub = 0; sub < 1; sub++) for (let s = 0; s < 168; s++) {
-        if (s % 21 < 2) continue
-        const angle = s * Math.PI * 2 / 168
-        seat(cx + Math.sin(angle) * (innerX + .7 + sub), .76 + row * .62 + sub * .13, cz + Math.cos(angle) * (innerZ + .7 + sub), angle, '#487a62')
-      }
+  const seat=createStandSeat(id), stairs=createStandAisle(id)
+  const rowAt=(cx:number,y:number,cz:number,run:number,rise:number,last:boolean)=>
+    (x:number,z:number,angle:number,aisle:boolean)=>{
+      // The final landing has no uphill neighbour.
+      if(aisle&&last)return
+      transform.position.set(cx+x,y,cz+z)
+      transform.rotation.set(0,angle,0)
+      if(aisle)transform.scale.set(1.14,rise,run)
+      else transform.scale.set(1,1,1)
+      instance(paintKit,true,aisle?stairs:seat)
     }
+  const ovalRows = (cx:number,cz:number,rows:number,kind:keyof typeof ovalStands) => {
+    const {x,z,run,rise,first,sides}=ovalStands[kind]
+    const colours=kind==='numberOne'?['#315b4c','#416e59']:['#385d4d','#52705a']
+    // The planted apron meets the stands, including at the narrow ends of
+    // the ellipse. Its top stays level with the bases of the flower boxes.
+    const scale=new THREE.Vector3().setFromMatrixScale(placement).x
+    ring(cx,0,cz,0,0,x+.1,z+.1,'#3b6e4b',sides,.105/scale)
+    for (let row=0;row<rows;row++) {
+      const innerX=x+row*run,innerZ=z+row*run,y=first+row*rise
+      const depth=row===0?y+.25:rise+.02
+      ring(cx,y-depth,cz,innerX,innerZ,innerX+run+.1,innerZ+run+.1,colours[row%2],sides,depth)
+      curvedRow(innerX+run/2,innerZ+run/2,rowAt(cx,y,cz,run,rise,row===rows-1))
+    }
+  }
+  const bowl = (cx: number, cz: number, tiers: number) => {
+    ovalRows(cx,cz,tiers*3,'numberOne')
     const edgeX = 21 + tiers * 2.65, edgeZ = 27 + tiers * 2.8
     ring(cx, .55 + tiers * .62, cz, edgeX - .25, edgeZ - .25, edgeX + 1.65, edgeZ + 1.65, '#e4e5d4', 48)
-    ring(cx, .1, cz, edgeX + .3, edgeZ + .3, edgeX + 1.5, edgeZ + 1.5, '#aa7c60', 64, 10.5)
+    ring(cx, -.25, cz, edgeX + .3, edgeZ + .3, edgeX + 1.5, edgeZ + 1.5, '#aa7c60', 64, 10.85)
+    // Recess the upper gallery behind the parapet and carry it to the roof.
+    ring(cx,10.6,cz,edgeX+.3,edgeZ+.3,edgeX+1,edgeZ+1,'#344c44',64,2.4)
+    ring(cx,10.48,cz,edgeX+1,edgeZ+1,edgeX+1.65,edgeZ+1.65,'#c4b9a1',64,.19)
     ring(cx, 13, cz, 23, 30, edgeX + 3, edgeZ + 3, roofFabric, 64, .6)
     ring(cx, 13.6, cz, 23, 30, 23.5, 30.5, '#52665b', 64, .22)
     for (const y of [2.8, 7.4]) ring(cx,y,cz,edgeX+.25,edgeZ+.25,edgeX+1.65,edgeZ+1.65,'#c4b9a1',64,.14)
     for (let bay=0;bay<48;bay++) {
       const angle=bay*Math.PI/24
-      place(cx+Math.sin(angle)*(edgeX+1.58),cz+Math.cos(angle)*(edgeZ+1.58),angle,1,()=>{
-        box(0,5,0,1.5,2.8,.18,'#456b63',false)
-        box(0,5,.12,.08,2.8,.12,'#c4b9a1',false)
-        box(1.5,5.1,0,.22,9.5,.32,'#ba997c')
+      const normal=Math.atan2((edgeZ+1.5)*Math.sin(angle),(edgeX+1.5)*Math.cos(angle))
+      place(cx+Math.sin(angle)*(edgeX+1.51),cz+Math.cos(angle)*(edgeZ+1.51),normal,1,()=>{
+        sash(5,1.5,2.8)
+        box(1.5,5.15,0,.22,10.7,.32,'#ba997c')
+        box(1.5,11.8,-.43,.16,2.4,.28,'#52665b')
       })
     }
     // Open roof aperture: radial ribs and folded northern/southern roof packs.
@@ -354,38 +403,46 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       const spread = row * 1.08, y = .65 + row * .52
       const rx = 12 + spread, rz = 20 + spread
       const shade = row % 2 ? '#426a55' : '#315b4b'
+      const at=rowAt(cx,y+.275,cz,1.08,.52,row===rows-1)
       for (const side of [-1, 1]) {
-        box(cx + side * rx, y, cz, 1.18, .55, rz * 2, shade)
-        box(cx, y, cz + side * rz, rx * 2, .55, 1.18, shade)
-        for (let s = -Math.floor(rz); s <= rz; s++) {
-          if (Math.abs(s) % 10 < 2) continue
-          seat(cx + side * rx, y + .48, cz + s, side * Math.PI / 2, '#487a62')
-        }
-        for (let s = -Math.floor(rx) + 1; s < rx; s++) {
-          if (Math.abs(s) % 10 < 2) continue
-          seat(cx + s, y + .48, cz + side * rz, side > 0 ? 0 : Math.PI, '#487a62')
-        }
+        box(cx + side * rx, y, cz, 1.18, .55, rz * 2+1.18, shade)
+        box(cx, y, cz + side * rz, rx * 2-1.18, .55, 1.18, shade)
+        straightRow(rx,rz,side*Math.PI/2,10,at)
+        straightRow(rz,rx,side>0?0:Math.PI,10,at)
       }
     }
     for (const side of [-1, 1]) {
-      box(cx + side * 34.5, 5.5, cz, 1.4, 11, 85, '#aa7c60')
-      box(cx, 5.5, cz + side * 42, 70, 11, 1.4, '#aa7c60')
+      box(cx + side * 34.5, 5.375, cz, 1.4, 11.25, 85, '#aa7c60')
+      box(cx, 5.375, cz + side * 42, 70, 11.25, 1.4, '#aa7c60')
+      box(cx+side*34.3,11.94,cz,.46,1.9,83.5,'#344c44')
+      box(cx,11.94,cz+side*41.6,68.2,1.9,.46,'#344c44')
       for (const y of [1,5.5,10.8]) {
         box(cx, y, cz+side*42.8,70,.22,.32,'#c4b9a1')
         box(cx+side*35.3,y,cz,.32,.22,85,'#c4b9a1')
       }
       for(let x=-32;x<=32;x+=4) {
         box(cx+x,5.3,cz+side*42.8,.28,10.5,.32,'#ba997c')
+        box(cx+x,11.94,cz+side*41.86,.18,1.9,.18,'#52665b')
         // Centre Court's ivy-covered frontage, documented by Merton's archive.
         // Broken edges leave the glazing and stone bands readable in miniature.
-        if(side===1)for(let leaf=0;leaf<7;leaf++) {
-          const y=1.1+leaf*1.25, spread=.7+.35*Math.sin(x+leaf*2.1)
-          box(cx+x,y,cz+43,spread,1.45,.25,leaf%2?'#61774b':'#516e47',false)
+        if(side===1&&ivy)for(let leaf=0;leaf<7+Math.round(Math.sin(x));leaf++) {
+          const phase=x+leaf*2.1
+          transform.position.set(cx+x+.10*Math.sin(phase),.08+leaf*1.29,cz+42.96)
+          transform.rotation.set(0,0,.09*Math.cos(phase))
+          transform.scale.set(1.07+.19*Math.sin(phase),.96+.08*Math.sin(x),1)
+          instance(paintKit,false,ivy)
+          // Turn occasional shoots along the string course, clear of the glass.
+          if(leaf===4&&Math.abs(x)<32){
+            transform.rotation.z=Math.sin(x)>0?1.44:-1.49
+            transform.scale.set(.68,1+.32*Math.cos(x),1)
+            instance(paintKit,false,ivy)
+          }
         }
-        for(const y of [3.3,8]) {
-          box(cx+x+1.8,y,cz+side*42.85,1.8,2.3,.16,'#456b63',false)
-          box(cx+x+1.8,y,cz+side*42.96,.08,2.3,.1,'#c4b9a1',false)
-        }
+        place(cx+x+1.8,cz+side*42.73,side>0?0:Math.PI,1,()=>{
+          sash(3.3,1.76,2.28)
+          if(x===0&&side===-1)dial(8,1.32)
+          else sash(8,1.76,2.28,true)
+        })
       }
       box(cx + side * 29.5, 13.2, cz, 15, .65, 86, roofFabric)
       box(cx, 13.2, cz + side * 35.5, 44, .65, 13, roofFabric)
@@ -397,45 +454,53 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
         beam(new THREE.Vector3(cx + side * 22, 13.6, cz + z), new THREE.Vector3(cx + side * 37, 14.3, cz + z), .18, '#faf9ef')
         beam(new THREE.Vector3(cx + side * 22, 13.6, cz + z), new THREE.Vector3(cx + side * 34.5, 11, cz + z), .12, '#b8c5bd')
         box(cx + side * 34.5, 12.1, cz + z, .22, 3.1, .22, '#52665b')
-        box(cx + side * 35.3, 4, cz + z, .12, 2.3, 1.8, '#456b63')
+        place(cx+side*35.22,cz+z,side*Math.PI/2,1,()=>sash(3.52,1.78,2.28))
       }
       for (let rib = 0; rib < 8; rib++) box(cx, 13.7 + rib % 2 * .28, cz + side * (29 + rib * .72), 44, .35, .42, '#f1f0e5')
       // Dark scoreboards and the court-level perimeter screen define the playing enclosure.
-      box(cx + side * 12, 1.1, cz, .3, 1.8, 38, '#244b3d')
-      box(cx, 1.1, cz + side * 19.5, 24, 1.8, .3, '#244b3d')
-      box(cx + side * 17, 4.3, cz + side * 24, 5, 2.5, .3, '#273e34')
+      box(cx + side * 11.4, .76, cz, .3, 1.36, 39, '#244b3d')
+      box(cx, .76, cz + side * 19.4, 22.8, 1.36, .3, '#244b3d')
+      // Hang the boards from the roof edge, clear of all rows.
+      box(cx + side * 16, 11.68, cz + side * 29, 5, 2.5, .3, '#273e34')
     }
   }
   const smallerStand = (cx: number, cz: number, tiers: number) => {
-    for (let row = 0; row < tiers; row++) {
-      const innerX = 16 + row * 2.2, innerZ = 21 + row * 2.2
-      ring(cx, .4 + row * .48, cz, innerX, innerZ, innerX + 2.4, innerZ + 2.4, row % 2 ? '#52705a' : '#385d4d', 24)
-      for (let s = 0; s < 96; s++) {
-        if (s % 12 === 0) continue
-        const a = s * Math.PI / 48
-        seat(cx + Math.sin(a) * (innerX + .8), .8 + row * .48, cz + Math.cos(a) * (innerZ + .8), a, '#487a62')
-      }
-    }
+    ovalRows(cx,cz,tiers,'smaller')
+    const {x,z,run,rise,first,sides}=ovalStands.smaller
+    const rim=tiers*run,top=first+(tiers-1)*rise
+    ring(cx,-.25,cz,x+rim,z+rim,x+rim+.32,z+rim+.32,'#244b3d',sides,top+.98)
+    ring(cx,top+.73,cz,x+rim-.04,z+rim-.04,x+rim+.36,z+rim+.36,'#52665b',sides,.09)
   }
   const queensStand = () => {
     for (let row = 0; row < 7; row++) {
       const spread = row * 1.7, y = .65 + row * .65
+      const top=y+.3,depth=row===0?top+.32:.67
+      const at=rowAt(0,top,0,1.7,.65,row===6)
+      const {left,right}=queensEnd(row)
       for (const side of [-1, 1]) {
-        box(0, y, side * (24 + spread), 38 + spread * 2, .6, 1.9, '#975952')
-        for (let seatIndex = -20; seatIndex <= 20; seatIndex++) if (seatIndex % 9 !== 0) seat(seatIndex, y + .5, side * (24 + spread), side > 0 ? 0 : Math.PI, '#b56e61')
+        box((left+right)/2,top-depth/2,side*(25+spread),right-left,depth,1.9,'#975952')
+        straightRow(25+spread,19+spread,side>0?0:Math.PI,9,(x,z,a,aisle)=>{
+          if(x>=left+.4)at(x,z,a,aisle)
+        })
       }
-      box(19 + spread, y, 0, 1.9, .6, 48 + spread * 2, '#975952')
-      for (let seatIndex = -24; seatIndex <= 24; seatIndex++) if (seatIndex % 9 !== 0) seat(19 + spread, y + .5, seatIndex, Math.PI / 2, '#b56e61')
+      box(19+spread,top-depth/2,0,1.9,depth,51.9+spread*2,'#975952')
+      straightRow(19+spread,25+spread,Math.PI/2,9,at)
     }
-    for (const z of [-36, 36]) {
-      box(0, 5.1, z, 64, .35, 2.4, '#e5dcc7')
-      for (let x = -28; x <= 29; x += 4) {
-        box(x, 2.5, z, .22, 5, .22, '#52665b')
-        beam(new THREE.Vector3(x, .1, z), new THREE.Vector3(x + 3.8, 4.8, z), .12, '#52665b')
+    // Match the rear braces and rails to the trimmed ends of the stands.
+    box(29.75,5.76,0,.09,.09,72,'#52665b')
+    for(let z=-36;z<=36;z+=4){
+      box(29.75,2.76,z,.19,6,.19,'#52665b')
+      if(z<36)beam(new THREE.Vector3(29.75,0,z),new THREE.Vector3(29.75,4.75,z+4),.12,'#52665b')
+    }
+    for (const z of [-37, 37]) {
+      box(3, 5.1, z, 55, .35, 2.4, '#e5dcc7')
+      for (let x = -24; x <= 28; x += 4) {
+        box(x, 2.36, z, .22, 5.3, .22, '#52665b')
+        if(x<28)beam(new THREE.Vector3(x, .1, z), new THREE.Vector3(x + 4, 4.8, z), .12, '#52665b')
       }
     }
   }
-  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, dormer, border, court, bowl, centreStand, smallerStand, queensStand })
+  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, dormer, border, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
   const lamps = createClubStreetlights(mapped.lampSites)
   scene.add(lamps.posts, lamps.bulbs, lamps.pools)
 
@@ -449,14 +514,13 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
     mesh.castShadow = castShadow; mesh.receiveShadow = true; mesh.computeBoundingSphere(); scene.add(mesh)
   }
-  for (const [shade, matrices] of foliageBatches) {
-    const mat = cloneArchitecturalFinish(finishes.foliage, shade)
-    materials.set(`foliage-${shade}`, mat)
-    const mesh = new THREE.InstancedMesh(canopy, mat, matrices.length)
-    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
+  if (crowns.length) {
+    const mesh = new THREE.InstancedMesh(canopy, cloneArchitecturalFinish(finishes.foliage, '#ffffff'), crowns.length)
+    mesh.name = 'Layered club tree crowns'
+    crowns.forEach((matrix, i) => {mesh.setMatrixAt(i, matrix);mesh.setColorAt(i,tints[i])})
     mesh.castShadow = false; mesh.receiveShadow = true; mesh.computeBoundingSphere(); scene.add(mesh)
     // Keep every visible leaf, but use the town's low-poly crowns for shadows.
-    const proxy = new THREE.InstancedMesh(finishes.foliageShadowGeometry, finishes.foliageShadowProxy, matrices.length)
+    const proxy = new THREE.InstancedMesh(finishes.foliageShadowGeometry, finishes.foliageShadowProxy, crowns.length)
     proxy.name = 'Club tree shadow proxies'
     proxy.instanceMatrix = mesh.instanceMatrix
     proxy.castShadow = true
@@ -506,6 +570,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
         scene.background = new THREE.Color(night ? '#253940' : id === 'wimbledon' ? '#dce7d5' : '#e4e8d7')
         const glass = materials.get('#456b63')
         if (glass) { glass.emissive.set('#e0bd7d'); glass.emissiveIntensity = night ? .65 : 0 }
+        entrance.material.emissiveIntensity = night ? .95 : 0
         const paint = materials.get('#f5f2df')
         if (paint) paint.emissiveIntensity = night ? .17 : .12
         lastNight = night

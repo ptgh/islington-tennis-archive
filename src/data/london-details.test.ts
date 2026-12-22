@@ -27,7 +27,16 @@ for(const id of [-72165470,4256246,4680891,107005576,5022282])test(`London landm
    tile.root.traverse(o=>{if(o instanceof THREE.Mesh&&!(o instanceof THREE.InstancedMesh)&&o.material===m.glass){const p=o.geometry.getAttribute('position'),n=o.geometry.getAttribute('normal');for(let i=0;i<p.count;i++)if(n.getY(i)>.9){rooflightVertices++;assert.ok(containsPoint(p.getX(i),p.getZ(i),f.points));assert.ok(!f.holes?.some(h=>containsPoint(p.getX(i),p.getZ(i),h)));}}});
    assert.ok(rooflightVertices>0,'station roof has no upward-facing glazing');
   }
+  const clock=tile.root.getObjectByName('London landmark clocks') as THREE.Mesh|undefined;
+  assert.equal(!!clock,id===-72165470||id===4680891);
+  let clockDisposed=false;
+  if(clock){
+   assert.equal(clock.material,m.detailPaint);
+   assert.equal(clock.geometry.getAttribute('color').count,clock.geometry.getAttribute('position').count);
+   clock.geometry.addEventListener('dispose',()=>clockDisposed=true);
+  }
   assert.equal(JSON.stringify(f),original);let disposed=false;wall.geometry.addEventListener('dispose',()=>disposed=true);tile.dispose();assert.ok(disposed);
+  if(clock)assert.ok(clockDisposed);
  }finally{m.dispose();}
 });
 test('detail records match stored roof hosts, road ways and unique artwork cells',()=>{

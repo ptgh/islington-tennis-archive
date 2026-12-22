@@ -25,6 +25,10 @@ export type VenuePrimitives = {
   extractor: (x:number,y:number,z:number)=>void
   dormer: (x:number,y:number,z:number,angle:number,detailed:boolean)=>void
   border: (x:number,z:number,angle:number)=>void
+  sash: (y:number,width:number,height:number,hood?:boolean)=>void
+  doorway: (colour:string)=>void
+  balcony: (x:number,side:number)=>void
+  clock: (y:number,radius:number)=>void
   bowl: (x:number,z:number,tiers:number)=>void
   centreStand: (x:number,z:number,tiers:number)=>void
   smallerStand: (x:number,z:number,tiers:number)=>void
@@ -221,6 +225,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
       const a=f.points[i-1],c=f.points[i],dx=c[0]-a[0],dz=c[1]-a[1],len=Math.hypot(dx,dz)
       if(len<2)continue
       const sign=polygonArea>0?1:-1, nx=dz/len*sign,nz=-dx/len*sign
+      const outward=Math.atan2(nx,nz)
       segment(a,c,.26,height-.15,'#ded6c4',.28)
       segment(a,c,.22,.23,'#c2baa6',.46)
       for(let level=1;level<floors;level++)segment(a,c,.12,level*height/floors-.15,'#c2baa6',.12)
@@ -230,12 +235,21 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
         place((a[0]+c[0])/2+nx*.65,(a[1]+c[1])/2+nz*.65,-Math.atan2(dz,dx),1,()=>{
           box(0,2.7,0,len,.18,1.5,'#d7d0ba')
           box(0,3.65,-sign*.7,len,.08,.08,'#344740',false)
+          box(0,3.06,-sign*.7,len,.043,.06,'#344740',false)
           for(let rail=-len/2+.3;rail<len/2;rail+=.7)box(rail,3.2,-sign*.7,.045,.9,.045,'#344740',false)
-          for(let bay=-len/2+2;bay<len/2;bay+=4) {
+          const count=Math.floor(len/3.8)
+          for(let j=0;j<count;j++) {
+            const bay=len*((j+.5)/count-.5)
             box(bay,1.35,0,.15,2.7,.15,'#344740')
-            box(bay,2.91,-sign*.7,1.7,.28,.36,'#3d5048')
-            box(bay,3.15,-sign*.7,1.9,.32,.5,'#698454')
+            api.balcony(bay,-sign)
           }
+        })
+        // A small clock gable faces the arena, between the balcony and ridge.
+        place((a[0]+c[0])/2+nx*.14,(a[1]+c[1])/2+nz*.14,outward,1,()=>{
+          box(0,height+.5,0,2.16,1.38,.45,'#ad7759')
+          box(0,height-.08,.12,2.54,.21,.62,'#ded6c4')
+          for(let tier=0;tier<4;tier++)box(0,height+1.2+tier*.14,0,2.55-tier*.61,.16,.56,'#ded6c4')
+          place(0,.25,0,1,()=>api.clock(height+.62,.62))
         })
       }
       if(modern && len>=6) {
@@ -248,6 +262,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
         // Restrained glazed bays and piers, rather than domestic sash windows
         // on large venue halls. All elevations remain on the mapped outline.
         const bays=Math.max(2,Math.floor(len/4)),angle=-Math.atan2(dz,dx)
+        const museum=f.id===121750021&&nx>.8&&len>22
         for(let j=0;j<bays;j++) {
           const x=a[0]+dx*(j+.5)/bays+nx*.12,z=a[1]+dz*(j+.5)/bays+nz*.12
           place(x,z,angle,1,()=>{
@@ -256,6 +271,22 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
             // behind the projecting stone lintel and sill.
             for(const side of (j===0?[-1,1]:[1]))box(side*(bay/2-.14),height/2,0,.18,height-.4,.4,'#c2baa6',false)
             for(let level=0;level<floors;level++){
+              // The museum's recessed east bay has its own glazed canopy.
+              if(museum&&level===0&&j===Math.floor(bays/2)){
+                place(0,0,sign>0?Math.PI:0,1,()=>{
+                  box(0,1.24,.05,bay-.26,2.48,.18,'#244b3d')
+                  for(const side of [-1,1]){
+                    box(side*.61,1.27,.15,1.1,2.19,.08,'#456b63',false)
+                    box(side*.13,1.14,.23,.045,.68,.08,'#ded6c4',false)
+                    box(side*(bay/2-.19),1.31,1.74,.12,2.62,.12,'#244b3d')
+                  }
+                  box(0,2.64,1,bay+.32,.12,2.04,'#456b63')
+                  for(let rib=-2;rib<=2;rib++)box(rib*bay/4,2.71,1,.09,.13,2.04,'#244b3d')
+                  box(0,2.62,2,bay+.44,.36,.13,'#244b3d')
+                  box(0,2.56,2.08,bay+.44,.09,.045,'#ab92bf',false)
+                })
+                continue
+              }
               const y=(level+.55)*height/floors,windowHeight=Math.min(1.75,height/floors*.55)
               box(0,y,0,bay-.25,windowHeight+.16,.12,'#344c44',false)
               box(0,y,0,bay-.4,windowHeight,.16,'#456b63',false)
@@ -268,29 +299,17 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
         continue
       }
       if(len<3.2)continue
-      const columns=Math.max(1,Math.floor(len/3.0)),angle=-Math.atan2(dz,dx)
+      const columns=Math.max(1,Math.floor(len/3.0)),storey=height/floors
       for(let j=0;j<columns;j++) {
-        const x=a[0]+dx*(j+.5)/columns+nx*.14,z=a[1]+dz*(j+.5)/columns+nz*.14
-        place(x,z,angle,1,()=>{
-          for(let level=0;level<floors;level++) {
-            const y=1.5+level*(height/floors)
-            box(0,y,0,1.1,1.55,.13,'#e4ddcd',false)
-            box(0,y,0,.83,1.28,.20,'#456b63',false)
-            box(0,y,0,.045,1.31,.25,'#e4ddcd',false)
-            box(0,y,0,.88,.055,.25,'#e4ddcd',false)
-            box(0,y-.8,0,1.27,.12,.38,'#ded6c4',false)
-            box(-.58,y,0,.09,1.68,.30,'#ded6c4',false)
-            box(.58,y,0,.09,1.68,.30,'#ded6c4',false)
-            box(0,y+.84,0,1.3,.14,.32,'#ded6c4',false)
-          }
-          if(j%3===0){
-            box(0,1.05,0,.86,2.1,.29,'#344c44')
-            // Projected jambs and a deep lintel recess the original doorway;
-            // keep the threshold and footprint fixed on this mapped elevation.
-            for(const side of [-1,1])box(side*.51,1.05,0,.12,2.2,.55,'#ded6c4',false)
-            box(0,2.18,0,1.14,.15,.58,'#ded6c4',false)
-            box(0,1.73,0,.61,.30,.32,'#456b63',false)
-            box(0,.12,0,1.4,.24,.9,'#ded6c4')
+        const x=a[0]+dx*(j+.5)/columns,z=a[1]+dz*(j+.5)/columns
+        place(x,z,outward,1,()=>{
+          // A doorway takes the place of the whole lower opening, including
+          // its sill. The original front door positions remain unchanged.
+          const door=j%3===0&&storey>=2.5
+          if(door)api.doorway(clubhouse?'#25395b':['#344c44','#3b504f','#724740'][Math.abs(f.id+Math.floor(j/3))%3])
+          for(let level=door?1:0;level<floors;level++){
+            const hood=clubhouse||(level===0&&f.id%3===0)
+            api.sash((level+.535)*storey,1.02,Math.min(1.35,storey*.46),hood)
           }
         })
       }
@@ -375,7 +394,9 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     courtById.set(f.id,b)
     const featured=id==='wimbledon'?[1370859959,1370859960,1370859961,1370859962].includes(f.id):f.id===225547287
     place(b.x,b.z,b.angle,1,()=>{
-      if(featured)box(0,.065,0,id==='wimbledon'?(f.id===1370859960?38:34):28,.08,id==='wimbledon'?(f.id===1370859960?60:52):44,'#3b6e4b',false)
+      // The oval stands supply their own elliptical grass apron.
+      if(featured&&f.id===1370859960)box(0,.065,0,38,.08,60,'#3b6e4b',false)
+      if(featured&&id==='queens')box(0,.065,0,28.4,.08,38.1,'#3b6e4b',false)
       court(0,0,b.width/.88,b.depth/.88,featured?5:2.5,clubCourtSurface(f.tags.surface))
     })
   }

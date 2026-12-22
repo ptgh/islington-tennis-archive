@@ -1,4 +1,9 @@
-import { createChangeoverShade, createCourtPad, createDormer, createFlowerBorder, createUmpireChair } from '../scene/mapFurniture.ts'
+import {
+  createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
+  createDormer, createFlowerBorder, createLandmarkClock, createStandAisle, createStandSeat,
+  createUmpireChair, createWallIvy, SASH_GLASS_DEPTH,
+} from '../scene/mapFurniture.ts'
+import { curvedRow, ovalStands, queensEnd, straightRow } from '../scene/standRows.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { footprint, inside, roofDetailFits, mappedCourtPosition, venueGeography } from '../scene/mappedVenue.ts'
@@ -82,6 +87,89 @@ for(const club of ['wimbledon','queens'] as const) test(`the ${club} chair sits 
     assert.equal(chair.getAttribute('position').count,chair.getAttribute('color').count)
     assert.ok(chair.getAttribute('position').count/3<550)
   } finally { chair.dispose() }
+})
+
+test('oval tiers clear the mapped aprons and add seats without crowding the bends or steps',()=>{
+  for(const [id,scale,layout,rows] of [
+    ['number-one',1.32,ovalStands.numberOne,15],
+    ['number-two',1.02,ovalStands.smaller,3],
+    ['number-three',1.12,ovalStands.smaller,3],
+  ] as const){
+    const court=mappedCourtPosition('wimbledon',id)
+    assert.ok('width' in court)
+    const {x,z,run,sides}=layout
+    const corner=Math.hypot((court.width/1.76+5)/(x*scale),(court.depth/1.76+5)/(z*scale))
+    assert.ok(corner<Math.cos(Math.PI/sides),'apron corner crosses the front riser')
+    let previous=0
+    for(let row=0;row<rows;row++){
+      const rx=x+(row+.5)*run,rz=z+(row+.5)*run
+      const positions:{x:number,z:number,aisle:boolean}[]=[]
+      curvedRow(rx,rz,(x,z,angle,aisle)=>{
+        positions.push({x,z,aisle})
+        if(!aisle)assert.ok(Math.abs(x/(rx*rx)*Math.cos(angle)-z/(rz*rz)*Math.sin(angle))<1e-8)
+      })
+      assert.equal(positions.filter(p=>p.aisle).length,8)
+      assert.ok(positions.length>previous)
+      previous=positions.length
+      positions.forEach((p,i)=>{
+        const q=positions[(i+1)%positions.length]
+        assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>(p.aisle||q.aisle?1:.80))
+      })
+    }
+  }
+})
+
+test('straight stairs line up across the stands and the west ends clear the Queen’s clubhouse',()=>{
+  for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+    for(let row=0;row<20;row++){
+      const radius=12+row*1.08,span=20+row*1.08
+      straightRow(radius,span,angle,10,(x,z,a,aisle)=>{
+        const offset=x*Math.cos(a)-z*Math.sin(a)
+        assert.ok(Math.abs(radius-x*Math.sin(a)-z*Math.cos(a))<1e-8)
+        assert.ok(Math.abs(offset)<span-.85)
+        assert.equal(aisle,Math.round(offset)%10===0)
+      })
+    }
+  }
+  const court=mappedCourtPosition('queens','arena')
+  assert.ok('angle' in court)
+  const neighbours=venueGeography.queens.features.filter(f=>[698577941,225547269].includes(f.id))
+  assert.equal(neighbours.length,2)
+  for(let row=0;row<7;row++){
+    const {left,right}=queensEnd(row)
+    assert.ok(left<right)
+    for(const sign of [-1,1])for(const edge of [-.95,.95]){
+      const z=sign*(25+row*1.7+edge),c=Math.cos(court.angle),s=Math.sin(court.angle)
+      for(let x=left;x<right;x+=.25){
+        const point=[court.x+.78*(x*c+z*s),court.z+.78*(z*c-x*s)]
+        assert.ok(neighbours.every(f=>!inside(point,f.points)))
+      }
+    }
+  }
+})
+
+test('Blender details retain their paint, clearance and tier attachment points',()=>{
+  const seat=createStandSeat('wimbledon'),red=createStandSeat('queens'),steps=createStandAisle('queens')
+  const tree=createClubTrunk(),sash=createClubSash(true),clock=createLandmarkClock()
+  const meshes=[seat,red,steps,tree,sash,clock,createBalconyBracket(),createWallIvy()]
+  try{
+    for(const g of meshes){
+      const p=g.getAttribute('position'),n=g.getAttribute('normal')
+      assert.equal(p.count,g.getAttribute('color').count)
+      assert.ok(p.array.every(Number.isFinite))
+      for(let i=0;i<n.count;i+=3)assert.ok(Math.hypot(n.getX(i),n.getY(i),n.getZ(i))>.99,g.name)
+      g.computeBoundingBox()
+    }
+    assert.equal(tree.boundingBox!.min.y,0)
+    assert.equal(seat.boundingBox!.min.y,0)
+    assert.ok(seat.boundingBox!.max.x<=.32 && seat.getAttribute('position').count/3<=48)
+    assert.notDeepEqual(seat.getAttribute('color').array,red.getAttribute('color').array)
+    assert.ok(sash.boundingBox!.min.z<SASH_GLASS_DEPTH && sash.boundingBox!.max.z>SASH_GLASS_DEPTH)
+    assert.equal(clock.boundingBox!.max.x,1)
+    const p=steps.getAttribute('position')
+    const rail=(z:number)=>Math.max(...Array.from({length:p.count},(_,i)=>p.getZ(i)===z?p.getY(i):0))
+    assert.ok(Math.abs(rail(.5)-rail(-.5)-1)<1e-6,'handrails must join across each riser')
+  }finally{for(const g of meshes)g.dispose()}
 })
 
 test('club details stay within the model clearances on both courts and roofs',()=>{

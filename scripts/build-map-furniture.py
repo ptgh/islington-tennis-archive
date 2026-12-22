@@ -663,6 +663,103 @@ for y in (-.965, .965):
     rail(rim, [(-.072, .145), (.072, .145), (.072, 1.38), (-.072, 1.38)], .034, y)
 
 
+# One moulded seat, facing Blender +Y (courtwards). Taper the back at the
+# shoulders and roll the pan over its front edge. The foot rests on the tier.
+shell = model("standShell", (.07, .21, .14), 51)
+bracket = model("standBracket", (.05, .09, .09), 51)
+rows = []
+for half, y, h in [(.265, .305, .281), (.298, .274, .343), (.310, .14, .351),
+                   (.310, -.17, .314), (.30, -.223, .696), (.264, -.253, .786),
+                   (.257, -.316, .784), (.30, -.256, .258), (.29, .283, .239)]:
+    rows.append([shell.verts.new((side*half, y, h)) for side in (-1, 1)])
+for i, (a, b) in enumerate(rows):
+    shell.faces.new((rows[i-1][0], rows[i-1][1], b, a))
+for side in (0, 1):
+    shell.faces.new([row[side] for row in rows])
+rail(bracket, [(-.164, 0), (.164, 0), (.084, .31), (-.084, .31)], .184, -.04)
+
+# Aisle insert in units of one row. Two half steps and one continuous
+# inclined rail repeat at the same pitch as the local stand.
+step = model("aisleTreads", (.23, .28, .24), 52.5)
+edge = model("aisleNosing", (.57, .55, .44), 52.5)
+handle = model("aisleRail", (.31, .35, .33), 52.5)
+for start, h in [(-.5, 0), (0, .5)]:
+    rail(step, [(start, -.025), (start+.5, -.025), (start+.5, h+.04), (start, h+.04)], 1)
+    rail(edge, [(start, h+.04), (start+.069, h+.04), (start+.069, h+.055), (start, h+.055)], 1)
+rail(handle, [(-.268, 0), (-.232, 0), (-.232, 1.93), (-.268, 1.93)], .047)
+rail(handle, [(-.5, 1.625), (.5, 2.625), (.5, 2.729), (-.5, 1.729)], .057)
+for piece in (step, edge, handle):
+    bmesh.ops.rotate(piece, cent=Vector(), matrix=Matrix.Rotation(-tau/4, 3, 'Z'),
+                     verts=list(piece.verts))
+
+# A flared trunk and three tapering forks. Their azimuths follow the three
+# existing lateral crowns. The origin is the planted point on the map.
+bark = model("clubBark", (.19, .124, .072), 54)
+twig = model("clubForks", (.27, .20, .12), 54)
+sweep(bark, [(0, 0, .128, 0), (0, .12, .081, 0), (-.032, .63, .068, 0),
+             (.016, .93, .051, 0), (-.052, 1.56, .018, 0)], 6)
+for i in range(1, 4):
+    first = len(twig.verts)
+    sweep(twig, [(0, .59+i*.067, .044, 0), (.23, .87+i*.06, .035, 0),
+                 (.48, 1.38+i*.04, .014, 0)], 4)
+    sweep(twig, [(.22, .87+i*.06, .026, 0), (.17, 1.31+i*.05, .012, 0)], 3)
+    bmesh.ops.rotate(twig, cent=Vector(), matrix=Matrix.Rotation(tau/4-i*2.399, 3, 'Z'),
+                     verts=list(twig.verts)[first:])
+
+# Clumps of wall ivy with irregular edges and projecting, folded leaf tips.
+# Keep the back against the wall and the forward relief under 35 cm.
+dark = model("ivyShade", (.065, .134, .042), 56)
+green = model("ivyLeaf", (.123, .216, .066), 56)
+tips = model("ivyTips", (.21, .319, .101), 56)
+for i in range(13):
+    x, h = .23*sin(i*4.68), .16+.109*i
+    mound(dark if i % 3 == 0 else green, x, -.08, h-.19, .32+.07*cos(i), .168,
+          .47+.05*sin(i), i, 6)
+    for sign in (-1, 1):
+        leaf_x, z = x+.147*sign, h+.06*cos(i*3.2)
+        a, b, c, d = [tips.verts.new((leaf_x+u*sign, y, z+v)) for u, y, v in
+                      [(0, -.163, .13), (-.076, -.227, .05), (.076, -.311, -.105), (.123, -.24, .08)]]
+        tips.faces.new((a, b, c) if sign > 0 else (c, b, a))
+        tips.faces.new((a, c, d) if sign > 0 else (d, c, a))
+
+# Segmental hood and flared keystone above selected sash windows. The base
+# of the moulding meets the projecting stone surround at the head.
+hood = model("windowHood", (.62, .53, .38), 60)
+key = model("windowKey", (.83, .76, .6), 60)
+rail(hood, [(-.625, .563), (.625, .563), (.625, .624), (.32, .70),
+            (0, .716), (-.32, .70), (-.625, .624)], .275, -.138)
+rail(key, [(-.057, .53), (.057, .53), (.098, .743), (-.098, .743)], .322, -.161)
+
+# Decorative brackets under the pavilion balcony, centred on the columns.
+corbel = model("balconyBracket", (.75, .65, .47), 61.5)
+for sign in (-1, 1):
+    rail(corbel, [(sign*x, z) for x, z in [(0, -.74), (.13, -.74), (.19, -.47),
+          (.34, -.30), (.55, -.20), (.79, -.15), (.79, -.025), (0, -.025)]], .155)
+board(corbel, 0, -.064, 1.76, .128, .25)
+board(corbel, 0, -.732, .33, .115, .25)
+
+# Stepped brass bezel, recessed enamel dial and raised indices. Model the
+# illustrative clock upright, facing -Y, with a one-metre outer radius.
+bezel = model("clockBezel", (.52, .35, .13), 58)
+faceplate = model("clockFace", (.89, .84, .69), 58)
+hands = model("clockHands", (.04, .12, .10), 58)
+sweep(bezel, [(0, 0, .98, 0), (0, .09, 1, 0), (0, .142, .932, 0),
+               (0, .142, .86, 0), (0, .09, .84, 0)], 32)
+sweep(faceplate, [(0, .091, .85, 0), (0, .10, .85, 0)], 32)
+sweep(hands, [(0, .104, .069, 0), (0, .16, .069, 0)], 8)
+for i in range(12):
+    start = len(hands.verts)
+    w, reach = (.047, .56) if i % 3 == 0 else (.028, .655)
+    rail(hands, [(-w, .10), (w, .10), (w, .119), (-w, .119)], .795-reach, (.795+reach)/2)
+    bmesh.ops.rotate(hands, cent=Vector(), matrix=Matrix.Rotation(i*tau/12, 3, 'Z'),
+                     verts=list(hands.verts)[start:])
+rail(hands, [(-.034, .107), (.034, .107), (.034, .13), (-.034, .13)], .60, .232)
+rail(hands, [(-.04, .119), (.407, .119), (.407, .14), (-.04, .14)], .091)
+for piece in (bezel, faceplate, hands):
+    bmesh.ops.rotate(piece, cent=Vector(), matrix=Matrix.Rotation(tau/4, 3, 'X'),
+                     verts=list(piece.verts))
+
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
@@ -674,7 +771,7 @@ for name, (mesh, bm) in parts.items():
                 face.normal_flip()
     elif bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, bay, surround,
                     inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
-                    mulch, sage, leaf, spires, flowers):
+                    mulch, sage, leaf, spires, flowers, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

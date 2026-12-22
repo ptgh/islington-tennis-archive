@@ -380,6 +380,64 @@ function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber
   return geometry
 }
 
+export function createStandSeat(club:'wimbledon'|'queens'){
+  const green=club==='wimbledon'
+  const geometry=paintedModel('Folding seats',[
+    [parts.standShell,green?'#4b8269':'#be7568'],[parts.standBracket,green?'#264637':'#613f3d'],
+  ])
+  const p=geometry.getAttribute('position'),color=geometry.getAttribute('color')
+  for(let i=0;i<parts.standShell.indices.length;i++){
+    // More light on the rolled shoulder, less at the seat hinge.
+    const light=p.getY(i)>.75?1.25:p.getZ(i)>.15?.82:1
+    color.setXYZ(i,color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light)
+  }
+  return geometry
+}
+
+export function createStandAisle(club:'wimbledon'|'queens'){
+  return paintedModel('Aisle steps and handrails',[
+    [parts.aisleTreads,club==='wimbledon'?'#657b6d':'#a47a6b'],
+    [parts.aisleNosing,'#d4ceb6'],[parts.aisleRail,'#abb8ad'],
+  ])
+}
+
+export const createClubTrunk=()=>paintedModel('Flared trunks and forks',[
+  [parts.clubBark,'#726048'],[parts.clubForks,'#806b51'],
+])
+
+export const createWallIvy=()=>paintedModel('Trailing wall ivy',[
+  [parts.ivyShade,'#385638'],[parts.ivyLeaf,'#557647'],[parts.ivyTips,'#789449'],
+])
+
+export const createLandmarkClock=()=>paintedModel('Enamel clock',[
+  [parts.clockBezel,'#bb9459'],[parts.clockFace,'#fff4d4'],[parts.clockHands,'#203e34'],
+])
+
+export const createBalconyBracket=()=>paintedModel('Pavilion balcony brackets',[
+  [parts.balconyBracket,'#e3d9bf'],
+])
+
+/** The clubs use the same open-backed sash and deep stone returns as the
+ * borough. Bake their offsets into a single frame, leaving the glass separate
+ * so it still takes the night lighting. The outside face points along +Z. */
+export const SASH_GLASS_DEPTH=.035
+export function createClubSash(hood:boolean){
+  const pieces:[typeof parts.timber,string][]=[
+    [parts.surround,'#dfd5bf'],[parts.window,'#eee6d3'],
+  ]
+  if(hood)pieces.push([parts.windowHood,'#ccb99c'],[parts.windowKey,'#eee2c7'])
+  const g=paintedModel(hood?'Stone hoods and sashes':'Recessed sashes',pieces)
+  const p=g.getAttribute('position'),n=g.getAttribute('normal'),color=g.getAttribute('color')
+  const start=parts.surround.indices.length
+  for(let i=0;i<start;i++){
+    if(p.getX(i)*n.getX(i)+p.getY(i)*n.getY(i)>=0)continue
+    const v=revealShade(n.getY(i),p.getZ(i)<.10)
+    color.setXYZ(i,color.getX(i)*v,color.getY(i)*v,color.getZ(i)*v)
+  }
+  for(let i=start;i<start+parts.window.indices.length;i++)p.setZ(i,p.getZ(i)+SASH_GLASS_DEPTH+.008)
+  return g
+}
+
 export function createDormer(detailed=true){
   const pieces:[typeof parts.timber,string][]=[
     [parts.dormerCheeks,'#b9b6a8'],[parts.dormerSlate,'#495d69'],

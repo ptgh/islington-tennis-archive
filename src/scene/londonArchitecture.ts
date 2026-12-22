@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {createFootprintRoof} from './footprintRoof.ts';
 import {containsPoint,roofBounds,type GeoFeature} from './boroughGeometry.ts';
+import {createLandmarkClock} from './mapFurniture.ts';
 
-type Parts={stationBrick:THREE.Material;brick:THREE.Material;concrete:THREE.Material;glass:THREE.Material;roof:THREE.Material;trim:THREE.Material;dark:THREE.Material;red:THREE.Material;polygon:(f:GeoFeature,m:THREE.Material,y:number,height?:number)=>void;part:(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle?:number)=>void;collect:(m:THREE.Material,g:THREE.BufferGeometry)=>void};
+type Parts={detailPaint:THREE.Material;stationBrick:THREE.Material;brick:THREE.Material;concrete:THREE.Material;glass:THREE.Material;roof:THREE.Material;trim:THREE.Material;dark:THREE.Material;red:THREE.Material;polygon:(f:GeoFeature,m:THREE.Material,y:number,height?:number)=>void;part:(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle?:number)=>void;collect:(m:THREE.Material,g:THREE.BufferGeometry)=>void};
 const ids=new Set([-72165470,4256246,4680891,107005576,5022282]);
 /** Only the checked source footprints receive a dedicated architectural treatment.
  * Sources: bl.uk/visit/architecture-and-design; standardhotels.com/en-GB/london/properties/london;
@@ -28,14 +29,8 @@ export function addLondonArchitecture(f:GeoFeature,height:number,api:Parts){
    if(wide)for(let floor=1;floor<floors;floor++)part(wall,x+nx*.024,floor*h/floors,z+nz*.024,len,.035,.07,angle);
   }
  }
- function dial(x:number,y:number,z:number,r:number,heading=0){
-  const disk=new THREE.CircleGeometry(r,24);disk.rotateY(heading);disk.translate(x,y,z);collect(trim,disk);
-  const c=Math.cos(heading),s=Math.sin(heading);
-  for(let mark=0;mark<12;mark++){
-   const tick=new THREE.BoxGeometry(r*.055,r*.14,.008);
-   tick.translate(0,r*.80,0);tick.rotateZ(-mark*Math.PI/6);tick.rotateY(heading);tick.translate(x+s*.009,y,z+c*.009);collect(dark,tick);
-  }
-  for(const [dx,dy,w,h] of [[0,r*.22,.014,r*.48],[r*.18,0,r*.38,.014]])part(dark,x+c*dx+s*.004,y+dy,z-s*dx+c*.004,w,h,.012,heading);
+ function dial(x:number,y:number,z:number,r:number){
+  collect(api.detailPaint,createLandmarkClock().scale(r,r,r).translate(x,y,z));
  }
  function barrel(x0:number,x1:number,z0:number,z1:number,base:number,rise:number,shift=0){
   // The checked strips sit inside the mapped shed. Reject any edge tile that
@@ -136,6 +131,13 @@ export function addLondonArchitecture(f:GeoFeature,height:number,api:Parts){
   for(const [cx,cz] of [[-59.2,200.66],[-55.2,200.83]]){
    const shape=(r:number,h:number)=>{const s=new THREE.Shape();s.moveTo(-r,0);s.lineTo(r,0);s.lineTo(r,h-r);s.absarc(0,h-r,r,0,Math.PI,false);s.lineTo(-r,0);return s;};
    for(const [radius,h,m,out] of [[1.66,1.92,stationBrick,0],[1.54,1.79,glass,.012]] as const){const g=new THREE.ShapeGeometry(shape(radius,h),24);g.translate(cx,.15,cz+out);collect(m,g);}
+   // Stepped arch returns pick up a rim of light above the recessed panes.
+   const rim=new THREE.RingGeometry(1.525,1.58,40,1,0,Math.PI);
+   collect(trim,rim.translate(cx,.4,cz+.036));
+   for(const side of [-1,1]){
+    part(trim,cx+side*1.55,.275,cz+.028,.055,.25,.045);
+    part(stationBrick,cx+side*1.605,.38,cz+.023,.102,.075,.08);
+   }
    for(let col=-3;col<=3;col++){
     const dx=col*.405,h=.25+Math.sqrt(1.54**2-dx**2);
     part(trim,cx+dx,.15+h/2,cz+.03,.025,h,.02);
@@ -143,6 +145,8 @@ export function addLondonArchitecture(f:GeoFeature,height:number,api:Parts){
    for(const y of [.72,1.22])part(trim,cx,y,cz+.03,2*Math.sqrt(1.54**2-(y-.40)**2),.025,.02);
   }
   const x=-57.25,z=200.4;part(stationBrick,x,height*.66,z,.68,height*.68,.55);part(trim,x,height+.015,z,.75,.035,.62);dial(x,height*.87,z+.28,.20);
+  for(const y of [.76,.965])part(trim,x,height*y,z,.72,.04,.59);
+  for(const side of [-1,1])part(stationBrick,x+side*.30,height*.65,z+.272,.055,height*.62,.048);
  }else barrel(-80.0,-66.95,170.0,205.6,wallHeight+.02,height*.43,-6.1);
  return true;
 }
