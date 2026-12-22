@@ -28,7 +28,13 @@ export function useCourtAvailability(enabled: boolean, start: number, end: numbe
     if (!document.hidden) void load()
     const update = () => { if (!document.hidden) void load() }
     document.addEventListener('visibilitychange', update)
-    return () => { alive = false; controller.abort(); document.removeEventListener('visibilitychange', update) }
+    window.addEventListener('online', update)
+    return () => {
+      alive = false
+      controller.abort()
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('online', update)
+    }
   }, [enabled, queryStart, queryEnd, key])
   const current = snapshot?.key === key ? snapshot : null
   const fresh = !!current && !current.failed && feedIsFresh(current.feed, now)

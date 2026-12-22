@@ -318,9 +318,19 @@ export const tournaments: Tournament[] = [
     dateNote:'Finals weekend runs from 26 to 28 March. Check the official schedule for start times. UK clocks go forward on the last Sunday.', source:'https://www.miamiopen.com/multi-session-packages/', url:'https://www.miamiopen.com/tournament/schedule/' },
   { id:'charleston-2027', name:'Credit One Charleston Open', city:'Charleston', country:'USA', venue:'Credit One Stadium', lat:32.862, lng:-79.902,
     category:'WTA 500', surface:'Clay', year:2027, start:'2027-03-27', end:'2027-04-04', status:'published',
-    dateNote:'The women’s tour moves onto green clay on Daniel Island. The opening weekend overlaps the Miami finals.', source:'https://www.creditonecharlestonopen.com/tournament/overview/', url:'https://www.creditonecharlestonopen.com/' },
+    directory:{players:'https://www.creditonecharlestonopen.com/player-field/',playersYear:2027},
+    entries:['Jessica Pegula','Iva Jovic','Emma Navarro'],
+    sessions:{
+      '2027-03-27':['11:00'], '2027-03-28':['11:00'], '2027-03-29':['11:00','18:00'],
+      '2027-03-30':['11:00','18:00'], '2027-03-31':['11:00','18:00'], '2027-04-01':['11:00','18:00'],
+      '2027-04-02':['11:00','18:00'], '2027-04-03':['11:00'], '2027-04-04':['11:00'],
+    },
+    dateNote:'Qualifying opens on green clay on Daniel Island. On finals Sunday, doubles starts at 11am local time and singles follows no earlier than 1pm.',
+    source:'https://www.creditonecharlestonopen.com/tournament/tournament-schedule/', url:'https://www.creditonecharlestonopen.com/' },
   { id:'houston-2027', name:'U.S. Men’s Clay Court Championship', city:'Houston', country:'USA', venue:'River Oaks Country Club', lat:29.758, lng:-95.436,
     category:'ATP 250', surface:'Clay', year:2027, start:'2027-03-27', end:'2027-04-04', status:'published',
+    directory:{players:'https://mensclaycourt.com/learner-tien-2027/',playersYear:2027},
+    entries:['Tommy Paul','Frances Tiafoe','Learner Tien'],
     sessions:{
       '2027-03-27':['11:00'], '2027-03-28':['11:00'], '2027-03-29':['13:00'],
       '2027-03-30':['11:00','18:00'], '2027-03-31':['11:00','18:00'], '2027-04-01':['11:00','18:00'],
@@ -570,11 +580,13 @@ export function tourMonths(events:Tournament[]) {
 }
 
 export const sunshineStop=(t:Tournament)=>t.category==='ATP & WTA 1000'&&(t.city==='Indian Wells'||t.city==='Miami Gardens');
+export const tourPair=(t:Tournament)=>sunshineStop(t)?'Sunshine Double':
+  t.id==='charleston-2027'||t.id==='houston-2027'?'US clay week':undefined;
 export const alpineStop=(t:Tournament)=>t.city==='Gstaad'||t.city==='Kitzbühel';
 
 const normalise=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 function tourEntry(t:Tournament){
-  return normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,alpineStop(t)?'Alps Alpine':'',sunshineStop(t)?'Sunshine Double':'',wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
+  return normalise([t.name,t.city,t.country,t.venue,t.category,t.surface,alpineStop(t)?'Alps Alpine':'',tourPair(t),wtaLinks(t)?'WTA':'',t.indoor?'indoor':''].join(' '));
 }
 
 // Keep a multi-word search on the same team. The matched roster also opens in the event panel.

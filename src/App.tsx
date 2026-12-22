@@ -3,7 +3,7 @@ import { MapLayers } from './components/MapLayers';
 import { MapStations } from './components/MapStations';
 import {stationArrival} from './data/stationEntrances';
 import { parkGuide } from './data/parkGuides';
-import { drillProposal, localWeek, plannedDay, type PracticeDrill } from './data/localWeek';
+import { drillProposal, isPracticeDrill, localWeek, plannedDay, type PracticeDrill } from './data/localWeek';
 import type { BookingComparison, BookingProposal } from './data/nearbyBookings';
 import { MapCourts } from './components/MapCourts';
 import { chooseMiniCourt, type MiniCourt } from './scene/miniCourt';
@@ -298,7 +298,7 @@ export default function App() {
   function fromAtlas(destination:LocalDestination,venueId?:string,courtId?:number,proposal?:BookingProposal){
     setAtlas(false);
     if(destination==='frame'){openMyFrame();return;}
-    if((destination==='mini'||destination==='serve'||destination==='return'||destination==='plus'||destination==='receive')&&venueId){
+    if((destination==='mini'||isPracticeDrill(destination))&&venueId){
       openMiniTennis(venueId,courtId,destination==='mini'?undefined:destination,proposal);
       return;
     }

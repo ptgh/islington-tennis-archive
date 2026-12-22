@@ -392,6 +392,52 @@ def sunshine_stand(miami):
             block('Valance',(i*2.17,10.08,6.12),(2.18,.18,.36),wall,.04)
 
 
+def us_clay_stand(charleston):
+    """Two illustrated spring venues, sharing the existing four-row terrace."""
+    glazing = paint('Sky glass', '337783' if charleston else '315e55')
+    if charleston:
+        palm_grove()
+        navy = paint('Marine blue', '15355b')
+        block('Stadium club',(0,12.44,4.98),(25.6,1.5,4.32),navy,.16)
+        for i in range(-5,6):
+            block('Skybox',(i*2.26,11.62,5.37),(2.08,.22,2.12),glazing,.05)
+            block('Silver railing',(i*2.26,11.32,4.45),(2.26,.17,.15),ivory)
+            # A scalloped roof with an upturned lip and exposed white ribs.
+            z = 7.35 + .085*i*i
+            block('Shade',(i*2.26,11,z),(2.28,4.72,.3),ivory,.07).rotation_euler.x = -.19
+            block('Canopy trim',(i*2.26,8.71,z+.26),(2.28,.17,.39),navy,.04)
+            block('Rib',(i*2.26,11,z+.2),(.13,4.78,.21),ivory,.04).rotation_euler.x = -.19
+            block('Canopy post',(i*2.26,12.05,(z+6.3)/2),(.25,.26,z-6.3),ivory)
+        return
+
+    roof = paint('River Oaks tile', 'b24e34')
+    plaster = paint('Warm plaster', 'f6dfb3')
+    leaves = [paint('Oak', c) for c in ('385f3a','608137','85a343')]
+    block('Clubhouse',(0,12.52,5.18),(21.4,2.45,4.76),plaster,.12)
+    for i in range(-4,5):
+        block('French doors',(i*2.28,11.2,5.73),(1.66,.22,2.62),glazing,.05)
+        block('Glazing bar',(i*2.28,11.04,5.73),(.09,.12,2.62),ivory)
+    for i in range(-10,11):
+        block('Veranda shade',(i,10.21,6.87),(1,2.28,.2),dark if i%2 else ivory).rotation_euler.x = .32
+    for side in (-1,1):
+        block('Tile roof',(0,12.5+side*.89,7.91),(22.5,2.2,.4),roof,.08).rotation_euler.x = -side*.42
+        x = side*12.85
+        block('Oak trunk',(x,12,4),(.6,.6,7.6),wood,.1)
+        for i in range(7):
+            a = i*tau/6
+            pos = (x+1.82*cos(a),12+1.48*sin(a),7.1+i%2) if i<6 else (x,12,9.34)
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=2.18,location=pos)
+            bpy.context.object.data.materials.append(leaves[i%3])
+    block('Clock tower',(0,11.6,8.33),(3.62,2.94,3.6),plaster,.09)
+    bpy.ops.mesh.primitive_cone_add(vertices=4,radius1=3.23,depth=1.92,location=(0,11.6,11.05),rotation=(0,0,tau/8))
+    bpy.context.object.data.materials.append(roof)
+    for radius,y,material in ((1.34,10.05,dark),(1.13,9.96,ivory)):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32,radius=radius,depth=.13,location=(0,y,8.58),rotation=(tau/4,0,0))
+        bpy.context.object.data.materials.append(material)
+    for side in (-1,1):
+        block('Clock hand',(.32*side,9.83,8.82),(.16,.15,.97),dark).rotation_euler.y = side*.94
+
+
 def palm_grove():
     leaf = [paint('Palm',c) for c in ('39815c','8ab548','60a540')]
     for side in (-1,1):
@@ -1164,6 +1210,8 @@ surfaces = (
     ('gulf','30647a','398ccc','398ccc','942f4b'),
     ('indian-wells','287e67','304bb1','334fb8','47ab77'),
     ('miami','139891','2267bd','2569c2','5cdae2'),
+    ('charleston','305748','759477','77977a','214678'),
+    ('houston','904335','ae5446','b05648','175845'),
     ('florida','298d8e','2254ac','265ab2','ea775d'),
     ('gallery','ab482a','e16b3e','dd6537','287d79'),
     ('marrakech','a03e22','e3753d','e16b37','168678'),
@@ -1246,6 +1294,8 @@ for name, outside, court, stripe, trim in surfaces:
         alsace_stand()
     if name in ('miami','indian-wells'):
         sunshine_stand(name == 'miami')
+    if name in ('charleston','houston'):
+        us_clay_stand(name == 'charleston')
     if name == 'florida':
         florida_stand()
     if name == 'gallery':
@@ -1257,10 +1307,10 @@ for name, outside, court, stripe, trim in surfaces:
     if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells',*oceania):
+    if name in ('hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells','charleston','houston',*oceania):
         camera.data.ortho_scale = 51
         camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells',*oceania):
+    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco','miami','indian-wells','charleston','houston',*oceania):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

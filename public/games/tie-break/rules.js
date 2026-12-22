@@ -45,6 +45,15 @@ export const returnTargets = [
 // Carry the original feed side with each shot. Two missed targets can be on
 // the same wing, even when their landing points coincide in the middle.
 export function drillTargets(challenge) {
+  if (challenge === 'change') {
+    // Play the same two shots from both wings, first with room to spare,
+    // then deeper and finally closer to the sideline.
+    return [[-7.6, 2.5], [-9.5, 1.8], [-9.5, 3.65]].flatMap(([x, width]) =>
+      [1, -1].map(side => ({
+        label: 'Crosscourt', x, y: width * side, side,
+        follow: { label: 'Down the line', x, y: -width * side, side },
+      })));
+  }
   return (challenge === 'return' || challenge === 'receive' ? returnTargets : serveTargets)
     .map((target, i) => {
       const side = i % 2 ? -1 : 1;

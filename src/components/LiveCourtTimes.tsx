@@ -69,6 +69,8 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:V
   // If a selected start disappears on refresh, never silently invite someone to a different time.
   const choice=selected?options.find(option=>option.id===selected):options[0];
   const practice=selected&&choice?plan.practice:undefined;
+  // Rescheduling an active practice keeps its goal. Drafts still use the new venue and time.
+  const choose=(id:string,start:CourtStart)=>plan.choose(id,start,now,practice);
   const outlook=choice && forecastAtStart(forecast,choice.start,now);
   const alternatives=choice?otherTimetables(venues,venue.id,choice,availability.fresh?availability.slots:[],
     Math.max(now,range?.start??0),range?.end??now+2*86400000):[];
@@ -82,12 +84,12 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:V
       : !options.length ? <p>{selected?'Your time is no longer listed.':'No times listed.'} Check Better for availability and cancellations.</p>
       : <>
         {!choice&&<p role="status">Your time is no longer listed. Choose another start.</p>}
-        <select className="tennis-choice" aria-label="Choose a listed time" value={choice?.id??''} onChange={event=>{const option=options.find(s=>s.id===event.target.value);if(option)plan.choose(venue.id,option,now);}}>
+        <select className="tennis-choice" aria-label="Choose a listed time" value={choice?.id??''} onChange={event=>{const option=options.find(s=>s.id===event.target.value);if(option)choose(venue.id,option);}}>
           {!choice&&<option value="" disabled>Choose a new time</option>}
           {options.map(s=><option key={s.id} value={s.id}>{s.day} · {label(s)}</option>)}
         </select>
         {outlook&&<small>Islington at start · {outlook} · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>}
-        {range&&choice&&<button className="plan-time" aria-pressed={!!selected} onClick={()=>selected?plan.clearTime():plan.choose(venue.id,choice,now)}>
+        {range&&choice&&<button className="plan-time" aria-pressed={!!selected} onClick={()=>selected?plan.clearTime():choose(venue.id,choice)}>
           <Icon name={selected?'check':'calendar'} size={15}/>
           {selected?'Using this time in the hub':'Use this time in the hub'}
         </button>}
@@ -110,7 +112,7 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:V
                 </span><Icon name="external" size={14}/>
               </a>
               {listed&&range&&<button aria-label={`Switch to ${name} ${activity} at ${listed.time}`} onClick={()=>{
-                plan.choose(id,listed,now);
+                choose(id,listed);
                 requestAnimationFrame(()=>document.querySelector<HTMLSelectElement>('.atlas-local .live-times select')?.focus());
               }}>Use time</button>}
             </div>)}
@@ -119,7 +121,7 @@ export function LiveCourtTimes({venue,availability,range,plan,forecast}:{venue:V
           <strong>{day}</strong>
           <div className="live-times__list">{options.filter(s=>s.day===day).map(s=>
             <button key={s.id} aria-pressed={choice?.id===s.id} aria-label={day+' · '+label(s)} onClick={event=>{
-              plan.choose(venue.id,s,now);
+              choose(venue.id,s);
               const field=event.currentTarget.closest('.live-times')?.querySelector('select');
               field?.focus({preventScroll:true});
               field?.closest('.live-times')?.scrollIntoView({block:'start'});

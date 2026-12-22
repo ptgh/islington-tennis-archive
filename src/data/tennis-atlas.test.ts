@@ -362,7 +362,7 @@ test('published venue starts fall inside the draw and convert to London time',()
   assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
   assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
   assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
-  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','brisbane-2027','canberra-2027','dallas-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','hobart-2027','hong-kong-atp-2027','houston-2027','indian-wells-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','montpellier-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','brisbane-2027','canberra-2027','charleston-2027','dallas-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','hobart-2027','hong-kong-atp-2027','houston-2027','indian-wells-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','montpellier-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){
@@ -374,6 +374,22 @@ test('published venue starts fall inside the draw and convert to London time',()
   const rio=events.find(t=>t.id==='rio-2027')!;
   assert.ok(rio.end);
   assert.match(sessionInLondon(rio,rio.end,rio.sessions![rio.end][0])!,/21 Feb.*20:30/);
+});
+
+test('US clay week connects the announced players and the Charleston session starts',()=>{
+  const diary=upcomingTournaments('2026-12-22');
+  const pair=searchTournaments(diary,'US clay week');
+  assert.deepEqual(pair.map(t=>t.city),['Charleston','Houston']);
+  const [charleston,houston]=pair;
+  assert.deepEqual(charleston.entries,['Jessica Pegula','Iva Jovic','Emma Navarro']);
+  assert.deepEqual(houston.entries,['Tommy Paul','Frances Tiafoe','Learner Tien']);
+  assert.deepEqual(searchTournaments(diary,'Iva Jovic').map(t=>t.city),['Auckland','Melbourne','Charleston']);
+  assert.deepEqual(searchTournaments(diary,'Tommy Paul').map(t=>t.city),['Auckland','Melbourne','Houston']);
+  assert.equal(Object.values(charleston.sessions!).flat().length,14);
+  assert.equal(londonStartLabel(charleston,'2027-03-27','11:00'),'15:00');
+  assert.equal(londonStartLabel(charleston,'2027-03-28','11:00'),'16:00');
+  assert.equal(londonStartLabel(charleston,'2027-04-02','18:00'),'23:00');
+  assert.deepEqual(charleston.sessions!['2027-04-04'],['11:00']);
 });
 
 test('US starts reflect the British clock change and next-day sessions',()=>{

@@ -26,14 +26,18 @@ export function plannedDay(venueId:string,plan:{venueId:string;chosen?:{start:nu
   return {stamp:Date.parse(londonDate(new Date(plan.chosen.start))+'T12:00:00Z')};
 }
 
-export type PracticeDrill='serve'|'return'|'plus'|'receive';
-
 const practiceGoals = {
   serve:'I’d like to practise serving wide, down the T and to the body.',
   plus:'I’d like to practise a serve and the first shot after the return.',
   receive:'I’d like to practise a deep return followed by a change of direction.',
+  change:'I’d like to return crosscourt, then play down the line from the same side.',
   return:'I’d like to practise deep returns crosscourt, down the line and through the middle.',
 };
+
+export type PracticeDrill=keyof typeof practiceGoals;
+export function isPracticeDrill(value:unknown):value is PracticeDrill {
+  return typeof value==='string'&&Object.hasOwn(practiceGoals,value);
+}
 
 // Only recognised game targets can become part of a calendar or enquiry.
 export function drillProposal(drill:PracticeDrill,focus:unknown,now:number,previous?:BookingProposal):BookingProposal {
@@ -51,6 +55,10 @@ export function drillProposal(drill:PracticeDrill,focus:unknown,now:number,previ
     if(focus==='Deep middle')shot='hitting the first shot deep through the middle';
   }
   if(drill==='receive'&&focus==='Open lane')shot='moving the next ball into the open lane';
+  if(drill==='change'){
+    if(focus==='Crosscourt')shot='getting depth on the crosscourt return';
+    if(focus==='Down the line')shot='redirecting the second ball down the line';
+  }
   if(drill==='return'||drill==='receive'){
     if(focus==='Crosscourt')shot='crosscourt returns';
     if(focus==='Down the line')shot='returns down the line';

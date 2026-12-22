@@ -76,6 +76,29 @@ test('Return + 1 changes direction after the deep return and keeps the feed on r
   }
 });
 
+test('Crosscourt to line alternates wings and replays the right feed when two shots share a ring',()=>{
+  const pairs=drillTargets('change');
+  assert.equal(pairs.length,6);
+  for(const [i,pair] of pairs.entries()){
+    assert.equal(pair.side,i%2?-1:1);
+    assert.equal(pair.follow.side,pair.side);
+    assert.equal(Math.sign(pair.y),pair.side);
+    assert.equal(pair.follow.y,-pair.y);
+    assert.equal(pair.follow.label,'Down the line');
+    for(const shot of [pair,pair.follow]){
+      assert.ok(shot.x+targetRadius < -6&&shot.x-targetRadius > -11);
+      assert.ok(Math.abs(shot.y)+targetRadius<4.6);
+      assert.ok(hitsTarget(pointerTarget(shot,false,pair.side),shot));
+    }
+  }
+  const [a,b,c]=pairs;
+  const misses=[{attempt:a,target:a.follow},{attempt:b,target:b},{attempt:c,target:c.follow}];
+  assert.deepEqual(retryRing(misses,b),[a,b]);
+  assert.equal(retryGuide(misses,a,false),undefined);
+  assert.equal(retryGuide(misses,a,true),misses[0]);
+  assert.equal(retryGuide(misses,b,false),misses[1]);
+});
+
 test('missed shots retain the original feed side through consecutive retries',()=>{
  for(const kind of ['serve','return']){
   const full:{x:number;y:number;side:number}[]=drillTargets(kind);

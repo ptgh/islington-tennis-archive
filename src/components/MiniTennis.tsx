@@ -1,4 +1,4 @@
-import type { PracticeDrill } from '../data/localWeek';
+import { isPracticeDrill, type PracticeDrill } from '../data/localWeek';
 import type { MiniCourt } from '../scene/miniCourt';
 import type { TownMapHandle } from './TownMap';
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -43,7 +43,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
       if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
       if(event.data?.type==='islington-tennis:close-game')onClose();
       if(event.data?.type==='islington-tennis:resize-game')setExpanded(value=>!value);
-      if(event.data?.type==='islington-tennis:plan-practice'&&(event.data.drill==='serve'||event.data.drill==='return'||event.data.drill==='plus'||event.data.drill==='receive')){
+      if(event.data?.type==='islington-tennis:plan-practice'&&isPracticeDrill(event.data.drill)){
         onPlan(event.data.drill,event.data.focus);
       }
     };

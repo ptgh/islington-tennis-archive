@@ -15,7 +15,7 @@ const patterns = {
   ],
   rally: [
     { name:'Deep crosscourt backhand', goal:'I’d like to practise hitting a deep crosscourt backhand and recovering.', detail:'Feed to the backhand, send the ball high and deep across court, then recover before the next feed.', target:{x:10,y:6,w:27,h:30}, player:{x:72,y:145}, landing:{x:24,y:20}, path:'M72 142 Q28 95 24 20' },
-    { name:'Change the deep lane', goal:'I’d like to practise changing direction after a deep crosscourt ball.', detail:'After a controlled crosscourt ball, redirect the next feed into the other deep lane. Leave room above the net.', target:{x:63,y:6,w:27,h:30}, player:{x:28,y:145}, landing:{x:76,y:20}, path:'M28 142 Q72 95 76 20' },
+    { name:'Change the deep lane', goal:'I’d like to practise changing direction after a deep crosscourt ball.', detail:'Return deep crosscourt first. When the ball comes back to the same side, send it down the line. Try both wings.', target:{x:63,y:6,w:27,h:30}, player:{x:72,y:145}, landing:{x:76,y:20}, path:'M72 142 Q82 95 76 20', change:true },
   ],
 } as const
 const practiceIdeas = {
@@ -62,6 +62,7 @@ export function CourtPractice({ venueId, venueName, proposedTime, onClose, onPla
   const frame = racquets.find(item => item.id === profile.racquetId)?.name || profile.otherRacquet
   const idea = practiceIdeas[drill]
   const pattern = patterns[drill][patternIndex]
+  const change = 'change' in pattern
 
   function changeDrill(next: Drill) { setDrill(next); setPatternIndex(0); setShowStory(false) }
 
@@ -80,12 +81,16 @@ export function CourtPractice({ venueId, venueName, proposedTime, onClose, onPla
       {showStory && <div className="court-practice-story">{idea.story.map(paragraph => <p key={paragraph}>{paragraph}</p>)}<a href={idea.source} target="_blank" rel="noreferrer">{idea.sourceLabel} <Icon name="external" size={12}/></a>{'further' in idea && <a href={idea.further} target="_blank" rel="noreferrer">{idea.furtherLabel} <Icon name="external" size={12}/></a>}</div>}
       <small>Inspired by their play and coaching; a modern suggestion, not a historical drill.</small>
     </aside>
-    <div className="court-practice-diagram" role="img" aria-label={`${pattern.name}: illustrated racquet at the baseline and ball path towards the highlighted landing area`}>
+    <div className="court-practice-diagram" role="img" aria-label={change?'Two shots from the same side, first crosscourt and then down the line.':`${pattern.name}: illustrated racquet at the baseline and ball path towards the highlighted landing area`}>
       <div className="practice-court" aria-hidden="true"><div className="practice-court-singles"/><div className="practice-court-net"/><div className="practice-court-service"/><div className="practice-court-centre"/></div>
       <svg className="practice-annotation" viewBox="0 0 100 160" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="practice-arrow" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5 0 5Z" fill="#f8f0c8"/></marker></defs>
         <rect x={pattern.target.x} y={pattern.target.y} width={pattern.target.w} height={pattern.target.h} rx="3" fill="#e9e7a1" fillOpacity=".48" stroke="#fcf5ce" strokeWidth="1.5"/>
+        {change&&<path d={patterns.rally[0].path} fill="none" stroke="#baffce" strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#practice-arrow)"/>}
         <path d={pattern.path} fill="none" stroke="#214c40" strokeOpacity=".55" strokeWidth="4" strokeLinecap="round"/><path d={pattern.path} fill="none" stroke="#f8f0c8" strokeWidth="2" strokeDasharray="4 3" markerEnd="url(#practice-arrow)"/>
-        <circle cx={pattern.landing.x} cy={pattern.landing.y} r="4" fill="#f2ee94" stroke="#fff9df" strokeWidth="1.5"/>
+        {change?[patterns.rally[0],pattern].map(({landing},i)=><g key={i} transform={`translate(${landing.x} ${landing.y})`}>
+          <circle r="8" fill={i?'#f2ee94':'#baffce'} stroke="#244b3d" strokeWidth="1.5"/>
+          <text textAnchor="middle" y="3.5" fontSize="10" fontWeight="700" fill="#244b3d">{i+1}</text>
+        </g>):<circle cx={pattern.landing.x} cy={pattern.landing.y} r="4" fill="#f2ee94" stroke="#fff9df" strokeWidth="1.5"/>}
         <g transform={`translate(${pattern.player.x} ${pattern.player.y-5}) rotate(-18)`}>
           <ellipse cy="-5" rx="4.5" ry="7" fill="#f6f0cf" fillOpacity=".84" stroke="#244b3d" strokeWidth="1.5"/>
           <path d="M-3 -8H3M-3 -5H3M-2.5 -2H2.5M-1.5 -10V0M1.5 -10V0" fill="none" stroke="#759887" strokeWidth=".65"/>
@@ -96,6 +101,9 @@ export function CourtPractice({ venueId, venueName, proposedTime, onClose, onPla
     </div>
     <div className="court-practice-pattern"><div><span>{String(patternIndex+1).padStart(2,'0')} / {String(patterns[drill].length).padStart(2,'0')}</span><strong>{pattern.name}</strong></div><button type="button" onClick={() => setPatternIndex(index => (index+1)%patterns[drill].length)} aria-label="Show next pattern">Next <Icon name="arrow" size={13}/></button></div>
     <p className="court-practice-pattern-detail">{pattern.detail}</p>
+    {change&&<button className="primary-button" onClick={()=>onHub('change',venueId)}>
+      <Icon name="play" size={15}/>Play Crosscourt to line
+    </button>}
     <div className="practice-local">
       <strong>Plan this pattern nearby</strong>
       <p>{proposedTime?`Review your proposed time (${proposedTime}) or compare other starts.`:'Compare courts and choose a time for your draft.'}</p>

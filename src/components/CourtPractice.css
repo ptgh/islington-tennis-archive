@@ -23,6 +23,7 @@
   .court-practice-drills button{white-space:normal;min-height:36px}
 }
 .court-practice::-webkit-scrollbar{display:none}
+.court-practice>.primary-button{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-bottom:14px;font-size:13px}
 .practice-local{border-top:1px solid #d7e2d1;padding:14px 0;font-size:13px}
 .practice-local>p{font-size:12px;line-height:1.4;color:#526957;margin:5px 0 10px}
 .practice-local>div{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}

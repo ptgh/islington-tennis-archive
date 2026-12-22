@@ -729,6 +729,13 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     }
     const engine: SceneHandle = { camera, controls, world, scene, sunlight, ambient, renderer, reset, resize, frame, focus, travel, cancelTravel, followRoute, visitCourt, miniView }
     engineRef.current = engine
+    // Reuse the manual retry path. Only the current view needs its missing cells.
+    const reconnect = () => {
+      if (!world.status.failed) return
+      world.retry()
+      frame()
+    }
+    window.addEventListener('online', reconnect)
     // Dev-only handle for pinned-camera render comparisons; stripped from production builds.
     if (import.meta.env.DEV) Object.assign(window, { __town: { engine, runtime: runtimeRef, composer, quality } })
     resize()
@@ -909,6 +916,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     return () => {
       destroyed = true
       cancelAnimationFrame(animation)
+      window.removeEventListener('online', reconnect)
       observer.disconnect()
       visibility.disconnect()
       controls.removeEventListener('start', start)

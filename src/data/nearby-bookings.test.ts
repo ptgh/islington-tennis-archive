@@ -3,8 +3,20 @@ import assert from 'node:assert/strict';
 import { courtPlanNotes, byListedStart, bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, listedStarts, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
-import { drillProposal, localHour, localWeek } from './localWeek.ts';
+import { drillProposal, isPracticeDrill, localHour, localWeek } from './localWeek.ts';
 import { parkGuides } from './parkGuides.ts';
+
+test('a change of direction drill keeps the local plan and targets the right ball',()=>{
+  const now=Date.parse('2027-01-07T12:00Z');
+  const request={stamp:localWeek(now)[2].stamp,time:'14:30',draft:'coaching' as const};
+  const {practice,...plan}=drillProposal('change','Down the line',now,request);
+  assert.deepEqual(plan,request);
+  assert.match(practice!,/redirecting the second ball down the line/);
+  assert.match(drillProposal('change','Crosscourt',now).practice!,/depth on the crosscourt return/);
+  assert.equal(drillProposal('change','Wide',now).practice,drillProposal('change',undefined,now).practice);
+  for(const name of ['change','receive','plus','return','serve'])assert.ok(isPracticeDrill(name));
+  for(const value of ['toString','__proto__','mini',['receive'],null])assert.ok(!isPracticeDrill(value));
+});
 
 test('drills keep a proposed London session and use only recognised goals for that drill',()=>{
   const now=Date.parse('2027-01-07T12:00Z');
