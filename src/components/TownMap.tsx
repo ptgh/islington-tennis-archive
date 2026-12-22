@@ -195,7 +195,13 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     },
     locate(lat,lng,zoom=18) {
       const entry=stationEntrances.find(e=>Math.abs(e.lat-lat)<1e-7&&Math.abs(e.lng-lng)<1e-7)
-      engineRef.current?.travel(geoPosition(lat,lng),zoom,false,entry?new THREE.Vector3(Math.sin(entry.facing)*700,650,Math.cos(entry.facing)*700):undefined)
+      const centre=geoPosition(lat,lng)
+      // Frame the hotel as well as the long train shed. The pin stays on the source point.
+      if(places.some(p=>p.id==='st-pancras-station'&&p.lat===lat&&p.lng===lng)){
+        centre.x+=2.8;centre.z+=5.7
+        if(hostRef.current&&hostRef.current.clientWidth<=760)zoom=Math.min(zoom,12)
+      }
+      engineRef.current?.travel(centre,zoom,false,entry?new THREE.Vector3(Math.sin(entry.facing)*700,650,Math.cos(entry.facing)*700):undefined)
     },
     followRoute(id) { return engineRef.current?.followRoute(id) ?? false },
     orbit(yaw,pitch) {

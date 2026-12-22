@@ -420,6 +420,38 @@ export const createLandmarkClock=()=>paintedModel('Enamel clock',[
   [parts.clockBezel,'#bb9459'],[parts.clockFace,'#fff4d4'],[parts.clockHands,'#203e34'],
 ])
 
+/** Metre-sized, painted inserts shared by the two station cells. */
+export function createRailwayDetails(){
+  const lancet = [[parts.lancetHood,'#e1c497'],[parts.lancetGlass,'#365055']] as const
+  // Reuse the station entrance lighting. Only the glass takes the warm
+  // emission, leaving iron frames, masonry and slate in the ambient light.
+  function glazed(name:string,pieces:Parameters<typeof paintedModel>[1],glass:typeof parts.timber){
+    const g=paintedModel(name,pieces),light=new Float32Array(g.getAttribute('position').count)
+    let start=0
+    for(const [piece] of pieces){
+      const end=start+piece.indices.length
+      if(piece===glass)light.fill(.57,start,end)
+      start=end
+    }
+    g.setAttribute('stationLight',new THREE.BufferAttribute(light,1))
+    return g
+  }
+  return {
+    portal:glazed('King’s Cross entrance arches',[
+      [parts.portalStone,'#d3b588'],[parts.portalIron,'#223d39'],[parts.portalGlass,'#486969'],
+    ],parts.portalGlass),
+    window:glazed('Midland pointed windows',lancet,parts.lancetGlass),
+    dormer:glazed('Midland gabled dormers',[
+      ...lancet,[parts.hotelDormer,'#a2533e'],[parts.hotelCoping,'#cfad85'],
+    ],parts.lancetGlass),
+    spire:paintedModel('Midland slate spires',[
+      [parts.towerSlate,'#405564'],[parts.towerRidges,'#829187'],[parts.towerFinial,'#c89d60'],
+    ]),
+    truss:paintedModel('Railway lattice girders',[[parts.railTruss,'#75837e']]),
+  }
+}
+export type RailwayModel=keyof ReturnType<typeof createRailwayDetails>
+
 export const createBalconyBracket=()=>paintedModel('Pavilion balcony brackets',[
   [parts.balconyBracket,'#e3d9bf'],
 ])

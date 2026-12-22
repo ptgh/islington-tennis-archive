@@ -32,9 +32,18 @@ export function createBoroughRailFinish(ballast: THREE.MeshStandardMaterial) {
       float sleeper = 1.0 - smoothstep(halfSleeper - pixel * .5, halfSleeper + pixel * .5, distanceAlong);
       sleeper *= 1.0 - smoothstep(1.23, 1.32, abs(trackMetres.y));
       sleeper *= 1.0 - smoothstep(.24, .55, pixel);
-      diffuseColor.rgb *= 1.0 - trackTop * sleeper * .44;
+      // Warm the timber between the rails. Darker stone at the shoulders
+      // and paired steel chairs break up the flat strips at close zoom.
+      float across = abs(trackMetres.y);
+      float crossPixel = max(.001, fwidth(trackMetres.y));
+      float shoulder = smoothstep(1.14, 1.49, across);
+      float seat = 1.0 - smoothstep(.12-crossPixel*.45, .16+crossPixel*.45, abs(across-.70));
+      seat *= sleeper * (1.0 - smoothstep(.14, .42, crossPixel));
+      diffuseColor.rgb *= 1.0 - trackTop * (.18*shoulder + .14*exp(-8.0*abs(across-.70)));
+      diffuseColor.rgb *= mix(vec3(1.0),vec3(.68,.53,.42),trackTop*sleeper);
+      diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.29,.30,.26),seat*trackTop*.76);
     `)
   }
-  material.customProgramCacheKey = () => 'borough-rail-sleepers-v1'
+  material.customProgramCacheKey = () => 'borough-rail-sleepers-v2'
   return material
 }

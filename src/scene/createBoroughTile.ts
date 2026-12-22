@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {bayCornersFit,createDormer,createFlowerBorder,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRoofExtractor,createRooflight,createStationFront} from './mapFurniture.ts'
+import {bayCornersFit,createDormer,createFlowerBorder,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRoofExtractor,createRooflight,createRailwayDetails,createStationFront} from './mapFurniture.ts'
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import borderSites from './borough-borders.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
@@ -15,6 +15,7 @@ import type { TrafficSpace } from './trafficSpace.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { boroughSlate, createMiniatureMaterials, cloneArchitecturalFinish, cloneWorldArchitecturalFinish, SHADOW_PROXY_LAYER } from './miniatureMaterials.ts'
 import { createFootprintGables, createFootprintRoof, setFlatRoofUVs } from './footprintRoof.ts'
+import { addRailDeck, addRailwayGantries } from './stationRail.ts'
 import { addLondonArchitecture } from './londonArchitecture.ts'
 import { addLondonStreetDetails, createStreetSignMaterials } from './londonStreetDetails.ts'
 import {addStationEntrance,addStationCanopy,createStationSignMaterials} from './stationEntrances.ts'
@@ -218,6 +219,7 @@ export function createBoroughMaterials() {
  const bronze=new THREE.MeshStandardMaterial({color:'#81775b',metalness:.48,roughness:.68})
  const weatheringSteel=new THREE.MeshStandardMaterial({color:'#a16a48',metalness:.22,roughness:.9,vertexColors:true})
  const streetSigns=createStreetSignMaterials()
+ const railwayDetails=createRailwayDetails()
  const stationFront=createStationFront(),stationSigns=createStationSignMaterials(),overgroundOrange=plain('#dc853e')
  const fineTrim=trim.clone()
  // Coverage fades at subpixel sizes while the instance batches keep depth writes.
@@ -247,7 +249,7 @@ export function createBoroughMaterials() {
  // The pilot's shared wall material uses vertex tinting. Neutral box colours
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
- return {busStop,bench,windowFrame,highbury,stationFront,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
+ return {railwayDetails,busStop,bench,windowFrame,highbury,stationFront,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
  animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,extractor,surround,dormer,flowers,detailPaint,
  setNight(night:boolean){
   // Keep the routes through dark parks legible without lighting the turf.
@@ -266,6 +268,7 @@ export function createBoroughMaterials() {
   stationFront.dispose();busStop.dispose();stem.dispose();kerb.dispose();doorcase.dispose();paint.dispose()
   iron.dispose();rooflight.dispose();extractor.dispose();surround.dispose()
   dormer.dispose();flowers.dispose();detailPaint.dispose()
+  for(const g of Object.values(railwayDetails))g.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
   for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
   box.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()
@@ -334,6 +337,19 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // The Blender seat faces local -X. Align it to the original +Z path normal.
  const benchMatrices=benches.map(site=>new THREE.Matrix4().makeRotationY(site.heading+Math.PI/2)
   .scale(new THREE.Vector3(.1,.1,.1)).setPosition(site.x,0,site.z))
+ const stationInserts=new Map<THREE.BufferGeometry,THREE.Matrix4[]>()
+ const architecture={
+  stationBrick,brick:londonBrick,concrete,glass,roof:londonRoof,slate:roofs[0],trim,metal,dark:door,red:liftRed,
+  detailPaint:materials.detailPaint,planting:finishes.parkGrass,polygon,collect,
+  part:(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,pitch=0)=>
+   part(m,x,y,z,w,h,d,angle,instances,pitch),
+  insert:(name:keyof typeof materials.railwayDetails,x:number,y:number,z:number,angle:number,sx=1,sy=sx,sz=sx)=>{
+   const g=materials.railwayDetails[name],rows=stationInserts.get(g)??[]
+   rows.push(new THREE.Matrix4().makeRotationY(angle).scale(new THREE.Vector3(sx*.1,sy*.1,sz*.1)).setPosition(x,y,z))
+   stationInserts.set(g,rows)
+  },
+ }
+ addRailwayGantries(cellId,data.railways,architecture)
  for(const f of data.railways)for(let i=1;i<f.points.length;i++){
   const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)
   if(len<.001)continue
@@ -354,7 +370,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(addStationCanopy(f,{roof:flatRoofs[0],metal,polygon,part})){detailedBuildings++;continue}
   if(addStationEntrance(f,{front:materials.stationFront.material,dark:door,trim,red:stopRed,orange:materials.overgroundOrange,signs:materials.stationSigns,part,collect}))entrances++
   if(addCaledonianClockTower(f,height,{stone:trim,dark:door,dial:white,roof:roofs[0],polygon,part,collect})){detailedBuildings++;continue}
-  if(addLondonArchitecture(f,height,{stationBrick,brick:londonBrick,concrete,glass,roof:londonRoof,trim,dark:door,red:liftRed,detailPaint:materials.detailPaint,polygon,part,collect})){detailedBuildings++;continue}
+  if(addRailDeck(f,architecture)||addLondonArchitecture(f,height,architecture)){detailedBuildings++;continue}
   if(addBarbicanArchitecture(f,height,{concrete,glass,roof:flatRoofs[0],dark:door,polygon,part})){detailedBuildings++;continue}
   if(addHighburyTerrace(f,{finishes:materials.highbury,glass,trim,dark:door,metal,roof:roofs[0],collect,
    part:(m,x,y,z,w,h,d,angle=0,detail=false)=>part(m,x,y,z,w,h,d,angle,detail?fine:instances)})){detailedBuildings++;yield;continue}
@@ -784,6 +800,25 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  for(const [geometry,matrices] of [[materials.dormer,dormers],[materials.flowers,beds]] as const){
   const mesh=batch(geometry,materials.detailPaint,matrices)
   if(mesh)mesh.name=geometry.name
+ }
+ for(const [g,matrices] of stationInserts){
+  let lit:THREE.Matrix4[]=[],unlit=matrices
+  if(g===materials.railwayDetails.portal){
+   lit=matrices;unlit=[]
+  }else if(g.hasAttribute('stationLight')){
+   // Stable room occupancy through camera moves, pause and cell reloads.
+   unlit=[]
+   for(const matrix of matrices){
+    const e=matrix.elements
+    const occupied=Math.sin(e[12]*41+e[13]*17+e[14]*79)>.3
+    if(occupied)lit.push(matrix)
+    else unlit.push(matrix)
+   }
+  }
+  const lights=batch(g,materials.stationFront.material,lit,true)
+  if(lights)lights.name=unlit.length?g.name+' · lit':g.name
+  const mesh=batch(g,materials.detailPaint,unlit,true)
+  if(mesh)mesh.name=g.name
  }
  const flags=batch(materials.busStop.geometry,materials.busStop.material,stops.map(stop=>
   new THREE.Matrix4().makeRotationY(stop.heading).setPosition(stop.x,0,stop.z)))

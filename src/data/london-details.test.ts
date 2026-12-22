@@ -10,6 +10,7 @@ import {londonArtworks,londonMasts,londonStreetNames} from './londonDetails.ts';
 import {places} from './places.ts';
 import {busStopSites} from '../scene/boroughFurniture.ts';
 import {boroughRoadProfile} from '../scene/boroughStreetEdges.ts';
+import {stationPoint} from '../scene/stationRoofs.ts';
 const files=fs.readdirSync('public/map/islington').filter(p=>p.endsWith('.json'));
 const cells=files.map(p=>({id:p.replace(/-[a-f0-9]+\.json$/,''),data:JSON.parse(fs.readFileSync('public/map/islington/'+p,'utf8')) as BoroughCell}));
 for(const id of [-72165470,4256246,4680891,107005576,5022282])test(`London landmark ${id} preserves the source ring and owns finite bounded geometry`,()=>{
@@ -39,6 +40,102 @@ for(const id of [-72165470,4256246,4680891,107005576,5022282])test(`London landm
   if(clock)assert.ok(clockDisposed);
  }finally{m.dispose();}
 });
+test('rooflights run down both King’s Cross sheds, the Barlow span and all six northern bays',()=>{
+ const m=createBoroughMaterials();
+ try{
+  for(const kings of [true,false]){
+   const f=cells.flatMap(c=>c.data.buildings).find(f=>Number(f.id)===(kings?-72165470:4256246))!;
+   const tile=createBoroughTile({buildings:[f],roads:[],parks:[],trees:[],water:[],railways:[]},m);
+   try{
+    const glazing=tile.root.children.filter(o=>o instanceof THREE.Mesh&&!(o instanceof THREE.InstancedMesh)&&o.material===m.glass);
+    const check=(across:number,depth:number,minY:number)=>{
+     const p=stationPoint(kings,across,depth);
+     const ray=new THREE.Raycaster(new THREE.Vector3(p.x,6,p.y),new THREE.Vector3(0,-1,0));
+     const hit=ray.intersectObjects(glazing,false)[0];
+     assert.ok(hit&&hit.point.y>minY,`${f.id} missing raised glazing at ${across}, ${depth}`);
+    };
+    if(kings){
+     for(const x of [-1.71,1.71])for(const depth of [1,9,16,24])check(x,depth,2);
+     const arches=tile.root.getObjectByName(m.railwayDetails.portal.name) as THREE.InstancedMesh;
+     assert.equal(arches.count,6);
+     assert.equal(arches.material,m.stationFront.material);
+    }else{
+     for(const depth of [1,10,21])check(3.84,depth,2.8);
+     for(let i=0;i<6;i++)for(const depth of [22,32,43])check(-.48+1.68*i,depth,1.8);
+    }
+   }finally{tile.dispose();}
+  }
+ }finally{m.dispose();}
+});
+
+test('hotel windows, dormers and spires share Blender meshes through cell eviction',()=>{
+ const f=cells.flatMap(c=>c.data.buildings).find(f=>Number(f.id)===15694166)!;
+ const m=createBoroughMaterials(),released=new Set<THREE.BufferGeometry>();
+ const models=Object.values(m.railwayDetails);
+ for(const g of models)g.addEventListener('dispose',()=>released.add(g));
+ try{
+  const tile=createBoroughTile({buildings:[f],roads:[],parks:[],trees:[],water:[],railways:[]},m);
+  try{
+   for(const g of [m.railwayDetails.window,m.railwayDetails.dormer,m.railwayDetails.spire]){
+    const mesh=tile.root.getObjectByName(g.name);
+    assert.ok(mesh instanceof THREE.InstancedMesh&&mesh.geometry===g&&mesh.count>1);
+    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite));
+   }
+   assert.ok(tile.root.getObjectByName('London landmark clocks'));
+   const rooms=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===m.railwayDetails.window);
+   assert.equal(rooms.length,2);
+   const pane=m.railwayDetails.window.getAttribute('stationLight');
+   assert.ok(pane.array.some(x=>x>0)&&pane.array.some(x=>x===0));
+   m.setNight(true);
+   assert.ok(rooms.some(o=>o instanceof THREE.Mesh&&o.material===m.stationFront.material)&&m.stationFront.material.emissiveIntensity>0);
+   m.setNight(false);
+   assert.equal(m.stationFront.material.emissiveIntensity,0);
+  }finally{tile.dispose();}
+  assert.equal(released.size,0);
+ }finally{m.dispose();}
+ assert.equal(released.size,models.length);
+});
+
+test('gantry and deck supports clear mapped rail beds, streets and adjacent buildings across cells',()=>{
+ const area=cells.filter(c=>['-2_3','-2_4','-3_3','-3_4'].includes(c.id));
+ const buildings=area.flatMap(c=>c.data.buildings);
+ const deck=(f:typeof buildings[number])=>Number(f.id)>=1423007800&&Number(f.id)<=1423007806;
+ const segments=area.flatMap(({data})=>[...data.railways,...data.roads].flatMap(f=>{
+  const radius=data.railways.includes(f)?.15:boroughRoadProfile(f.kind).width/2;
+  return f.points.slice(1).map(([x,z],i)=>({
+   line:new THREE.Line3(new THREE.Vector3(f.points[i][0],0,f.points[i][1]),new THREE.Vector3(x,0,z)),radius,
+  }));
+ }));
+ const m=createBoroughMaterials(),matrix=new THREE.Matrix4(),feet:THREE.Vector3[]=[];
+ let hangers=0;
+ try{
+  for(const {id,data} of area){
+   const tile=createBoroughTile({buildings:data.buildings.filter(deck),railways:data.railways,roads:[],parks:[],trees:[],water:[]},m,undefined,id);
+   try{
+    assert.ok(tile.root.getObjectByName(m.railwayDetails.truss.name));
+    for(const o of tile.root.children)if(o instanceof THREE.InstancedMesh){
+     for(let i=0;i<o.count;i++){
+      o.getMatrixAt(i,matrix);
+      const p=new THREE.Vector3().setFromMatrixPosition(matrix);
+      if(o.material===m.concrete)feet.push(p.setY(0));
+      if(o.material===m.paint&&Math.abs(p.y-.605)<.0001)hangers++;
+     }
+    }
+   }finally{tile.dispose();}
+  }
+ }finally{m.dispose();}
+ assert.equal(hangers,100,'include track intersections on the other side of a cell boundary');
+ assert.equal(feet.length,22+21,'each gantry footing and deck pier has a single owner');
+ const nearest=new THREE.Vector3();
+ for(const p of feet){
+  for(const {line,radius} of segments){
+   line.closestPointToPoint(p,true,nearest);
+   assert.ok(p.distanceTo(nearest)>radius+.1,`support at ${p.toArray()} obstructs a rail or street`);
+  }
+  assert.ok(!buildings.some(f=>!deck(f)&&containsPoint(p.x,p.z,f.points)));
+ }
+});
+
 test('detail records match stored roof hosts, road ways and unique artwork cells',()=>{
  for(const mast of londonMasts){const f=cells.flatMap(c=>c.data.buildings).find(f=>Number(f.id)===mast.buildingId)!;assert.ok(f);assert.ok(containsPoint((mast.lng+.115)*6900,-(mast.lat-51.549)*11100,f.points));}
  const roads=new Set(cells.flatMap(c=>c.data.roads.map(r=>String(r.id).split(':')[0])));

@@ -834,6 +834,91 @@ for z in (.39, 1.84):
 board(fittings, .673, 1.068, .175, .245, .094, at=-.04)
 board(gate_trim, .581, 1.123, .224, .046, .077, at=-.119)
 
+# King's Cross. A recessed pair of doors and a fanlight, with a segmented
+# stone arch and a projecting key. The six openings share this single bay.
+arch = model("portalStone", (.76, .56, .33), 80)
+frame = model("portalIron", (.065, .11, .12), 80)
+panes = model("portalGlass", (.13, .24, .25), 80)
+for side in (-1, 1):
+    board(arch, side*2.49, 1.52, .52, 3.04, .76)
+    board(arch, side*2.49, 2.95, .74, .23, .93)
+    board(arch, side*2.49, .27, .67, .54, .87)
+    board(frame, side*2.08, 1.5, .19, 3, .18, at=.14)
+    board(frame, side*1.01, 1.5, .083, 3, .13, at=.14)
+    board(frame, 0, 1.55+side*1.19, 4.14, .098, .13, at=.14)
+board(frame, 0, 1.5, .14, 3, .15, at=.14)
+board(frame, 0, 3, 4.46, .18, .24, at=.08)
+def arc_point(angle, r):
+    return (r*cos(angle), 3+r*sin(angle))
+
+rail(panes, [(-2.24, .02), (2.24, .02)] +
+     [arc_point(tau*i/36, 2.24) for i in range(19)], .09, .28)
+for i in range(13):
+    a, b = tau*i/26, tau*(i+1)/26
+    key = i == 6
+    radius = 2.94 if key else 2.76
+    rail(arch, [arc_point(a, 2.225), arc_point(a, radius),
+                arc_point(b, radius), arc_point(b, 2.225)], 1.07 if key else .76)
+    if i in (2, 5, 8, 11):
+        rail(frame, [(0, 3), arc_point(a-.022, 2.26), arc_point(a+.022, 2.26)], .10, .13)
+
+# Midland hotel. A pointed lancet with a stone hood moulding. The same
+# opening is recessed into the brick gables of the slate dormers.
+hood = model("lancetHood", (.78, .63, .42), 87)
+lancet = model("lancetGlass", (.065, .145, .165), 87)
+rail(lancet, [(-.91, .1), (.91, .1), (.91, 2.33), (.66, 2.88),
+               (0, 3.54), (-.66, 2.88), (-.91, 2.33)], .14, -.04)
+for side in (-1, 1):
+    profile = [(.87, 2.22), (.64, 2.83), (0, 3.46), (0, 3.77),
+               (.84, 2.97), (1.1, 2.29)]
+    rail(hood, [(x*side, z) for x, z in profile], .29, -.1)
+    rail(hood, [(side*.87, .13), (side*1.05, .13),
+                (side*1.05, 2.3), (side*.87, 2.3)], .21, -.06)
+board(hood, 0, .13, 2.34, .26, .4, at=-.08)
+board(hood, 0, 1.61, .102, 2.95, .072, at=-.13)
+board(hood, 0, 2.23, 1.83, .089, .09, at=-.137)
+gable = model("hotelDormer", (.45, .17, .093), 91)
+coping = model("hotelCoping", (.72, .55, .36), 91)
+rail(gable, [(-1.42, 0), (1.42, 0), (1.42, 2.83), (0, 4.61), (-1.42, 2.83)], 2.85, 1.46)
+for side in (-1, 1):
+    rail(coping, [(0, 4.48), (0, 4.83), (side*1.67, 2.85), (side*1.67, 2.49)], 3.08, 1.39)
+# Tapered slate cap, hips and gilded finial. The square base fits the clock
+# stage and the same shape at smaller scales tops the four corner turrets.
+slate_cap = model("towerSlate", (.075, .12, .15), 100)
+ridges = model("towerRidges", (.31, .36, .35), 100)
+gold = model("towerFinial", (.78, .49, .16), 100)
+for bm, rings in [(slate_cap, [(5, 0), (4.25, 1.55), (.23, 13)]),
+                  (ridges, [(5.16, -.14), (5.16, .16), (4.96, .24)]),
+                  (gold, [(.41, 12.54), (.34, 13.45), (.086, 14.6)])]:
+    rows = [[bm.verts.new((sx*r, sy*r, z)) for sx, sy in
+             [(-1, -1), (1, -1), (1, 1), (-1, 1)]] for r, z in rings]
+    for lower, upper in zip(rows, rows[1:]):
+        for j in range(4):
+            bm.faces.new((lower[j-1], lower[j], upper[j], upper[j-1]))
+    bm.faces.new(rows[0])
+    bm.faces.new(rows[-1])
+for quarter in range(4):
+    start = len(ridges.verts)
+    rail(ridges, [(-4.22, 1.52), (4.22, 1.52), (4.14, 1.84), (-4.14, 1.84)], .16, -4.24)
+    for side in (-1, 1):
+        # Hip flashing follows the rake of each facet.
+        section = [(side*4.25, 1.55), (side*.23, 13), (side*.03, 13), (side*4.03, 1.55)]
+        edge = len(ridges.verts)
+        rail(ridges, section, .15)
+        for v in list(ridges.verts)[edge:]:
+            v.co.y -= 4.25-(v.co.z-1.55)*4.02/11.45
+    bmesh.ops.rotate(ridges, cent=Vector(), matrix=Matrix.Rotation(quarter*tau/4, 3, 'Z'),
+                     verts=list(ridges.verts)[start:])
+
+# One four-metre overhead line gantry panel. Tiled over the mapped running
+# lines with a small amount of stretch to land on the two end standards.
+truss = model("railTruss", (.21, .25, .24), 111)
+for z in (.085, 1.115):
+    rail(truss, [(-2, z-.085), (2, z-.085), (2, z+.085), (-2, z+.085)], .33)
+for side in (-1, 1):
+    rail(truss, [(0, 1.04), (side*1.78, .17), (side*2, .17), (side*.23, 1.04)], .153)
+rail(truss, [(-.074, .17), (.074, .17), (.074, 1.04), (-.074, 1.04)], .14)
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
