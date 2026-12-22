@@ -50,7 +50,7 @@ function LondonMap({clubId,onClub,onExplore,onHome}:{clubId:IconicClubId;onClub:
 // Group nearby stops that would overlap on the regional map.
 // The shared marker follows the selected venue and its choices stay in date order.
 const tourStop=(t:Tournament)=>alpineStop(t)?'Alps':t.country==='UK'?'Britain':t.country==='Netherlands'?'Netherlands':
-  ['Rouen','Strasbourg','Paris'].includes(t.city)?'France':
+  ['Montpellier','Rouen','Strasbourg','Paris'].includes(t.city)?'France':
   t.country==='Canada'||t.country==='Mexico'||t.country==='Germany'||t.country==='Sweden'?t.country:
   t.city==='Miami Gardens'||t.city==='Delray Beach'?'Florida':
   t.city==='Winston-Salem'||t.city==='Charleston'?'Carolinas':
@@ -79,7 +79,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
     Wuhan:[-4,-25], Shanghai:[35,-23], Hangzhou:[13,49], 'Hong Kong':[-37,25],
     Rotterdam:[-61,-132], Rosmalen:[-61,-129], Hamburg:[-15,-109], Stockholm:[30,-58], 'Båstad':[54,-89],
     Britain:[-62,-62], Basel:[-40,-90], Halle:[10,-56], Berlin:[-13,-104], 'Bad Homburg':[10,-29], Vienna:[36,-82],
-    Paris:[-83,-17], Rouen:[-74,-9], Strasbourg:[-130,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
+    Montpellier:[-91,-62], Paris:[-83,-17], Rouen:[-74,-9], Strasbourg:[-130,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
     Madrid:[-40,-10], Barcelona:[-6,-5], 'Roquebrune-Cap-Martin':[42,11],
     'Santa Ponça':[-27,43], Rome:[29,60], Umag:[72,31], Turin:[-17,36], Bologna:[18,-18],
     California:[-26,-13], Frisco:[-27,9], Houston:[1,65], Mason:[-43,-47], Carolinas:[41,51],
@@ -279,6 +279,7 @@ function PracticePlan({now,originId,surface,onPlan,onCompare,onHub}:{
         <button className="text-button" onClick={()=>onHub('serve',originId,undefined,proposal)}><Icon name="court" size={16}/> Six-serve challenge</button>
         <button className="text-button" onClick={()=>onHub('return',originId,undefined,proposal)}><Icon name="court" size={16}/> Six-return challenge</button>
         <button className="text-button" onClick={()=>onHub('plus',originId,undefined,proposal)}><Icon name="ball" size={16}/> Serve + 1</button>
+        <button className="text-button" onClick={()=>onHub('receive',originId,undefined,proposal)}><Icon name="ball" size={16}/> Return + 1</button>
       </div>
     </div>
     <CourtConnections originId={originId} onHub={onHub} onPlan={invalid?undefined:id=>onPlan(id,prepared)}/>
@@ -298,7 +299,7 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
   const calendar = tournamentCalendar(event);
   const region=tournamentRegion(event);
   const artwork=event.city==='Buenos Aires'?'buenos-aires':event.city==='Rio de Janeiro'?'rio':
-    event.city==='Hong Kong'?'hong-kong':['Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide','Auckland','Canberra'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
+    event.city==='Hong Kong'?'hong-kong':['Montpellier','Frisco','Umag','Doha','Rotterdam','Perth','Sydney','Brisbane','Melbourne','Hobart','Adelaide','Auckland','Canberra'].includes(event.city)?event.city.toLowerCase():event.city==='Båstad'?'bastad':event.city==='Gstaad'?'gstaad':event.city==='Kitzbühel'?'kitzbuhel':region==='africa'?event.city.toLowerCase():event.city==='Strasbourg'?'alsace':event.city==='Rouen'?'rouen':
     ['Berlin','Bad Homburg'].includes(event.city)?'kurpark':event.city==='Mérida'?'merida':event.country==='Japan'?'japan':tourStop(event)==='Florida'?'florida':region==='europe'&&event.surface==='Clay'?'gallery':event.surface==='Grass'&&event.country!=='UK'?'summer':event.indoor?'indoor':event.country==='Canada'||event.country==='Mexico'?event.country.toLowerCase()
     :region==='asia'||region==='gulf'||region==='south'?region:undefined;
   const surface=event.id==='charleston-2027'?'green-clay':event.surface.toLowerCase();
@@ -591,7 +592,8 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           </p>}
           <div className="atlas-event-list">{listed.map((event,i)=>{
             const team=matchedTeam(event,tourQuery);
-            return <button key={event.id} aria-pressed={selected?.id===event.id} onClick={()=>chooseEvent(event)}><span className={`atlas-event-index ${event.surface.toLowerCase()}`}>{String(i+1).padStart(2,'0')}</span><span className="atlas-event-copy"><strong>{saved.includes(event.id)&&<Icon name="bookmark" size={15}/>}{event.name}</strong><span>{event.city} · {team?team.country+' · Group '+team.group:matchedEntry(event,tourQuery)??event.category}</span></span><span className="atlas-event-when">{tournamentDates(event)}<span>{tournamentStatus(event,now)}</span></span><Icon name="arrow" size={17}/></button>;
+            const next=filter==='sessions'?nextTourSession(event,now):undefined;
+            return <button key={event.id} aria-pressed={selected?.id===event.id} onClick={()=>chooseEvent(event)}><span className={`atlas-event-index ${event.surface.toLowerCase()}`}>{String(i+1).padStart(2,'0')}</span><span className="atlas-event-copy"><strong>{saved.includes(event.id)&&<Icon name="bookmark" size={15}/>}{event.name}</strong><span>{event.city} · {team?team.country+' · Group '+team.group:matchedEntry(event,tourQuery)??event.category}</span></span><span className="atlas-event-when">{tournamentDates(event)}<span>{next?'London time · '+sessionInLondon(event,next.date,next.time):tournamentStatus(event,now)}</span></span><Icon name="arrow" size={17}/></button>;
           })}</div>
           {!events.length&&!activeMonth&&!tourQuery.trim()&&<p role="status">{filter==='saved'?'No upcoming events saved. Choose All events, open a tournament and select Save.':'No upcoming events in this selection.'}</p>}
           {diary&&<a className="text-button atlas-save-diary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(diary)}`} download={`tennis-${filter}.ics`}>Save confirmed events in this list (.ics) <Icon name="arrow" size={16}/></a>}

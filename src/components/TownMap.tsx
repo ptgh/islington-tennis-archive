@@ -1,4 +1,4 @@
-import { miniCamera, type MiniView } from '../scene/miniCourt'
+import { miniCamera, miniCourtCorners, type MiniView } from '../scene/miniCourt'
 import { parkGuide } from '../data/parkGuides'
 import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
@@ -31,7 +31,7 @@ import { freeLabel, type NextFree } from '../data/freeCourts'
 import { cameraAvailability, type TrafficCamera } from '../data/trafficCameras'
 import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, fitBoroughHaze, SCENE_TONE_MAPPING, createOcclusionExclusionTracker } from '../scene/renderQuality'
 import { createIslington, type IslingtonWorld, type BusRideStatus } from '../scene/createIslington'
-import { boroughBounds, boroughGeography, courtPicker, courtsNearVenue, highburyNorthCourts, otherCourtPins } from '../scene/boroughGeometry'
+import { boroughBounds, boroughCourts, boroughGeography, courtPicker, courtsNearVenue, highburyNorthCourts, otherCourtPins } from '../scene/boroughGeometry'
 import { BOROUGH_NEIGHBOURS, NEIGHBOUR_LABEL_MAX_ZOOM } from '../scene/createBoroughBoundary'
 import '../scene/TownMap.css'
 import {places} from '../data/places'
@@ -139,6 +139,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   const neighbourRefs = useRef(new Map<string, HTMLDivElement>())
   const siteRefs = useRef(new Map<string, HTMLButtonElement>())
   const viewRefs = useRef(new Map<number,{position:THREE.Vector3;label:HTMLSpanElement}>())
+  const courtOutlineRef = useRef<SVGPolygonElement>(null)
   const courtHoverRef = useRef<HTMLDivElement>(null)
   const courtHoverNameRef = useRef<HTMLElement>(null)
   const courtHoverAction = useRef<HTMLElement>(null)
@@ -600,6 +601,26 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         return {x,y}
       }
     }
+    let hoverId:number|undefined, outlineId:number|undefined
+    let corners:ReturnType<typeof miniCourtCorners>=[]
+    const projectOutline=()=>{
+      const outline=courtOutlineRef.current
+      if(!outline)return
+      const {activeVisitId,activeCourtId}=runtimeRef.current
+      const id=!game&&!journey&&camera.zoom>=2.2?(hoverId??(activeVisitId?activeCourtId:undefined)):undefined
+      if(id!==outlineId){
+        outlineId=id
+        const court=id===undefined?undefined:boroughCourts.find(c=>c.id===id)
+        corners=court?miniCourtCorners(court):[]
+        if(!court)outline.removeAttribute('points')
+      }
+      if(!corners.length)return
+      const points=corners.map(({x,z})=>{
+        projection.set(x,.016,z).project(camera)
+        return ((1+projection.x)*width/2).toFixed(1)+','+((1-projection.y)*height/2).toFixed(1)
+      }).join(' ')
+      if(points!==outline.getAttribute('points'))outline.setAttribute('points',points)
+    }
     let lightClock = new Date()
     let previousVan=world.vanPosition.clone()
     const frame = () => {
@@ -630,6 +651,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       composer.render()
       if(game&&!journey)game.view.reveal()
       const runtime = runtimeRef.current
+      projectOutline()
       // Map view numbers follow the picker order and leave court taps to the canvas.
       viewSpace.length=0
       for(const {position,label} of viewRefs.current.values()){
@@ -833,11 +855,17 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     // The tag carries the name while hovering, so the court's own label steps aside.
     let coveredLabel:HTMLElement|null=null
     const coverLabel=(label:HTMLElement|null)=>{if(label===coveredLabel)return;coveredLabel?.classList.remove('court-site--covered');label?.classList.add('court-site--covered');coveredLabel=label}
-    const hideCourtHover=()=>{host.classList.remove('town-map--over-court');coverLabel(null);if(courtHoverRef.current)courtHoverRef.current.style.display='none'}
+    const hideCourtHover=()=>{
+      if(hoverId!==undefined){hoverId=undefined;projectOutline()}
+      host.classList.remove('town-map--over-court')
+      coverLabel(null)
+      if(courtHoverRef.current)courtHoverRef.current.style.display='none'
+    }
     const pointerMove=(event:PointerEvent)=>{
       if(event.pointerType!=='mouse')return
       const court=event.buttons?null:courtUnder(event),tip=courtHoverRef.current,name=courtHoverNameRef.current
       if(!court||!tip||!name){hideCourtHover();return}
+      if(hoverId!==court.courtId){hoverId=court.courtId;projectOutline()}
       host.classList.add('town-map--over-court')
       coverLabel(siteRefs.current.get(court.id)??null)
       const {activeVisitId,activeCourtId}=runtimeRef.current
@@ -982,6 +1010,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       </section>}
       {busRide&&<div ref={busPinRef} className="bus-tour-marker" aria-hidden="true" style={{display:'none'}}><span><Icon name="bus" size={14}/> {busRide.id}</span></div>}
       {BOROUGH_NEIGHBOURS.map(place=><div className="borough-neighbour" aria-hidden="true" key={place.name} ref={element=>{if(element)neighbourRefs.current.set(place.name,element);else neighbourRefs.current.delete(place.name)}} style={{display:'none'}}><span>{place.name}</span></div>)}
+      <svg className="court-outline" aria-hidden="true"><polygon ref={courtOutlineRef}/></svg>
       {visitViews?.map(({id,x,z},i)=><span className="court-view-number" key={id} aria-hidden="true" style={{display:'none'}}
         ref={label=>{
           if(label)viewRefs.current.set(id,{position:new THREE.Vector3(x,.03,z),label})

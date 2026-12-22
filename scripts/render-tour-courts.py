@@ -857,6 +857,50 @@ def rotterdam_stand():
         beam(tip, Vector((-6+i*2.47,10,6.93)), .18)
 
 
+def winter_arena(texas):
+    """Open-front indoor cutaways. A folded Mediterranean roof and a Texas star."""
+    navy = paint('Box gallery', '102850' if texas else '272351')
+    window = paint('Court reflections', '5bafd2' if texas else '4bb9b9')
+    trim = paint('Ribbon lights', 'ee4238' if texas else 'ffba41')
+    roof = paint('Roof shell', 'b5cbdc' if texas else '28a7a0')
+    block('Gallery', (0,12,5.03), (30,.85,4.72), navy, .14)
+    for i in range(-6,7):
+        x = i*2.27
+        block('Suite', (x,11.51,5.18), (2.07,.19,1.93), window, .09)
+        block('Ribbon', (x,11.31,3.95), (2.24,.19,.36), trim, .06)
+        block('Lamp', (x,10.89,6.65), (1.62,.53,.39), ivory, .07)
+    if texas:
+        for side in (-1,1):
+            for i in range(5):
+                x = (4.7+i*2.3)*side
+                block('Ribbed roof', (x,10,7.7), (2.23,5.7,.54), roof, .05)
+                block('Navy fascia', (x,7.15,7.61), (2.3,.3,.65), navy)
+                rail = block('Roof brace', (x,9.5,8.49), (.18,5.63,.22), ivory)
+                rail.rotation_euler.x = .21
+        block('Star board', (0,10,8.1), (7.69,2,6.42), navy, .38)
+        star = bpy.data.meshes.new('Lone star')
+        points = [(radius*sin(tau*i/10),y,8.04+radius*cos(tau*i/10))
+                  for y in (8.73,9.03) for i in range(10) for radius in (1.18 if i%2 else 2.93,)]
+        star.from_pydata(points, [], [tuple(reversed(range(10))),tuple(range(10,20))]+[
+            (i,(i+1)%10,(i+1)%10+10,i+10) for i in range(10)])
+        star.materials.append(ivory)
+        scene.collection.objects.link(bpy.data.objects.new('Lone star', star))
+        for side in (-1,1):
+            block('End zone light', (side*14.87,0,2.44), (.48,16,.45), trim, .07)
+    else:
+        for i in range(-5,6):
+            x = i*2.67
+            z = 9.05 + 1.26*cos(i*.61)
+            fin = block('Curved roof panel', (x,10,z), (2.88,6.4,.52), roof, .08)
+            fin.rotation_euler.y = .28*sin(i*.61)
+            edge = block('Sunlit edge', (x,6.8,z), (2.87,.33,.62), trim, .08)
+            edge.rotation_euler.y = fin.rotation_euler.y
+            block('Clerestory', (x,12,(z+6.7)/2), (2.67,.56,max(.2,z-6.84)), window)
+        for side in (-1,1):
+            for i in range(4):
+                block('Facade fin', (side*(12+i*.9),10.7,4.6), (.36,1.42,4.32), ivory, .07)
+
+
 def bastad_stand():
     """A seaside gallery in Swedish red, with striped awnings and a raised flag."""
     red, tile = paint('Falun red', 'b33729'), paint('Tile', '783525')
@@ -1066,6 +1110,8 @@ surfaces = (
     ('south','aa4b30','e18051','df7446','1e8090'),
     ('buenos-aires','ac4827','e47942','de7142','2f90b5'),
     ('rio','ad452a','ea7d45','e0713f','ecb536'),
+    ('montpellier','353277','487bda','487bda','ffaf3e'),
+    ('frisco','11506e','167db7','167db7','df4545'),
     ('parks','376a56','4b9297','4b9297','518950'),
     ('gulf','30647a','398ccc','398ccc','942f4b'),
     ('florida','298d8e','2254ac','265ab2','ea775d'),
@@ -1103,7 +1149,7 @@ for name, outside, court, stripe, trim in surfaces:
         bpy.data.objects.remove(obj,do_unlink=True)
     for obj in base:
         if obj.name.startswith(('Parasol pole','Striped canopy')):
-            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen','rotterdam',*oceania)
+            obj.hide_render = obj.hide_viewport = name in ('indoor','rouen','rotterdam','montpellier','frisco',*oceania)
         if obj.name.startswith(('Stand footing','Terrace','Aisle step','Seat row','Seat back')):
             obj.hide_render = obj.hide_viewport = name == 'parks'
     if name == 'asia':
@@ -1138,6 +1184,8 @@ for name, outside, court, stripe, trim in surfaces:
         oceania_stand(name)
     if name == 'hong-kong':
         hong_kong_stand()
+    if name in ('montpellier','frisco'):
+        winter_arena(name == 'frisco')
     if name == 'rotterdam':
         rotterdam_stand()
     if name == 'bastad':
@@ -1157,10 +1205,10 @@ for name, outside, court, stripe, trim in surfaces:
     if name in ('asia','japan','gulf','south','parks','canada','mexico','merida','indoor','summer','kurpark','alsace','rouen','gallery','florida','marrakech','rabat','umag','doha','hong-kong','rotterdam','bastad','gstaad','kitzbuhel'):
         camera.data.ortho_scale = 48
         camera.rotation_euler = (Vector((0,2.5,2.65))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('hong-kong','rotterdam','buenos-aires','rio',*oceania):
+    if name in ('hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco',*oceania):
         camera.data.ortho_scale = 51
         camera.rotation_euler = (Vector((0,2.5,4.25))-camera.location).to_track_quat('-Z','Y').to_euler()
-    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio',*oceania):
+    if name in ('umag','doha','hong-kong','rotterdam','buenos-aires','rio','montpellier','frisco',*oceania):
         bpy.ops.object.light_add(type='AREA', location=(3,0,10))
         fill = bpy.context.object
         fill.data.shape, fill.data.size, fill.data.size_y, fill.data.energy = 'RECTANGLE', 22, 5, 2900

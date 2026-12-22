@@ -86,6 +86,8 @@
 .court-site:is(:hover,:focus-visible) .court-site__time{display:block}
 @media(pointer:coarse){.court-site__dot::before{content:'';position:absolute;inset:-14px;border-radius:50%}}
 .court-site[data-label-left] .court-site__label{left:auto;right:11px}
+.court-outline{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;fill:#ffe9a00a;stroke:#ffedabba;stroke-width:1.5;stroke-linejoin:round}
+.town-map--over-court .court-outline{stroke:#ffedab;fill:#ffe9a01a}
 .court-view-number{position:absolute;top:-9px;left:-9px;z-index:2;width:18px;height:18px;border-radius:50%;background:#faf8eaf0;color:#193f36;box-shadow:0 1px 5px #0c302e66;text-align:center;font:700 11px/18px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;transition:none}
 .court-hover small span:not(:empty){display:block;color:#315d4c;margin-top:4px}
 .court-site:hover,.court-site:focus-visible{z-index:6}

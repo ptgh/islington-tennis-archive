@@ -23,6 +23,11 @@
   .court-practice-drills button{white-space:normal;min-height:36px}
 }
 .court-practice::-webkit-scrollbar{display:none}
+.practice-local{border-top:1px solid #d7e2d1;padding:14px 0;font-size:13px}
+.practice-local>p{font-size:12px;line-height:1.4;color:#526957;margin:5px 0 10px}
+.practice-local>div{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.practice-local button{display:flex;flex-direction:column;align-items:center;gap:6px;background:#eff3e9;border:1px solid #d7e2d1;border-radius:9px;padding:9px 5px;color:inherit;font-size:12px;font-weight:500;line-height:1.25;text-wrap:balance}
+.practice-local button:hover{background:#dde8d3}
 .court-practice-intro{font-size:12px}
 .court-practice-idea>p{font-size:12px}
 .court-practice-idea button{font-size:11.5px}

@@ -45,9 +45,15 @@ export const returnTargets = [
 // Carry the original feed side with each shot. Two missed targets can be on
 // the same wing, even when their landing points coincide in the middle.
 export function drillTargets(challenge) {
-  return (challenge === 'return' ? returnTargets : serveTargets)
+  return (challenge === 'return' || challenge === 'receive' ? returnTargets : serveTargets)
     .map((target, i) => {
       const side = i % 2 ? -1 : 1;
+      // Return deep, then change direction into the shorter open lane.
+      // Split the two middle returns left and right on the next shot.
+      if (challenge === 'receive') {
+        const lane = target.y ? -Math.sign(target.y) : side;
+        return { ...target, side, follow: { label: 'Open lane', x: -6.7, y: 3 * lane, side } };
+      }
       if (challenge !== 'plus') return { ...target, side };
       // Open up the opposite lane with a wide serve, change sides after
       // the T, and play deep through the middle after a body serve.

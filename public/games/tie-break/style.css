@@ -19,6 +19,7 @@ canvas,button{-webkit-tap-highlight-color:transparent}
 .score-divider{color:#c2cebb}
 .rally-strip{gap:18px;border-left:1px solid #ffffff45;padding-left:22px;font-size:13px;color:#dce6d7}
 .rally-strip b{margin-left:4px;font-size:16px;font-weight:550;color:var(--paper)}
+html:not(.plus-one.returns) .receive-only,.returns .plus-only,
 .plus-one .drill-only.serve-only,html:not(.plus-one) .plus-only,.returns .serve-only,html:not(.returns) .return-only{display:none}
 html:not(.drill) :is(#drill-score,.drill-only),.drill :is(#scoreboard,.rally-strip,.match-only){display:none}
 #drill-score,#marks{display:flex;align-items:center;justify-content:center;gap:12px}

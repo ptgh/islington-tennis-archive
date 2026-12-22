@@ -103,15 +103,15 @@ export function courtPlanNotes(id:string,practice?:string) {
 }
 
 // A selected day is a London civil day, intersected with the same 48-hour snapshot.
-export function nextListedStart(id:string,{fresh,slots,now}:{fresh:boolean;slots:FreeSlot[];now:number},stamp?:number,atOrAfter?:number){
-  if(!fresh||!LIVE_TIME_VENUES.includes(id))return;
+export function listedStarts(id:string,{fresh,slots,now}:{fresh:boolean;slots:FreeSlot[];now:number},stamp?:number,atOrAfter?:number){
+  if(!fresh||!LIVE_TIME_VENUES.includes(id))return [];
   const venue=bookableVenues.find(v=>v.id===id);
   let from=Math.max(now,atOrAfter??now),until=now+48*3600000;
   if(stamp!==undefined){
     from=Math.max(from,londonPreviewTime(new Date(stamp),0));
     until=Math.min(until,londonPreviewTime(new Date(stamp+86400000),0));
   }
-  if(venue&&from<until)return courtStarts(venue,slots,from,until)[0];
+  return venue&&from<until?courtStarts(venue,slots,from,until):[];
 }
 
 // Stable sort keeps distance order for equal starts and for unlisted venues.

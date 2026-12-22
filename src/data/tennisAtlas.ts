@@ -1,7 +1,7 @@
 /** Curated event records, with official sources for each event.
  * Dates are local event dates, not live match schedules. Keep unconfirmed editions undated.
  */
-export const ATLAS_CHECKED = '19–21 December 2026';
+export const ATLAS_CHECKED = '19–22 December 2026';
 export const LTA_CALENDAR = 'https://www.lta.org.uk/fan-zone/event-calendar/';
 
 export type IconicClubId = 'wimbledon' | 'queens';
@@ -82,6 +82,9 @@ const summerEntries=['Aryna Sabalenka','Alexander Zverev','Elena Rybakina','Alex
 const aucklandEntries=['Elina Svitolina','Iva Jovic','Alexandra Eala','Xinyu Wang','Magda Linette','Sonay Kartal',
   'Janice Tjen','Caty McNally','Camila Osorio','Tommy Paul','Jakub Menšík','Brandon Nakashima','Luciano Darderi',
   'Alejandro Tabilo','Cameron Norrie','Sebastián Báez'];
+// Rotterdam's published singles field also appears on the Melbourne entry list.
+const rotterdamEntries=['Carlos Alcaraz','Daniil Medvedev','Arthur Fils','Alex de Minaur',
+  'Félix Auger-Aliassime','Alexander Bublik','Tallon Griekspoor'];
 const southEntries=['Lorenzo Musetti','Casper Ruud','Flavio Cobolli'];
 const buenosAiresEntries=[...southEntries,'Ignacio Buse','Francisco Cerúndolo'];
 const canberraMelbourne=['Marin Čilić','Mananchaya Sawangkaew','Viktorija Golubic'];
@@ -195,7 +198,7 @@ export const tournaments: Tournament[] = [
     dateNote:'The two tours meet at The Drive in the last week before Melbourne. Adelaide runs half an hour behind Melbourne.', source:summerCalendar, url:'https://www.tennis.com.au/adelaide-international' },
   { id:'australian-open-2027', directory:{players:'https://ausopen.com/articles/news/australian-open-2027-entry-lists-revealed',playersYear:2027,
       draws:'https://ausopen.com/draws',order:'https://ausopen.com/schedule'},
-    entries:[...new Set([...summerEntries,...hobartEntries,...adelaideEntries,...aucklandEntries,...canberraMelbourne,...buenosAiresEntries,'Carlos Alcaraz','Emma Raducanu','Talia Gibson',
+    entries:[...new Set([...summerEntries,...hobartEntries,...adelaideEntries,...aucklandEntries,...canberraMelbourne,...buenosAiresEntries,...rotterdamEntries,'Emma Raducanu','Talia Gibson',
       'Holger Rune','Loïs Boisson','Thanasi Kokkinakis'])].sort((a,b)=>a.localeCompare(b,'en')),
     name:'Australian Open', city:'Melbourne', country:'Australia', venue:'Melbourne Park', lat:-37.822, lng:144.978,
     category:'Grand Slam', surface:'Hard', year:2027, start:'2027-01-17', end:'2027-01-31', status:'published',
@@ -204,6 +207,14 @@ export const tournaments: Tournament[] = [
     category:'WTA 500', surface:'Hard', year:2027, start:'2027-01-30', end:'2027-02-06', status:'published',
     dateNote:'The Gulf swing starts at the International Tennis Centre. The opening weekend overlaps with the singles finals in Melbourne.',
     source:'https://www.mubadalaabudhabiopen.com/faqs/', url:'https://www.mubadalaabudhabiopen.com/' },
+  { id:'montpellier-2027', name:'Open Occitanie', city:'Montpellier', country:'France', venue:'Sud de France Arena', lat:43.5733, lng:3.9517,
+    category:'ATP 250', surface:'Hard', indoor:true, year:2027, start:'2027-01-31', end:'2027-02-07', status:'published',
+    sessions:{
+      '2027-01-31':['10:30'],'2027-02-01':['12:00'],'2027-02-02':['12:30'],'2027-02-03':['12:30'],
+      '2027-02-04':['12:30'],'2027-02-05':['12:30'],'2027-02-06':['12:30'],'2027-02-07':['12:30','15:00'],
+    },
+    dateNote:'Qualifying begins on Sunday 31 January. On finals day, doubles starts at 12.30pm and singles at 3pm local time.',
+    source:'https://www.openoccitanie.com/programme/', url:'https://www.openoccitanie.com/' },
   { id:'buenos-aires-2027', name:'Argentina Open', city:'Buenos Aires', country:'Argentina', venue:'Buenos Aires Lawn Tennis Club', lat:-34.569, lng:-58.425,
     category:'ATP 250', surface:'Clay', year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     entries:buenosAiresEntries,
@@ -266,7 +277,8 @@ export const tournaments: Tournament[] = [
     category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
     dateNote:'Qualifying opens the first weekend at Ahoy. The indoor tournament also hosts wheelchair tennis. Times below are session starts, and individual matches can start later.',
     source:'https://www.abnamro-open.nl/en/tickets', url:'https://www.abnamro-open.nl/en/',
-    directory:{players:'https://www.abnamro-open.nl/en/tennis/players'},
+    entries:rotterdamEntries,
+    directory:{players:'https://www.abnamro-open.nl/en/tennis/players/2027',playersYear:2027},
     sessions:{
       '2027-02-06':['10:00'],'2027-02-07':['10:00'],'2027-02-08':['11:00','19:30'],
       '2027-02-09':['11:00','19:30'],'2027-02-10':['11:00','19:30'],'2027-02-11':['11:00','19:30'],
@@ -274,7 +286,12 @@ export const tournaments: Tournament[] = [
     } },
   { id:'dallas-2027', name:'Nexo Dallas Open', city:'Frisco', country:'USA', venue:'Ford Center at The Star', lat:33.11, lng:-96.828,
     category:'ATP 500', surface:'Hard', indoor:true, year:2027, start:'2027-02-06', end:'2027-02-14', status:'published',
-    dateNote:'Indoor tennis in Texas. Qualifying starts on 6 February and the finals fall on 14 February.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
+    sessions:{
+      '2027-02-06':['10:00'],'2027-02-07':['12:00'],'2027-02-08':['12:00','19:00'],
+      '2027-02-09':['12:00','19:00'],'2027-02-10':['12:00','19:00'],'2027-02-11':['12:00','19:00'],
+      '2027-02-12':['12:00','19:00'],'2027-02-13':['11:00','17:00'],'2027-02-14':['13:00'],
+    },
+    dateNote:'Qualifying starts on 6 February. From Monday to Friday, the evening sessions begin at 1am the following day in London.', source:'https://www.dallasopen.com/en/tickets/single-session-tickets', url:'https://www.dallasopen.com/en/' },
   { id:'delray-2027', name:'Delray Beach Open', city:'Delray Beach', country:'USA', venue:'Delray Beach Tennis Center', lat:26.462, lng:-80.076,
     category:'ATP 250', surface:'Hard', year:2027, start:'2027-02-12', end:'2027-02-21', status:'published',
     sessions:{
@@ -630,7 +647,7 @@ const tourZones: Record<string,string> = {
   Barcelona:'Europe/Madrid', Munich:'Europe/Berlin', Geneva:'Europe/Zurich', Hamburg:'Europe/Berlin',
   Rosmalen:'Europe/Amsterdam', Rotterdam:'Europe/Amsterdam', Stuttgart:'Europe/Berlin', Halle:'Europe/Berlin', 'Santa Ponça':'Europe/Madrid',
   Umag:'Europe/Zagreb', 'Båstad':'Europe/Stockholm', Stockholm:'Europe/Stockholm', Basel:'Europe/Zurich', Vienna:'Europe/Vienna',
-  Rouen:'Europe/Paris', Strasbourg:'Europe/Paris', Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
+  Montpellier:'Europe/Paris', Rouen:'Europe/Paris', Strasbourg:'Europe/Paris', Paris:'Europe/Paris', 'Roquebrune-Cap-Martin':'Europe/Paris', Rome:'Europe/Rome',
   Turin:'Europe/Rome', Bologna:'Europe/Rome',
 };
 

@@ -19,11 +19,12 @@ export function localWeek(now:number,through?:number) {
   });
 }
 
-export type PracticeDrill='serve'|'return'|'plus';
+export type PracticeDrill='serve'|'return'|'plus'|'receive';
 
 const practiceGoals = {
   serve:'I’d like to practise serving wide, down the T and to the body.',
   plus:'I’d like to practise a serve and the first shot after the return.',
+  receive:'I’d like to practise a deep return followed by a change of direction.',
   return:'I’d like to practise deep returns crosscourt, down the line and through the middle.',
 };
 
@@ -33,7 +34,7 @@ export function drillProposal(drill:PracticeDrill,focus:unknown,now:number,previ
   const day=week.find(d=>d.stamp===previous?.stamp);
   const time=day&&previous?.time&&localHour(day.stamp,previous.time,now)?previous.time:undefined;
   let shot;
-  if(drill!=='return'){
+  if(drill==='serve'||drill==='plus'){
     if(focus==='Wide')shot='wide serves';
     if(focus==='Body')shot='body serves';
     if(focus==='Down the T')shot='serves down the T';
@@ -42,7 +43,8 @@ export function drillProposal(drill:PracticeDrill,focus:unknown,now:number,previ
     if(focus==='Deep corner')shot='hitting the first shot deep into the corner';
     if(focus==='Deep middle')shot='hitting the first shot deep through the middle';
   }
-  if(drill==='return'){
+  if(drill==='receive'&&focus==='Open lane')shot='moving the next ball into the open lane';
+  if(drill==='return'||drill==='receive'){
     if(focus==='Crosscourt')shot='crosscourt returns';
     if(focus==='Down the line')shot='returns down the line';
     if(focus==='Deep middle')shot='returns deep through the middle';

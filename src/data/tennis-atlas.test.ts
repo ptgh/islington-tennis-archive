@@ -4,7 +4,7 @@ import { tourMonths, searchTournaments, matchedTeam, matchedEntry, nextTourSessi
 
 test('Australian singles entries follow one player across stops and provisional sessions use arena time',()=>{
   const [brisbane,melbourne]=searchTournaments(tournaments,'Sabalenka');
-  assert.deepEqual(searchTournaments(tournaments,'Alex de Minaur').map(t=>t.city),['Brisbane','Melbourne']);
+  assert.deepEqual(searchTournaments(tournaments,'Alex de Minaur').map(t=>t.city),['Brisbane','Melbourne','Rotterdam']);
   assert.deepEqual(searchTournaments(tournaments,'Raducanu').map(t=>t.city),['Sydney','Melbourne']);
   assert.equal(matchedEntry(brisbane,'brisbane swiatek'),'Iga Świątek');
   assert.equal(matchedEntry(melbourne,'Elena Sabalenka'),undefined);
@@ -115,7 +115,7 @@ test('uncertain dates are never presented as a confirmed countdown', () => {
 
 test('calendar records have unique identities, official sources and valid date ranges', () => {
   assert.equal(new Set(tournaments.map(t=>t.id)).size,tournaments.length);
-  const sources=new Set(['www.hkmenstennisopen.com','www.abnamro-open.nl','www.atpqataropen.com','www.croatiaopen.hr','nordeaopen.se','swissopengstaad.ch','www.generaliopen.com','www.delraybeachopen.com','mensclaycourt.com','www.wstennis.com','www.barcelonaopenbancsabadell.com','www.bmwopen.de','www.gonetgenevaopen.com','hamburgopenatp500.com','libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
+  const sources=new Set(['www.openoccitanie.com','www.hkmenstennisopen.com','www.abnamro-open.nl','www.atpqataropen.com','www.croatiaopen.hr','nordeaopen.se','swissopengstaad.ch','www.generaliopen.com','www.delraybeachopen.com','mensclaycourt.com','www.wstennis.com','www.barcelonaopenbancsabadell.com','www.bmwopen.de','www.gonetgenevaopen.com','hamburgopenatp500.com','libema-open.nl','bossopen.com','www.terrawortmann-open.de','www.mallorcachampionships.com','www.atptour.com','abiertomexicanodetenis.com','www.mextenis.com','nationalbankopen.com','iebmasargentinaopen.com','www.rioopen.com','www.chileopen.cl','www.mubadalaabudhabiopen.com','dubaidutyfreetennischampionships.com','www.tennis.com.au','www.unitedcup.com','www.asbclassic.co.nz','www.lta.org.uk','www.wtatennis.com','www.nittoatpfinals.com','www.usopen.org','bnpparibasopen.com','www.miamiopen.com','montecarlotennismasters.com','mutuamadridopen.com','internazionalibnlditalia.com','www.dallasopen.com','cincinnatiopen.com','lavercup.com','www.creditonecharlestonopen.com']);
   for(const event of tournaments){
     assert.ok(sources.has(new URL(event.source).hostname));
     assert.ok(event.lat>=-90&&event.lat<=90&&event.lng>=-180&&event.lng<=180);
@@ -352,7 +352,7 @@ test('published venue starts fall inside the draw and convert to London time',()
   assert.match(sessionInLondon(barcelona,'2027-04-15','19:30')!,/18:30/);
   assert.deepEqual(geneva.sessions!['2027-05-22'],['12:30','15:00']);
   assert.match(sessionInLondon(geneva,'2027-05-22','15:00')!,/14:00/);
-  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','brisbane-2027','canberra-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','hobart-2027','hong-kong-atp-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
+  assert.deepEqual(events.map(t=>t.id).sort(),['barcelona-2027','brisbane-2027','canberra-2027','dallas-2027','delray-2027','doha-atp-2027','dubai-atp-2027','dubai-wta-2027','geneva-2027','hobart-2027','hong-kong-atp-2027','houston-2027','kitzbuhel-atp-2027','kitzbuhel-wta-2027','libema-2027','montpellier-2027','munich-2027','rio-2027','rotterdam-2027','united-cup-perth-2027','united-cup-sydney-2027']);
   for(const event of events){
     assert.ok(event.start && event.end);
     for(const [day,times] of Object.entries(event.sessions!)){
@@ -453,13 +453,26 @@ test('WTA draws and player lists belong to the right edition and tour',()=>{
   }
 });
 
+test('indoor winter stops list match starts and link announced singles players',()=>{
+  const stops=upcomingTournaments('2026-12-22');
+  const [arena,ahoy,dallas]=upcomingTournaments('2026-12-22','indoor');
+  assert.equal(ahoy.entries?.length,7);
+  assert.deepEqual(searchTournaments(stops,'Felix Auger Aliassime').map(t=>t.city),['Perth','Melbourne','Rotterdam']);
+  assert.deepEqual(searchTournaments(stops,'Tallon Griekspoor').map(t=>t.city),['Melbourne','Rotterdam']);
+  assert.equal(Object.values(arena.sessions!).flat().length,9);
+  assert.equal(londonStartLabel(arena,arena.end!,'15:00'),'14:00');
+  assert.equal(Object.values(dallas.sessions!).flat().length,15);
+  assert.deepEqual(nextTourSession(dallas,Date.parse('2027-02-12T18:01Z')),{date:'2027-02-12',time:'19:00'});
+  assert.match(sessionInLondon(dallas,'2027-02-12','19:00')!,/13 Feb.*01:00/);
+});
+
 test('indoor events have separate Paris draws and respect local clocks over the European change',()=>{
   const indoor=upcomingTournaments('2026-12-19','indoor');
-  assert.deepEqual(indoor.map(t=>t.city),['Rotterdam','Frisco','Rouen','Inglewood','Stockholm','Basel','Vienna','Paris']);
+  assert.deepEqual(indoor.map(t=>t.city),['Montpellier','Rotterdam','Frisco','Rouen','Inglewood','Stockholm','Basel','Vienna','Paris']);
   assert.deepEqual(searchTournaments(indoor,'indoor clay').map(t=>t.id),['rouen-2027']);
   const europe=indoor.filter(t=>tournamentRegion(t)==='europe'&&t.surface==='Hard');
   assert.deepEqual(europe.map(t=>[t.start,t.end]),[
-    ['2027-02-06','2027-02-14'],['2027-10-18','2027-10-24'],['2027-10-25','2027-10-31'],
+    ['2027-01-31','2027-02-07'],['2027-02-06','2027-02-14'],['2027-10-18','2027-10-24'],['2027-10-25','2027-10-31'],
     ['2027-10-25','2027-10-31'],['2027-11-01','2027-11-07'],
   ]);
   for(const stop of europe)assert.match(sessionInLondon(stop,stop.end!,'19:30')!,/18:30/);

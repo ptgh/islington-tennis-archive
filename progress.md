@@ -101,3 +101,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Added an earliest listed start order alongside distance for nearby bookings. Verified map numbering and return to the sorted list, including venues with no listed times.
 - Modelled Buenos Aires and Rio in Blender, linked the announced players across stops and checked saving multiple stops to the diary. Checked Hong Kong start times in London.
 - Regenerated guide data with no changes. The production build and all 393 tests passed. Checked Chromium and WebKit with desktop and emulated touch viewports. No physical devices, sent messages, purchases or reservations were involved.
+
+## Indoor tour and Return + 1
+- Modelled Montpellier and Frisco in Blender 5.3.1. Added Open Occitanie, expanded the Dallas session list and connected seven announced Rotterdam singles players to Melbourne. Checked the next London times in the diary, including Dallas evening starts on the following London date.
+- A hover or a selected court shows the same inset as Mini tennis. Checked all four preview corners against the picker for every court and played Highbury Fields View 10 beside View 11 at both zoom levels.
+- Return + 1 pairs a deep return with a shot into the open lane. Checked six pairs, early and late aim, missed shots, individual retries by keyboard and touch, replay and the transition to a practice plan. Rechecked Serve + 1 and tie-break play.
+- The practice sketch can now open a nearby comparison with a player, coach or stringer draft. Comparison shows the other listed starts for each venue. Simulated a second, 90-minute Better listing and a stale feed. Checked draft contents, tentative calendar, weather, keyboard focus and the operator link. No messages sent or courts booked.
+- Regenerated guide data with no changes. All 396 tests and the production build passed. Checked desktop Chromium and emulated phone and landscape sizes in Chromium and WebKit. No physical device checks.

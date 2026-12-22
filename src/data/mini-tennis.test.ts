@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { OrthographicCamera, Vector3 } from 'three';
 import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts } from '../scene/boroughGeometry.ts';
-import { chooseMiniCourt, miniCamera } from '../scene/miniCourt.ts';
+import { chooseMiniCourt, miniCamera, miniCourtCorners } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
 const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
@@ -37,6 +37,23 @@ test('Serve + 1 alternates sides and follows each legal serve with a reachable d
     assert.ok(targetIsIn(aimed,pair.side)&&hitsTarget(aimed,pair.follow));
     assert.ok(!hitsTarget(pair,pair.follow));
     assert.equal(pair.follow.y,[3,3,0,-3,-3,0][i]);
+  }
+});
+
+test('Return + 1 changes direction after the deep return and keeps the feed on retries',()=>{
+  const pairs=drillTargets('receive');
+  assert.equal(pairs.length,6);
+  for(const [i,pair] of pairs.entries()){
+    const {side,follow,...first}=pair;
+    assert.deepEqual(first,returnTargets[i]);
+    assert.equal(side,i%2?-1:1);
+    assert.equal(follow.side,side);
+    assert.equal(follow.y,first.y?-3*Math.sign(first.y):3*side);
+    assert.equal(follow.label,'Open lane');
+    assert.ok(follow.x>first.x);
+    assert.ok(hitsTarget(pointerTarget(follow,false,side),follow));
+    assert.ok(!hitsTarget(first,follow));
+    assert.deepEqual(retryRing([{attempt:pair,target:follow}],follow),[pair]);
   }
 });
 
@@ -153,6 +170,20 @@ test('taps in shared Highbury run-off choose the nearer tramline and keep the sa
   assert.ok(side.view);
   assert.equal(chooseMiniCourt(far,side.id,side.courtId)?.view,side.view);
  }
+});
+
+test('each corner of the map preview stays on the tapped court and matches its game',()=>{
+  const pick=courtPicker(venues);
+  for(const court of boroughCourts){
+    const pitch=chooseMiniCourt(court,undefined,court.id)!;
+    const corners=miniCourtCorners(court);
+    assert.equal(corners.length,4);
+    for(const [i,{x,z}] of corners.entries()){
+      assert.equal(pick(x,z)?.courtId,court.id,String(court.id));
+      const next=corners[(i+1)%4];
+      assert.ok(Math.abs(Math.hypot(x-next.x,z-next.z)-(i%2?pitch.length:pitch.width))<1e-6);
+    }
+  }
 });
 
 test('the inset covers its own lines and leaves every neighbouring tramline clear of grass',()=>{

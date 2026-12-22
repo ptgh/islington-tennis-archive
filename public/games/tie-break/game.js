@@ -151,7 +151,7 @@ const pristinePix = new Uint32Array(W * H);
 let challenge = new URLSearchParams(location.search).get('drill');
 let targets = drillTargets(challenge);
 const G = {
-  drill: ['serve','return','plus'].includes(challenge) ? [] : null,
+  drill: ['serve','return','plus','receive'].includes(challenge) ? [] : null,
   follow: false,
   bounce: null, landings: [], misses: [], focus: undefined, aimPoint: null, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
@@ -171,8 +171,10 @@ const retry = document.getElementById('retry');
 const switchDrill = document.getElementById('switch');
 const plan = document.getElementById('plan');
 plan.hidden = !onMap || window.parent === window;
-const returning = () => !!G.drill && challenge === 'return';
-const plusOne = () => !!G.drill && challenge === 'plus';
+const returning = () => !!G.drill && (challenge === 'return' || challenge === 'receive');
+const plusOne = () => !!G.drill && (challenge === 'plus' || challenge === 'receive');
+// The returner plays shots two and four. The server plays one and three.
+const canAimFollow = () => G.follow && G.phase === 'rally' && G.rally < (returning() ? 4 : 3);
 function currentTarget() {
   const index = G.drill.length - (G.phase === 'point-end' || G.phase === 'over' ? 1 : 0);
   return G.follow ? targets[index].follow : targets[index];
@@ -291,8 +293,8 @@ function planBot() {
 function botReturn() {
   const bot = G.who[1], b = G.ball, gap = Math.hypot(bot.tx - bot.x, bot.ty - bot.y);
   b.hit = true;
-  // In Serve + 1 the partner feeds a repeatable ball back to the server.
-  if (plusOne() && b.kind === 'serve') return strike(1, 7.8, G.side * 1.9, 1.28, 'rally');
+  // After a successful first shot the partner feeds a repeatable ball.
+  if (G.follow) return strike(1, 7.8, G.side * 1.9, 1.28, 'rally');
   if (gap > BOT_REACH) { b.passed = G.time; return; }
   const s = clamp(bot.stretch, 0, 1), miss = .02 + .26 * s * s * s + pace() * .03;
   const T = lerp(SLOW_T, FAST_T, pace());
@@ -313,7 +315,7 @@ function selectedTarget(serve = false) {
   return pointerTarget(G.aimPoint ?? start, serve, G.side);
 }
 function aim() {
-  if (G.follow && G.phase === 'rally' && G.rally < 3) return G.queuedHit ? G.shotTarget : selectedTarget();
+  if (canAimFollow()) return G.queuedHit ? G.shotTarget : selectedTarget();
   if (returning() && (G.phase === 'serve-wait' || G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
     return G.queuedHit ? G.shotTarget : selectedTarget();
   }
@@ -349,8 +351,8 @@ function tap(point) {
     return toss();
   }
   const b = G.ball;
-  // Touch users can pick the second target as soon as the serve lands.
-  if (G.follow && G.phase === 'rally' && b.kind === 'serve' && !G.queuedHit) {
+  // A tap just after the first bounce can set up the second shot early.
+  if (canAimFollow() && b.by === 0 && !G.queuedHit) {
     G.shotTarget = selectedTarget();
     G.queuedHit = true;
     return;
@@ -791,10 +793,10 @@ function renderControls() {
   let hint = G.status;
   if (G.paused) hint = 'Paused · Select Resume to continue';
   else if (G.drill) {
-    if (G.follow && G.phase === 'rally' && G.rally < 3) {
+    if (canAimFollow()) {
       hint = G.queuedHit ? 'Next shot ready' : currentTarget().label + (coarsePointer.matches ? ' · Tap the new ring' : ' · Click the new ring or use arrows + Space');
     } else if (returning() && G.phase === 'serve-wait') {
-      hint = targets[G.drill.length].label + (coarsePointer.matches ? ' · Tap to receive' : ' · Click or press Space to receive');
+      hint = (plusOne() ? 'Return + 1 · ' : '') + targets[G.drill.length].label + (coarsePointer.matches ? ' · Tap to receive' : ' · Click or press Space to receive');
     } else if (returning() && (G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
       hint = G.queuedHit ? 'Return ready' : 'Aim for the mint ring · ' + (coarsePointer.matches ? 'Tap to return' : 'Click or press Space');
     } else if (G.phase === 'serve-wait') hint = (plusOne() ? 'Serve + 1 · ' : '') + targets[G.drill.length].label +

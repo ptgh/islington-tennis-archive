@@ -1,4 +1,5 @@
 import { CourtConnections } from './CourtConnections'
+import type { MessageKind } from '../data/courtMessages'
 import type { LocalActions } from './AtlasLocal'
 import { CloseButton } from './CloseButton';
 import { useLayoutEffect, useRef, useState } from 'react'
@@ -9,12 +10,12 @@ import './CourtPractice.css'
 type Drill = 'serve' | 'rally'
 const patterns = {
   serve: [
-    { name:'Wide serve, open court', detail:'Serve wide from the deuce side. Recover towards the centre and picture your next ball into the space you have opened.', target:{x:12,y:43,w:23,h:32}, player:{x:68,y:147}, landing:{x:24,y:57}, path:'M68 143 Q58 91 24 57' },
-    { name:'Serve towards the T', detail:'Aim nearer the centre line. Reset your feet after the serve and prepare to meet the return from a balanced position.', target:{x:51,y:43,w:20,h:32}, player:{x:68,y:147}, landing:{x:60,y:57}, path:'M68 143 Q79 98 60 57' },
+    { name:'Wide serve, open court', goal:'I’d like to practise serving wide and playing the next ball into the open court.', detail:'Serve wide from the deuce side. Recover towards the centre and picture your next ball into the space you have opened.', target:{x:12,y:43,w:23,h:32}, player:{x:68,y:147}, landing:{x:24,y:57}, path:'M68 143 Q58 91 24 57' },
+    { name:'Serve towards the T', goal:'I’d like to practise serving down the T and recovering for the next shot.', detail:'Aim nearer the centre line. Reset your feet after the serve and prepare to meet the return from a balanced position.', target:{x:51,y:43,w:20,h:32}, player:{x:68,y:147}, landing:{x:60,y:57}, path:'M68 143 Q79 98 60 57' },
   ],
   rally: [
-    { name:'Deep crosscourt backhand', detail:'Feed to the backhand, send the ball high and deep across court, then recover before the next feed.', target:{x:10,y:6,w:27,h:30}, player:{x:72,y:145}, landing:{x:24,y:20}, path:'M72 142 Q28 95 24 20' },
-    { name:'Change the deep lane', detail:'After a controlled crosscourt ball, redirect the next feed into the other deep lane. Leave room above the net.', target:{x:63,y:6,w:27,h:30}, player:{x:28,y:145}, landing:{x:76,y:20}, path:'M28 142 Q72 95 76 20' },
+    { name:'Deep crosscourt backhand', goal:'I’d like to practise hitting a deep crosscourt backhand and recovering.', detail:'Feed to the backhand, send the ball high and deep across court, then recover before the next feed.', target:{x:10,y:6,w:27,h:30}, player:{x:72,y:145}, landing:{x:24,y:20}, path:'M72 142 Q28 95 24 20' },
+    { name:'Change the deep lane', goal:'I’d like to practise changing direction after a deep crosscourt ball.', detail:'After a controlled crosscourt ball, redirect the next feed into the other deep lane. Leave room above the net.', target:{x:63,y:6,w:27,h:30}, player:{x:28,y:145}, landing:{x:76,y:20}, path:'M28 142 Q72 95 76 20' },
   ],
 } as const
 const practiceIdeas = {
@@ -33,7 +34,8 @@ const practiceIdeas = {
   },
 } as const
 
-export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
+export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub, onDraft }: {
+  onDraft:(draft:MessageKind,practice:string)=>void;
   venueId:string; venueName:string; onClose:()=>void; onPlan:(id:string)=>void; onHub:LocalActions['onHub'];
 }) {
   const sheet = useRef<HTMLElement>(null)
@@ -69,8 +71,8 @@ export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
     <button className="text-button practice-play" onClick={()=>onHub(drill==='serve'?'serve':'return',venueId)}>
       <Icon name="play" size={15}/>{drill==='serve'?'Six-serve challenge':'Six-return challenge'} <Icon name="arrow" size={15}/>
     </button>
-    <button className="text-button practice-play" onClick={()=>onHub('plus',venueId)}>
-      <Icon name="ball" size={15}/>Serve + 1 · Play the next ball <Icon name="arrow" size={15}/>
+    <button className="text-button practice-play" onClick={()=>onHub(drill==='serve'?'plus':'receive',venueId)}>
+      <Icon name="ball" size={15}/>{drill==='serve'?'Serve + 1':'Return + 1'} · Play the next ball <Icon name="arrow" size={15}/>
     </button>
     <CourtConnections originId={venueId} onPlan={onPlan} onHub={onHub}/>
     <aside className="court-practice-idea"><span>{idea.inspiration}</span><strong>{idea.name}</strong><p>{idea.steps}</p><button type="button" aria-expanded={showStory} onClick={() => setShowStory(value => !value)}>{showStory ? 'Close the story' : 'The story behind the idea'} <Icon name="arrow" size={12}/></button>
@@ -93,6 +95,15 @@ export function CourtPractice({ venueId, venueName, onClose, onPlan, onHub }: {
     </div>
     <div className="court-practice-pattern"><div><span>{String(patternIndex+1).padStart(2,'0')} / {String(patterns[drill].length).padStart(2,'0')}</span><strong>{pattern.name}</strong></div><button type="button" onClick={() => setPatternIndex(index => (index+1)%patterns[drill].length)} aria-label="Show next pattern">Next <Icon name="arrow" size={13}/></button></div>
     <p className="court-practice-pattern-detail">{pattern.detail}</p>
+    <div className="practice-local">
+      <strong>Plan this pattern nearby</strong>
+      <p>Compare courts and choose a time for your draft.</p>
+      <div>
+        <button aria-haspopup="dialog" onClick={()=>onDraft('play',pattern.goal)}><Icon name="people" size={16}/>Invite a player</button>
+        <button aria-haspopup="dialog" onClick={()=>onDraft('coaching',pattern.goal)}><Icon name="person" size={16}/>Ask a coach</button>
+        <button aria-haspopup="dialog" onClick={()=>onDraft('gear',pattern.goal)}><Icon name="bag" size={16}/>Ask a stringer</button>
+      </div>
+    </div>
     <div className="court-practice-kit"><span>IN YOUR BAG</span><strong>{frame || 'Add a frame in the racquet room'}</strong>{frame && <small>{[profile.gripSize && `Grip ${profile.gripSize}`, profile.strings].filter(Boolean).join(' · ') || 'Strings not recorded'}</small>}</div>
   </section>
 }

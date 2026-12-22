@@ -13,9 +13,12 @@ export function chooseMiniCourt(centre: Point, siteId?: string, pitchId?: number
   const match = candidates.find(({court}) => court.id===pitchId)
     ?? candidates.sort((a,b) => distance(a)-distance(b))[0]
   if (!match) return null
+  return {...match, ...miniSize(match.court)}
+}
+
+function miniSize(court: typeof boroughCourts[number]) {
   // Keep half the run-off visible. Adjacent enclosures sometimes share it,
   // so allow room for the grass on our side of the dividing line too.
-  const {court} = match
   const {w,d,ow,od} = boroughCourtDimensions(court)
   const cos = Math.cos(court.rotation), sin = Math.sin(court.rotation)
   let width = (w + ow) / 2
@@ -29,7 +32,17 @@ export function chooseMiniCourt(centre: Point, siteId?: string, pitchId?: number
   }
   // The existing net posts sit at ±0.57 of the white-line width.
   const length = (d + od) / 2
-  return {...match, width:Math.max(w*1.14,width)/10, length:length/10}
+  return {width:Math.max(w*1.14,width)/10, length:length/10}
+}
+
+// Preview the same inset the pixel court will occupy, including on shared run-off.
+export function miniCourtCorners(court: typeof boroughCourts[number]) {
+  const {width,length}=miniSize(court)
+  const cos=Math.cos(court.rotation),sin=Math.sin(court.rotation)
+  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>({
+    x:court.x+(x*width*cos+z*length*sin)/2,
+    z:court.z+(z*length*cos-x*width*sin)/2,
+  }))
 }
 
 export type MiniCourt = NonNullable<ReturnType<typeof chooseMiniCourt>>

@@ -297,7 +297,7 @@ export default function App() {
   function fromAtlas(destination:LocalDestination,venueId?:string,courtId?:number,proposal?:BookingProposal){
     setAtlas(false);
     if(destination==='frame'){openMyFrame();return;}
-    if((destination==='mini'||destination==='serve'||destination==='return'||destination==='plus')&&venueId){
+    if((destination==='mini'||destination==='serve'||destination==='return'||destination==='plus'||destination==='receive')&&venueId){
       openMiniTennis(venueId,courtId,destination==='mini'?undefined:destination,proposal);
       return;
     }
@@ -470,7 +470,16 @@ export default function App() {
         onClick={()=>visitComparison?openAtlas(visitComparison.originId,visitComparison):leaveVisit()}>
         <Icon name="back" size={16}/> {visitComparison?'Back to results':'Back to map'}
       </button></div>}
-    {visited&&practiceOpen&&<CourtPractice onPlan={openAtlas} onHub={fromAtlas} venueId={visited.id} venueName={visited.name} onClose={()=>{setPracticeOpen(false);practiceButton.current?.focus({preventScroll:true});}}/>}
+    {visited&&practiceOpen&&<CourtPractice onHub={fromAtlas} venueId={visited.id} venueName={visited.name}
+      onClose={()=>{setPracticeOpen(false);practiceButton.current?.focus({preventScroll:true});}}
+      onPlan={id=>{practiceButton.current?.focus({preventScroll:true});openAtlas(id);}}
+      onDraft={(draft,practice)=>{
+        const week=localWeek(availability.now);
+        const previous=visitComparison?.proposal;
+        const when=previous&&week.some(d=>d.stamp===previous.stamp)?previous:{stamp:week[1].stamp};
+        practiceButton.current?.focus({preventScroll:true});
+        openAtlas(visited.id,{originId:visited.id,choice:draft==='coaching'?'lessons':'all',proposal:{...when,draft,practice}});
+      }}/>}
     <div className="place-title"><h2>Islington</h2><p>London, at play.</p><span className="title-rule"/></div>
     <div className="map-toolbar" aria-label="Map controls"><QualityControl settings={viewSettings} onChange={setViewSettings} {...cardProps('quality')}/><div className="zoom-buttons"><button aria-label="Zoom in" title="Zoom in" onClick={()=>map.current?.zoomIn()}><Icon name="plus"/></button><button aria-label="Zoom out" title="Zoom out" onClick={()=>map.current?.zoomOut()}><Icon name="minus"/></button></div><MapViewControl {...cardProps('view')} onOrbit={(yaw,pitch)=>map.current?.orbit(yaw,pitch)} onReset={resetMapView}/><button className="icon-button" aria-label="Reset map view" title="Reset map view" onClick={resetMapView}><Icon name="reset"/></button></div>
     <footer className="map-footer"><div className="map-footer__left"><MapLayers {...cardProps('layers')} onCameras={()=>setCard('cameras')} onQuality={()=>setCard('quality')}><div className="layer-controls"><button className="pill" aria-label="Station labels" aria-pressed={stations} onClick={()=>setStations(!stations)}><span className="roundel tiny"/> Stations</button><button className="pill" aria-pressed={showBuses} onClick={()=>setShowBuses(!showBuses)}><Icon name="bus" size={14}/> Buses</button><button className="pill" aria-pressed={showTrains} onClick={()=>setShowTrains(!showTrains)} title="Miniature trains on mapped surface railways"><Icon name="train" size={14}/> Trains</button><button className="pill" aria-pressed={motionRunning} onClick={()=>setMotionRunning(!motionRunning)}><Icon name={motionRunning?'pause':'play'} size={13}/><span>{motionRunning?'Pause world':'Play world'}</span></button></div></MapLayers><div className="map-play-launchers"><MapCourts {...cardProps('courts')} groups={courtList} courtPlan={courtPlan} activeVenueId={visited?.id??selected?.id??plannedVenue?.id} forecast={forecast} availability={availability} onListed={planListedTime} onWatch={visitCourt} onPlan={openAtlas} onHub={fromAtlas} onListing={(kind,id,venueId)=>{

@@ -43,7 +43,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
       if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
       if(event.data?.type==='islington-tennis:close-game')onClose();
       if(event.data?.type==='islington-tennis:resize-game')setExpanded(value=>!value);
-      if(event.data?.type==='islington-tennis:plan-practice'&&(event.data.drill==='serve'||event.data.drill==='return'||event.data.drill==='plus')){
+      if(event.data?.type==='islington-tennis:plan-practice'&&(event.data.drill==='serve'||event.data.drill==='return'||event.data.drill==='plus'||event.data.drill==='receive')){
         onPlan(event.data.drill,event.data.focus);
       }
     };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courtPlanNotes, byListedStart, bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, nextListedStart, origins, rankBookings } from './nearbyBookings.ts';
+import { courtPlanNotes, byListedStart, bookingDistance, bookingShortcuts, bookingTerms, matchesBooking, nearestStringer, rankedStringers, listedStarts, origins, rankBookings } from './nearbyBookings.ts';
 import { bookableVenues } from './venues.ts';
 import { courtCalendar } from './tournamentCalendar.ts';
 import { drillProposal, localHour, localWeek } from './localWeek.ts';
@@ -16,6 +16,9 @@ test('drills keep a proposed London session and use only recognised goals for th
   assert.match(drillProposal('return','Deep middle',now).practice!,/focus on returns deep/);
   assert.match(drillProposal('serve','Down the T',now).practice!,/focus on serves down the T/);
   assert.equal(drillProposal('serve','Down the line',now).practice,drillProposal('serve',undefined,now).practice);
+  assert.match(drillProposal('receive','Open lane',now).practice!,/moving the next ball into the open lane/);
+  assert.match(drillProposal('receive','Deep middle',now).practice!,/focus on returns deep/);
+  assert.equal(drillProposal('receive','Down the T',now).practice,drillProposal('receive',undefined,now).practice);
   assert.doesNotMatch(drillProposal('plus','mailto:unexpected',now).practice!,/mailto/);
   const expired=drillProposal('plus',undefined,Date.parse('2027-01-10T15:00Z'),request);
   assert.equal(expired.stamp,request.stamp);
@@ -118,14 +121,15 @@ test('distance only offers fresh Better starts in the next 48 hours',()=>{
   const slot=(hours:number,uses=1)=>({venue_id:id,court_name:'Indoor Court 1',
     remaining_uses:uses,start_at:new Date(now+hours*3600000).toISOString()});
   const times={now,fresh:true,slots:[slot(-1),slot(2,0),slot(48),slot(35),slot(26)]};
-  const choice=nextListedStart(id,times)!;
+  const [choice,other]=listedStarts(id,times);
+  assert.equal(other.start,now+35*3600000);
   assert.equal(choice.start,now+26*3600000);
   assert.equal(choice.setting,'Indoor');
   assert.match(choice.url,/2027-05-03\/by-time$/);
-  assert.equal(nextListedStart(id,{...times,fresh:false}),undefined);
-  assert.equal(nextListedStart(id,{...times,slots:times.slots.slice(0,3)}),undefined);
-  assert.equal(nextListedStart('unknown',times),undefined);
-  assert.equal(nextListedStart('regents-park',times),undefined);
+  assert.deepEqual(listedStarts(id,{...times,fresh:false}),[]);
+  assert.deepEqual(listedStarts(id,{...times,slots:times.slots.slice(0,3)}),[]);
+  assert.deepEqual(listedStarts('unknown',times),[]);
+  assert.deepEqual(listedStarts('regents-park',times),[]);
 });
 
 test('distance shortcuts match each venue, its services and its supported booking dates',()=>{
@@ -164,11 +168,11 @@ test('a selected London day respects both clock changes, freshness and the 48-ho
     const stamp=Date.parse(day+'T12:00Z'),now=Date.parse(first)-3600000;
     const slot=(start_at:string)=>({venue_id:id,court_name:'Indoor Court 1',remaining_uses:1,start_at});
     const times={now,fresh:true,slots:[slot(new Date(now).toISOString()),slot(next),slot(last)]};
-    assert.equal(nextListedStart(id,times,stamp)?.start,Date.parse(last));
-    assert.equal(nextListedStart(id,times,stamp+86400000)?.start,Date.parse(next));
-    assert.equal(nextListedStart(id,{...times,slots:[slot(first)]},stamp)?.start,Date.parse(first));
-    assert.equal(nextListedStart(id,{...times,fresh:false},stamp),undefined);
-    assert.equal(nextListedStart(id,{...times,now:Date.parse(last)-48*3600000},stamp),undefined);
+    assert.equal(listedStarts(id,times,stamp)[0]?.start,Date.parse(last));
+    assert.equal(listedStarts(id,times,stamp+86400000)[0]?.start,Date.parse(next));
+    assert.equal(listedStarts(id,{...times,slots:[slot(first)]},stamp)[0]?.start,Date.parse(first));
+    assert.deepEqual(listedStarts(id,{...times,fresh:false},stamp),[]);
+    assert.deepEqual(listedStarts(id,{...times,now:Date.parse(last)-48*3600000},stamp),[]);
   }
 });
 
@@ -187,8 +191,9 @@ test('time comparisons prefer an exact Better start, then a later one on the sam
   const slots=[60,-60,0,540].map(minutes=>({venue_id:id,court_name:'Indoor Court 1',
     remaining_uses:1,start_at:new Date(at+minutes*60000).toISOString()}));
   const times={now,fresh:true,slots};
-  assert.equal(nextListedStart(id,times,stamp,at)?.start,at);
-  assert.equal(nextListedStart(id,times,stamp,at+60000)?.start,at+3600000);
-  assert.equal(nextListedStart(id,times,stamp,at+61*60000),undefined);
-  assert.equal(nextListedStart(id,{...times,fresh:false},stamp,at),undefined);
+  const options=listedStarts(id,{...times,slots:[...slots,slots[2],{...slots[2],court_name:'Outdoor Court 3'}]},stamp,at);
+  assert.deepEqual(options.map(s=>[s.start,s.setting,s.courts]),[[at,'Indoor',1],[at,'Outdoor',1],[at+3600000,'Indoor',1]]);
+  assert.equal(listedStarts(id,times,stamp,at+60000)[0]?.start,at+3600000);
+  assert.deepEqual(listedStarts(id,times,stamp,at+61*60000),[]);
+  assert.deepEqual(listedStarts(id,{...times,fresh:false},stamp,at),[]);
 });

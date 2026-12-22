@@ -10,7 +10,7 @@ import { londonPreviewTime } from '../data/lightingTime';
 import { localHour, localWeek, weeklyLinks } from '../data/localWeek';
 import { bookableVenues } from '../data/venues';
 import type { LocalActions } from './AtlasLocal';
-import { bookingDistance as distance, bookingChoices, bookingShortcuts, byListedStart, nearestStringer, nextListedStart, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
+import { bookingDistance as distance, bookingChoices, bookingShortcuts, byListedStart, nearestStringer, listedStarts, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
 import { boroughBounds, boroughGeography } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 
@@ -48,7 +48,7 @@ function BookingLinks({id,choice,stamp,onHub,onPreview,returnHere,showStringer}:
   </div>;
 }
 
-function BookingTiming({id,times,forecast,onPick,stamp,requested,start}:{id:string;stamp?:number;requested?:number;start?:CourtStart;times:CourtAvailability;forecast?:CourtForecast;onPick:PickVenue}){
+function BookingTiming({id,times,forecast,onPick,stamp,requested,starts}:{id:string;stamp?:number;requested?:number;starts:CourtStart[];times:CourtAvailability;forecast?:CourtForecast;onPick:PickVenue}){
   const park=parkGuide(id);
   if(park){
     const release=nextParkRelease(park,times.now);
@@ -62,19 +62,30 @@ function BookingTiming({id,times,forecast,onPick,stamp,requested,start}:{id:stri
     </div>;
   }
   if(!LIVE_TIME_VENUES.includes(id))return null;
+  const [start,...others]=starts;
   // Do not imply availability (or lack of it) for a time beyond the feed.
   if(!start&&stamp!==undefined&&(requested??londonPreviewTime(new Date(stamp),0))>=times.now+48*3600000)return null;
   const empty=stamp===undefined?'No starts listed in the next 48 hours':
     requested?'No matching or later start in the 48-hour preview':'No start for this day in the 48-hour preview';
   if(!start)return <small className="atlas-booking-time">{times.loading?'Checking Better…':
     !times.fresh?'Live times unavailable · Check Better':times.complete?empty+' · Check Better':'Partial listing · Check Better'}</small>;
-  const outlook=start.setting!=='Indoor'&&forecastAtStart(forecast,start.start,times.now);
-  return <div className="atlas-booking-time">
-    <small>{requested===start.start?'Matches your time':requested?'Later start':'Listed'} · {start.day} · {start.time}{start.setting&&' · '+start.setting}
-      {outlook&&<><br/>{outlook}</>}
-    </small>
-    <button onClick={()=>onPick(id,start)}><Icon name="clock" size={14}/> Use time</button>
-  </div>;
+  const row=(slot:CourtStart)=>{
+    const outlook=slot.setting!=='Indoor'&&forecastAtStart(forecast,slot.start,times.now);
+    const when=[slot.day,slot.time,slot.setting].filter(Boolean).join(' · ');
+    return <div key={slot.id} className="atlas-booking-time">
+      <small>{requested===slot.start?'Matches your time':requested?'Later start':'Listed'} · {slot.day} · <span className="atlas-slot-time">{slot.time}</span>{slot.setting&&' · '+slot.setting}
+        {outlook&&<><br/>{outlook}</>}
+      </small>
+      <button onClick={()=>onPick(id,slot)} aria-label={'Use time '+when}><Icon name="clock" size={14}/> Use time</button>
+    </div>;
+  };
+  return <>
+    {row(start)}
+    {others.length>0&&<details className="atlas-other-starts">
+      <summary>{others.length} more listed {others.length===1?'option':'options'}</summary>
+      {others.map(row)}
+    </details>}
+  </>;
 }
 
 export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forecast,onHub}:{
@@ -91,9 +102,10 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
   const invalid=!!time&&!hour;
   const [highlight,setHighlight]=useState(previewId??'');
   const from=origins.find(o=>o.id===originId)??origins[0];
-  const results=rankBookings(from,choice).map(r=>({
-    ...r,listed:invalid?undefined:nextListedStart(r.id,times,day?.stamp,hour?.start),
-  }));
+  const results=rankBookings(from,choice).map(r=>{
+    const starts=invalid?[]:listedStarts(r.id,times,day?.stamp,hour?.start);
+    return {...r,starts,listed:starts[0]};
+  });
   const hasTimes=results.some(r=>r.listed);
   const earliestFirst=hasTimes&&!!comparison.earliestFirst;
   if(earliestFirst)results.sort(byListedStart);
@@ -179,7 +191,7 @@ export function NearbyBookings({comparison,onChange,onPreview,onPick,times,forec
           <Icon name="arrow" size={16}/>
         </button>
         {!invalid&&<BookingTiming id={r.id} times={times} forecast={forecast} onPick={(id,start)=>onPick(id,start,day?proposal:undefined)} stamp={day?.stamp}
-          requested={hour?.start} start={r.listed}/>}
+          requested={hour?.start} starts={r.starts}/>}
         {sessions.filter(s=>s.venueId===r.id).map(s=><div key={s.url} className="atlas-booking-time atlas-usual-session">
           <small>Usual {day?.day} session · Check with organiser<br/>{s.when}</small>
           <a href={s.url} target="_blank" rel="noreferrer">{s.name} <Icon name="external" size={13}/></a>
