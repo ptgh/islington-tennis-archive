@@ -76,6 +76,8 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   carWheel.rotateX(Math.PI / 2)
   const finishes = createMiniatureMaterials()
   const surfaces = createClubSurfaces(finishes.parkGrass, invalidate)
+  // Keep the grass legible under the roof shade without changing the shared scene grade.
+  surfaces.grass.color.set('#b6db99')
   const unitPlane = new THREE.PlaneGeometry(1, 1)
   const fencePlane = courtFenceGeometry(1, 1)
   const pathJoinGeometry=new THREE.CircleGeometry(.5,16);pathJoinGeometry.rotateX(-Math.PI/2)
@@ -285,6 +287,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     const rotation = Math.atan2(placement.elements[8], placement.elements[10])
     matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23 })
   }
+  const roofFabric = '#dce1d9'
   const bowl = (cx: number, cz: number, tiers: number) => {
     for (let row = 0; row < tiers * 3; row++) {
       const innerX = 12 + row * 1.48, innerZ = 20 + row * 1.48
@@ -298,7 +301,8 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     const edgeX = 21 + tiers * 2.65, edgeZ = 27 + tiers * 2.8
     ring(cx, .55 + tiers * .62, cz, edgeX - .25, edgeZ - .25, edgeX + 1.65, edgeZ + 1.65, '#e4e5d4', 48)
     ring(cx, .1, cz, edgeX + .3, edgeZ + .3, edgeX + 1.5, edgeZ + 1.5, '#aa7c60', 64, 10.5)
-    ring(cx, 13, cz, 23, 30, edgeX + 3, edgeZ + 3, '#d8ddd7', 64, .6)
+    ring(cx, 13, cz, 23, 30, edgeX + 3, edgeZ + 3, roofFabric, 64, .6)
+    ring(cx, 13.6, cz, 23, 30, 23.5, 30.5, '#52665b', 64, .22)
     for (const y of [2.8, 7.4]) ring(cx,y,cz,edgeX+.25,edgeZ+.25,edgeX+1.65,edgeZ+1.65,'#c4b9a1',64,.14)
     for (let bay=0;bay<48;bay++) {
       const angle=bay*Math.PI/24
@@ -314,7 +318,10 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       beam(new THREE.Vector3(cx + sx * 23, 13.7, cz + sz * 30), new THREE.Vector3(cx + sx * (edgeX + 3), 13.7, cz + sz * (edgeZ + 3)), .22, '#faf9ef')
       if (s % 2 === 0) beam(new THREE.Vector3(cx + sx * edgeX, 4, cz + sz * edgeZ), new THREE.Vector3(cx + sx * edgeX, 13, cz + sz * edgeZ), .28, '#52665b')
     }
-    for (const side of [-1, 1]) for (let rib = 0; rib < 6; rib++) box(cx, 13.9 + (rib % 2) * .3, cz + side * (30 + rib * .8), 34, .4, .45, '#f1f0e5')
+    for (const side of [-1, 1]) {
+      for (let rib = 0; rib < 6; rib++) box(cx, 13.9 + (rib % 2) * .3, cz + side * (30 + rib * .8), 34, .4, .45, '#f1f0e5')
+      for (const x of [-17, 17]) box(cx+x, 14, cz+side*32, .45, .95, 4.9, '#52665b')
+    }
   }
   const centreStand = (cx: number, cz: number, tiers: number) => {
     // Continuous raked seating brings the spectators down to the playing apron.
@@ -356,8 +363,12 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
           box(cx+x+1.8,y,cz+side*42.96,.08,2.3,.1,'#c4b9a1',false)
         }
       }
-      box(cx + side * 29.5, 13.2, cz, 15, .65, 86, '#d8ddd7')
-      box(cx, 13.2, cz + side * 35.5, 44, .65, 13, '#d8ddd7')
+      box(cx + side * 29.5, 13.2, cz, 15, .65, 86, roofFabric)
+      box(cx, 13.2, cz + side * 35.5, 44, .65, 13, roofFabric)
+      // Guide rails flank the opening and meet the folded roof at both ends.
+      box(cx + side * 22.3, 13.85, cz, .62, .76, 85, '#52665b')
+      box(cx + side * 22.3, 14.26, cz, .24, .12, 85, '#b8c5bd')
+      for (let x = -20; x <= 20; x += 4) box(cx+x, 13.64, cz+side*38.2, .18, .22, 7.6, '#faf9ef')
       for (let z = -40; z <= 40; z += 4) {
         beam(new THREE.Vector3(cx + side * 22, 13.6, cz + z), new THREE.Vector3(cx + side * 37, 14.3, cz + z), .18, '#faf9ef')
         beam(new THREE.Vector3(cx + side * 22, 13.6, cz + z), new THREE.Vector3(cx + side * 34.5, 11, cz + z), .12, '#b8c5bd')

@@ -1,17 +1,18 @@
 import {useRef, useState} from 'react';
 import {borough} from '../data/borough';
-import {BoroughDiscovery} from './BoroughDiscovery';
+import {BoroughDiscovery, type LocatedPlace} from './BoroughDiscovery';
 import {Icon} from './Icon';
 
 type Life = 'cycle' | 'fox' | 'emergency';
 type Props = {
+  selected: LocatedPlace | null;
   onLocate: (lat:number, lng:number, zoom?:number, name?:string) => void;
   onFindLife: (kind:Life) => boolean;
   open: boolean;
   onOpenChange: (open:boolean) => void;
 };
 
-export function MapPlaces({onLocate, onFindLife, open, onOpenChange}: Props) {
+export function MapPlaces({selected, onLocate, onFindLife, open, onOpenChange}: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [lifeStatus, setLifeStatus] = useState('');
   // Phones dismiss Places after a flight. Keep tour progress across those visits.
@@ -42,7 +43,7 @@ export function MapPlaces({onLocate, onFindLife, open, onOpenChange}: Props) {
         if (!open && event.detail === 0) requestAnimationFrame(() =>
           document.querySelector<HTMLInputElement>('#places-panel input')?.focus({preventScroll:true}));
       }}><Icon name="pin" size={16}/>Places</button>
-    {open && <BoroughDiscovery onLocate={onLocate} onClose={close}>
+    {open && <BoroughDiscovery selected={selected} onLocate={onLocate} onClose={close}>
       <div className="places-tour">
         {stop === null ? <button onClick={() => visit(0)}>
           <span><strong>Tennis tour</strong><small>Start the {tour.length}-stop tour <Icon name="arrow" size={16}/></small></span>

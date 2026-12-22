@@ -1,5 +1,6 @@
 import {useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {boroughAmenities} from '../data/boroughAmenities';
+import {stationArrival} from '../data/stationEntrances';
 import {tubeConnections} from '../data/transit';
 import {CloseButton} from './CloseButton';
 import {Icon} from './Icon';
@@ -13,18 +14,19 @@ const groups = {
   stops: {label:'Bus stops', icon:'bus'},
 } as const;
 const pageSize = 30;
+export type LocatedPlace = {name:string; lat:number; lng:number};
 type Props = {
+  selected:LocatedPlace | null;
   onLocate:(lat:number, lng:number, zoom:number, name:string) => void;
   onClose:() => void;
   children:ReactNode;
 };
 
-export function BoroughDiscovery({onLocate, onClose, children}: Props) {
+export function BoroughDiscovery({selected, onLocate, onClose, children}: Props) {
   const [group, setGroup] = useState<PlaceGroup>();
   const [query, setQuery] = useState('');
   const [featured, setFeatured] = useState(true);
   const [limit, setLimit] = useState(pageSize);
-  const [selected, setSelected] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -107,11 +109,15 @@ export function BoroughDiscovery({onLocate, onClose, children}: Props) {
         <p role="status">{results.length ? results.length + (results.length === 1 ? ' place' : ' places') : 'No matches. Try a shorter name or another street.'}</p>
         {results.slice(0, limit).map(item => {
           const id = [item.group, item.lat, item.lng, item.name].join('/');
+          // A station pin can be at its entrance. Repeated stop names still need coordinates.
+          const arrival = selected?.name === item.name && stationArrival(item.name, item.lat, item.lng);
+          const current = arrival && arrival.lat === selected.lat && arrival.lng === selected.lng;
+          const showDetail = !(group === 'landmarks' || (group === 'parks' && item.detail === 'Green space'));
           const source = item.url?.includes('tfl.gov.uk') ? 'TfL routes and arrivals' : 'Source';
-          return <div className="places-result" key={id} aria-current={selected === id ? 'location' : undefined}>
-            <button onClick={() => { setSelected(id); onLocate(item.lat, item.lng, item.zoom, item.name); }}>
-              <Icon name={selected === id ? 'check' : groups[item.group].icon} size={17}/>
-              <span>{item.label}<small>{item.detail}</small></span>
+          return <div className="places-result" key={id} aria-current={current ? 'location' : undefined}>
+            <button onClick={() => onLocate(item.lat, item.lng, item.zoom, item.name)}>
+              <Icon name={current ? 'check' : groups[item.group].icon} size={17}/>
+              <span>{item.label}{showDetail && <small>{item.detail}</small>}</span>
             </button>
             {item.url && <a href={item.url} target="_blank" rel="noreferrer" title={source}
               aria-label={source + ' for ' + item.name}><Icon name="external" size={15}/></a>}

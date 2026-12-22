@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { boundGuideWindow, initialGuideWindow } from './guideWindow.ts';
 
 test('the desktop guide opens compactly above the lower-right map controls', () => {
-  assert.deepEqual(initialGuideWindow(1440,1000),{x:730,y:460,width:600,height:470});
+  assert.deepEqual(initialGuideWindow(1440,1000),{x:730,y:440,width:600,height:470});
+  for (const [width, height] of [[1592,1002],[1024,640],[800,550]]) {
+    const rect = initialGuideWindow(width, height);
+    assert.ok(rect.y >= 84 && rect.y + rect.height <= height - 90);
+  }
 });
 
 test('dragging, oversizing and viewport changes keep the entire guide reachable', () => {

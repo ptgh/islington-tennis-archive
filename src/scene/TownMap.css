@@ -65,8 +65,9 @@
 
 /* One selected destination stays tied to its geographic anchor while panning. */
 .map-destination{position:absolute;left:0;top:0;z-index:3;pointer-events:none}
-.map-destination>span{display:flex;align-items:center;gap:7px;transform:translate(clamp(calc(12px - var(--label-x,120px)),-50%,calc(var(--label-width,100vw) - var(--label-x,120px) - 100% - 12px)),var(--label-lift,-100%));max-width:min(240px,65vw);padding:5px 8px;border:1px solid #d7ddcb;border-radius:5px;background:#fbfaf2f5;color:#294d3d;box-shadow:0 2px 8px #163a2826;font:600 11px/1.25 var(--sans,sans-serif);text-align:center}
-.map-destination:after{content:'';position:absolute;top:var(--stem-top,0px);left:0;height:var(--stem-height,7px);width:1px;background:#fbfaf2}
+.map-destination>span{display:flex;align-items:center;gap:7px;transform:translate(clamp(calc(12px - var(--label-x,120px)),-50%,calc(var(--label-width,100vw) - var(--label-x,120px) - 100% - 12px)),var(--label-lift,-100%));max-width:min(268px,65vw);padding:4px 5px 4px 11px;border:1px solid #d7ddcb;border-radius:12px;background:#fbfaf2fa;color:#294d3d;box-shadow:0 3px 12px #163a2840;font:600 12px/1.3 var(--sans,sans-serif);text-align:center;overflow-wrap:anywhere}
+.map-destination:after{content:'';position:absolute;top:var(--stem-top,0px);left:-1px;height:var(--stem-height,7px);width:2px;background:#fbfaf2;box-shadow:0 1px 4px #18392c4d}
+.map-destination:not(.map-destination--wildlife):before{content:'';position:absolute;top:4px;left:-5px;width:10px;height:10px;border:2px solid #fbfaf2;border-radius:50%;background:#ba8b46;box-shadow:0 1px 4px #18392c66}
 .map-destination svg{flex-shrink:0}
 
 /* Lift discovery labels away from the small moving model below them. */
@@ -102,7 +103,7 @@
 .court-hover small{font:500 10px/1 'DM Sans',sans-serif;color:#6f7f70}
 .court-site--covered .court-site__label{visibility:hidden}
 
-.map-destination__dismiss{display:grid;place-items:center;flex:none;width:28px;height:28px;margin:-3px -5px -3px 0;border-radius:4px;pointer-events:auto;touch-action:manipulation}
+.map-destination__dismiss{display:grid;place-items:center;flex:none;width:32px;height:32px;background:#edf0e5;border-radius:8px;pointer-events:auto;touch-action:manipulation}
 .map-destination__dismiss:hover,.map-destination__dismiss:focus-visible{background:#e2e9db}
 @media(pointer:coarse){.map-destination__dismiss{width:44px;height:44px}}
 /* Keep names inside the map while their roundels stay at the recorded point. */

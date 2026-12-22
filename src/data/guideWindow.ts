@@ -9,5 +9,7 @@ export function boundGuideWindow(rect: GuideWindow, viewportWidth: number, viewp
 }
 
 export function initialGuideWindow(width: number, height: number): GuideWindow {
-  return boundGuideWindow({ x: width - 710, y: height - 540, width: 600, height: 470 }, width, height);
+  // Allow for the 50px hub bar, its 26px inset and a gap above it.
+  const guideHeight = Math.max(340, Math.min(470, height - 176));
+  return boundGuideWindow({ x: width - 710, y: height - guideHeight - 90, width: 600, height: guideHeight }, width, height);
 }

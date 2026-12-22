@@ -49,10 +49,19 @@ export function addLondonArchitecture(f:GeoFeature,height:number,api:Parts){
    // Both finishes use the same surface; there is no coplanar overlay to shimmer.
    const rooflight=col>=10&&col<14,vertices=rooflight?glazed:positions,texcoords=rooflight?glassUV:uv;
    for(const i of [0,2,1,0,3,2]){vertices.push(...q[i]);texcoords.push(q[i][0],q[i][2]);}
-   if(row%2===0){const a=q[0],b=q[1],g=new THREE.CylinderGeometry(.012,.012,new THREE.Vector3(...a).distanceTo(new THREE.Vector3(...b)),4);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize()));g.translate((a[0]+b[0])/2,(a[1]+b[1])/2+.012,(a[2]+b[2])/2);collect(trim,g);}
-   if([4,8,12,16,20].includes(col)){
-    const a=q[0],b=q[3],g=new THREE.CylinderGeometry(.006,.006,new THREE.Vector3(...a).distanceTo(new THREE.Vector3(...b)),4);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize()));g.translate((a[0]+b[0])/2,(a[1]+b[1])/2+.009,(a[2]+b[2])/2);collect(trim,g);
+   if(row%2===0||rooflight){
+    const a=q[0],b=q[1],direction=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    const g=new THREE.CylinderGeometry(.014,.014,direction.length(),4);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),direction.normalize()));
+    g.translate((a[0]+b[0])/2,(a[1]+b[1])/2+.014,(a[2]+b[2])/2);
+    collect(trim,g);
+   }
+   // Longitudinal seams are level. Instance them with the other trim, with a
+   // slightly heavier frame at the two edges of the glass.
+   const edge=col===10||col===14;
+   if(edge||[4,8,12,16,20].includes(col)){
+    const a=q[0],b=q[3],dx=b[0]-a[0],dz=b[2]-a[2];
+    part(trim,(a[0]+b[0])/2,a[1]+.012,(a[2]+b[2])/2,Math.hypot(dx,dz),.018,edge ? .032 : .015,-Math.atan2(dz,dx));
    }
   }
   for(const [vertices,texcoords,finish] of [[positions,uv,roof],[glazed,glassUV,glass]] as const)if(vertices.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(texcoords,2));g.computeVertexNormals();collect(finish,g);}
@@ -109,17 +118,29 @@ export function addLondonArchitecture(f:GeoFeature,height:number,api:Parts){
   barrel(-57.1,-53.35,175.9,200.25,wallHeight+.02,height*.28,-.43);
   // Fan canopy over the recorded curved western concourse.
   const centre=new THREE.Vector3(-61.9,wallHeight+.08,193.25);
+  let previous:THREE.Vector3|undefined;
   for(let i=0;i<=24;i++){
    const t=-Math.PI/2+i*Math.PI/24,end=new THREE.Vector3(centre.x-Math.cos(t)*6.8,centre.y,centre.z+Math.sin(t)*6.8);
-   if(!inside(end.x,end.z))continue;
+   if(!inside(end.x,end.z)){previous=undefined;continue;}
+   // Join only neighbouring spokes over the concourse, leaving gaps over cutouts.
+   if(previous)for(const fraction of [.35,.62,.89]){
+    const a=centre.clone().lerp(previous,fraction),b=centre.clone().lerp(end,fraction);
+    const x=(a.x+b.x)/2,z=(a.z+b.z)/2;
+    if(inside(a.x,a.z)&&inside(b.x,b.z)&&inside(x,z))
+     part(trim,x,centre.y-.01,z,a.distanceTo(b),.018,.023,-Math.atan2(b.z-a.z,b.x-a.x));
+   }
+   previous=end;
    const g=new THREE.CylinderGeometry(.018,.018,centre.distanceTo(end),4);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),end.clone().sub(centre).normalize()));g.translate((centre.x+end.x)/2,centre.y,(centre.z+end.z)/2);collect(trim,g);
   }
   // Cubitt's two large arched front windows are the ends of the paired sheds.
   for(const [cx,cz] of [[-59.2,200.66],[-55.2,200.83]]){
    const shape=(r:number,h:number)=>{const s=new THREE.Shape();s.moveTo(-r,0);s.lineTo(r,0);s.lineTo(r,h-r);s.absarc(0,h-r,r,0,Math.PI,false);s.lineTo(-r,0);return s;};
    for(const [radius,h,m,out] of [[1.66,1.92,stationBrick,0],[1.54,1.79,glass,.012]] as const){const g=new THREE.ShapeGeometry(shape(radius,h),24);g.translate(cx,.15,cz+out);collect(m,g);}
-   for(let col=-2;col<=2;col++)part(trim,cx+col*.49,.76,cz+.03,.025,1.14,.02);
-   part(trim,cx,.72,cz+.03,2.93,.025,.02);
+   for(let col=-3;col<=3;col++){
+    const dx=col*.405,h=.25+Math.sqrt(1.54**2-dx**2);
+    part(trim,cx+dx,.15+h/2,cz+.03,.025,h,.02);
+   }
+   for(const y of [.72,1.22])part(trim,cx,y,cz+.03,2*Math.sqrt(1.54**2-(y-.40)**2),.025,.02);
   }
   const x=-57.25,z=200.4;part(stationBrick,x,height*.66,z,.68,height*.68,.55);part(trim,x,height+.015,z,.75,.035,.62);dial(x,height*.87,z+.28,.20);
  }else barrel(-80.0,-66.95,170.0,205.6,wallHeight+.02,height*.43,-6.1);
