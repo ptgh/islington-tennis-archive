@@ -229,6 +229,10 @@ def moulding(profile, vertical=False, span=.5, ends=False):
         rows.append([window.verts.new((u, -depth, -v) if vertical else (v, -depth, u))
                      for v in (-span, span)])
     for a, b in zip(rows, rows[1:]):
+        # The elevated map camera cannot see the flat underside of the sill.
+        # Keep both end caps, the projecting nose and the sloping top.
+        if not vertical and a[0].co.z == b[0].co.z:
+            continue
         window.faces.new((a[0], a[1], b[1], b[0]))
     if ends:
         window.faces.new([a[0] for a in rows])
@@ -367,7 +371,10 @@ for y in (-.835, -.125):
 for y in (-.645, -.315):
     board(piping, -.035, .642, .352, .32, .046, at=y, bevel=.088)
     board(straps, -.035, .644, .358, .322, .027, at=y, bevel=.09)
-board(piping, -.035, .799, .018, .009, .68, at=-.48, bevel=.003)
+# The zip is just a ribbon on the top of the bag. Leave the triangle
+# allowance for a drinks flask and two practice balls on the spare slat.
+piping.faces.new([piping.verts.new((x, y, .799)) for x, y in
+                  [(-.045, -.82), (-.025, -.82), (-.025, -.14), (-.045, -.14)]])
 ends = set(straps.verts)
 sweep(straps, [(.315, .79, .017, 0), (.38, .905, .018, 55),
                (.58, .905, .018, 125), (.645, .79, .017, 180)], 4)
@@ -385,8 +392,23 @@ for bm in (flags, bag, piping, straps):
             bm.faces.remove(face)  # Narrow joins between flags.
         elif bm in (piping, straps) and c.z < .49:
             bm.faces.remove(face)
-        elif bm is straps and len(face.verts) == 6 and .5 < c.z < .7 and -.69 < c.y < -.27:
+        elif bm in (straps, piping) and len(face.verts) == 6 and .5 < c.z < .7 and -.69 < c.y < -.27:
             bm.faces.remove(face)
+
+flask = model("courtFlask", (.15, .36, .35), 20)
+balls = model("courtBalls", (.82, .92, .12), 20)
+sweep(flask, [(-.804, .483, .054, 0), (-.804, .71, .054, 0),
+              (-.804, .771, .034, 0)], 6)
+bmesh.ops.recalc_face_normals(flask, faces=list(flask.faces))
+for face in list(flask.faces):
+    if face.calc_center_median().z < .484:
+        flask.faces.remove(face)
+for x, y in [(-.184, .756), (-.175, .835)]:
+    rim = [balls.verts.new((x+.036*cos(i*tau/4), y+.036*sin(i*tau/4), .519)) for i in range(4)]
+    for sign in (-1, 1):
+        tip = balls.verts.new((x, y, .519+.036*sign))
+        for i in range(4):
+            balls.faces.new((rim[(i-sign) % 4], rim[i], tip))
 
 hoop = model("racquetHoop", (.045, .19, .14), 20)
 cord = model("racquetCord", (.94, .81, .60), 20)
@@ -570,6 +592,77 @@ for side in (-1, 1):
                 matrix=Matrix.Translation((dx, pos, z+.038*cos(4*i+side))))
 
 
+# A gabled dormer facing -Y. The origin is on the sloping roof. Sink
+# the cheeks into the slate and keep the flashing inside a 1.1 m radius.
+cheeks = model("dormerCheeks", (.58, .58, .52), 41)
+slate = model("dormerSlate", (.14, .19, .23), 41)
+sash = model("dormerSash", (.88, .82, .68), 41)
+panes = model("dormerGlass", (.09, .22, .27), 41)
+rail(cheeks, [(-.59, -.48), (.59, -.48), (.59, .82), (0, 1.16), (-.59, .82)], 1.23)
+for sign in (-1, 1):
+    # A deep verge throws a thin shadow over the paint and the divided sash.
+    rail(slate, [(sign*x, h) for x, h in [(0, 1.15), (.69, .75), (.69, .84), (0, 1.24)]], 1.47)
+    rail(sash, [(sign*x, h) for x, h in [(0, 1.09), (.66, .71), (.66, .78), (0, 1.16)]], .06, -.707)
+rail(panes, [(-.434, -.115), (.434, -.115), (.434, .69), (-.434, .69)], .025, -.633)
+for x, w in [(-.455, .075), (0, .045), (.455, .075)]:
+    rail(sash, [(x-w/2, -.13), (x+w/2, -.13), (x+w/2, .70), (x-w/2, .70)], .068, -.63)
+for z, half, h in [(-.16, .535, .082), (.325, .43, .041), (.69, .49, .064)]:
+    rail(sash, [(-half, z-h/2), (half, z-h/2), (half, z+h/2), (-half, z+h/2)],
+         .159 if z < 0 else .067, -.65)
+
+# A low, curved border of sage, lavender spires and pale flower heads.
+# An asymmetric footprint lets adjoining groups turn and scale independently.
+mulch = model("borderMulch", (.17, .13, .07), 45)
+sage = model("borderSage", (.25, .41, .11), 45)
+leaf = model("borderLeaf", (.065, .21, .10), 45)
+spires = model("borderSpires", (.49, .29, .64), 45)
+flowers = model("borderFlowers", (.95, .71, .30), 45)
+
+def mound(bm, x, y, z, rx, ry, h, phase, sides):
+    # Open underneath. The low skirt disappears into adjoining leaves.
+    ring = [bm.verts.new((x+rx*cos(phase+i*tau/sides), y+ry*sin(phase+i*tau/sides), z))
+            for i in range(sides)]
+    top = bm.verts.new((x+rx*.25*cos(phase), y+ry*.25*sin(phase), z+h))
+    for i in range(sides):
+        bm.faces.new((ring[i-1], ring[i], top))
+
+mound(mulch, 0, 0, .012, 1.96, .76, .095, 0, 12)
+for i in range(8):
+    x = (i-3.5)*.414
+    y = .145*sin(i*1.32)
+    for sign in (-1, 1):
+        base = .30 + .105*cos(1.59*i+sign)
+        mound(leaf if sign > 0 else sage, x, y+sign*.164, .045, .47, .374, base+.15, i+sign, 7)
+        if (i+sign) % 3:
+            for k in (-1, 1):
+                mound(spires, x+.11*k, y+sign*.18, base, .104, .105,
+                      .39+.13*sin(i*k+sign), i, 5)
+        else:
+            for k in (-1, 0, 1):
+                mound(flowers, x+.12*k, y+sign*.21+.064*cos(i+k), base+.06,
+                      .117, .124, .16+.045*k, i+k, 5)
+
+# The same planting can sit in a raised box outside a show court. Keep
+# the lip below the leaves and the soil just proud of the folded edge.
+trough = model("flowerBox", (.046, .16, .11), 45)
+lip = model("flowerBoxLip", (.33, .36, .23), 45)
+rail(trough, [(-1.87, -.43), (1.87, -.43), (1.99, -.04), (-1.99, -.04)], 1.51)
+board(lip, 0, -.025, 4.04, .07, 1.59, bevel=.022)
+
+# A two-metre padded section of show-court surround. Model the cap,
+# dark kickboard, rolled seam and narrow woven club band as one unit.
+pad = model("courtPad", (.04, .21, .13), 49)
+rim = model("courtRim", (.11, .28, .16), 49)
+band = model("courtBand", (.46, .32, .59), 49)
+base = model("courtBase", (.035, .083, .059), 49)
+board(pad, 0, .758, .132, 1.28, 1.974, bevel=.043)
+board(rim, 0, 1.423, .162, .065, 2, bevel=.022)
+rail(base, [(-.071, 0), (.071, 0), (.071, .147), (-.071, .147)], 2)
+rail(band, [(-.068, 1.268), (.068, 1.268), (.068, 1.322), (-.068, 1.322)], 1.974)
+for y in (-.965, .965):
+    rail(rim, [(-.072, .145), (.072, .145), (.072, 1.38), (-.072, 1.38)], .034, y)
+
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
@@ -579,7 +672,9 @@ for name, (mesh, bm) in parts.items():
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
-    elif bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, bay, surround, inlay, plate, flashing, light, vanes, casing, intake):
+    elif bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, bay, surround,
+                    inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
+                    mulch, sage, leaf, spires, flowers):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if bm is stack or bm is pot:
         # Hidden ends against the roof and capstone never reach the camera.

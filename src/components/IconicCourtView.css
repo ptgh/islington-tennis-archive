@@ -20,8 +20,11 @@
 .club-weather span{display:flex;align-items:center;gap:6px}
 .club-weather .tennis-choice{flex:1 0 123px;max-width:100%;width:auto;font-size:13px}
 @media(max-width:760px){.club-weather .tennis-choice{font-size:16px;flex-basis:145px}}
-.atlas-court-choices{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:14px}
-.atlas-court-choices button{padding:7px 9px;min-height:39px;border:1px solid #d8e0cc;border-radius:7px;background:#f6f6ec;color:#56735b;font-size:12px}
+.atlas-court-choices{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.atlas-court-choices button{flex:1 1 45%;min-width:min(86px,100%);padding:7px 4px;min-height:44px;border:1px solid #d3ddc6;border-radius:9px;background:#f6f6ec;color:#385c48;font-size:12px;font-weight:500}
+/* Three plus two at Wimbledon, two pairs at Queen's. Allow narrow sheets to reflow. */
+.atlas-court-choices:has(>button:nth-child(5)) button{flex-basis:30%}
+.atlas-court-choices button:focus-visible{outline:2px solid #b7823e;outline-offset:1px}
 .atlas-court-choices button[aria-pressed=true]{background:#244b3d;color:#f8f7e8;border-color:#244b3d}
 .atlas-court-selected{padding:13px 15px;border:1px solid #d4dfcb;border-radius:11px;background:#edf1e4}
 .atlas-court-selected>span,.atlas-court-event>span{font-size:9px;letter-spacing:1.15px;font-weight:600;color:#526b4e}

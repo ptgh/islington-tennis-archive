@@ -50,6 +50,38 @@ export function avenueTreeSites(data:BoroughCell,limit=36){
  }
  return sites
 }
+type BorderPath={a:number[];b:number[];width:number}
+function nearEdge(points:number[][],x:number,z:number,r:number){
+ for(let i=1;i<points.length;i++)if(distanceToRoad(x,z,points[i-1],points[i])<r)return true
+ return false
+}
+
+/** Short groups of flowers beside walks. The full model fits a two-metre
+ * disc. Test that disc against the green boundary, including islands. */
+export function flowerBorderSites(paths:BorderPath[],greens:GeoFeature[],scale:number,limit:number,blocked:(x:number,z:number,r:number)=>boolean){
+ const sites:{x:number;z:number;angle:number}[]=[]
+ if(!greens.length)return sites
+ const r=2*scale
+ let attempts=0
+ for(const [index,{a,b,width}] of paths.entries()){
+  const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
+  for(let start=3*scale,group=index;start<length-r;start+=26*scale,group++){
+   const offset=(width/2+2.25*scale)*(group%2?1:-1)
+   for(let j=0;j<3;j++){
+    const along=start+j*4.12*scale
+    if(along>length-r)break
+    const x=a[0]+(dx*along-dz*offset)/length,z=a[1]+(dz*along+dx*offset)/length
+    if(!greens.some(g=>within(x,z,g)&&!nearEdge(g.points,x,z,r)&&!g.holes?.some(h=>nearEdge(h,x,z,r))))continue
+    if(++attempts>limit*6)return sites
+    if(sites.some(p=>Math.hypot(p.x-x,p.z-z)<2*r)||blocked(x,z,r))continue
+    sites.push({x,z,angle:-Math.atan2(dz,dx)+(j%2)*Math.PI})
+    if(sites.length===limit)return sites
+   }
+  }
+ }
+ return sites
+}
+
 export function busStopSites(data:BoroughCell,cellId?:string){
  if(!cellId)return []
  return boroughAmenities.busStops.filter(stop=>stop.cell===cellId).map(stop=>{

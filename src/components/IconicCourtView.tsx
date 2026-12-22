@@ -1,6 +1,6 @@
 import { attachMapOrbitGesture, orbitMapCamera } from '../scene/mapNavigation';
 import type { ViewSettings } from '../data/viewQuality'
-import { createMapBench, createMapCourtKit, createMapNetPost, createChangeoverShade, createRoofExtractor, createUmpireChair } from '../scene/mapFurniture'
+import { createCourtPad, createDormer, createFlowerBorder, createMapBench, createMapCourtKit, createMapNetPost, createChangeoverShade, createRoofExtractor, createUmpireChair } from '../scene/mapFurniture'
 import { MapViewControl } from './MapViewControl'
 import { QualityControl } from './QualityControl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -215,6 +215,8 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   const bench = createMapBench(finishes.timber, surfaces.steel)
   const kit = createMapCourtKit(id), chair = createUmpireChair(id), post = createMapNetPost()
   const shade = createChangeoverShade(id)
+  const pads = createCourtPad(id), planters = createFlowerBorder(id), flowers = createFlowerBorder()
+  const gable = createDormer(), distantGable = createDormer(false)
   const paintKit = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.72 })
   const prop = (geometry:THREE.BufferGeometry, x:number, y:number, z:number, angle=0, finish=paintKit, height=1) => {
     transform.position.set(x,y,z)
@@ -226,6 +228,19 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   const extractor = (x:number,y:number,z:number) => {
     fan ??= createRoofExtractor()
     prop(fan.geometry,x,y,z,0,fan.material)
+  }
+  const dormer = (x:number,y:number,z:number,angle:number,detailed:boolean) => prop(detailed?gable:distantGable,x,y,z,angle)
+  const border = (x:number,z:number,angle:number) => prop(flowers,x,-.12,z,angle)
+  // Fit whole two-metre sections to each run without clipping the corner caps.
+  const padRun = (x:number,z:number,angle:number,length:number) => {
+    const count=Math.ceil(length/2),span=length/count
+    for(let i=0;i<count;i++){
+      const d=span*(i+.5)-length/2
+      transform.position.set(x+Math.sin(angle)*d,.18,z+Math.cos(angle)*d)
+      transform.rotation.set(0,angle,0)
+      transform.scale.set(1,1,span/2)
+      instance(paintKit,true,pads)
+    }
   }
   const court = (cx: number, cz: number, width = 12, depth = 23, apron = 3, surface: ClubCourtSurface = 'grass') => {
     box(cx, .08, cz, width + apron * 2, .12, depth + apron * 2, '#2f6948', false)
@@ -251,7 +266,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       line(0, side * (baseline - .10), .15, .20)
     }
     line(0, 0, .16, service * 2)
-    transform.position.set(cx,.61,cz);transform.rotation.set(0,0,0);transform.scale.set(doubles*2,.65,.015)
+    transform.position.set(cx,.61,cz);transform.rotation.set(0,0,0);transform.scale.set(doubles*2+.5,.65,.015)
     instance(finishes.net,false,courtNets.net)
     transform.position.set(cx,.96,cz);transform.scale.set(doubles*2+.5,.045,.07)
     instance(material('#fcf8e9'),false,courtNets.tape)
@@ -260,7 +275,18 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     for (const side of [-1, 1]) prop(post,cx + side * (doubles + .25),.18,cz,0,paintKit,.78)
     // Court-side furniture and fine perimeter fencing use the main map's miniature scale.
     const fenceX = width / 2 + apron - .2, fenceZ = depth / 2 + apron - .2
-    if (width < 15) {
+    // Leave an entrance on either side of the net on the five-metre show aprons.
+    const featured=apron===5
+    if (featured) {
+      for (const side of [-1, 1]) {
+        padRun(cx,cz+side*fenceZ,Math.PI/2,2*fenceX-.162)
+        for(const half of [-1,1]){
+          padRun(cx+side*fenceX,cz+half*(fenceZ+1.1)/2,0,fenceZ-1.1)
+          // The plinth sits on the grass outside the boards, clear of both entrances.
+          for(const d of [5.3,9.45])prop(planters,cx+side*(fenceX+1.24),.105+.43,cz+half*d,half*Math.PI/2)
+        }
+      }
+    } else if (width < 15) {
       for (const side of [-1, 1]) {
         transform.position.set(cx + side * fenceX, 1.4, cz); transform.rotation.set(0, Math.PI / 2, 0); transform.scale.set(fenceZ * 2, 2.4, 1)
         instance(surfaces.fence, false, fencePlane)
@@ -274,9 +300,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
         }
       }
     }
-    // Only the show courts have the five-metre apron. Keep the shaded
-    // seats out of the doubles alley and leave the ordinary courts as is.
-    const featured=apron===5, benchX=cx-fenceX+(featured?1.58:.92)
+    const benchX=cx-fenceX+(featured?1.58:.92)
     for(const z of featured?[cz-3.45,cz+3.45]:[cz-3]){
       prop(bench.geometry,benchX,.19,z,Math.PI,bench.material)
       prop(kit,benchX,.19,z,Math.PI)
@@ -411,7 +435,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       }
     }
   }
-  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, court, bowl, centreStand, smallerStand, queensStand })
+  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, dormer, border, court, bowl, centreStand, smallerStand, queensStand })
   const lamps = createClubStreetlights(mapped.lampSites)
   scene.add(lamps.posts, lamps.bulbs, lamps.pools)
 
@@ -488,7 +512,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       }
     },
     dispose() {
-      const geometries = new Set<THREE.BufferGeometry>([courtNets.net,courtNets.tape]), usedMaterials = new Set<THREE.Material>()
+      const geometries = new Set<THREE.BufferGeometry>([courtNets.net,courtNets.tape,pads,planters,flowers,gable,distantGable]), usedMaterials = new Set<THREE.Material>()
       scene.traverse(object => {
         if (object instanceof THREE.Mesh) {
           if (object instanceof THREE.InstancedMesh) object.dispose()

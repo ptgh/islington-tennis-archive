@@ -1,4 +1,4 @@
-import { createChangeoverShade, createUmpireChair } from '../scene/mapFurniture.ts'
+import { createChangeoverShade, createCourtPad, createDormer, createFlowerBorder, createUmpireChair } from '../scene/mapFurniture.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { footprint, inside, roofDetailFits, mappedCourtPosition, venueGeography } from '../scene/mappedVenue.ts'
@@ -82,6 +82,28 @@ for(const club of ['wimbledon','queens'] as const) test(`the ${club} chair sits 
     assert.equal(chair.getAttribute('position').count,chair.getAttribute('color').count)
     assert.ok(chair.getAttribute('position').count/3<550)
   } finally { chair.dispose() }
+})
+
+test('club details stay within the model clearances on both courts and roofs',()=>{
+ const far=createDormer(false),near=createDormer()
+ try{
+  assert.ok(far.getAttribute('position').count<near.getAttribute('position').count/2)
+  for(const g of [far,near]){
+   const p=g.getAttribute('position')
+   for(let i=0;i<p.count;i++)assert.ok(Math.hypot(p.getX(i),p.getZ(i))<1.1)
+  }
+ }finally{far.dispose();near.dispose()}
+ for(const club of ['wimbledon','queens'] as const){
+  const pad=createCourtPad(club),box=createFlowerBorder(club)
+  try{
+   pad.computeBoundingBox();box.computeBoundingBox()
+   const p=pad.boundingBox!,b=box.boundingBox!
+   assert.equal(p.max.z-p.min.z,2)
+   assert.ok(p.max.x<.082&&p.max.y<1.5)
+   assert.ok(1.24-b.max.z>p.max.x,'planter behind the padded side')
+   assert.ok(5.3-b.max.x>1.1&&b.max.x-b.min.x<9.45-5.3,'entrances and adjacent boxes stay clear')
+  }finally{pad.dispose();box.dispose()}
+ }
 })
 
 test('show court parasols and planters fit the apron with a clear path beside the net',()=>{

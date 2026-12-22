@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../src/scene/terraceLawn.ts'
 import { boroughCourts, boroughGeography, buildingHeight, containsPoint, footprintArea, type BoroughCell, type GeoFeature } from '../src/scene/boroughGeometry.ts'
-import { avenueTreeSites, benchSites, busStopSites } from '../src/scene/boroughFurniture.ts'
+import { avenueTreeSites, benchSites, busStopSites, flowerBorderSites } from '../src/scene/boroughFurniture.ts'
 import pilot from '../src/scene/highbury-pilot.json' with {type:'json'}
 import { boroughRoadProfile } from '../src/scene/boroughStreetEdges.ts'
 
@@ -34,7 +34,7 @@ function clear([x,z]:Site){
  }
  return true
 }
-const cells=boroughGeography.cells.map(({id,url})=>({id,data:JSON.parse(fs.readFileSync('public/'+url,'utf8')) as BoroughCell}))
+const cells=boroughGeography.cells.map(({id,url,bounds})=>({id,bounds,data:JSON.parse(fs.readFileSync('public/'+url,'utf8')) as BoroughCell}))
 const buildings=new Map<number[][],GeoFeature>()
 const streets=new Set(['residential','living_street','service','unclassified','primary','secondary','tertiary'])
 for(const {data} of cells){
@@ -179,9 +179,14 @@ function pavementDepth({x,z,nx,nz,width}:Lawn){
 }
 // Reserve all earlier landscaping before fitting a single frontage, including
 // objects owned by neighbouring cells. No new collision work at runtime.
+const furniture:Site[]=[],avenues:Site[]=[]
 for(const {id,data} of cells){
- for(const {x,z} of [...benchSites(data),...busStopSites(data,id)])reserve([[x,z]],0,false,.12)
- for(const {x,z} of avenueTreeSites(data))reserve([[x,z]],0,false,.32)
+ for(const {x,z} of [...benchSites(data),...busStopSites(data,id)]){
+  furniture.push([x,z]);reserve([[x,z]],0,false,.12)
+ }
+ for(const {x,z} of avenueTreeSites(data)){
+  avenues.push([x,z]);reserve([[x,z]],0,false,.32)
+ }
 }
 const fronts:Record<string,number[][]>={}
 for(const [id,homes] of houses){
@@ -242,7 +247,36 @@ for(const {id,data} of cells){
 // value skips hedges and walls where they would meet a garden tree.
 const trees=Object.values(gardens).flat()
 for(const {lawn,record} of planned)if(hedgeBlocked(lawn,trees))record.push(1)
-for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts,courtyards})){
+
+// Borders belong inside parks, which were off limits for residential gardens.
+// Reuse the spatial index with a two-metre clearance around each full bed.
+grid.clear()
+for(const {data} of cells){
+ for(const f of [...data.buildings,...data.water])reserve(f.points,.21,true)
+ for(const f of data.railways)reserve(f.points,.36)
+ for(const f of data.trees)reserve(f.points,.27)
+ for(const f of data.roads){
+  const {walking,width}=boroughRoadProfile(f.kind)
+  reserve(f.points,width/2+(walking?.22:.35))
+ }
+}
+for(const p of [...furniture,...avenues,...trees])reserve([p],.33)
+for(const c of boroughCourts)reserve([[c.x,c.z]],Math.max(c.width,c.depth)+.2)
+const borders:Record<string,number[][]>={}
+for(const {id,data,bounds:[left,top,right,bottom]} of cells){
+ const parks=cells.filter(({bounds:[l,t,r,b]})=>l<right+1&&t<bottom+1&&r>left-1&&b>top-1).flatMap(c=>c.data.parks)
+ const walks=data.roads.flatMap(({points,kind})=>{
+  const {walking,width}=boroughRoadProfile(kind)
+  return walking&&kind!=='steps'?points.slice(1).map((b,i)=>({a:points[i],b,width})):[]
+ })
+ const sites=flowerBorderSites(walks,parks,.1,16,(x,z)=>!clear([x,z]))
+ if(!sites.length)continue
+ borders[id]=sites.map(({x,z,angle})=>{
+  reserve([[x,z]],.4)
+  return [x,z,angle].map(n=>Math.round(n*10000)/10000)
+ })
+}
+for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts,courtyards,borders})){
  const lines=Object.entries(data).map(([id,sites])=>JSON.stringify(id)+':'+JSON.stringify(sites))
  fs.writeFileSync('src/scene/borough-'+name+'.json','{\n'+lines.join(',\n')+'\n}\n')
 }

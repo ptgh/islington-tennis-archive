@@ -11,7 +11,9 @@ import treeOverlaps from '../scene/borough-tree-overlaps.json' with {type:'json'
 import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
 import gardens from '../scene/borough-gardens.json' with {type:'json'}
 import { boroughRoadProfile, boroughStreetDecorations } from '../scene/boroughStreetEdges.ts'
-import { avenueTreeSites, benchSites } from '../scene/boroughFurniture.ts'
+import { avenueTreeSites, benchSites, flowerBorderSites } from '../scene/boroughFurniture.ts'
+import { dormerSites } from '../scene/boroughRoofDetails.ts'
+import borders from '../scene/borough-borders.json' with {type:'json'}
 import { BOROUGH_NEIGHBOURS, boundaryStrength, washGeometry, washStrength } from '../scene/createBoroughBoundary.ts'
 import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGeometry.ts'
 import { projectPoint } from '../scene/courtGeometry.ts'
@@ -92,7 +94,7 @@ test('bevelled kerbs preserve the clipped edges at a crossing and share their me
  assert.ok(edges.length>2)
  const m=createBoroughMaterials()
  let disposed=0
- const shared=[m.stem,m.kerb.geometry,m.kerb.material,m.doorcase.geometry,m.doorcase.material,
+ const shared=[m.dormer,m.flowers,m.detailPaint,m.stem,m.kerb.geometry,m.kerb.material,m.doorcase.geometry,m.doorcase.material,
   m.iron.geometry,m.iron.material,m.rooflight.geometry,m.rooflight.material,m.gardenTable.geometry,m.gardenTable.material]
  for(const resource of shared)resource.addEventListener('dispose',()=>disposed++)
  try{
@@ -334,6 +336,35 @@ test('only omit mapped trunks inside solid building footprints, including neighb
  assert.deepEqual([...pending.keys()],[])
 })
 
+test('gabled windows face down the pitch and avoid stacks and cutouts',()=>{
+ const angle=.73,c=Math.cos(angle),s=Math.sin(angle)
+ const bounds={x:8,z:2,angle,width:1,depth:1.5}
+ const rotate=([x,z]:number[])=>[8+x*c+z*s,2-x*s+z*c]
+ const f={id:42,points:[[-.5,-.75],[.5,-.75],[.5,.75],[-.5,.75],[-.5,-.75]].map(rotate)}
+ const [first,second]=dormerSites(f,bounds,.3,[],1)
+ assert.ok(Math.abs(first.angle-angle-Math.PI/2)<1e-6)
+ assert.ok(Math.abs(first.lift-.144)<1e-6)
+ assert.deepEqual(dormerSites(f,bounds,.3,[first],1),[second])
+ const notch={...f,points:[[-.5,-.75],[.5,-.75],[.5,.30],[.32,.30],[.32,.40],[.5,.40],[.5,.75],[-.5,.75],[-.5,-.75]].map(rotate)}
+ assert.deepEqual(dormerSites(notch,bounds,.3,[],1),[first])
+})
+
+test('flower beds follow the path without crossing park edges, islands or occupied sites',()=>{
+ const park={id:1,points:[[0,-10],[60,-10],[60,10],[0,10],[0,-10]],holes:[[[5,-8],[10,-8],[10,-1],[5,-1],[5,-8]]]}
+ const sites=flowerBorderSites([{a:[1,0],b:[59,0],width:2}],[park],1,3,(x,z,r)=>Math.hypot(x-30,z-3.25)<r)
+ assert.equal(sites.length,3)
+ for(const {x,z} of sites){
+  assert.equal(Math.abs(z),3.25)
+  assert.ok(x>=2&&x<=58)
+  assert.ok(z>0||x<=3||x>=12)
+  assert.ok(Math.hypot(x-30,z-3.25)>=2)
+ }
+ for(const cell of Object.values(borders)){
+  assert.ok(cell.length<=16)
+  for(const [x,z] of cell)assert.ok(boroughCourts.every(c=>Math.hypot(c.x-x,c.z-z)>=Math.max(c.width,c.depth)+.199))
+ }
+})
+
 test('rich cell walls retain source footprint vertices and pitched detail stays finite',()=>{
  const cell=boroughGeography.cells.find(c=>c.x>80&&c.x<120&&c.z<0&&c.z> -40)!
  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
@@ -344,6 +375,13 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   tile.root.traverse(o=>{if(o instanceof THREE.Mesh){assert.ok(Array.from(o.geometry.getAttribute('position').array).every(Number.isFinite));if(o.name==='Borough mapped walls'){const a=o.geometry.getAttribute('position');for(let i=0;i<a.count;i++)wallVertices.push([a.getX(i),a.getZ(i)])}}})
   for(const f of data.buildings.slice(0,12))for(const [x,z] of f.points)assert.ok(wallVertices.some(p=>Math.abs(p[0]-x)<.00002&&Math.abs(p[1]-z)<.00002))
   assert.ok(tile.root.children.some(o=>o.name==='Borough footprint roofs'))
+  for(const [geometry,limit] of [[materials.dormer,24],[materials.flowers,16]] as const){
+   const group=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===geometry) as THREE.InstancedMesh[]
+   assert.equal(group.length,1)
+   assert.ok(group[0].count>0&&group[0].count<=limit)
+   assert.equal(group[0].material,materials.detailPaint)
+   assert.equal(geometry.getAttribute('position').count,geometry.getAttribute('color').count)
+  }
   const shade=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.treeShade) as THREE.InstancedMesh[]
   const {trees,decorativePlanting,avenuePlanting,gardenPlanting}=tile.root.userData.coverage
   const shrubs=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.finishes.shrubGeometry) as THREE.InstancedMesh[]

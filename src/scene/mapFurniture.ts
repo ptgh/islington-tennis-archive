@@ -352,6 +352,7 @@ export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(p
 export function createMapCourtKit(club?:'wimbledon'|'queens'){
   const pieces = [[parts.benchFlags,'#afa797'],[parts.courtBag,'#c25a36'],
     [parts.bagStraps,'#243a42'],[parts.bagPiping,'#f0d8ac'],
+    [parts.courtFlask,'#318f91'],[parts.courtBalls,'#e4f74b'],
     [parts.racquetHoop,'#135442'],[parts.racquetCord,'#fff2cb'],
     [parts.courtTowel,'#fff6df'],[parts.towelStripe,club==='wimbledon'?'#665085':club==='queens'?'#293b68':'#176456']] as const
   return paintedModel('Mapped courtside kit',pieces)
@@ -377,6 +378,32 @@ function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber
   }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
   return geometry
+}
+
+export function createDormer(detailed=true){
+  const pieces:[typeof parts.timber,string][]=[
+    [parts.dormerCheeks,'#b9b6a8'],[parts.dormerSlate,'#495d69'],
+    [parts.dormerGlass,'#325261'],
+  ]
+  if(detailed)pieces.push([parts.dormerSash,'#efe2c7'])
+  return paintedModel(detailed?'Gabled dormers':'Distant dormers',pieces)
+}
+
+export function createFlowerBorder(club?:'wimbledon'|'queens'){
+  const pieces:[typeof parts.timber,string][]=[
+    [parts.borderMulch,'#604c38'],[parts.borderSage,'#8ea957'],[parts.borderLeaf,'#3e703b'],
+    [parts.borderSpires,club==='queens'?'#ee7360':'#ba96e6'],[parts.borderFlowers,'#ffe5a0'],
+  ]
+  if(club)pieces.push([parts.flowerBox,club==='queens'?'#243f72':'#21553f'],[parts.flowerBoxLip,'#706847'])
+  return paintedModel(club?'Courtside planters':'Flower borders',pieces)
+}
+
+export function createCourtPad(club:'wimbledon'|'queens'){
+  const green=club==='wimbledon'
+  return paintedModel('Show court surrounds',[
+    [parts.courtPad,green?'#21553f':'#243f72'],[parts.courtRim,green?'#44735b':'#486387'],
+    [parts.courtBase,green?'#173b32':'#172b4c'],[parts.courtBand,green?'#b892d4':'#eddec2'],
+  ])
 }
 
 /** Blender chair in metres, facing the net from the positive X sideline. */

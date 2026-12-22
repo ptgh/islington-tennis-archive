@@ -687,7 +687,7 @@ export function createMiniatureMaterials(worldScale=1) {
         float lawnBroad = lawnField(lawnWorld / 34.0), lawnFine = lawnField(lawnWorld / 7.0 + 9.0);
         float lawnFilter=max(length(dFdx(lawnWorld)),length(dFdy(lawnWorld)));
         float lawnBlade=lawnNoise(lawnWorld*46.0)*2.0-1.0;
-        float lawnCut=sin(dot(lawnWorld,vec2(.80,.60))*1.35);
+        float lawnRun=dot(lawnWorld,vec2(.80,.60));
         float lawnTufts=0.0;
         if(lawnFilter<.12){
           vec2 bladeGrid=lawnWorld*vec2(24.0,7.0),bladeCell=floor(bladeGrid),bladeUv=fract(bladeGrid)-.5;
@@ -699,7 +699,10 @@ export function createMiniatureMaterials(worldScale=1) {
         diffuseColor.rgb *= mix(.82, 1.12, lawnBroad) * mix(.92, 1.06, lawnFine);
         diffuseColor.rgb *= 1.0+lawnTufts*.18;
         diffuseColor.rgb *= 1.0+lawnBlade*.065*(1.0-smoothstep(.025,.12,lawnFilter));
-        diffuseColor.rgb *= 1.0+lawnCut*.012*(1.0-smoothstep(2.0,6.0,lawnFilter));
+        // Broader, gently uneven mowing passes on open park lawns.
+        ${material===parkGrass
+          ? 'diffuseColor.rgb *= 1.0+sin(lawnRun*.84+lawnFine*.55)*.045*(1.0-smoothstep(.75,3.0,lawnFilter));'
+          : 'diffuseColor.rgb *= 1.0+sin(lawnRun*1.35)*.012*(1.0-smoothstep(2.0,6.0,lawnFilter));'}
         float lawnGust=sin(dot(lawnWorld,vec2(.28,.17))-miniatureLawnTime*.9);
         diffuseColor.rgb *= 1.0+lawnGust*min(.025,miniatureLawnWind/${worldScale.toFixed(3)}*.075)*(1.0-smoothstep(2.0,8.0,lawnFilter));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.1, 1.02, .8), smoothstep(.6, .8, lawnBroad) * .45);`)
@@ -707,7 +710,7 @@ export function createMiniatureMaterials(worldScale=1) {
     material.customProgramCacheKey = () => key+'-metres-blade-gust-v5-'+worldScale
   }
   mottle(grass, 'miniature-lawn-v1')
-  mottle(parkGrass, 'miniature-park-lawn-v1')
+  mottle(parkGrass, 'miniature-park-lawn-v2')
   const gravelMap = surface(128, (x, y) => {
     const grain = noise(x, y, 313) - .5
     const patches = field(x, y, 16, 317) - .5

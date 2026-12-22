@@ -40,6 +40,23 @@ export function rooflightSite(f:GeoFeature,bounds:ReturnType<typeof roofBounds>,
  return {x,z,lift:rise*.5,tilt:-side*Math.atan2(rise,bounds.width*.5)}
 }
 
+/** Dormers face down one slope. The 1.1 m disc covers the projecting sill
+ * and verge, including where a terrace has a notch on the garden side. */
+export function dormerSites(f:GeoFeature,bounds:ReturnType<typeof roofBounds>,rise:number,stacks:{x:number;z:number}[],seed:number){
+ const sites:{x:number;z:number;lift:number;angle:number}[]=[]
+ if(bounds.width<.58||bounds.depth<.76||f.holes?.length)return sites
+ const side=seed&1?1:-1,across=side*bounds.width*.26
+ const count=Math.min(6,Math.max(1,Math.floor(bounds.depth/.58)))
+ const c=Math.cos(bounds.angle),s=Math.sin(bounds.angle)
+ for(let i=0;i<count;i++){
+  const along=bounds.depth*((i+.5)/count-.5)
+  const x=bounds.x+across*c+along*s,z=bounds.z-across*s+along*c
+  if(!roofClearance(f,x,z,.11)||stacks.some(p=>Math.hypot(p.x-x,p.z-z)<.21))continue
+  sites.push({x,z,lift:rise*.48,angle:bounds.angle+side*Math.PI/2})
+ }
+ return sites
+}
+
 /** Sparse illustrative roof furniture. A full clearance disc excludes concave
  * edges and courtyard holes, rather than trusting just a bounding-box centre. */
 export function roofDetailSites(f:GeoFeature){

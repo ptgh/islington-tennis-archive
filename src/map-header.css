@@ -203,6 +203,13 @@
 }
 .app .map-footer .mini-tennis-footer { color: var(--paper); background: var(--ink); }
 .app .map-footer .mini-tennis-footer:hover { background: #386450; }
+.app .map-footer:has(:is(.map-courts__trigger,.map-layers__trigger)[aria-expanded=true]) .mini-tennis-footer {
+  color: var(--ink);
+  background: #e6ecdf;
+}
+.app .map-footer:has(:is(.map-courts__trigger,.map-layers__trigger)[aria-expanded=true]) .mini-tennis-footer:hover {
+  background: #dae4d0;
+}
 .app .map-bottom-actions > .pill { background: #e6ecdf; }
 .app .map-bottom-actions > .pill:hover { background: #dae4d0; }
 .app :is(.map-header-tools,.map-bottom-actions,.map-footer__left) .pill:focus-visible {

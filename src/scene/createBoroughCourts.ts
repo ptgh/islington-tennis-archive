@@ -49,7 +49,7 @@ function floodlightGlow(lens:THREE.BufferGeometry,masts:THREE.Matrix4[]){
 function endFenceFinish(wire:THREE.MeshStandardMaterial) {
  const finish=wire.clone()
  finish.name='Mapped court windbreak'
- finish.customProgramCacheKey=()=>'borough-end-fence-v1'
+ finish.customProgramCacheKey=()=>'borough-end-fence-v2'
  finish.onBeforeCompile=shader=>{
   // courtFenceGeometry tiles its UVs every eight metres along the fence.
   shader.vertexShader='varying vec3 fencePoint;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
@@ -64,6 +64,15 @@ function endFenceFinish(wire:THREE.MeshStandardMaterial) {
    float hem=1.0-smoothstep(0.05,0.05+pixel,edge);
    float fold=cos(fencePoint.x*3.6+fencePoint.y*0.8);
    vec3 canvas=vec3(0.021,0.113,0.088)*(1.0+0.06*fold-0.24*hem);
+   // Light binding and brass eyelets along both hems. Filter the fittings
+   // away before they become a row of flickering pixels at street scale.
+   float seam=abs(abs(fencePoint.y+.15)-.716);
+   float aa=max(pixel,fwidth(fencePoint.x));
+   float hemStitch=(1.0-smoothstep(.014,.014+aa,seam))*(1.0-smoothstep(.05,.15,aa));
+   float stud=length(vec2(fract(fencePoint.x+.5)-.5,seam));
+   float eyelet=(1.0-smoothstep(.012,.012+aa,abs(stud-.031)))*(1.0-smoothstep(.025,.08,aa));
+   canvas=mix(canvas,vec3(.12,.25,.18),hemStitch);
+   canvas=mix(canvas,vec3(.63,.45,.19),eyelet);
    diffuseColor.rgb=mix(diffuseColor.rgb,canvas,cover);
    diffuseColor.a=mix(diffuseColor.a,0.56+0.25*hem+0.17*diffuseColor.a,cover);`)
  }

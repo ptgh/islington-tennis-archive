@@ -85,7 +85,10 @@ html[data-map-short] .map-stations__journey{
 .app :is(.map-stations__search,.map-courts__search):focus-within{outline:2px solid #c79556;outline-offset:2px}
 .app :is(.map-stations__search,.map-courts__search) input:focus-visible{outline:none}
 @media(min-width:761px){
- html[data-map-short] .map-layers__panel--open{max-height:calc(var(--app-visible-height) - 90px);overflow-y:auto;overscroll-behavior:contain}
+ html[data-map-short] .app:has(.map-layers__panel--open) .app-header{visibility:hidden}
+ html[data-map-short] .map-layers__panel--open{width:min(348px,calc(var(--app-visible-width) - 58px));max-height:calc(var(--app-visible-height) - 90px);overflow-y:auto;overscroll-behavior:contain}
+ html[data-map-short] .map-layers__panel :is(.layer-controls,.map-layers__links){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:3px}
+ html[data-map-short] .app .map-layers__panel .pill{margin:0;gap:6px;padding-inline:7px}
 }
 html[data-map-short] .app:has(.map-stations__panel,.map-courts__panel) .app-header{visibility:hidden}
 @media(max-width:760px){

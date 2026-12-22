@@ -9,6 +9,7 @@ import { createFootprintRoof, createFootprintGables, setFlatRoofUVs } from './fo
 import { mappedRailwayParts, RAIL_SLEEPER_LENGTH } from './mappedRailway.ts'
 import { clubCourtSurface, type ClubCourtSurface } from './clubSurfaces.ts'
 import { createWaterFinish } from './waterFinish.ts'
+import { flowerBorderSites } from './boroughFurniture.ts'
 
 type Point = number[]
 type Feature = { id: number; tags: Record<string, string>; points: Point[]; outlines?: Point[][] }
@@ -22,6 +23,8 @@ export type VenuePrimitives = {
   parkedCar: (colour:string,variation:number)=>void
   court: (x:number,z:number,width?:number,depth?:number,apron?:number,surface?:ClubCourtSurface)=>void
   extractor: (x:number,y:number,z:number)=>void
+  dormer: (x:number,y:number,z:number,angle:number,detailed:boolean)=>void
+  border: (x:number,z:number,angle:number)=>void
   bowl: (x:number,z:number,tiers:number)=>void
   centreStand: (x:number,z:number,tiers:number)=>void
   smallerStand: (x:number,z:number,tiers:number)=>void
@@ -298,20 +301,22 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
       collect(createFootprintGables(f.points,b,height+.04,roofRise),mat(colour,'brick'))
       for(let edge=1;edge<f.points.length;edge++)segment(f.points[edge-1],f.points[edge],.18,height+.03,'#4d5e56',.14)
       // Furniture fits the mapped outline and sits on the same roof slope.
+      // Retain the gabled silhouette on distant terraces without modelling
+      // every sash bar beyond the streets immediately adjoining the club.
+      const detailed=inVenue||outlines.some(ring=>ring.some((p,i)=>i>0&&distance([b.x,b.z],ring[i-1],p)<65))
       place(b.x,b.z,b.angle+Math.PI/2,1,()=>{
         const width=b.depth,depth=b.width
+        const chimneys=Math.max(1,Math.floor(width/9)),spacing=width/chimneys
         for(const side of [-1,1]) {
           for(let d=-width/2+3;d<width/2-2;d+=6) {
+            const stackDistance=Math.abs((d+width/2)%spacing-spacing/2)
+            if(side<0&&depth*.11<1.4&&stackDistance<1.3)continue
             if(!roofDetailFits(f.points,b,side*depth*.26,-d,1.65,1.42))continue
-            const y=height+.04+roofRise*.48+.4
-            box(d,y,side*depth*.26,1.2,1.3,1.4,'#d6d0bf')
-            box(d,y,side*(depth*.26+.73),.76,.92,.12,'#456b63')
-            box(d,y+.72,side*depth*.26,1.42,.18,1.65,roofTone)
+            api.dormer(d,height+.04+roofRise*.48,side*depth*.26,side<0?Math.PI:0,detailed)
           }
         }
-        const chimneys=Math.max(1,Math.floor(width/9))
         for(let j=0;j<chimneys;j++) {
-          const x=-width/2+(j+.5)*width/chimneys
+          const x=-width/2+(j+.5)*spacing
           if(!roofDetailFits(f.points,b,-depth*.15,-x,1.2,1.05))continue
           const y=height+.04+roofRise*.7+.6
           box(x,y,-depth*.15,.85,2.1,1.0,colour)
@@ -406,6 +411,14 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     plant(p,2.6+random(i+94)*2.0,i)
     if(trees.length>=650)break
   }
+  const walks=roadSegments.filter(s=>s.path)
+  const borders=flowerBorderSites(walks,green,1,64,(x,z,r)=>{
+    const p=[x,z]
+    return trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+.6)||
+      waterAreas.some(f=>inside(p,f.points)||f.points.some((a,i)=>i>0&&distance(p,f.points[i-1],a)<r))||
+      carriageways.some(s=>distance(p,s.a,s.b)<s.width/2+1.8+r)||blocked(p,r+.15)
+  })
+  for(const {x,z,angle} of borders)api.border(x,z,angle)
   const lampSites: {x:number;z:number;heading:number}[]=[]
   // Benches, street lamps and parked cars give the mapped streets a lived-in scale.
   for(const [index,s] of roadSegments.entries()) {

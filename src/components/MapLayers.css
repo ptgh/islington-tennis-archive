@@ -4,8 +4,8 @@
  .map-footer__left{display:flex;align-items:center;gap:8px}
  .app:has(.map-layers__panel--open) .map-footer{z-index:9}
  .map-layers__trigger[aria-expanded=true]{background:#244b3d;color:#faf8f0;border-color:#244b3d}
- .map-layers__panel--open{position:absolute;left:0;bottom:calc(100% + 10px);display:block;width:270px;max-height:calc(var(--app-visible-height,100dvh) - 166px);overflow-y:auto;overscroll-behavior:contain;padding:11px;border:1px solid #fff9;border-radius:16px;background:var(--paper);box-shadow:0 12px 40px #18342d30}
- .map-layers__title{display:flex;align-items:center;justify-content:space-between;margin:0 4px 7px 10px}
+ .map-layers__panel--open{position:absolute;left:0;bottom:calc(100% + 10px);display:block;width:290px;max-height:calc(var(--app-visible-height,100dvh) - 166px);overflow-y:auto;overscroll-behavior:contain;padding:11px;border:1px solid #fff9;border-radius:16px;background:var(--paper);box-shadow:0 12px 40px #18342d30}
+ .map-layers__title{display:flex;align-items:center;justify-content:space-between;margin:0 4px 5px 10px;padding-bottom:9px;border-bottom:1px solid var(--line)}
  .map-layers__title h2{margin:0;font:400 27px/1.15 var(--serif);color:var(--ink)}
  .map-layers__panel .layer-controls,.map-layers__links{display:flex;flex-direction:column;gap:1px}
  .map-layers__links{margin-top:7px;padding-top:7px;border-top:1px solid var(--line)}
@@ -16,6 +16,8 @@
  .map-layers__panel .pill[aria-pressed=true]::after{background:radial-gradient(circle at 22.5px 9.5px,#fff 0 7px,transparent 7.5px),#244b3d}
  /* This row's wording already flips between Pause and Play, so it needs no switch. */
  .map-layers__panel .layer-controls>.pill:last-child::after{display:none}
+ .app .map-layers__panel .layer-controls>.pill:last-child{justify-content:center;margin-top:5px;background:#e6ecdf}
+ .app .map-layers__panel .layer-controls>.pill:last-child:hover{background:#dae4d0}
  .map-layers__links .pill svg:last-child{margin-left:auto;color:#8a9684}
  /* Their cards still open from these components; only the separate launchers fold away. */
  .traffic-cameras>.pill{display:none}
@@ -30,7 +32,7 @@
 .app:has(.map-courts__panel) .map-footer{z-index:9}
 .map-courts{position:relative;pointer-events:auto}
 .map-courts__trigger[aria-expanded=true]{background:#244b3d;color:#faf8f0;border-color:#244b3d}
-.map-courts__panel{position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;width:min(340px,calc(var(--app-visible-width,100vw) - 60px));max-height:min(560px,calc(var(--app-visible-height,100dvh) - 178px));border:1px solid #fff9;border-radius:18px;background:var(--paper);box-shadow:0 12px 40px #18342d40;overflow:hidden}
+.map-courts__panel{position:absolute;left:0;bottom:calc(100% + 10px);display:flex;flex-direction:column;width:min(388px,calc(var(--app-visible-width,100vw) - 160px));max-height:min(600px,calc(var(--app-visible-height,100dvh) - 178px));border:1px solid #fff9;border-radius:18px;background:var(--paper);box-shadow:0 12px 40px #18342d40;overflow:hidden}
 .map-courts__search input{text-overflow:ellipsis}
 .map-courts__header{container:results-head / inline-size;padding:12px 14px;border-bottom:1px solid var(--line)}
 .map-courts__heading{display:flex;justify-content:space-between;align-items:center;gap:6px}
@@ -50,7 +52,7 @@ html[data-map-short] :is(.map-courts__local,.map-courts__booking){padding:0}
   html[data-map-short] .map-courts__heading :is(.map-courts__local,.map-courts__booking) svg{display:block}
 }
 .map-courts__panel h2{margin:0;font:400 27px/1.15 var(--serif);color:var(--ink)}
-.map-courts__results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 10px}
+.map-courts__results{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 12px;scroll-padding-block:8px;scrollbar-width:thin;scrollbar-color:#b5c4ae transparent}
 .map-courts__scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;margin:5px 0 8px;border-radius:12px;background:#e7eddf}
 .map-courts__scope button{line-height:1.22;min-height:44px;padding:5px 6px;border-radius:9px;font-size:12px;font-weight:500}
 .map-courts__scope button:hover{background:#d5dfc9}
