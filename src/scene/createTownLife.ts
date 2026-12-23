@@ -6,6 +6,7 @@ import roadRoutes from '../data/borough-transport.json' with {type:'json'}
 import { moveRoadTraffic,type TrafficSpace } from './trafficSpace.ts'
 import { inCourtArea, busRouteLine, type CourtArea } from './courtGeometry.ts'
 import { createMiniatureCyclist } from './miniatureCyclist.ts'
+import { createBusBody } from './mapFurniture.ts'
 
 type Project = (lat: number, lng: number) => THREE.Vector3
 type Part = { node: THREE.Object3D; color: string }
@@ -251,23 +252,37 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
     },
   }
 
-  const busRed = new THREE.MeshStandardMaterial({ color: '#c45442', roughness: .88 })
+  const coach = createBusBody()
+  const busPaint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84 })
   const busGlass = new THREE.MeshStandardMaterial({ color: '#40616a', roughness: .6, emissive: '#d0b57c', emissiveIntensity: .08 })
   const busCream = new THREE.MeshStandardMaterial({ color: '#eee7ce', roughness: .8 })
   const busRubber = new THREE.MeshStandardMaterial({ color: '#36423f', roughness: 1 })
   const busHeadlamp=new THREE.MeshStandardMaterial({color:'#fff0c7',roughness:.3,emissive:'#ffe3a1',emissiveIntensity:.03})
   const busTailLamp=new THREE.MeshStandardMaterial({color:'#b94732',roughness:.35,emissive:'#fb522e',emissiveIntensity:.02})
-  const busShell=new RoundedBoxGeometry(1,1,1,2,.04)
   const wheelGeometry = new THREE.CylinderGeometry(.28, .28, .15, 12)
   const busHubGeometry=new THREE.CylinderGeometry(.12,.12,.165,8)
-  const busParts=new Map<THREE.Group,Map<string,{geometry:THREE.BufferGeometry;material:THREE.Material;matrices:THREE.Matrix4[]}>>()
-  const busTransform=new THREE.Object3D()
-  function busPart(parent: THREE.Group, material: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number,geometry:THREE.BufferGeometry=box) {
-    if(!busParts.has(parent))busParts.set(parent,new Map())
-    const batches=busParts.get(parent)!,key=geometry.uuid+material.uuid
-    if(!batches.has(key))batches.set(key,{geometry,material,matrices:[]})
-    busTransform.position.set(x,y,z);busTransform.scale.set(sx,sy,sz);busTransform.updateMatrix()
-    batches.get(key)!.matrices.push(busTransform.matrix.clone())
+  // Flat seven-segment numerals on the two blinds. Both buses on a
+  // route share one set of strokes, with the rear read from behind.
+  const stroke=new THREE.PlaneGeometry()
+  const lettering=new THREE.MeshBasicMaterial({color:'#fff0c7'})
+  function routeNumbers(id:string){
+    const digits=['012345','12','01643','01236','5612','05623','056432','012','0123456','056123']
+    const segments=[[0,1],[1,.5],[1,-.5],[0,-1],[-1,-.5],[-1,.5],[0,0]]
+    const glyphs=Array.from(id,d=>digits[Number(d)]??'')
+    const sign=new THREE.InstancedMesh(stroke,lettering,glyphs.join('').length*2)
+    sign.name='Bus route '+id
+    const matrix=new THREE.Matrix4()
+    let index=0
+    for(const end of [1,-1])glyphs.forEach((glyph,i)=>{
+      const centre=(i-(glyphs.length-1)/2)*.181
+      for(const segment of glyph){
+        const [x,y]=segments[Number(segment)]
+        matrix.makeScale(end*(x ? .027 : .132),x ? .086 : .026,end)
+        matrix.setPosition(end*(centre+x*.055),1.439+y*.09,end*2.446)
+        sign.setMatrixAt(index++,matrix)
+      }
+    })
+    return sign
   }
   const routes = busRoutes.map((route, index) => {
     const group = new THREE.Group()
@@ -298,13 +313,18 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
     const bus = new THREE.Group()
     bus.name = 'Miniature bus'
     group.add(bus)
-    busPart(bus, busRed, 0, 1.35, 0, 1.48, 2.14, 4.8,busShell)
-    busPart(bus, busCream, 0, 2.48, 0, 1.48, .14, 4.72,busShell)
-    // Two storeys of glazing, a pale destination blind, and four little wheels.
+    const body=new THREE.Mesh(coach.body,busPaint),windows=new THREE.Mesh(coach.glass,busGlass)
+    body.castShadow=true;body.receiveShadow=true;windows.receiveShadow=true
+    bus.add(body,windows,routeNumbers(route.id))
+    for(const end of [-1,1]){
+      const lamps=new THREE.InstancedMesh(box,end===1?busHeadlamp:busTailLamp,2)
+      lamps.name=end===1?'Bus headlamps':'Bus tail lamps'
+      const matrix=new THREE.Matrix4().makeScale(.2,.13,.035)
+      lamps.setMatrixAt(0,matrix.setPosition(-.5,.59,end*2.435))
+      lamps.setMatrixAt(1,matrix.setPosition(.5,.59,end*2.435))
+      lamps.castShadow=true;lamps.receiveShadow=true;bus.add(lamps)
+    }
     for (const side of [-1, 1]) {
-      for (const level of [.93, 1.91]) {
-        for (let w = 0; w < 4; w++) busPart(bus, busGlass, side * .751, level, -1.62 + w * 1.08, .025, .57, .86)
-      }
       for (const z of [-1.48, 1.46]) {
         const wheel = new THREE.Mesh(wheelGeometry, busRubber)
         wheel.rotation.z = Math.PI / 2
@@ -313,26 +333,6 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
         bus.add(wheel)
       }
     }
-    for (const y of [.95, 1.94]) busPart(bus, busGlass, 0, y, 2.413, 1.2, .56, .025)
-    busPart(bus, busCream, 0, 1.43, 2.417, .8, .2, .03)
-    for(const end of [-1,1]){
-      busPart(bus,busRubber,0,.41,end*2.425,1.32,.1,.06)
-      for(const side of [-1,1])busPart(bus,end===1?busHeadlamp:busTailLamp,side*.5,.59,end*2.435,.2,.13,.035)
-    }
-    for(const y of [.95,1.94])busPart(bus,busGlass,0,y,-2.413,1.15,.52,.025)
-    // Glazed passenger doors and slim rails retain the same body dimensions.
-    busPart(bus,busGlass,-.765,.99,1.62,.03,1.38,.68)
-    busPart(bus,busRed,-.79,.99,1.62,.025,1.43,.055)
-    busPart(bus,busRubber,-.79,.28,1.62,.04,.06,.72)
-    for(const side of [-1,1])busPart(bus,busCream,side*.765,1.45,0,.025,.045,4.45)
-    for(const side of [-1,1])busPart(bus,busRubber,side*.28,.96,2.439,.025,.42,.02)
-    // Fixed panels share a few batches; the separate wheels retain their spin.
-    for(const batch of busParts.get(bus)!.values()){
-      const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.matrices.length)
-      mesh.name=batch.material===busHeadlamp?'Bus headlamps':batch.material===busTailLamp?'Bus tail lamps':'Bus fixed detail'
-      batch.matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.castShadow=true;mesh.receiveShadow=true;mesh.computeBoundingSphere();bus.add(mesh)
-    }
-    busParts.delete(bus)
     bus.scale.setScalar(0)
     const otherBus = bus.clone(true)
     group.add(otherBus)

@@ -4,6 +4,7 @@ import {busRoutes} from '../data/busRoutes.ts';
 import roadRoutes from '../data/borough-transport.json' with {type:'json'};
 import type {TrafficSpace} from './trafficSpace.ts';
 import {busRouteLine,type CourtArea} from './courtGeometry.ts';
+import {createStringerBody} from './mapFurniture.ts';
 export function createGear(project:(lat:number,lng:number)=>THREE.Vector3,courts:CourtArea[]=[],geographic=false,traffic?:TrafficSpace){
  const trafficId=traffic?.scope()+'van';
  const root=new THREE.Group(),box=new THREE.BoxGeometry(1,1,1);
@@ -16,16 +17,19 @@ export function createGear(project:(lat:number,lng:number)=>THREE.Vector3,courts
   for(const x of [-3,0,3])part(g,'#526e6c',x,6.4,4.1,1.4,1.7,.1);
  }
  const van=new THREE.Group();van.name='Sweet Spot miniature van';van.scale.setScalar(.28);root.add(van);
- part(van,'#eee5ca',0,1.5,0,2.7,2.5,5);part(van,'#507b68',0,1.1,2.4,2.7,1.7,1.5);part(van,'#749da2',0,2.05,2.5,2.4,.9,1);part(van,'#476450',0,1.5,-.4,2.76,.65,3);
+ const coach=createStringerBody();
+ const body=new THREE.Mesh(coach.body,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}));
+ const heads=new THREE.Mesh(coach.headlights,new THREE.MeshStandardMaterial({color:'#efe9ae',roughness:.3,emissive:'#ffe3a1',emissiveIntensity:.03}));
+ const tails=new THREE.Mesh(coach.tails,new THREE.MeshStandardMaterial({color:'#a54835',roughness:.35,emissive:'#fb522e',emissiveIntensity:.02}));
+ heads.name='Stringer headlamps';tails.name='Stringer tail lamps';
+ body.castShadow=true;body.receiveShadow=true;van.add(body,heads,tails);
+ function setNight(night:boolean){
+  heads.material.emissiveIntensity=night?1:.03;
+  tails.material.emissiveIntensity=night?.65:.02;
+ }
  const tyreGeometry=new THREE.CylinderGeometry(.55,.55,.45,12),hubGeometry=new THREE.CylinderGeometry(.26,.26,.47,10);tyreGeometry.rotateZ(Math.PI/2);hubGeometry.rotateZ(Math.PI/2)
  const tyreMaterial=new THREE.MeshStandardMaterial({color:'#303b36',roughness:.95}),hubMaterial=new THREE.MeshStandardMaterial({color:'#b4b9a9',roughness:.55,metalness:.25}),wheels:THREE.Group[]=[]
  for(const x of [-1.4,1.4])for(const z of [-1.6,2]){const wheel=new THREE.Group();wheel.name='Stringer rolling wheel';wheel.position.set(x,.6,z);wheel.add(new THREE.Mesh(tyreGeometry,tyreMaterial),new THREE.Mesh(hubGeometry,hubMaterial));wheel.children.forEach(o=>{o.castShadow=true;o.receiveShadow=true});van.add(wheel);wheels.push(wheel)}
- part(van,'#33463d',0,.72,3.22,2.8,.26,.17);part(van,'#33463d',0,.7,-2.55,2.8,.22,.14)
- for(const x of [-1.03,1.03])part(van,'#a54835',x,1.1,-2.53,.28,.5,.08)
- for(const x of [-1.39,1.39]){part(van,'#b9c5b6',x,.45,-.1,.06,.13,3.3);part(van,'#344d45',x,2.04,2.1,.15,.45,.28)}
- for(const x of [-.85,.85])part(van,'#efe9ae',x,1.2,3.2,.45,.35,.1);
- // Small racket motifs on the van sides.
- for(const x of [-1.4,1.4]){const ring=new THREE.Mesh(new THREE.TorusGeometry(.4,.06,4,12),new THREE.MeshStandardMaterial({color:'#e6eab8'}));ring.rotation.y=Math.PI/2;ring.position.set(x,1.7,-.4);van.add(ring);part(van,'#e6eab8',x,1,-.4,.07,.6,.07);}
  // The continuous map uses source carriageways; the illustrative town keeps
  // its shared park/court-safe road line. Both vehicles and roads agree.
  const points=geographic?roadRoutes['19'].map(([x,z]):[number,number]=>[x*10,z*10]):busRouteLine(busRoutes.find(route=>route.id==='19')!.points.map(([lng,lat]):[number,number]=>{const p=project(lat,lng);return [p.x,p.z];}),courts);
@@ -47,5 +51,5 @@ export function createGear(project:(lat:number,lng:number)=>THREE.Vector3,courts
   if(placed){const travelled=(pose.p.x-van.position.x)*Math.sin(pose.heading)+(pose.p.z-van.position.z)*Math.cos(pose.heading);for(const wheel of wheels)wheel.rotation.x+=travelled/(van.scale.x*.55)}
   distance=next;van.position.copy(pose.p);van.rotation.y=pose.heading;placed=true;
  }
- animate(0,false);return {root,van,animate};
+ animate(0,false);return {root,van,animate,setNight};
 }

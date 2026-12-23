@@ -388,6 +388,28 @@ function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber
   return geometry
 }
 
+// Separate the windows so every route can share the same dusk lighting.
+export function createBusBody(){
+  return {
+    body:paintedModel('Double-decker coachwork',[
+      [parts.busEnamel,'#c45442'],[parts.busIvory,'#eee7ce'],
+      [parts.busFrame,'#36423f'],[parts.busVents,'#91a39b'],
+    ]),
+    glass:model(parts.busPanes),
+  }
+}
+
+export function createStringerBody(){
+  return {
+    body:paintedModel('Stringer coachwork',[
+      [parts.vanIvory,'#eee5ca'],[parts.vanGreen,'#507b68'],[parts.vanTrim,'#33463d'],
+      [parts.vanGlass,'#749da2'],[parts.vanStripe,'#476450'],[parts.vanLemon,'#e6eab8'],
+    ]),
+    headlights:model(parts.vanLamps),
+    tails:model(parts.vanRuby),
+  }
+}
+
 export function createStandSeat(club:'wimbledon'|'queens'){
   const green=club==='wimbledon'
   const geometry=paintedModel('Folding seats',[

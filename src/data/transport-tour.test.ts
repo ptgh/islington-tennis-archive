@@ -71,6 +71,52 @@ test('the Stringer van remains centred on its source carriageway through both tr
   geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose())
  }
 })
+test('Blender vehicles fit the original road clearance and show the right route at both ends',()=>{
+ const world=createIslington(venues)
+ function checkSize(vehicle:THREE.Object3D,halfWidth:number,rear:number,front:number,height:number,maxMeshes:number){
+  const local=vehicle.clone()
+  local.position.set(0,0,0);local.quaternion.identity();local.scale.setScalar(1)
+  const {min,max}=new THREE.Box3().setFromObject(local)
+  assert.ok(min.x>=-halfWidth&&max.x<=halfWidth&&min.z>=-rear&&max.z<=front,vehicle.name+' leaves its footprint')
+  assert.ok(min.y>=0&&max.y<=height&&max.y>height-.05,vehicle.name+' height')
+  let meshes=0
+  local.traverse(o=>{if(o instanceof THREE.Mesh)meshes++})
+  assert.ok(meshes<=maxMeshes,vehicle.name+' fixed parts should stay batched')
+ }
+ try{
+  const van=world.root.getObjectByName('Sweet Spot miniature van')!
+  checkSize(van,1.636,2.621,3.306,2.751,11)
+  const buses=world.root.getObjectsByProperty('name','Miniature bus')
+  assert.ok(buses.length>=2)
+  const bodies=new Set<THREE.BufferGeometry>()
+  for(const bus of buses){
+   checkSize(bus,.843,2.456,2.456,2.551,13)
+   const id=bus.parent!.getObjectByName('Bus route line')!.userData.routeId
+   const sign=bus.getObjectByName('Bus route '+id)
+   assert.ok(sign instanceof THREE.InstancedMesh)
+   assert.ok(sign.count>=id.length*4)
+   const a=new THREE.Matrix4(),b=new THREE.Matrix4()
+   for(let i=0;i<sign.count/2;i++){
+    sign.getMatrixAt(i,a);sign.getMatrixAt(i+sign.count/2,b)
+    assert.ok(a.elements[14]>2.43&&a.elements[0]>0)
+    assert.equal(a.elements[14],-b.elements[14])
+    assert.equal(a.elements[12],-b.elements[12])
+    assert.equal(a.elements[13],b.elements[13])
+    assert.equal(a.elements[0],-b.elements[0])
+   }
+   const body=bus.children.find(o=>o instanceof THREE.Mesh&&o.geometry.name==='Double-decker coachwork')
+   assert.ok(body instanceof THREE.Mesh)
+   bodies.add(body.geometry)
+  }
+  assert.equal(bodies.size,1,'all routes reuse one body')
+  for(const name of ['Stringer headlamps','Stringer tail lamps']){
+   const lamp=van.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>
+   const day=lamp.material.emissiveIntensity
+   world.setNight(true);assert.ok(lamp.material.emissiveIntensity>day)
+   world.setNight(false);assert.equal(lamp.material.emissiveIntensity,day)
+  }
+ }finally{world.dispose()}
+})
 test('bus tours pause, complete at a real court, stop there, and replay from the start',()=>{
  const world=createIslington(venues),point=new THREE.Vector3(),arrived=new THREE.Vector3()
  try{

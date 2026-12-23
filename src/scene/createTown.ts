@@ -1195,6 +1195,7 @@ export function createTown(venues: MapVenue[], invalidate: () => void = () => {}
       windowMaterial.color.set(night ? '#e0bd7d' : '#465e65')
       train.setNight(night)
       life.setNight(night)
+      gear.setNight(night)
     },
     setTransit(visible) { transit.visible = visible },
     animate,

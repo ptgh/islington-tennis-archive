@@ -1889,11 +1889,170 @@ def show_court_models():
 
 show_court_models()
 
+
+def road_models():
+    # Vehicle noses point along -Y (+Z on the map). Keep the axles, tyres,
+    # lamps and route-specific lettering in the moving street scene.
+    def side(mesh, profile, width, x=0):
+        start = len(mesh.verts)
+        rail(mesh, profile, width, x)
+        turn_recent(mesh, start, -tau/4, "Z")
+
+    def arch(mesh, x, axle, h, radius):
+        # Back the entire wheel well, including the gap above the tyre.
+        side(mesh, [(axle+radius*cos(tau*i/16), h+radius*sin(tau*i/16))
+                    for i in range(9)], .052, x)
+
+    red = model("busEnamel", (.56, .09, .055), 485)
+    cream = model("busIvory", (.86, .8, .62), 485)
+    frame = model("busFrame", (.035, .056, .05), 485)
+    panes = model("busPanes", (.051, .12, .145), 485)
+    vents = model("busVents", (.29, .36, .32), 485)
+
+    # Only the outside face of each inset is visible against its backing.
+    def pane(x, y, z, width, height, end=False):
+        dx, dy = ((-width if y > 0 else width), 0) if end else (0, width if x > 0 else -width)
+        panes.faces.new([panes.verts.new((x+dx*u/2, y+dy*u/2, z+height*v/2))
+                         for u, v in [(-1, -1), (1, -1), (1, 1), (-1, 1)]])
+
+    # Rounded corners in plan, narrowing around the eaves. The roof and
+    # body meet on a single edge instead of two overlapping rounded boxes.
+    def deck(mesh, levels):
+        previous = None
+        for h, w, length in levels:
+            ring = [mesh.verts.new((sx*(w-dx), sy*(length-dy), h))
+                    for sx, sy in [(1, 1), (-1, 1), (-1, -1), (1, -1)]
+                    for dx, dy in ([(0, .12), (.034, .034), (.12, 0)] if sx == sy
+                                   else [(.12, 0), (.034, .034), (0, .12)])]
+            if previous:
+                for i in range(len(ring)):
+                    mesh.faces.new((previous[i-1], previous[i], ring[i], ring[i-1]))
+            elif mesh is red:
+                mesh.faces.new(ring)
+            previous = ring
+        if mesh is cream:
+            mesh.faces.new(ring)
+
+    deck(red, [(.28, .705, 2.34), (.37, .74, 2.4), (2.35, .74, 2.4), (2.405, .728, 2.38)])
+    deck(cream, [(2.405, .728, 2.38), (2.465, .685, 2.34), (2.49, .6, 2.27)])
+    # Rain channels, two framed roof lights and a bank of rear louvres.
+    for x in (-.54, .54):
+        board(cream, x, 2.498, .044, .04, 4.29)
+    for y in (-1.29, .44):
+        board(vents, 0, 2.505, .76, .042, .58, at=y, bevel=.018)
+        board(cream, 0, 2.522, .66, .03, .48, at=y, bevel=.024)
+        band(vents, 0, 2.545, .5, .01, .32, y)
+    band(vents, 0, 2.508, .93, .05, .64, 1.63)
+    for i in range(5):
+        band(cream, 0, 2.534, .86, .032, .065, 1.4+i*.114)
+
+    for s in (-1, 1):
+        band(cream, s*.748, 1.443, .028, .048, 4.51)
+        for z in (-1.48, 1.46):
+            arch(frame, s*.749, z, .3, .339)
+        # Dark rubber reveals behind the glass. The nearside doors sit
+        # ahead of the front axle and between the wheels, below the waist.
+        for height in (1.94, .974):
+            band(frame, s*.743, height, .034, .663, 4.43)
+            bays = [(-1.68, .97), (-.566, 1.016), (.566, 1.016), (1.68, .97)]
+            if s == -1 and height < 1:
+                bays = [(-1.68, .97), (-.575, 1.0), (1.341, .71)]
+                for z, width in [(.474, .904), (2.048, .482)]:
+                    band(frame, -.75, .821, .046, 1.044, width, -z)
+                    for half in (-1, 1):
+                        pane(-.784, -z+half*width/4, .86, width/2-.072, .854)
+                    band(cream, -.779, .347, .045, .045, width, -z)
+            for z, width in bays:
+                pane(s*.772, -z, height, width, .566)
+            if height > 1:
+                band(frame, s*.777, 2.099, .019, .028, 4.375)
+        # End windows, destination blind and bumper.
+        for height in (.965, 1.94):
+            band(frame, 0, height, 1.27, .626, .035, s*2.402)
+            if s == 1 and height < 1:
+                for h in (.805, .964, 1.123):
+                    band(red, 0, h, 1.185, .062, .022, 2.422)
+            else:
+                pane(0, s*2.432, height, 1.176, .554, end=True)
+                band(frame, 0, height, .03, .578, .018, s*2.442)
+        # Paired swept wipers at the bottom of the front windscreen.
+        rail(frame, [(s*.086, .7), (s*.15, .7), (s*.476, .905), (s*.44, .922)], .023, -2.443)
+        band(frame, 0, 1.439, 1.206, .282, .044, s*2.408)
+        band(frame, 0, .41, 1.32, .1, .06, s*2.425)
+        band(cream, 0, .546, .34, .081, .03, s*2.411)
+
+    body = model("vanIvory", (.86, .78, .59), 490)
+    bonnet = model("vanGreen", (.08, .2, .14), 490)
+    trim = model("vanTrim", (.033, .061, .047), 490)
+    glass = model("vanGlass", (.175, .34, .36), 490)
+    stripe = model("vanStripe", (.063, .13, .08), 490)
+    gold = model("vanLemon", (.8, .82, .45), 490)
+    lamps = model("vanLamps", (.86, .8, .42), 490)
+    tail = model("vanRuby", (.38, .064, .036), 490)
+
+    # Panel body, pressed roof ribs and the short sloping bonnet.
+    side(body, [(-2.5, .49), (-2.39, .33), (.88, .33), (.88, 1.6),
+                (2.8, 1.6), (2.145, 2.495), (-2.5, 2.495)], 2.7)
+    side(bonnet, [(.88, .33), (3.01, .33), (3.15, .54), (3.15, 1.36),
+                  (3.065, 1.49), (2.8, 1.6), (.88, 1.6)], 2.7)
+    board(body, 0, 2.56, 2.705, .24, 4.655, at=.18, bevel=.15)
+    for x in (-1.01, -.8, .8, 1.01):
+        board(body, x, 2.692, .076, .08, 4.14, at=.18, bevel=.029)
+    # Raked windscreen. Keep the green bonnet clear of the glazing.
+    side(trim, [(2.807, 1.624), (2.155, 2.517), (2.119, 2.491), (2.771, 1.6)], 2.43)
+    side(glass, [(2.778, 1.71), (2.224, 2.466), (2.185, 2.441), (2.739, 1.686)], 2.29)
+    band(trim, 0, .681, 2.8, .224, .18, -3.211)
+    band(trim, 0, .671, 2.8, .216, .174, 2.531)
+    band(trim, 0, 1.088, 1.14, .422, .058, -3.16)
+    for h in (1, 1.153):
+        band(bonnet, 0, h, 1.085, .052, .04, -3.2)
+    band(trim, 0, 1.629, .038, 1.745, .039, 2.508)
+    for s in (-1, 1):
+        for z in (-1.6, 2):
+            arch(trim, s*1.36, z, .6, .649)
+        band(trim, s*1.354, .45, .08, .133, 2.29, -.2)
+        band(stripe, s*1.358, 1.725, .037, .85, 3.116, .797)
+        band(gold, s*1.377, 1.255, .024, .049, 3.116, .797)
+        side(trim, [(.972, 1.653), (2.648, 1.653), (2.073, 2.443), (.972, 2.443)], .04, s*1.351)
+        side(glass, [(1.046, 1.73), (2.504, 1.73), (2.036, 2.372), (1.046, 2.372)], .029, s*1.378)
+        band(trim, s*1.377, 1.466, .065, .071, .242, -1.171)
+        band(trim, s*1.41, 1.876, .11, .344, .172, -2.305)
+        band(lamps, s*.935, 1.133, .436, .31, .085, -3.18)
+        band(tail, s*1.145, 1.112, .167, .566, .08, 2.51)
+        band(trim, s*.6, 1.932, .984, .715, .046, 2.51)
+        band(glass, s*.6, 1.937, .864, .585, .029, 2.544)
+        band(trim, s*.153, 1.332, .19, .075, .061, 2.517)
+
+    # A small open racquet with a forked throat, picked out in lemon on
+    # both flanks and in green on the roof for the overhead camera.
+    def racquet(mesh, centre, scale, rotation):
+        start = len(mesh.verts)
+        annulus(mesh, .278, .353, .032, 0, count=16)
+        for v in list(mesh.verts)[start:]:
+            v.co.z *= 1.245
+        for s in (-1, 1):
+            rail(mesh, [(0, -.618), (s*.199, -.35), (s*.123, -.36), (0, -.53)], .03, -.012)
+        band(mesh, 0, -.784, .08, .433, .04, -.016)
+        for v in list(mesh.verts)[start:]:
+            v.co = rotation @ (v.co*scale) + Vector(centre)
+
+    for s in (-1, 1):
+        racquet(gold, (s*1.388, .655, 1.787), .795,
+                Matrix.Rotation(s*tau/4, 3, "Z") @ Matrix.Rotation(1.052, 3, "Y"))
+    racquet(stripe, (.106, -.128, 2.688), 1.286,
+            Matrix.Rotation(.336, 3, "Z") @ Matrix.Rotation(tau/4, 3, "X"))
+
+
+road_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if bm in (cord, hoop):
+    if name == "busPanes":
+        # Single-sided glazing already faces out.
+        bm.normal_update()
+    elif bm in (cord, hoop):
         bm.normal_update()
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
