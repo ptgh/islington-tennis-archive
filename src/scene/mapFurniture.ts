@@ -434,6 +434,57 @@ function glazed(name:string,pieces:Parameters<typeof paintedModel>[1],glass:type
   return g
 }
 
+/** Enamel, cabin top and rubbing strake vary independently of the brasswork.
+ * Only the panes glow when moored. Running boats use the traffic material. */
+export function createNarrowboat(name:string,cabin:string,roof:string,stripe:string,fit?:'solar'|'garden'){
+  const fittings:Parameters<typeof paintedModel>[1]=fit==='solar'
+    ? [[parts.boatPanelFrame,'#bac2bc'],[parts.boatSolar,'#213952']]
+    : fit==='garden' ? [[parts.boatPlanters,'#af5536'],[parts.boatHerbs,'#94aa4a']] : []
+  const g=glazed(name,[
+    [parts.boatHull,'#293e3e'],[parts.boatStripe,stripe],[parts.boatCabin,cabin],
+    [parts.boatRoof,roof],[parts.boatCoachlines,'#f2dfb4'],[parts.boatBrass,'#d2a560'],
+    ...fittings,[parts.boatGlass,'#385865'],
+  ],parts.boatGlass,.42)
+  // Pick out occupied rooms along the cabin. Cutoffs fall between panes.
+  const p=g.getAttribute('position'),light=g.getAttribute('stationLight')
+  for(let i=0;i<p.count;i++){
+    if(!light.getX(i))continue
+    const z=p.getZ(i)
+    const dark=fit==='solar' ? z < -1.1 : fit==='garden' ? z > 1.4 : Math.abs(z)<1.1
+    if(dark)light.setX(i,.025)
+    else if(p.getY(i)>2.2)light.setX(i,.21)
+  }
+  return g
+}
+
+export function createCanalDetails(){
+  return {
+    claret:createNarrowboat('Claret narrowboats','#983e34','#b75a43','#e4b75c'),
+    navy:createNarrowboat('Navy narrowboats','#294965','#a4bfc2','#bc553a','solar'),
+    green:createNarrowboat('Green narrowboats','#28564b','#628278','#dfb361','garden'),
+    deck:paintedModel('Timber pontoons',[
+      [parts.pontoonFrame,'#53453b'],[parts.pontoonBoards,'#b68e66'],[parts.pontoonCaps,'#e6dbbd'],
+    ]),
+    coping:paintedModel('Quay railings',[
+      [parts.quayCoping,'#beb199'],[parts.quayRail,'#303e3d'],
+    ]),
+    ring:paintedModel('Lifebuoy stations',[
+      [parts.buoyStand,'#464d46'],[parts.buoyEnamel,'#dc4e26'],[parts.buoyBands,'#fff4d4'],
+    ]),
+    reeds:paintedModel('Floating rush beds',[
+      [parts.reedBasket,'#73604a'],[parts.reedClump,'#627242'],
+      [parts.reedBlades,'#95a455'],[parts.reedSeeds,'#bc8c52'],
+    ]),
+    kayaks:paintedModel('Paddling club kayaks',[
+      [parts.kayakSeats,'#293b3a'],[parts.kayakRed,'#c95337'],
+      [parts.kayakGold,'#e5af3c'],[parts.kayakBlue,'#46869e'],
+    ]),
+    gate:paintedModel('Mitre gates',[
+      [parts.lockTimber,'#343b37'],[parts.lockRails,'#efe8d3'],[parts.lockPaddles,'#897661'],
+    ]),
+  }
+}
+
 /** Park pieces share their paint and the existing evening window light. */
 export function createParkDetails(){
   return {

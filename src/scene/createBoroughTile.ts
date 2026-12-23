@@ -1,5 +1,6 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {bayCornersFit,createDormer,createFlowerBorder,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRoofExtractor,createRooflight,createLandmarkDetails,createParkDetails,createRailwayDetails,createStationFront} from './mapFurniture.ts'
+import {bayCornersFit,createDormer,createFlowerBorder,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRoofExtractor,createRooflight,createLandmarkDetails,createCanalDetails,createParkDetails,createRailwayDetails,createStationFront} from './mapFurniture.ts'
+import {canalSites} from './canalDetails.ts'
 import parkSites from './borough-park-details.json' with {type:'json'}
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import borderSites from './borough-borders.json' with {type:'json'}
@@ -225,7 +226,7 @@ export function createBoroughMaterials() {
  const weatheringSteel=new THREE.MeshStandardMaterial({color:'#a16a48',metalness:.22,roughness:.9,vertexColors:true})
  const streetSigns=createStreetSignMaterials()
  const terracotta=cloneWorldArchitecturalFinish(finishes.slate,'#ac5f45',true,.1)
- const parkDetails=createParkDetails(),railwayDetails=createRailwayDetails()
+ const parkDetails=createParkDetails(),railwayDetails=createRailwayDetails(),canalDetails=createCanalDetails()
  const landmarkDetails={...railwayDetails,...createLandmarkDetails()}
  const stationFront=createStationFront(),stationSigns=createStationSignMaterials(),overgroundOrange=plain('#dc853e')
  const fineTrim=trim.clone()
@@ -256,7 +257,7 @@ export function createBoroughMaterials() {
  // The pilot's shared wall material uses vertex tinting. Neutral box colours
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
- return {railwayDetails,landmarkDetails,parkDetails,busStop,bench,windowFrame,highbury,stationFront,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,terracotta,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
+ return {railwayDetails,landmarkDetails,parkDetails,canalDetails,busStop,bench,windowFrame,highbury,stationFront,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,terracotta,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
  animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,extractor,surround,dormer,flowers,detailPaint,
  setNight(night:boolean){
   // Keep the routes through dark parks legible without lighting the turf.
@@ -276,6 +277,7 @@ export function createBoroughMaterials() {
   iron.dispose();rooflight.dispose();extractor.dispose();surround.dispose()
   dormer.dispose();flowers.dispose();detailPaint.dispose()
   for(const g of Object.values(parkDetails))g.dispose()
+  for(const g of Object.values(canalDetails))g.dispose()
   for(const g of Object.values(landmarkDetails))g.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,terracotta,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
   for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
@@ -841,6 +843,12 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[],shadows=false){if(!matrices.length)return;const mesh=new THREE.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=shadows;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);return mesh}
  yield
  batch(materials.bench.geometry,materials.bench.material,benchMatrices)
+ for(const [name,matrices] of canalSites(data.water)){
+  const geometry=materials.canalDetails[name]
+  const paint=geometry.hasAttribute('stationLight')?materials.stationFront.material:materials.detailPaint
+  const mesh=batch(geometry,paint,matrices,true)
+  if(mesh)mesh.name=geometry.name
+ }
  for(const name of ['trunk','lamp','rail','meadow','flowers','bed','pergola'] as const){
   const geometry=materials.parkDetails[name]
   const matrices=name==='trunk'?parkTrunks:(park[name]??[]).map(([x,z,angle])=>{

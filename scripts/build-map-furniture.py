@@ -1390,6 +1390,185 @@ def park_models():
 
 park_fans = park_models()
 
+
+def boat_models():
+    # The running model is checked against an 18 x 2 m rectangle. Bow at
+    # -Y (+Z on the map), stern at +Y. The deck rises into the curved stem.
+    hull = model("boatHull", (.028, .059, .06), 278)
+    stripe = model("boatStripe", (.63, .19, .083), 278)
+    enamel = model("boatCabin", (.046, .157, .13), 278)
+    roof = model("boatRoof", (.69, .65, .47), 278)
+    cream = model("boatCoachlines", (.96, .81, .48), 278)
+    brass = model("boatBrass", (.74, .45, .16), 278)
+    pane = model("boatGlass", (.063, .15, .172), 278)
+    # Waterline, rubbing strake and the painted lip of the gunwale.
+    half = [(.078, -8.98, .31), (.56, -8.58, .19), (.91, -7.76, .072),
+            (.998, -6.76, 0), (.998, 7.88, 0), (.83, 8.57, 0), (.49, 8.91, 0)]
+    for mesh, bottom, top, factor in [(hull, -.19, .50, .995), (stripe, .50, .66, 1)]:
+        rings = []
+        for layer in [bottom, top]:
+            ring = [mesh.verts.new((s*x*factor, y, layer+(lift if layer > 0 else 0)))
+                    for s in (1, -1) for x, y, lift in half[::s]]
+            rings.append(ring)
+            # Keep the raised deck camber symmetric during triangulation.
+            for i in range(len(half)-1):
+                mesh.faces.new((ring[i], ring[i+1], ring[-i-2], ring[-i-1]))
+        a, b = rings
+        for i in range(len(a)):
+            mesh.faces.new((a[i-1], a[i], b[i], b[i-1]))
+
+    rail(enamel, [(-.895, .659), (.895, .659), (.799, 2.05), (-.799, 2.05)], 13.35, .43)
+    rail(roof, [(-.91, 2.035), (.91, 2.035), (.91, 2.12), (.49, 2.208),
+                (0, 2.24), (-.49, 2.208), (-.91, 2.12)], 13.66, .43)
+    for side in [-1, 1]:
+        band(cream, side*.881, .926, .046, .064, 13.28, .43)
+        band(cream, side*.819, 1.949, .047, .063, 13.28, .43)
+        band(enamel, side*.801, 2.17, .076, .109, 13.52, .43)
+        # Windows incline with the tumblehome of the cabin sides.
+        for y in [-4.94, -2.84, .18, 2.07, 4.87]:
+            for mesh, offset, height, length in [(cream, .843, .703, 1.247),
+                                                  (pane, .867, .565, 1.10)]:
+                rail(mesh, [(side*(offset+dx-.069*dz), 1.49+dz)
+                            for dx, dz in [(-.018, -height/2), (.018, -height/2),
+                                           (.018, height/2), (-.018, height/2)]], length, y)
+        # Stern rail and a recessed well deck with seats at the bow.
+        band(brass, side*.74, 1.14, .059, .99, .059, 8.377)
+        band(cream, side*.74, 1.67, .062, .072, 1.29, 7.76)
+        band(enamel, side*.719, .883, .335, .29, 1.29, -6.96)
+    band(hull, 0, .745, 1.082, .183, 1.55, -7.06)
+    band(hull, 0, .696, 1.39, .063, 1.34, 7.84)
+    band(cream, 0, 1.664, 1.524, .081, .076, 8.373)
+    band(brass, 0, 1.245, .087, 1.11, .087, 8.528)
+    band(brass, 0, 1.769, .081, .085, .785, 8.184)
+    for y in [-6.269, 7.129]:
+        band(cream, 0, 1.379, .924, 1.336, .071, y)
+        for side in [-1, 1]:
+            band(pane, side*.214, 1.597, .361, .67, .117, y)
+    # Sliding hatch, skylights, brass mushroom vents and stove chimney.
+    band(enamel, 0, 2.261, .856, .125, 1.20, 6.29)
+    for y in [-3.68, 2.86]:
+        board(cream, 0, 2.25, 1.005, .128, 1.25, at=y)
+        for i in [-1, 1]:
+            band(pane, 0, 2.329, .875, .05, .498, y+i*.29)
+    for y in [-5.51, -1.73, 1.35, 4.91]:
+        sweep(brass, [(-y, 2.22, .107, 0), (-y, 2.37, .19, 0), (-y, 2.42, .13, 0)], 6)
+    sweep(hull, [(-.17, 2.2, .20, 0), (-.17, 2.92, .158, 0), (-.17, 3, .223, 0)], 8)
+    sweep(brass, [(-.17, 2.756, .19, 0), (-.17, 2.832, .19, 0)], 8)
+    sweep(brass, [(8.28, .825, .088, 0), (8.28, 1.108, .112, 0)], 6)
+
+    # Removable roof fittings sit in the gaps between the vents and lights.
+    solar = model("boatSolar", (.037, .071, .105), 278)
+    frame = model("boatPanelFrame", (.48, .53, .52), 278)
+    band(frame, 0, 2.264, 1.32, .118, 1.12, -.81)
+    for i in [-1, 1]:
+        band(solar, i*.31, 2.332, .588, .028, 1.01, -.81)
+    pot = model("boatPlanters", (.53, .185, .074), 278)
+    herbs = model("boatHerbs", (.235, .413, .081), 278)
+    for y in [-2.56, 1.89]:
+        band(pot, 0, 2.309, 1.26, .226, .461, y)
+        for i in range(4):
+            mound(herbs, (i-1.5)*.286, y, 2.411, .245, .239, .256+.12*sin(i*2+y), i, 6)
+    return (herbs,)
+
+
+boat_fans = boat_models()
+
+
+def canal_models():
+    # Four-metre sections, local X towards shore. Floating timber walkways
+    # sit just above the water, with a dark stringer and a capped mooring post.
+    pontoon = model("pontoonFrame", (.116, .09, .066), 282)
+    planks = model("pontoonBoards", (.48, .323, .166), 282)
+    caps = model("pontoonCaps", (.785, .76, .602), 282)
+    band(pontoon, 0, .119, 1.38, .33, 3.99)
+    for i in range(5):
+        band(planks, (i-2)*.264, .314, .245, .076, 3.98)
+    band(pontoon, -.583, .475, .181, .52, .199, 1.63)
+    band(caps, -.583, .738, .228, .076, .237, 1.63)
+
+    # A narrow dressed coping and dark iron rails for the harder edges.
+    stone = model("quayCoping", (.57, .48, .36), 284)
+    iron = model("quayRail", (.044, .073, .064), 284)
+    for y in (-1, 1):
+        board(stone, 0, .081, .482, .234, 1.98, at=y, bevel=.034)
+    for y in (-1.94, 0):
+        band(iron, 0, .71, .103, 1.04, .103, y)
+        band(iron, 0, 1.268, .141, .103, .141, y)
+    for h in (.643, 1.138):
+        band(iron, 0, h, .067, .074, 4)
+
+    # Upright rescue ring. Rotate the front so it faces across the water.
+    post = model("buoyStand", (.082, .114, .107), 286)
+    ring = model("buoyEnamel", (.795, .134, .045), 286)
+    bands = model("buoyBands", (.93, .88, .73), 286)
+    band(post, 0, .936, .112, 1.22, .105)
+    annulus(ring, .283, .453, .127, -.065, 16)
+    for side in (-1, 1):
+        band(bands, side*.371, 0, .203, .158, .152, -.128)
+        band(bands, 0, side*.371, .155, .192, .152, -.128)
+    for m in (bands, ring):
+        turn_recent(m, 0, -tau/4, 'Z')
+        bmesh.ops.translate(m, vec=(0, 0, 1.47), verts=list(m.verts))
+
+    # Floating rush beds. Each group has a low skirt and taller seed heads.
+    basket = model("reedBasket", (.134, .114, .073), 288)
+    rush = model("reedClump", (.144, .202, .059), 288)
+    blades = model("reedBlades", (.355, .429, .126), 288)
+    seeds = model("reedSeeds", (.487, .283, .098), 288)
+    band(basket, 0, .026, 1.22, .152, 3.86)
+    for i in range(8):
+        y = (i-3.5)*.436
+        for side in (-1, 1):
+            x = side*(.216+.053*cos(i*1.41))
+            height = .52+.25*sin(i*2.62+side)
+            mound(rush, x, y, .094, .388, .395, height, i, 6)
+            for j in (-1, 1):
+                mound(blades, x+.09*j, y-.05*j, height*.29, .152, .204,
+                      .55+.24*cos(i+side+j), i+side+j, 4)
+            if (i+side) % 3 == 0:
+                mound(seeds, x, y, height*.66+.145, .063, .071, .55, i, 5)
+
+    # Three little sit-in boats alongside the paddling pontoon.
+    cockpit = model("kayakSeats", (.048, .084, .08), 291)
+    for i, (name, col) in enumerate([("kayakRed", (.638, .109, .063)),
+                                     ("kayakGold", (.896, .526, .094)),
+                                     ("kayakBlue", (.069, .259, .348))]):
+        shell = model(name, col, 291)
+        x, y = (i-1)*.87, .24*cos(2.25*i)
+        for m, w, length, base, height in [(shell, .397, 1.79, -.064, .27),
+                                          (cockpit, .246, .577, .241, .33)]:
+            outline = [(x+w*cos(tau*j/10), y+length*sin(tau*j/10)) for j in range(10)]
+            rings = [[m.verts.new((a, b, z)) for a, b in outline] for z in (base, height)]
+            a, b = rings
+            for row in rings:
+                m.faces.new(row)
+            for j in range(len(a)):
+                m.faces.new((a[j-1], a[j], b[j], b[j-1]))
+
+    # Closed mitre gates, black balance beams with white tips, paddle posts
+    # and the walkway rails. Both pairs point upstream along the lock chamber.
+    gate = model("lockTimber", (.049, .064, .052), 298)
+    railings = model("lockRails", (.865, .837, .692), 298)
+    gearing = model("lockPaddles", (.194, .187, .142), 298)
+    for side in (-1, 1):
+        start = {m: len(m.verts) for m in (gate, railings, gearing)}
+        band(gate, -1.16*side, .246, 2.342, .64, .36)
+        band(gearing, -1.16*side, .567, 2.31, .114, .717)
+        band(gate, -.403*side, .808, 3.85, .37, .262, .191)
+        band(railings, 1.754*side, .808, .51, .37, .262, .191)
+        for s in [-.17, -1.998]:
+            band(railings, s*side, 1.027, .063, .903, .07, -.30)
+        band(railings, -1.096*side, 1.482, 1.89, .081, .081, -.30)
+        band(gearing, -.693*side, 1.11, .278, .62, .245, .157)
+        band(gate, -.693*side, 1.438, .341, .134, .312, .157)
+        for m, first in start.items():
+            turn_recent(m, first, -side*.247, 'Z')
+            bmesh.ops.translate(m, vec=(2.251*side, 0, 0), verts=list(m.verts)[first:])
+    return rush, blades, seeds
+
+
+canal_fans = canal_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
@@ -1399,7 +1578,7 @@ for name, (mesh, bm) in parts.items():
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
-    elif bm not in park_fans and bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, town_sash, bay, surround,
+    elif bm not in park_fans + canal_fans + boat_fans and bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, town_sash, bay, surround,
                     inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))

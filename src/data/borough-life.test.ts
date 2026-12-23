@@ -1,12 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
+import { OBB } from 'three/addons/math/OBB.js'
+import { canalSites } from '../scene/canalDetails.ts'
+import { createCanalDetails } from '../scene/mapFurniture.ts'
 import fs from 'node:fs'
 import {sampleRoadRun} from '../scene/connectedRoadRuns.ts'
 import { createBoroughLife,createBoroughLifeAssets } from '../scene/createBoroughLife.ts'
 import { inPolygon,lifePaths,lifePose,roadLifePose } from '../scene/boroughLifePaths.ts'
 import { boroughGeography,boroughCourts,type BoroughCell } from '../scene/boroughGeometry.ts'
-import { createBoroughMaterials } from '../scene/createBoroughTile.ts'
+import { createBoroughMaterials,createBoroughTile } from '../scene/createBoroughTile.ts'
 import { createTrafficSpace } from '../scene/trafficSpace.ts'
 const source=(id:string):BoroughCell=>JSON.parse(fs.readFileSync('public/'+boroughGeography.cells.find(c=>c.id===id)!.url,'utf8'))
 
@@ -36,6 +39,73 @@ test('narrowboat full hull stays in mapped water throughout its reversible run',
   }
  }
 })
+test('canal fittings stay on their mapped water and clear of moored and moving hulls',()=>{
+ // Test the actual Blender extents, including shortened berths. A full
+ // straight run sweeps a single box because the boat reverses without turning.
+ function strip(a:number[],b:number[],width:number,end:number){
+  const x=b[0]-a[0],z=b[1]-a[1]
+  const pose=new THREE.Matrix4().makeRotationY(Math.atan2(x,z)).setPosition(a[0]+x/2,0,a[1]+z/2)
+  return new OBB(new THREE.Vector3(),new THREE.Vector3(width,1,Math.hypot(x,z)/2+end)).applyMatrix4(pose)
+ }
+ const models=createCanalDetails()
+ try{
+  for(const g of Object.values(models))g.computeBoundingBox()
+  for(const [id,way] of [['-1_4',190850081],['3_4',4958493],['3_4',243916280],['2_4',295138067],['6_3',373395041]] as const){
+   const cell=source(id),water=cell.water.find(f=>f.id===way)!
+   const banks=[water.points,...water.holes??[]].flatMap(r=>r.slice(1).map((b,i)=>strip(r[i],b,0,0)))
+   const channels=lifePaths(cell).boats.map(r=>strip(r.a,r.b,.12,.95))
+   const sites=canalSites([water])
+   const footprints=[...sites].flatMap(([name,matrices])=>matrices.map(matrix=>{
+    const box=new OBB().fromBox3(models[name].boundingBox!)
+    const centre=box.center.clone().applyMatrix4(matrix)
+    box.applyMatrix4(matrix).center.copy(centre)
+    return {name,box}
+   }))
+   assert.ok(footprints.length>0 && footprints.length<180,String(way))
+   for(const item of footprints){
+    const {box,name}=item,{x,z}=box.center
+    const label=way+' '+name+' at '+x.toFixed(2)+','+z.toFixed(2)
+    assert.ok(inPolygon(x,z,water),label)
+    // The lock beams deliberately overhang the banks.
+    if(name!=='gate')assert.ok(!banks.some(b=>b.intersectsOBB(box)),label+' crosses waterline')
+    assert.ok(!channels.some(b=>b.intersectsOBB(box)),label+' obstructs boat motion')
+    if(['navy','green','claret','kayaks'].includes(name)){
+     for(const other of footprints)if(other!==item)assert.ok(!box.intersectsOBB(other.box),label+' meets '+other.name)
+    }
+   }
+  }
+ }finally{for(const g of Object.values(models))g.dispose()}
+})
+
+test('canal models share geometry across cell visits and follow night and pause controls',()=>{
+ const materials=createBoroughMaterials(),navy=materials.canalDetails.navy
+ const light=navy.getAttribute('stationLight').array
+ let releases=0
+ navy.addEventListener('dispose',()=>releases++)
+ try{
+  assert.ok(light.some(v=>v>.3)&&light.some(v=>v>0&&v<.1))
+  for(const night of [true,false]){
+   const tile=createBoroughTile(source('3_4'),materials)
+   try{
+    const moored=tile.root.getObjectByName(navy.name) as THREE.InstancedMesh
+    assert.equal(moored.geometry,navy)
+    assert.equal(moored.material,materials.stationFront.material)
+    materials.setNight(night)
+    assert.equal(materials.stationFront.material.emissiveIntensity>0,night)
+    const moving=tile.life.root.getObjectByName('Borough boat') as THREE.InstancedMesh
+    assert.equal(moving.geometry,materials.lifeAssets.geometry.boat)
+    const before=moving.instanceMatrix.array.slice()
+    tile.life.animate(10,false,false)
+    assert.deepEqual(moving.instanceMatrix.array,before)
+    tile.life.animate(10,true,false)
+    assert.notDeepEqual(moving.instanceMatrix.array,before)
+   }finally{tile.dispose()}
+   assert.equal(releases,0)
+  }
+ }finally{materials.dispose()}
+ assert.equal(releases,1)
+})
+
 test('life animation freezes on pause and night swaps flying birds for foxes',()=>{
  const assets=createBoroughLifeAssets(),life=createBoroughLife(source('1_-1'),assets)
  try{
