@@ -1,9 +1,9 @@
 import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
   createDormer, createFlowerBorder, createLandmarkClock, createStandAisle, createStandSeat,
-  createUmpireChair, createWallIvy, SASH_GLASS_DEPTH,
+  createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture.ts'
-import { curvedRow, ovalStands, queensEnd, straightRow } from '../scene/standRows.ts'
+import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { footprint, inside, roofDetailFits, mappedCourtPosition, venueGeography } from '../scene/mappedVenue.ts'
@@ -148,10 +148,68 @@ test('straight stairs line up across the stands and the west ends clear the Quee
   }
 })
 
+test('parked Wimbledon trusses clear the openings and fold onto both sets of tracks',()=>{
+  const {truss,fold,rib}=createWimbledonRoof()
+  try{
+    truss.computeBoundingBox();fold.computeBoundingBox();rib.computeBoundingBox()
+    const frame=truss.boundingBox!,cloth=fold.boundingBox!,beam=rib.boundingBox!
+    assert.equal(frame.min.y,0)
+    assert.ok(14.32+cloth.min.y>13.82,'the valleys must clear the radial ribs')
+    assert.ok(Math.abs(cloth.max.z-cloth.min.z-parkedRoofs.centre.pitch)<1e-6)
+    assert.ok(beam.min.y===0 && Math.abs(parkedRoofs.centre.halfSpan+.31+beam.max.x-37)<1e-6)
+    const p=truss.getAttribute('position')
+    for(const [name,{halfSpan,opening,pitch,ribs}] of Object.entries(parkedRoofs)){
+      const scale=halfSpan/parkedRoofs.centre.halfSpan
+      const feet=new Set<number>()
+      for(let i=0;i<p.count;i++)if(p.getY(i)===0)feet.add(p.getX(i)*scale)
+      for(const side of [-1,1]){
+        const foot=[...feet].filter(x=>x*side>0)
+        assert.ok(Math.min(...foot)<side*halfSpan && Math.max(...foot)>side*halfSpan)
+      }
+      assert.ok(Math.max(-frame.min.z,frame.max.z)<pitch/2)
+      const x=frame.max.x*scale,z=opening+ribs*pitch
+      if(name==='centre')assert.ok(opening>=29 && z<=34.8)
+      else assert.ok(opening>=30 && Math.hypot(x/37.25,z/44)<1)
+    }
+  }finally{truss.dispose();fold.dispose();rib.dispose()}
+})
+
+test('Queen’s gallery spans the three rear edges and clears the seats and neighbouring buildings',()=>{
+  const court=mappedCourtPosition('queens','arena')
+  assert.ok('angle' in court)
+  const neighbours=venueGeography.queens.features.filter(f=>[698577941,225547269].includes(f.id))
+  const {frame,guard}=createQueensGallery(),seat=createStandSeat('queens')
+  try{
+    for(const g of [frame,guard,seat])g.computeBoundingBox()
+    const c=Math.cos(court.angle),s=Math.sin(court.angle)
+    let east=0,ends=0,returns=0
+    queensGalleryBays((x,z,angle,width,deck,under)=>{
+      assert.ok(width>0 && width<=4)
+      if(!under)returns+=width
+      else if(angle){
+        east+=width
+        assert.ok(x+guard.boundingBox!.min.z>29.2+seat.boundingBox!.max.z)
+        assert.ok(Math.abs(under-frame.boundingBox!.max.y)<1e-6 && deck===4.85)
+      }else{
+        ends+=width
+        assert.ok(Math.abs(z)+guard.boundingBox!.min.z>35.2+seat.boundingBox!.max.z)
+        assert.ok(Math.abs(deck-under-.35)<1e-6)
+      }
+      for(const dx of [-width/2,width/2])for(const dz of [frame.boundingBox!.min.z,frame.boundingBox!.max.z]){
+        const u=x+(angle?dz:dx),v=z+(angle?-dx:dz)
+        const point=[court.x+.78*(u*c+v*s),court.z+.78*(v*c-u*s)]
+        assert.ok(neighbours.every(f=>!inside(point,f.points)))
+      }
+    })
+    assert.ok(Math.abs(east-71.6)<1e-6 && Math.abs(ends-108.6)<1e-6 && Math.abs(returns-8.8)<1e-6)
+  }finally{frame.dispose();guard.dispose();seat.dispose()}
+})
+
 test('Blender details retain their paint, clearance and tier attachment points',()=>{
   const seat=createStandSeat('wimbledon'),red=createStandSeat('queens'),steps=createStandAisle('queens')
   const tree=createClubTrunk(),sash=createClubSash(true),clock=createLandmarkClock()
-  const meshes=[seat,red,steps,tree,sash,clock,createBalconyBracket(),createWallIvy()]
+  const meshes=[seat,red,steps,tree,sash,clock,createBalconyBracket(),createWallIvy(),
+    ...Object.values(createWimbledonRoof()),...Object.values(createQueensGallery())]
   try{
     for(const g of meshes){
       const p=g.getAttribute('position'),n=g.getAttribute('normal')

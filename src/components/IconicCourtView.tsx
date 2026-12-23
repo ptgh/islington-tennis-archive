@@ -4,9 +4,9 @@ import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
   createDormer, createFlowerBorder, createLandmarkClock, createMapBench, createMapCourtKit,
   createMapDoorcase, createMapNetPost, createRoofExtractor, createStandAisle, createStandSeat,
-  createUmpireChair, createWallIvy, SASH_GLASS_DEPTH,
+  createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture'
-import { curvedRow, ovalStands, queensEnd, straightRow } from '../scene/standRows'
+import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows'
 import { MapViewControl } from './MapViewControl'
 import { QualityControl } from './QualityControl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -340,6 +340,25 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23 })
   }
   const roofFabric = '#dce1d9'
+  const roof=id==='wimbledon'?createWimbledonRoof():null
+  const roofPack=(cx:number,cz:number,side:number,kind:keyof typeof parkedRoofs)=>{
+    if(!roof)return
+    const {halfSpan,opening,pitch,ribs}=parkedRoofs[kind]
+    const scale=halfSpan/parkedRoofs.centre.halfSpan
+    // The feet rest on the running rails. Only the fabric stretches to
+    // bridge the wider spacing on No. 1 Court.
+    transform.rotation.set(0,0,0)
+    for(let i=0;i<ribs;i++){
+      const at=opening+i*pitch
+      transform.position.set(cx,14.32,cz+side*(at+pitch/2))
+      transform.scale.set(scale,1,1)
+      instance(paintKit,true,roof.truss)
+      if(i===0)continue
+      transform.position.z=cz+side*at
+      transform.scale.z=pitch/parkedRoofs.centre.pitch
+      instance(paintKit,true,roof.fold)
+    }
+  }
   const seat=createStandSeat(id), stairs=createStandAisle(id)
   const rowAt=(cx:number,y:number,cz:number,run:number,rise:number,last:boolean)=>
     (x:number,z:number,angle:number,aisle:boolean)=>{
@@ -388,12 +407,17 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     // Open roof aperture: radial ribs and folded northern/southern roof packs.
     for (let s = 0; s < 32; s++) {
       const a = s * Math.PI / 16, sx = Math.sin(a), sz = Math.cos(a)
-      beam(new THREE.Vector3(cx + sx * 23, 13.7, cz + sz * 30), new THREE.Vector3(cx + sx * (edgeX + 3), 13.7, cz + sz * (edgeZ + 3)), .22, '#faf9ef')
+      beam(new THREE.Vector3(cx + sx * 23.5, 13.7, cz + sz * 30.5), new THREE.Vector3(cx + sx * (edgeX + 3), 13.7, cz + sz * (edgeZ + 3)), .22, '#faf9ef')
       if (s % 2 === 0) beam(new THREE.Vector3(cx + sx * edgeX, 4, cz + sz * edgeZ), new THREE.Vector3(cx + sx * edgeX, 13, cz + sz * edgeZ), .28, '#52665b')
     }
+    const {halfSpan,opening,ribs,pitch}=parkedRoofs.numberOne
     for (const side of [-1, 1]) {
-      for (let rib = 0; rib < 6; rib++) box(cx, 13.9 + (rib % 2) * .3, cz + side * (30 + rib * .8), 34, .4, .45, '#f1f0e5')
-      for (const x of [-17, 17]) box(cx+x, 14, cz+side*32, .45, .95, 4.9, '#52665b')
+      for(const x of [-halfSpan,halfSpan]){
+        const z=cz+side*(opening+ribs*pitch/2)
+        box(cx+x,13.93,z,.55,.66,ribs*pitch,'#52665b')
+        box(cx+x,14.29,z,.34,.06,ribs*pitch,'#b8c5bd')
+      }
+      roofPack(cx,cz,side,'numberOne')
     }
   }
   const centreStand = (cx: number, cz: number, tiers: number) => {
@@ -447,16 +471,17 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       box(cx + side * 29.5, 13.2, cz, 15, .65, 86, roofFabric)
       box(cx, 13.2, cz + side * 35.5, 44, .65, 13, roofFabric)
       // Guide rails flank the opening and meet the folded roof at both ends.
-      box(cx + side * 22.3, 13.85, cz, .62, .76, 85, '#52665b')
-      box(cx + side * 22.3, 14.26, cz, .24, .12, 85, '#b8c5bd')
-      for (let x = -20; x <= 20; x += 4) box(cx+x, 13.64, cz+side*38.2, .18, .22, 7.6, '#faf9ef')
+      const track=cx+side*parkedRoofs.centre.halfSpan
+      box(track, 13.85, cz, .62, .76, 85, '#52665b')
+      box(track, 14.26, cz, .24, .12, 85, '#b8c5bd')
+      for (let x = -20; x <= 20; x += 4) box(cx+x, 13.635, cz+side*38.4, .18, .22, 7.2, '#faf9ef')
       for (let z = -40; z <= 40; z += 4) {
-        beam(new THREE.Vector3(cx + side * 22, 13.6, cz + z), new THREE.Vector3(cx + side * 37, 14.3, cz + z), .18, '#faf9ef')
+        if(roof)prop(roof.rib,track+side*.31,13.525,cz+z,side>0?0:Math.PI)
         beam(new THREE.Vector3(cx + side * 22, 13.6, cz + z), new THREE.Vector3(cx + side * 34.5, 11, cz + z), .12, '#b8c5bd')
-        box(cx + side * 34.5, 12.1, cz + z, .22, 3.1, .22, '#52665b')
+        box(cx + side * 34.5, 11.9, cz + z, .22, 2.7, .22, '#52665b')
         place(cx+side*35.22,cz+z,side*Math.PI/2,1,()=>sash(3.52,1.78,2.28))
       }
-      for (let rib = 0; rib < 8; rib++) box(cx, 13.7 + rib % 2 * .28, cz + side * (29 + rib * .72), 44, .35, .42, '#f1f0e5')
+      roofPack(cx,cz,side,'centre')
       // Dark scoreboards and the court-level perimeter screen define the playing enclosure.
       box(cx + side * 11.4, .76, cz, .3, 1.36, 39, '#244b3d')
       box(cx, .76, cz + side * 19.4, 22.8, 1.36, .3, '#244b3d')
@@ -486,19 +511,19 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       box(19+spread,top-depth/2,0,1.9,depth,51.9+spread*2,'#975952')
       straightRow(19+spread,25+spread,Math.PI/2,9,at)
     }
-    // Match the rear braces and rails to the trimmed ends of the stands.
-    box(29.75,5.76,0,.09,.09,72,'#52665b')
-    for(let z=-36;z<=36;z+=4){
-      box(29.75,2.76,z,.19,6,.19,'#52665b')
-      if(z<36)beam(new THREE.Vector3(29.75,0,z),new THREE.Vector3(29.75,4.75,z+4),.12,'#52665b')
-    }
-    for (const z of [-37, 37]) {
-      box(3, 5.1, z, 55, .35, 2.4, '#e5dcc7')
-      for (let x = -24; x <= 28; x += 4) {
-        box(x, 2.36, z, .22, 5.3, .22, '#52665b')
-        if(x<28)beam(new THREE.Vector3(x, .1, z), new THREE.Vector3(x + 4, 4.8, z), .12, '#52665b')
-      }
-    }
+    // Land both decks on the last riser, behind the seat backs.
+    for(const z of [-37,37])box(2.825,5.025,z,54.65,.35,2.4,'#e5dcc7')
+    const {frame,guard}=createQueensGallery()
+    queensGalleryBays((x,z,angle,width,deck,under)=>{
+      transform.rotation.set(0,angle,0)
+      transform.position.set(x,deck,z)
+      transform.scale.set(width/4,1,1)
+      instance(paintKit,true,guard)
+      if(!under)return
+      transform.position.y=0
+      transform.scale.y=under/4.18
+      instance(paintKit,true,frame)
+    })
   }
   const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, dormer, border, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
   const lamps = createClubStreetlights(mapped.lampSites)

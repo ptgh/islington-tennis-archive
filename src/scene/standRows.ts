@@ -8,6 +8,25 @@ export const ovalStands = {
   smaller:   { x:18, z:23.65, run:1.46, rise:.48, first:.55, sides:48 },
 } as const
 
+// Both parked packs run away from the opening. Each truss sits half a
+// pitch inside the fixed roof, including the carriage at either end.
+export const parkedRoofs = {
+  centre:    { halfSpan:22.3, opening:29, pitch:.72, ribs:8 },
+  numberOne: { halfSpan:17, opening:30, pitch:.8, ribs:6 },
+} as const
+
+/** The east stand ends at the inner edges of the two raised end decks.
+ * Fit complete bays between corners. Short returns only need a guard. */
+export function queensGalleryBays(place:(x:number,z:number,angle:number,width:number,deck:number,under:number)=>void){
+  const west=-24.36,east=29.94,inner=35.8,outer=38
+  const depth=2*inner/18, width=(east-west)/14
+  for(let i=0;i<18;i++)place(east,(i+.5)*depth-inner,Math.PI/2,depth,4.85,4.18)
+  for(const side of [-1,1]){
+    for(let i=0;i<14;i++)place(west+(i+.5)*width,side*outer,0,width,5.2,4.85)
+    for(const x of [west,east])place(x,side*(inner+outer)/2,Math.PI/2,outer-inner,5.2,0)
+  }
+}
+
 /** In the arena frame, the pavilion balcony reaches X=-12.8 and the hall
  * starts at X=-26. Leave the two lowest end rows clear of the balcony. */
 export function queensEnd(row:number){

@@ -1802,6 +1802,93 @@ def courtside_models():
 
 courtside_models()
 
+
+def show_court_models():
+    # Section in the local X/Z elevation. Keep the gaps between braces open
+    # so the parked roof packs still read as a light structure from below.
+    def brace(mesh, a, b, width, depth, at=0):
+        edge = Vector(b) - Vector(a)
+        u, v = edge.orthogonal().normalized() * (width/2)
+        rail(mesh, [(x+s*u, z+s*v) for (x, z), s in
+                    [(a, -1), (b, -1), (b, 1), (a, 1)]], depth, at)
+
+    # Wimbledon. The origin is on top of the two existing running rails.
+    # Compress the span for No. 1 Court, retaining the height of the truss.
+    chords = model("roofChords", (.88, .87, .78), 430)
+    web = model("roofWeb", (.57, .64, .6), 430)
+    carriage = model("roofCarriage", (.11, .18, .15), 430)
+    fabric = model("roofPleat", (.69, .72, .65), 430)
+    half = 22.3
+
+    def level(i, upper):
+        t = i/12 - 1
+        return half*t, 1.35+.98*(1-t*t) if upper else .31+.33*(1-t*t)
+
+    for upper in (False, True):
+        edge = [level(i, upper) for i in range(0, 25, 2)]
+        rail(chords, [(x, z+.103) for x, z in edge] +
+             [(x, z-.103) for x, z in reversed(edge)], .29)
+    for i in range(24):
+        brace(web, level(i, i % 2), level(i+1, (i+1) % 2), .122, .124)
+    for side in (-1, 1):
+        x = side*half
+        band(chords, x, .84, .24, 1.22, .31)
+        board(carriage, x, .232, .86, .464, .595, bevel=.11)
+        band(web, x, .51, .65, .118, .48)
+        # Outboard hinge and its inset boss.
+        for mesh, radius, length in [(carriage, .216, .56), (chords, .128, .61)]:
+            rail(mesh, [(x+radius*cos(i*tau/10), 1.23+radius*sin(i*tau/10))
+                        for i in range(10)], length)
+
+    # One concertina valley between adjacent lower chords. Sweep its folded
+    # section along the same camber, clear of the carriages at both ends.
+    section = [(-.36, 0), (-.07, -.57), (.07, -.57), (.36, 0),
+               (.36, -.14), (.1, -.64), (-.1, -.64), (-.36, -.14)]
+    previous = None
+    for i in range(0, 25, 2):
+        x, z = level(i, False)
+        row = [fabric.verts.new((x*.976, dy, z+dz)) for dy, dz in section]
+        if previous:
+            for j in range(len(row)):
+                fabric.faces.new((previous[j-1], previous[j], row[j], row[j-1]))
+        if i in (0, 24):
+            fabric.faces.new(row)
+        previous = row
+
+    # Fixed side roof, from the outside of the runner to the eaves. A low
+    # tapered web follows the flat membrane beneath the rising flange.
+    rib = model("roofRib", (.64, .69, .64), 466)
+    flange = model("roofFlange", (.92, .92, .86), 466)
+    rail(rib, [(0, 0), (14.39, 0), (14.39, .23), (11.89, .62), (0, .118)], .102)
+    rail(flange, [(0, .108), (11.89, .61), (14.39, .22),
+                  (14.39, .355), (11.89, .745), (0, .243)], .238)
+    band(rib, 11.89, .297, .235, .594, .246)
+
+    # Queen's. One four-metre bay of demountable staging, with a separate
+    # guard for the higher end decks. The enamel matches the courtside pads.
+    steel = model("standTrestle", (.09, .15, .13), 456)
+    stays = model("standStays", (.25, .31, .29), 456)
+    guard = model("standGuard", (.41, .48, .45), 462)
+    panel = model("standEnamel", (.017, .05, .17), 462)
+    pinstripe = model("standStripe", (.85, .73, .51), 462)
+    for side in (-1, 1):
+        x = 1.88*side
+        band(steel, x, 2.09, .135, 4.18, .15)
+        band(stays, 1.85*side, .072, .29, .144, .355)
+        brace(stays, (x, .28), (-x, 3.95), .101, .072, side*.045)
+        for z in (.3, 3.94):
+            band(steel, x, z, .207, .22, .241)
+        band(guard, x, .535, .087, 1.07, .125)
+    band(steel, 0, 4.076, 4, .208, .191)
+    band(guard, 0, .816, 4, .059, .08)
+    board(guard, 0, 1.092, 4, .094, .132, bevel=.026)
+    board(panel, 0, .302, 3.654, .604, .077, bevel=.034)
+    band(pinstripe, 0, .502, 3.655, .056, .095)
+    band(panel, 0, .073, 4, .146, .142)
+
+
+show_court_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

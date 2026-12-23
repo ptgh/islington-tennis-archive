@@ -409,6 +409,27 @@ export function createStandAisle(club:'wimbledon'|'queens'){
   ])
 }
 
+export function createWimbledonRoof(){
+  return {
+    truss:paintedModel('Retractable roof trusses',[
+      [parts.roofChords,'#f5f4ec'],[parts.roofWeb,'#ced8d2'],[parts.roofCarriage,'#52665b'],
+    ]),
+    fold:paintedModel('Folded roof fabric',[[parts.roofPleat,'#dce1d9']]),
+    rib:paintedModel('Tapered roof ribs',[[parts.roofRib,'#d0d8cd'],[parts.roofFlange,'#faf9ef']]),
+  }
+}
+
+export function createQueensGallery(){
+  return {
+    frame:paintedModel('Grandstand trestles',[
+      [parts.standTrestle,'#52665b'],[parts.standStays,'#919f97'],
+    ]),
+    guard:paintedModel('Grandstand rails',[
+      [parts.standGuard,'#b8c5bd'],[parts.standEnamel,'#243f72'],[parts.standStripe,'#eddec2'],
+    ]),
+  }
+}
+
 export const createClubTrunk=()=>paintedModel('Flared trunks and forks',[
   [parts.clubBark,'#726048'],[parts.clubForks,'#806b51'],
 ])
