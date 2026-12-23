@@ -21,6 +21,7 @@ import { addLondonStreetDetails, createStreetSignMaterials } from './londonStree
 import {addStationEntrance,addStationCanopy,createStationSignMaterials} from './stationEntrances.ts'
 import {dormerSites,ridgeStackSites,roofDetailSites,rooflightSite} from './boroughRoofDetails.ts'
 import { addBarbicanArchitecture } from './barbicanArchitecture.ts'
+import { addArtsLandmark } from './artsLandmarks.ts'
 import { addCaledonianClockTower } from './caledonianClockTower.ts'
 import { boroughRoadProfile, boroughStreetDecorations } from './boroughStreetEdges.ts'
 import { createWaterFinish } from './waterFinish.ts'
@@ -372,7 +373,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(addStationCanopy(f,{roof:flatRoofs[0],metal,polygon,part})){detailedBuildings++;continue}
   if(addStationEntrance(f,{front:materials.stationFront.material,dark:door,trim,red:stopRed,orange:materials.overgroundOrange,signs:materials.stationSigns,part,collect}))entrances++
   if(addCaledonianClockTower(f,height,architecture)){detailedBuildings++;continue}
-  if(addRailDeck(f,architecture)||addLondonArchitecture(f,height,architecture)){detailedBuildings++;continue}
+  if(addRailDeck(f,architecture)||addLondonArchitecture(f,height,architecture)||addArtsLandmark(f,height,architecture)){detailedBuildings++;continue}
   if(addBarbicanArchitecture(f,height,{concrete,glass,roof:flatRoofs[0],dark:door,polygon,part})){detailedBuildings++;continue}
   if(addHighburyTerrace(f,{finishes:materials.highbury,glass,trim,dark:door,metal,roof:roofs[0],collect,
    part:(m,x,y,z,w,h,d,angle=0,detail=false)=>part(m,x,y,z,w,h,d,angle,detail?fine:instances)})){detailedBuildings++;yield;continue}
@@ -805,8 +806,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  for(const [g,matrices] of landmarkInserts){
   let lit:THREE.Matrix4[]=[],unlit=matrices
-  const {portal,marketClock,chapelPorch,rose}=materials.landmarkDetails
-  if(g===portal||g===marketClock||g===chapelPorch||g===rose){
+  const {portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection}=materials.landmarkDetails
+  if([portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection].includes(g)){
    lit=matrices;unlit=[]
   }else if(g.hasAttribute('stationLight')){
    // Stable room occupancy through camera moves, pause and cell reloads.

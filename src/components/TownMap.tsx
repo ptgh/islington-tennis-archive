@@ -118,10 +118,16 @@ interface SceneHandle {
 const majorStation = (name:string) => name === 'Highbury & Islington' || name === 'Angel'
 const STATIONS = mapStations.map(s=>({...s,network:stationNetwork(s.lines)}))
 const CAMERA_OFFSET = new THREE.Vector3(275, 480, 475)
-const towerViews=new Map([
+const landmarkViews=new Map([
   ['union-chapel',{offset:new THREE.Vector3(-800,530,445),height:2.34,desktop:42,phone:28}],
   ['clock-tower',{offset:new THREE.Vector3(130,480,835),height:2.53,desktop:51,phone:37}],
   ['bt-tower',{offset:new THREE.Vector3(425,470,735),height:5.13,desktop:27,phone:20}],
+  ['estorick',{offset:new THREE.Vector3(-99,470,824),height:.56,desktop:58,phone:48}],
+  ['sadlers-wells',{offset:new THREE.Vector3(763,525,555),height:.9,desktop:41,phone:17}],
+  ['kings-place',{offset:new THREE.Vector3(-776,495,435),height:1.23,desktop:34,phone:17}],
+  ['canal-museum',{offset:new THREE.Vector3(-812,498,171),height:.62,desktop:60,phone:49}],
+  ['town-hall',{offset:new THREE.Vector3(-765,430,292),height:.93,desktop:42,phone:23}],
+  ['barbican-centre',{offset:new THREE.Vector3(465,595,769),height:1,desktop:32,phone:19}],
 ])
 const DAY_BACKGROUND = '#b8bca8'
 /** Only miniature traffic moves on a still map: 30 frames a second is plenty, and drawing flat out just heats the machine. */
@@ -202,7 +208,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const entry=stationEntrances.find(e=>Math.abs(e.lat-lat)<1e-7&&Math.abs(e.lng-lng)<1e-7)
       const centre=geoPosition(lat,lng)
       const place=places.find(p=>p.lat===lat&&p.lng===lng)?.id
-      const tower=place&&towerViews.get(place)
+      const landmark=place&&landmarkViews.get(place)
       const phone=(hostRef.current?.clientWidth??0)<=760
       let offset=entry?new THREE.Vector3(Math.sin(entry.facing)*700,650,Math.cos(entry.facing)*700):undefined
       // Compose each arrival around its public elevation. The pin stays on the source point.
@@ -213,12 +219,14 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         centre.x+=.75;centre.z+=3.72
         offset=new THREE.Vector3(440,540,690)
         zoom=Math.min(zoom,phone?11:20)
-      }else if(tower){
-        offset=tower.offset
+      }else if(landmark){
+        offset=landmark.offset
         if(place==='union-chapel')centre.x-=.48
-        // Project the middle of the tower onto the camera's ground-plane target.
-        centre.addScaledVector(offset,-tower.height/offset.y).setY(0)
-        zoom=phone?tower.phone:tower.desktop
+        if(place==='sadlers-wells'){centre.x-=.86;centre.z+=1.92}
+        if(place==='barbican-centre')centre.z+=1.5
+        // Project the architectural focal point onto the ground-plane target.
+        centre.addScaledVector(offset,-landmark.height/offset.y).setY(0)
+        zoom=phone?landmark.phone:landmark.desktop
       }
       engineRef.current?.travel(centre,zoom,false,offset)
     },

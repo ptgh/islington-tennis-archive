@@ -1086,6 +1086,200 @@ for i in range(4):
 sweep(aerial, [(0, 4.72, .54, 0), (0, 4.94, .54, 0), (0, 5.04, .14, 0), (0, 7.3, .1, 0)])
 sweep(beacon, [(0, 7.18, .23, 0), (0, 7.55, .23, 0), (0, 7.66, .12, 0)])
 
+# Arts venues. Front is -Y. The masonry, glazing and ironwork share a datum
+# so small batches can be tinted and lit separately in the borough renderer.
+def band(mesh, x, z, width, height, depth, at=0):
+    rail(mesh, [(x+u*width/2, z+v*height/2)
+                for u, v in [(-1, -1), (1, -1), (1, 1), (-1, 1)]], depth, at)
+
+
+def fanlight(stonework, glasswork, rx, rise, spring, size, depth, panes):
+    def point(i, extra=0):
+        angle = tau*i/32
+        return ((rx+extra)*cos(angle), spring+(rise+extra)*sin(angle))
+
+    rail(glasswork, [point(i) for i in range(17)], .074, -.035)
+    for i in range(16):
+        rail(stonework, [point(i), point(i+1), point(i+1, size), point(i, size)],
+             depth, -.08)
+    for i in range(1, panes):
+        x, z = point(i*16/panes)
+        dx, dz = .018*(spring-z), .018*x
+        rail(stonework, [(-dx, spring-dz), (dx, spring+dz),
+                         (x+dx, z+dz), (x-dx, z-dz)], .04, -.087)
+
+
+# Northampton Lodge. Six-over-six sashes, moulded heads, stepped stone sills,
+# shallow Regency guards and a double door with a radiating fan.
+joinery = model("lodgeSash", (.83, .73, .53), 186)
+lodge_pane = model("lodgePane", (.09, .17, .19), 186)
+band(lodge_pane, 0, 1, 1.48, 2, .085)
+for x in (-.75, -.246, .246, .75):
+    band(joinery, x, 1, .096 if abs(x) > .5 else .033, 2, .094, -.065)
+for i in range(7):
+    band(joinery, 0, i/3, 1.51, .075 if i % 3 == 0 else .033, .095, -.072)
+board(joinery, 0, -.071, 1.84, .134, .31, at=-.092, bevel=.033)
+board(joinery, 0, 2.087, 1.73, .13, .19, at=-.033, bevel=.023)
+guard = model("lodgeGuard", (.034, .060, .054), 189)
+for z in (.052, .58):
+    board(guard, 0, z, 1.82, .069, .09, at=-.132)
+for i in range(-5, 6):
+    x = i*.171
+    rail(guard, [(x+side*w, z) for side in (-1, 1)
+                 for w, z in [(.027, .08), (.061, .18), (.022, .29), (.027, .56)][::side]],
+         .063, -.132)
+
+lodge_stone = model("lodgeStone", (.84, .75, .59), 192)
+lodge_fan = model("lodgeFan", (.076, .14, .15), 192)
+lodge_door = model("lodgeDoor", (.025, .071, .060), 192)
+fanlight(lodge_stone, lodge_fan, .96, .72, 2.38, .176, .286, 8)
+band(lodge_stone, 0, 2.35, 2.54, .131, .37, -.085)
+band(lodge_door, 0, 1.17, 1.93, 2.34, .085)
+for side in (-1, 1):
+    for height, width, thickness, depth in [(1.13, .206, 2.29, .27), (.16, .34, .32, .39),
+                                             (2.18, .30, .14, .33)]:
+        board(lodge_stone, side*1.063, height, width, thickness, depth, at=-.09)
+    for z in (.57, 1.71):
+        board(lodge_door, side*.46, z, .718, .94, .099, at=-.069, bevel=.065)
+    band(lodge_stone, side*.092, 1.06, .069, .33, .086, -.12)
+fence = model("lodgeFence", (.045, .08, .067), 195)
+for z in (.18, 1.08):
+    band(fence, 0, z, 2, .071, .079)
+for i in range(8):
+    x = i*.25-.875
+    band(fence, x, .62, .051, 1.24, .063)
+    rail(fence, [(x-.079, 1.25), (x, 1.47), (x+.079, 1.25), (x, 1.177)], .064)
+
+
+# Wharf warehouse. Gauged brick heads around the loading arch, blue
+# double leaves with recessed lights, and the waterside hoist pulley.
+wharf_band = model("wharfBrick", (.45, .128, .068), 199)
+wharf_door = model("wharfDoor", (.025, .094, .218), 199)
+wharf_glass = model("wharfGlass", (.083, .15, .19), 199)
+fanlight(wharf_band, wharf_glass, 1.95, 1.29, 2.76, .368, .38, 5)
+band(wharf_door, 0, 1.38, 3.92, 2.76, .107)
+band(wharf_door, 0, 2.75, 4, .17, .25, -.061)
+for side in (-1, 1):
+    board(wharf_band, side*2.127, 1.375, .36, 2.75, .31, at=-.078)
+    board(wharf_door, side*1.85, 1.31, .205, 2.62, .28, at=-.079)
+    for i in range(2):
+        band(wharf_glass, side*(.48+i*.81), 1.713, .715, 1.503, .068, -.09)
+    for i in range(5):
+        band(wharf_door, side*(.197+i*.311), .496, .265, .815, .083, -.084)
+wharf_trim = model("wharfStone", (.85, .75, .55), 199)
+rail(wharf_trim, [(-.236, 3.978), (.236, 3.978), (.31, 4.51), (-.31, 4.51)], .44, -.108)
+for side in (-1, 1):
+    band(wharf_trim, side*2.141, 2.76, .53, .254, .45, -.104)
+    band(wharf_trim, side*.093, 1.19, .05, .536, .108, -.14)
+wharf_frame = model("wharfFrame", (.03, .116, .233), 204)
+wharf_head = model("wharfHead", (.42, .122, .061), 204)
+wharf_pane = model("wharfPane", (.046, .134, .16), 204)
+band(wharf_pane, 0, .886, 1.47, 1.79, .088)
+for x in (-.755, -.25, .25, .755):
+    band(wharf_frame, x, .898, .109 if abs(x) > .5 else .057, 1.8, .117, -.089)
+for z in (.046, .89, 1.735):
+    band(wharf_frame, 0, z, 1.57, .088, .118, -.09)
+rail(wharf_head, [(-.837, 1.78), (.837, 1.78), (1, 2), (0, 2.106), (-1, 2)], .21, -.012)
+board(wharf_head, 0, -.047, 1.827, .126, .256, at=-.076)
+hoist = model("wharfHoist", (.056, .091, .09), 207)
+annulus(hoist, .28, .37, .19, .095, 16)
+for i in range(3):
+    board(hoist, 0, 0, .61, .067, .074, i*tau/6)
+turn_recent(hoist, 0, tau/4, "Z")
+board(hoist, 0, .44, .26, .29, 2.35, at=.76)
+band(hoist, 0, .02, .47, .12, .142)
+for side in (-1, 1):
+    band(hoist, side*.15, .17, .069, .37, .136)
+    band(hoist, side*.09, -.776, .052, 1.56, .05, -.314)
+
+# Sadler's Wells. Recessed double doors and a blade sign made of folded,
+# tapering ribbons against a dark ground, legible from either end of the street.
+theatre = model("theatreRed", (.55, .042, .044), 212)
+theatre_glass = model("theatreGlass", (.098, .17, .2), 212)
+theatre_steel = model("theatreSteel", (.52, .55, .52), 212)
+band(theatre_glass, 0, 1.615, 3.72, 3.23, .13)
+board(theatre, 0, 3.455, 4.1, .48, .57, at=-.151, bevel=.06)
+for side in (-1, 1):
+    board(theatre, side*1.891, 1.622, .293, 3.244, .536, at=-.129)
+    band(theatre_steel, side*.117, 1.146, .055, .98, .124, -.131)
+    band(theatre_steel, side*1.19, 1.615, .074, 3.23, .088, -.082)
+band(theatre, 0, 1.34, .113, 2.68, .179, -.09)
+band(theatre, 0, 2.68, 3.6, .142, .21, -.094)
+blade = model("theatrePanel", (.049, .063, .081), 216)
+ribbon = model("theatreRibbon", (.76, .058, .041), 216)
+ribbon_edge = model("theatreRibbonEdge", (.86, .58, .33), 216)
+board(blade, 0, 3.25, 2.15, 6.5, .19, bevel=.068)
+for i in range(11):
+    def edge(j, side):
+        t = j/11
+        return (.551*sin(tau*t-.52)+side*(.178+.162*sin(tau*t)**2), .19+t*6.12)
+    rail(ribbon if i < 6 else ribbon_edge,
+         [edge(i, -1), edge(i, 1), edge(i+1, 1), edge(i+1, -1)], .071, -.121)
+for i in range(4):
+    band(ribbon_edge, -.823+i*.135, 6.124, .083, .337-i*.051, .043, -.133)
+
+# The same mullion section works on a faceted curve and on straight runs.
+# Scale a single floor bay to the chord. Leave a small shadow at the transom.
+curtain = model("curtainPane", (.086, .196, .22), 220)
+fin = model("curtainFin", (.45, .51, .502), 220)
+spandrel = model("curtainSpandrel", (.043, .109, .132), 220)
+band(curtain, 0, 1.583, 3.5, 2.75, .058)
+band(spandrel, 0, .236, 3.5, .472, .13, -.041)
+band(fin, -1.697, 1.5, .106, 3, .294, -.079)
+band(fin, 0, .52, 3.5, .087, .194, -.069)
+band(fin, 0, 2.97, 3.5, .06, .091, -.038)
+canopy_arm = model("foyerBrace", (.46, .515, .48), 223)
+rail(canopy_arm, [(-.08, 0), (2.62, .169), (2.62, .256), (-.08, .246)], .133)
+rail(canopy_arm, [(-.08, 1.67), (2.49, .206), (2.62, .214), (-.08, 1.76)], .073)
+turn_recent(canopy_arm, 0, -tau/4, "Z")
+
+# Upper Street. Shallow flutes, stepped abacus, moulded raking cornice and
+# a small stone escutcheon, simplified for the map's oblique viewing angle.
+pier = model("hallPier", (.745, .684, .537), 226)
+band(pier, 0, 2.82, .674, 5.22, .314)
+for i in range(-2, 3):
+    board(pier, i*.134, 2.81, .072, 4.87, .117, at=-.151, bevel=.018)
+for z, w, h, depth in [(.101, .966, .202, .565), (.281, .817, .16, .463),
+                        (5.23, .771, .132, .431), (5.531, .923, .152, .55),
+                        (5.704, 1.02, .194, .656)]:
+    board(pier, 0, z, w, h, depth, bevel=.038)
+for i in range(-1, 2):
+    x = .26*i
+    rail(pier, [(x-.09, 5.286), (x+.09, 5.286), (x+.13, 5.478),
+                (x, 5.529), (x-.13, 5.478)], .12, -.198)
+tympanum = model("hallTympanum", (.514, .462, .338), 230)
+pediment = model("hallCornice", (.798, .744, .622), 230)
+rail(tympanum, [(-2.45, 0), (2.45, 0), (0, 1.288)], .358)
+board(pediment, 0, .056, 5.4, .196, .667, at=-.081)
+for side in (-1, 1):
+    board(pediment, side*1.278, .716, 2.96, .136, .623, -side*.464, -.101)
+    for i in range(1, 7):
+        band(pediment, side*i*.327, .934-i*.16, .122, .132, .14, -.245)
+rail(pediment, [(-.373, .94), (-.296, .494), (0, .256), (.296, .494), (.373, .94)],
+     .229, -.264)
+
+# Recessed segmental panels on both wings and the ground-floor arcade.
+arch_head = model("lodgeArch", (.548, .392, .246), 233)
+for i in range(14):
+    def crown(j, extra):
+        angle = tau*j/28
+        return ((1.9+extra)*cos(angle), (.874+extra)*sin(angle))
+    rail(arch_head, [crown(i, 0), crown(i+1, 0), crown(i+1, .198), crown(i, .198)],
+         .182, -.031)
+
+# Abstract overlapping folds on the theatre's projection screen. Low relief,
+# separate colours so the amber fold catches the foyer light after dark.
+fold = model("theatreFold", (.787, .27, .11), 241)
+fold_back = model("theatreFoldBack", (.4, .106, .062), 241)
+for index, mesh in enumerate([fold_back, fold]):
+    def curve(j, edge):
+        t = j/24
+        return (8.628*(t-.5), (.55+.98*edge)*sin(t*tau+.11+index*2.356)
+                + (1.21+.65*t)*edge-.687)
+    for i in range(24):
+        rail(mesh, [curve(i, 0), curve(i+1, 0), curve(i+1, 1), curve(i, 1)],
+             .045, -.068*index)
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

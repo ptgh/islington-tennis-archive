@@ -294,7 +294,7 @@ test('the piazza remains open between the British Library entrance and the sculp
  }finally{tile.dispose();m.dispose();}
 });
 
-test('the four landmark visits share Blender details across tile eviction and clear their labels',()=>{
+test('landmark visits share Blender details across tile eviction and clear their labels',()=>{
  const m=createBoroughMaterials(),details=m.landmarkDetails;
  const disposed=new Set<THREE.BufferGeometry>();
  for(const g of Object.values(details))g.addEventListener('dispose',()=>disposed.add(g));
@@ -304,6 +304,12 @@ test('the four landmark visits share Blender details across tile eviction and cl
    [37371124,'clock-tower',[[details.marketArch,8],[details.marketClock,4],[details.marketVane,1]]],
    [4680891,'british-library',[[details.libraryShade,43]]],
    [5022282,'bt-tower',[[details.btGallery,5],[details.btMast,1]]],
+   [230253685,'estorick',[[details.fanlight,2],[details.lodgeArch,4],[details.balcony,3]]],
+   [190831613,'canal-museum',[[details.loadingDoor,2],[details.hoist,1]]],
+   [98992534,'sadlers-wells',[[details.theatreDoors,8],[details.projection,1],[details.banner,2]]],
+   [27511817,'kings-place',[[details.canopyArm,2]]],
+   [27822406,'town-hall',[[details.pilaster,6],[details.pediment,2]]],
+   [34038687,'barbican-centre',[]],
   ] as const){
    const f=cells.flatMap(c=>c.data.buildings).find(f=>Number(f.id)===id)!;
    const original=JSON.stringify(f);
@@ -312,7 +318,9 @@ test('the four landmark visits share Blender details across tile eviction and cl
     for(const [g,count] of expected){
      const meshes=tile.root.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh&&o.geometry===g);
      assert.equal(meshes.reduce((n,mesh)=>n+mesh.count,0),count,g.name);
-     if(g===details.marketClock||g===details.rose)assert.equal(meshes[0].material,m.stationFront.material);
+     if([details.marketClock,details.rose,details.fanlight,details.loadingDoor,details.theatreDoors,details.projection].includes(g)){
+      assert.ok(meshes.every(mesh=>mesh.material===m.stationFront.material));
+     }
     }
     const bounds=new THREE.Box3().setFromObject(tile.root);
     assert.ok(destinationLabelHeight(places.find(p=>p.id===slug)!)>bounds.max.y,slug);
@@ -326,4 +334,43 @@ test('the four landmark visits share Blender details across tile eviction and cl
   }
  }finally{m.dispose();}
  assert.equal(disposed.size,Object.keys(details).length);
+});
+
+test('arts venues retain each mapped corner and seat the roof lights inside the walls',()=>{
+ const m=createBoroughMaterials();
+ try{
+  for(const id of [230253685,190831613,98992534,27511817,27822406,34038687]){
+   const f=cells.flatMap(c=>c.data.buildings).find(f=>Number(f.id)===id)!;
+   const tile=createBoroughTile({buildings:[f],roads:[],parks:[],trees:[],water:[],railways:[]},m);
+   try{
+    const meshes=tile.root.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh);
+    const base=meshes.find(o=>!(o instanceof THREE.InstancedMesh)&&o.material===(
+     id===34038687||id===27511817?m.concrete:id===230253685||id===190831613?m.stationBrick:m.londonBrick));
+    assert.ok(base?.castShadow);
+    const p=base.geometry.getAttribute('position');
+    for(const [x,z] of f.points)assert.ok(Array.from({length:p.count},(_,i)=>i).some(i=>
+     Math.abs(p.getX(i)-x)<.00003&&Math.abs(p.getZ(i)-z)<.00003&&Math.abs(p.getY(i)-.012)<.00001),String(id));
+    let gables=0;
+    for(const mesh of meshes){
+     const pos=mesh.geometry.getAttribute('position');
+     assert.ok(Array.from(pos.array).every(Number.isFinite));
+     if(mesh instanceof THREE.InstancedMesh||mesh.material!==m.glass)continue;
+     for(let i=0;i<pos.count;i++){
+      assert.ok(containsPoint(pos.getX(i),pos.getZ(i),f.points),`roof light outside ${id}`);
+      gables++;
+     }
+    }
+    if(id!==190831613)assert.ok(gables>0,String(id));
+    if(id===27511817){
+     const glazing=meshes.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===m.landmarkDetails.curtainBay);
+     assert.equal(glazing.length,2,'lit and unlit panels should each draw in one batch');
+     const screen=new THREE.Box3();
+     for(const mesh of glazing)screen.expandByObject(mesh);
+     assert.ok(screen.min.x<-49.51&&screen.min.x>-49.61,'York Way glazing should stand clear of the inner wall');
+     const kerb=-50.3969+boroughRoadProfile('primary').width/2;
+     assert.ok(new THREE.Box3().setFromObject(tile.root).min.x>kerb,'canopy reaches the road');
+    }
+   }finally{tile.dispose();}
+  }
+ }finally{m.dispose();}
 });

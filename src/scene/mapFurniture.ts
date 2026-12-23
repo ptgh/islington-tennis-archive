@@ -455,6 +455,40 @@ export type RailwayModel=keyof ReturnType<typeof createRailwayDetails>
 
 export function createLandmarkDetails(){
   return {
+    lodgeWindow:glazed('Canonbury sash windows',[
+      [parts.lodgeSash,'#ecdcc0'],[parts.lodgePane,'#375058'],
+    ],parts.lodgePane,.38),
+    balcony:paintedModel('Regency window guards',[[parts.lodgeGuard,'#243934']]),
+    lodgeGate:paintedModel('Spearhead railings',[[parts.lodgeFence,'#2e423b']]),
+    lodgeArch:paintedModel('Segmental arch heads',[[parts.lodgeArch,'#ad865c']]),
+    fanlight:glazed('Northampton Lodge entrance',[
+      [parts.lodgeStone,'#ecdfc3'],[parts.lodgeDoor,'#1c4138'],[parts.lodgeFan,'#416066'],
+    ],parts.lodgeFan),
+    loadingDoor:glazed('Wharf loading arch',[
+      [parts.wharfBrick,'#a5523e'],[parts.wharfDoor,'#205181'],
+      [parts.wharfGlass,'#3b5d66'],[parts.wharfStone,'#e8d5ad'],
+    ],parts.wharfGlass),
+    wharfWindow:glazed('Warehouse windows',[
+      [parts.wharfHead,'#a15740'],[parts.wharfFrame,'#275a87'],[parts.wharfPane,'#46676d'],
+    ],parts.wharfPane,.38),
+    hoist:paintedModel('Waterside pulley',[[parts.wharfHoist,'#31403f']]),
+    theatreDoors:glazed('Rosebery Avenue doors',[
+      [parts.theatreRed,'#b53530'],[parts.theatreSteel,'#d8cfb8'],[parts.theatreGlass,'#3e5a60'],
+    ],parts.theatreGlass,.75),
+    banner:paintedModel('Theatre banners',[
+      [parts.theatrePanel,'#29373f'],[parts.theatreRibbon,'#d45440'],[parts.theatreRibbonEdge,'#e4b972'],
+    ]),
+    projection:glazed('Foyer projection',[
+      [parts.theatreFoldBack,'#b04b36'],[parts.theatreFold,'#e7b477'],
+    ],parts.theatreFold,.51),
+    curtainBay:glazed('Glazed curtain wall',[
+      [parts.curtainPane,'#557682'],[parts.curtainFin,'#a6b6af'],[parts.curtainSpandrel,'#364f54'],
+    ],parts.curtainPane,.25),
+    canopyArm:paintedModel('Foyer canopy stays',[[parts.foyerBrace,'#b4bab3']]),
+    pilaster:paintedModel('Town Hall pilasters',[[parts.hallPier,'#dfd5be']]),
+    pediment:paintedModel('Town Hall pediment',[
+      [parts.hallTympanum,'#b8ae94'],[parts.hallCornice,'#ebe1c9'],
+    ]),
     rose:glazed('Union Chapel rose window',[
       [parts.roseStone,'#e1c297'],[parts.roseBlue,'#365665'],[parts.roseRuby,'#8a4340'],
     ],parts.roseRuby,.36),
