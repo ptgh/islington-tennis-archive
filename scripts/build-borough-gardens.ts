@@ -21,8 +21,10 @@ function reserve(points:number[][],radius:number,area=false,lawnMargin=radius,fr
   grid.get(key)!.push(obstacle)
  }
 }
-function clear([x,z]:Site){
- for(const {points,radius,area} of grid.get(bucket(x)+','+bucket(z))??[]){
+function clear([x,z]:Site,extra=0){
+ const nearby=extra>0?neighbours(x,z,extra):grid.get(bucket(x)+','+bucket(z))??[]
+ for(const {points,radius:margin,area} of nearby){
+  const radius=margin+extra
   if(!radius)continue
   if(area&&containsPoint(x,z,points))return false
   if(points.length===1&&Math.hypot(x-points[0][0],z-points[0][1])<radius)return false
@@ -276,7 +278,125 @@ for(const {id,data,bounds:[left,top,right,bottom]} of cells){
   return [x,z,angle].map(n=>Math.round(n*10000)/10000)
  })
 }
-for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts,courtyards,borders})){
+
+// Keep the two-metre exclusion discs above and expand the search for wider
+// pieces. Each group streams with its source park, even across cell borders.
+const parkDetails:Record<string,Record<string,number[][]>>={}
+// The northern Highbury courts reuse the existing avenue planting in the tile.
+const highbury=-187941211,gillespie=17975628,caledonian=17999028,arlington=34065881,culpeper=32137072
+const greens=cells.flatMap(({id,data})=>data.parks.map(park=>({id,park})))
+const paths=cells.flatMap(({data})=>data.roads.filter(r=>boroughRoadProfile(r.kind).walking&&r.kind!=='steps'))
+for(const ref of [highbury,gillespie,caledonian,arlington,culpeper]){
+ const {id,park}=greens.find(g=>g.park.id===ref)!
+ const sites:Record<string,number[][]>={}
+ parkDetails[id]=sites
+ const xs=park.points.map(p=>p[0]),zs=park.points.map(p=>p[1])
+ const left=Math.min(...xs),top=Math.min(...zs),right=Math.max(...xs),bottom=Math.max(...zs)
+ const inside=(x:number,z:number)=>x>=left&&x<=right&&z>=top&&z<=bottom&&containsPoint(x,z,park.points)&&!park.holes?.some(h=>containsPoint(x,z,h))
+ // Include the edges of inner greens where the tile plants perimeter trees.
+ for(const {park:g} of greens)if(g===park||g.points.some(([x,z])=>inside(x,z))){
+  for(const ring of [g.points,...g.holes??[]])reserve(ring,.32)
+ }
+ if(ref===caledonian)reserve([[-59.51,20.67]],1.95) // tower and flying buttresses
+ const walks=paths.flatMap(p=>p.points.slice(1).flatMap(([x,z],i)=>{
+  const [a,b]=p.points[i],dx=x-a,dz=z-b,len=Math.hypot(dx,dz)
+  if(len<.8||!inside(a+dx/2,b+dz/2))return []
+  return [{a,b,len,u:dx/len,v:dz/len,angle:-Math.atan2(dz,dx)}]
+ })).sort((a,b)=>b.len-a.len)
+ let seed=Math.abs(ref)
+ const random=()=>{
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0
+  return seed/4294967296
+ }
+ const reservePark=ref===gillespie,fields=ref===highbury
+ const limits:Record<string,number>={plane:40,lamp:28,rail:32,wood:reservePark?50:22,flowers:20,
+  scrub:reservePark?112:ref===caledonian?72:36,meadow:reservePark?66:36}
+ function place(name:string,x:number,z:number,angle:number,r:number){
+  if(limits[name]&&sites[name]?.length>=limits[name])return false
+  const point:Site=[+x.toFixed(4),+z.toFixed(4)]
+  // The border index already includes .2 units in every clearance.
+  if(!inside(...point)||!clear(point,r-.2))return false
+  const group=sites[name]??=[]
+  group.push([...point,+angle.toFixed(4)])
+  reserve([point],r+.2)
+  return true
+ }
+
+ // Layout references for the plots and orchard are culpeper.org.uk and
+ // caledonianparkfriendsgroup.org. Individual plants and fittings are illustrative.
+ if(ref===culpeper){
+  // The garden follows the long southern boundary. Leave a central aisle
+  // between parallel rows of vegetable plots and the rose pergola.
+  const angle=.217
+  for(let i=-3;i<=3;i++)for(const side of [0,-1,1,-2,2]){
+   const along=i*.65,across=side*.54
+   const x=37.34+along*Math.cos(angle)+across*Math.sin(angle)
+   const z=157.18-along*Math.sin(angle)+across*Math.cos(angle)
+   if(!side&&Math.abs(i)<2)place('pergola',x,z,angle,.32)
+   else place('bed',x,z,angle,.23)
+  }
+ }
+ if(ref===caledonian){
+  // Two small mapped plots north-west of the clock. Fit each flowering
+  // border along the long side, keeping clear of the trees on its edge.
+  for(const plot of [1244765351,1244765352]){
+   const [[x,z],[x2,z2],,[x4,z4]]=greens.find(g=>g.park.id===plot)!.park.points
+   for(const t of [.2,.5,.8])place('flowers',x+(x2-x)*t+(x4-x)/2,z+(z2-z)*t+(z4-z)/2,-Math.atan2(z2-z,x2-x),.30)
+  }
+  // The orchard is in the south-west of the field. Keep the centre open.
+  for(let row=0;row<4;row++)for(let i=0;i<6;i++){
+   place('fruit',-69.4+i*1.24+row*.55,29.94+row*1.22-i*.56,random()*6,.52)
+  }
+  for(let i=0;i<6;i++)place('bed',-64.18+i*.55,34.84-i*.26,.44,.23)
+ }
+ for(const {a,b,len,u,v,angle} of walks){
+  if(ref===gillespie){
+   // Short runs of split rail, stopping short of entrances and path forks.
+   const side=random()<.5?-1:1
+   for(let d=.53;d<len-.47;d+=.598)place('rail',a+u*d-v*.48*side,b+v*d+u*.48*side,angle,.295)
+  }else if(fields||ref===caledonian){
+   for(let d=1.07;d<len-.7;d+=3.45){
+    if(!place('lamp',a+u*d-v*.36,b+v*d+u*.36,angle,.2))place('lamp',a+u*d+v*.36,b+v*d-u*.36,angle,.2)
+   }
+   if(ref===caledonian||len<2.7)continue
+   for(const side of [-1,1])for(let d=1+side*.24;d<len-.65;d+=2.04){
+    const offset=side*(1.01+random()*.24)
+    place('plane',a+u*d-v*offset,b+v*d+u*offset,random()*6,.82)
+   }
+  }else if(ref===arlington){
+   for(let d=.55;d<len-.45;d+=.63)place('flowers',a+u*d-v*.46,b+v*d+u*.46,angle,.3)
+  }
+ }
+
+ // The reserve has taller woodland towards the railway, with low meadow clearings to the east.
+ if(reservePark){
+  for(let i=0;i<4800;i++){
+   const x=left+random()*(right-left),z=top+random()*(bottom-top)
+   if(x<61||z< -122||x>66||i%9===0)place('wood',x,z,random()*6,.58)
+  }
+ }
+ const groups=reservePark?780:fields?100:ref===caledonian?260:180
+ for(let i=0;i<groups;i++){
+  let x=left+random()*(right-left),z=top+random()*(bottom-top),angle=random()*6
+  if(fields){
+   if(!walks.length)break
+   const w=walks[i%walks.length],d=random()*w.len,offset=i%2?.63:-.64
+   x=w.a+d*w.u-offset*w.v;z=w.b+d*w.v+offset*w.u;angle=w.angle
+  }
+  if(ref===caledonian&&x> -64&&x< -54&&z>22&&z<29)continue
+  if(!fields&&!inside(x,z))continue
+  const wood=reservePark?(x<61||z< -122||random()<.43):ref===caledonian&&((x< -63&&z<25)||x> -53)
+  const r=fields?1.45:reservePark?2.3:1.6
+  for(let j=0;j<(wood?28:12);j++){
+   const t=random()*6,d=r*Math.sqrt(random()),px=x+d*Math.cos(t),pz=z+d*Math.sin(t)
+   if(j<6&&wood)place('wood',px,pz,t,.65)
+   else if(random()<(fields?.24:wood?.8:.5))place('scrub',px,pz,t,ref===arlington?.245:.34)
+   else if(!fields&&!reservePark&&j%3===0)place('flowers',px,pz,angle,.30)
+   else place('meadow',px,pz,angle+random()*.66,.36)
+  }
+ }
+}
+for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts,courtyards,borders,'park-details':parkDetails})){
  const lines=Object.entries(data).map(([id,sites])=>JSON.stringify(id)+':'+JSON.stringify(sites))
  fs.writeFileSync('src/scene/borough-'+name+'.json','{\n'+lines.join(',\n')+'\n}\n')
 }

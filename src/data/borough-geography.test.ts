@@ -13,6 +13,7 @@ import gardens from '../scene/borough-gardens.json' with {type:'json'}
 import { boroughRoadProfile, boroughStreetDecorations } from '../scene/boroughStreetEdges.ts'
 import { avenueTreeSites, benchSites, flowerBorderSites } from '../scene/boroughFurniture.ts'
 import { dormerSites } from '../scene/boroughRoofDetails.ts'
+import parkDetails from '../scene/borough-park-details.json' with {type:'json'}
 import borders from '../scene/borough-borders.json' with {type:'json'}
 import { BOROUGH_NEIGHBOURS, boundaryStrength, washGeometry, washStrength } from '../scene/createBoroughBoundary.ts'
 import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGeometry.ts'
@@ -742,6 +743,81 @@ test('every park walk tree stays in its park and clear of courts',()=>{
    assert.ok(!boroughCourts.some(c=>Math.hypot(c.x-site.x,c.z-site.z)<Math.max(c.width,c.depth)),cell.id)
   }
  }
+})
+
+test('park planting and furniture stay within each green, clear of paths, rails, courts and buildings across cells',()=>{
+ const owners:Record<string,number>={'2_0':-187941211,'1_-4':17975628,'-2_0':17999028,'0_3':32137072,'3_3':34065881}
+ const radii:Record<string,number>={plane:.82,wood:.58,fruit:.52,scrub:.24,lamp:.2,rail:.295,meadow:.36,flowers:.30,pergola:.32,bed:.23}
+ assert.deepEqual(Object.keys(parkDetails).sort(),Object.keys(owners).sort())
+ const points=Object.entries(parkDetails).flatMap(([id,groups])=>{
+  const cell=boroughGeography.cells.find(c=>c.id===id)!
+  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+  const park=data.parks.find(p=>p.id===owners[id])!
+  const sites=Object.entries(groups).flatMap(([kind,rows])=>rows.map(([x,z,angle])=>{
+   const radius=radii[kind]
+   assert.ok(Number.isFinite(angle)&&radius>0,kind)
+   assert.ok(containsPoint(x,z,park.points)&&!park.holes?.some(h=>containsPoint(x,z,h)),id)
+   assert.ok(boroughCourts.every(c=>Math.hypot(c.x-x,c.z-z)>=Math.max(c.width,c.depth)+radius),id)
+   return {x,z,radius}
+  }))
+  assert.ok(sites.length>0&&sites.length<=200,id)
+  return sites
+ })
+ const a=new THREE.Vector3(),b=new THREE.Vector3(),line=new THREE.Line3()
+ for(const {url,id,bounds:[l,t,r,bottom]} of boroughGeography.cells){
+  const nearby=points.filter(p=>p.x>=l-2&&p.x<=r+2&&p.z>=t-2&&p.z<=bottom+2)
+  if(!nearby.length)continue
+  const data=JSON.parse(fs.readFileSync(path.join(dir,url),'utf8')) as BoroughCell
+  function check(ring:number[][],margin:number,area=false){
+   for(const {x,z,radius} of nearby){
+    if(area)assert.ok(!containsPoint(x,z,ring),id)
+    a.set(x,0,z)
+    for(let i=1;i<ring.length;i++){
+     line.start.set(ring[i-1][0],0,ring[i-1][1])
+     line.end.set(ring[i][0],0,ring[i][1])
+     if(line.distanceSq())assert.ok(line.closestPointToPoint(a,true,b).distanceTo(a)>=radius+margin,id)
+    }
+   }
+  }
+  for(const f of [...data.buildings,...data.water])check(f.points,0,true)
+  for(const f of data.railways)check(f.points,.15)
+  for(const f of data.roads){
+   const {width,walking}=boroughRoadProfile(f.kind)
+   check(f.points,width/2+(walking?.015:.14))
+  }
+ }
+})
+
+test('park models share geometry across visits, with canopy proxies and night-only lamp pools',()=>{
+ const materials=createBoroughMaterials(),models=materials.parkDetails
+ const disposed=new Set<THREE.BufferGeometry>()
+ for(const g of Object.values(models))g.addEventListener('dispose',()=>disposed.add(g))
+ try{
+  for(const [id,name] of [['2_0','lamp'],['1_-4','rail'],['-2_0','bed'],['0_3','pergola'],['3_3','flowers'],['2_0','lamp']] as const){
+   const cell=boroughGeography.cells.find(c=>c.id===id)!
+   const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+   const tile=createBoroughTile(data,materials,undefined,id)
+   try{
+    const mesh=tile.root.getObjectByName(models[name].name) as THREE.InstancedMesh
+    assert.equal(mesh.geometry,models[name])
+    assert.ok(mesh.count>0&&mesh.count<=32)
+    assert.equal(tile.root.children.find(o=>o instanceof THREE.Mesh&&o.geometry===materials.finishes.foliageGeometry)?.castShadow,false)
+    if(id==='2_0'){
+     const pools=tile.life.root.getObjectByName('Borough streetlight pools') as THREE.InstancedMesh
+     tile.life.setNight(true);assert.equal(pools.visible,true)
+     const m=new THREE.Matrix4()
+     parkDetails[id].lamp.forEach(([x,z],i)=>{
+      pools.getMatrixAt(pools.count-mesh.count+i,m)
+      const head=new THREE.Vector3(0,.479,0).applyMatrix4(m)
+      assert.ok(head.distanceTo(new THREE.Vector3(x,.398,z))<.005)
+     })
+     tile.life.setNight(false);assert.equal(pools.visible,false)
+    }
+   }finally{tile.dispose()}
+   assert.equal(disposed.size,0)
+  }
+ }finally{materials.dispose()}
+ assert.equal(disposed.size,Object.keys(models).length)
 })
 
 test('the desktop overview preserves full resolution losslessly and phones get a smaller map',()=>{

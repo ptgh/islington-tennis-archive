@@ -1280,6 +1280,116 @@ for index, mesh in enumerate([fold_back, fold]):
         rail(mesh, [curve(i, 0), curve(i+1, 0), curve(i+1, 1), curve(i, 1)],
              .045, -.068*index)
 
+# Park furniture is authored on the planted point. Local X follows the walk.
+def park_models():
+    post = model("parkStandard", (.042, .082, .065), 248)
+    pane = model("parkOpal", (.98, .85, .55), 248)
+    collar = model("parkBrass", (.55, .34, .125), 248)
+    sweep(post, [(0, z, r, 0) for z, r in [
+        (0, .18), (.19, .18), (.25, .143), (.86, .106), (.99, .077),
+        (3.5, .056), (3.63, .117), (3.74, .222)]])
+    sweep(collar, [(0, .84, .13, 0), (0, .94, .13, 0)])
+    sweep(pane, [(0, 3.74, .206, 0), (0, 4.31, .32, 0)], 6)
+    sweep(post, [(0, 4.31, .385, 0), (0, 4.37, .385, 0),
+                 (0, 4.57, .09, 0), (0, 4.68, .059, 0)], 6)
+    for i in range(6):
+        first = len(post.verts)
+        sweep(post, [(.207, 3.73, .026, 0), (.32, 4.32, .026, 0)], 4)
+        turn_recent(post, first, tau*i/6+tau/4, 'Z')
+
+    # Three short bays of cleft timber. Vary the rails and split the post heads.
+    pale = model("chestnutRails", (.43, .29, .15), 253)
+    wood = model("chestnutPosts", (.235, .14, .069), 253)
+    for i in range(4):
+        x, top = (i-1.5)*1.84, 1.21+.055*cos(4*i)
+        rail(wood, [(x-.104, 0), (x+.10, 0), (x+.089, top-.072),
+                    (x-.066, top)], .181, .026*sin(i))
+        if i < 3:
+            for h in (.46, .936):
+                board(pale, x+.92, h+.025*cos(i), 1.84, .122, .10,
+                      .047*sin(i*3.9+h), -.133)
+
+    # A drift of seed heads, oxeye daisies and ripening meadow grass. Keep
+    # open, upward-facing fans to let the underlying grass show between tufts.
+    leaf = model("meadowLeaf", (.259, .37, .092), 261)
+    seed = model("meadowStraw", (.56, .58, .19), 261)
+    white = model("meadowDaisy", (.94, .915, .74), 261)
+    gold = model("meadowGold", (.945, .602, .084), 261)
+    for i in range(23):
+        a, r = i*2.399, (i/23)**.55
+        x, y = cos(a)*r*2.9, sin(a)*r*1.57
+        h = .27+.14*sin(i*3.85)+.18*(1-r)
+        mound(leaf if i % 4 else seed, x, y, -.03, .81, .56, h, a, 5)
+        if i % 3:
+            mound(seed, x, y, .10, .18, .114, h+.17, a, 3)
+        if i % 4 != 3:
+            mound(white if i % 2 else gold, x+.07, y-.012, h*.815, .11, .102, .108, a, 4)
+
+    # Timber sleepers, staggered vegetable rows and a strip of calendulas.
+    bed = model("raisedTimber", (.37, .229, .116), 268)
+    earth = model("raisedSoil", (.135, .087, .045), 268)
+    sage = model("raisedSage", (.26, .41, .144), 268)
+    kale = model("raisedKale", (.061, .172, .065), 268)
+    blooms = model("raisedFlowers", (.94, .46, .134), 268)
+    band(earth, 0, .172, 3.55, .344, 1.88)
+    for s in (-1, 1):
+        board(bed, 0, .216, 3.84, .436, .136, at=s*.985)
+        board(bed, s*1.848, .216, .144, .436, 1.832)
+    for row in range(3):
+        for i in range(7):
+            x, y = (i-3)*.489+.069*sin(row+i), (row-1)*.569
+            mound(sage if row != 1 else kale, x, y, .341, .329, .348,
+                  .39+.12*sin(i*2.8+row), i, 6)
+            if row == 0:
+                mound(blooms, x, y, .588+.085*sin(i*2.8), .15, .155, .15, i, 5)
+
+    # Open slatted rose pergola, with the climbers trained up the uprights.
+    oak = model("rosePergola", (.25, .18, .091), 274)
+    vine = model("roseVines", (.104, .24, .06), 274)
+    rose = model("roseClusters", (.86, .27, .293), 274)
+    for side in (-1, 1):
+        y = 1.08*side
+        board(oak, 0, 2.58, 4.92, .222, .174, at=y)
+        for x in (-2, 0, 2):
+            band(oak, x, 1.26, .162, 2.52, .162, y)
+            for i in range(5):
+                u = x+.16*cos(i*3+side)
+                mound(vine, u, y, .43*i, .27, .30, .96, i, 5)
+                if i % 2:
+                    mound(rose, u, y+.166*side, .43*i+.34, .163, .194, .275, i, 5)
+    for i in range(9):
+        x = (i-4)*.561
+        board(oak, x, 2.755, .123, .167, 2.935)
+        for s in (-1, 1):
+            y = s*(.94+.235*sin(i*s))
+            mound(vine, x, y, 2.625, .595, .735, .654+.22*sin(i*s), i, 6)
+            if (i+s) % 3:
+                mound(rose, x, y, 2.987+.12*sin(i*s), .203, .231, .229, i, 5)
+    # Undulating leaves with small sprays of cream flowers above purple
+    # spires. Staggered rows make a soft edge against the adjacent grass.
+    bank = model("pollinatorBank", (.075, .195, .065), 281)
+    shoots = model("pollinatorShoots", (.22, .36, .105), 281)
+    violet = model("pollinatorSpires", (.49, .285, .55), 281)
+    pearl = model("pollinatorFlowers", (.93, .82, .645), 281)
+    for i in range(10):
+        x = (i-4.5)*.459
+        y = .225*sin(1.3*i)
+        h = .66+.298*sin(1.87*i)
+        mound(bank, x, y, -.04, .864, .85, h+.39, i, 7)
+        for n in [-1, 1]:
+            dy = y+.607*n
+            mound(shoots, x, dy, -.04, .558, .504, h+.16, n*i, 5)
+            for j in [-1, 1]:
+                if (i+n) % 3:
+                    mound(violet, x+.125*j, dy, h*.635, .145, .139, .578+.159*j, i, 5)
+                else:
+                    mound(pearl, x+.164*j, dy, h*.79, .213, .235, .228, i, 6)
+
+    return leaf, seed, white, gold, sage, kale, blooms, vine, rose, bank, shoots, violet, pearl
+
+
+park_fans = park_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
@@ -1289,7 +1399,7 @@ for name, (mesh, bm) in parts.items():
         for face in bm.faces:
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
-    elif bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, town_sash, bay, surround,
+    elif bm not in park_fans and bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, town_sash, bay, surround,
                     inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))

@@ -434,6 +434,34 @@ function glazed(name:string,pieces:Parameters<typeof paintedModel>[1],glass:type
   return g
 }
 
+/** Park pieces share their paint and the existing evening window light. */
+export function createParkDetails(){
+  return {
+    trunk:createClubTrunk(),
+    lamp:glazed('Park lanterns',[
+      [parts.parkStandard,'#34443b'],[parts.parkBrass,'#b28a4e'],[parts.parkOpal,'#f7e5bd'],
+    ],parts.parkOpal,.94),
+    rail:paintedModel('Split chestnut rails',[
+      [parts.chestnutPosts,'#836849'],[parts.chestnutRails,'#ae8e65'],
+    ]),
+    meadow:paintedModel('Meadow grasses and daisies',[
+      [parts.meadowLeaf,'#718945'],[parts.meadowStraw,'#9fac64'],
+      [parts.meadowDaisy,'#fff6d3'],[parts.meadowGold,'#ffda69'],
+    ]),
+    flowers:paintedModel('Pollinator borders',[
+      [parts.pollinatorBank,'#476537'],[parts.pollinatorShoots,'#81a056'],
+      [parts.pollinatorSpires,'#b591c6'],[parts.pollinatorFlowers,'#fff2cf'],
+    ]),
+    bed:paintedModel('Raised vegetable beds',[
+      [parts.raisedTimber,'#a18158'],[parts.raisedSoil,'#584534'],[parts.raisedSage,'#a1b96a'],
+      [parts.raisedKale,'#417047'],[parts.raisedFlowers,'#f5ad52'],
+    ]),
+    pergola:paintedModel('Rose pergola',[
+      [parts.rosePergola,'#836241'],[parts.roseVines,'#527738'],[parts.roseClusters,'#eb948b'],
+    ]),
+  }
+}
+
 /** Metre-sized, painted inserts shared by the two station cells. */
 export function createRailwayDetails(){
   const lancet = [[parts.lancetHood,'#e1c497'],[parts.lancetGlass,'#365055']] as const

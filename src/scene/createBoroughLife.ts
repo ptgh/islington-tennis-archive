@@ -139,7 +139,7 @@ export type BoroughLifeAssets=ReturnType<typeof createBoroughLifeAssets>
 
 /** Deterministic, bounded life on source roads, paths, water and surface rail.
  * Illustrative activity, never a live animal, vessel or vehicle feed. */
-export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traffic:TrafficSpace=createTrafficSpace()) {
+export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traffic:TrafficSpace=createTrafficSpace(),parkLamps:number[][]=[]) {
  const root=new THREE.Group();root.name='Borough local life'
  const routes=lifePaths(data),transform=new THREE.Object3D(),color=new THREE.Color()
  const scope=traffic.scope(),clocks=new Map<string,number>(),wheelDistance=new Map<string,number>(),lastRoadPosition=new Map<string,{x:number;z:number}>()
@@ -170,7 +170,8 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  const lampSites=routes.cars.flatMap(r=>[.25,.75].map((t,i)=>{const {x,z,dx,dz}=sampleRoadRun(r,r.length*t),side=i?1:-1,offset=r.width/2+.08;return {x:x-dz*offset*side,z:z+dx*offset*side,heading:Math.atan2(dz*side,-dx*side)}})).filter(p=>![...data.buildings,...data.water].some(f=>inPolygon(p.x,p.z,f)))
  const streetlights=batch('streetlight',lampSites.length),bulbs=batch('streetBulb',lampSites.length)
  if(bulbs)bulbs.name='Borough streetlight bulbs'
- const pools=lampSites.length?new THREE.InstancedMesh(assets.poolGeometry,assets.poolMaterial,lampSites.length):null
+ const poolCount=lampSites.length+parkLamps.length
+ const pools=poolCount?new THREE.InstancedMesh(assets.poolGeometry,assets.poolMaterial,poolCount):null
  if(pools){pools.name='Borough streetlight pools';pools.frustumCulled=false;root.add(pools);meshes.push(pools)}
  const signalRoutes=routes.cars.filter(r=>r.width>=.75).slice(0,1),signals=batch('signal',signalRoutes.length*2),roadmarks=batch('roadmark',signalRoutes.length*2),lamps=batch('lamp',signalRoutes.length*6)
  const headings=new Map<string,number>(),braking=new Map<string,boolean>()
@@ -192,6 +193,12 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   bulbs?.setColorAt(i,color)
   pools?.setColorAt(i,color)
   put(pools,i,x,.016,z,p.heading)
+ })
+ // The park lantern sits directly over its post. Scale the shared spill
+ // so its halo meets the lower opal glass at four metres.
+ parkLamps.forEach(([x,z,angle],i)=>{
+  pools?.setColorAt(lampSites.length+i,color.set('#ffdda4'))
+  put(pools,lampSites.length+i,x,.012,z,angle,.80)
  })
  function heading(key:string,wanted:number,delta:number){const old=headings.get(key)??wanted,next=old+Math.atan2(Math.sin(wanted-old),Math.cos(wanted-old))*Math.min(1,delta*6);headings.set(key,next);return next}
  function run(mesh:THREE.InstancedMesh|null,path:LifeRoute,index:number,speed:number,y:number,key:string,delta:number,stop=0){
