@@ -351,6 +351,7 @@ export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(p
 export function createParkGate(){
   return paintedModel('Park court gates',[
     [parts.parkGate,'#24534a'],[parts.gateFittings,'#a3b5b0'],[parts.gateTrim,'#eacb84'],
+    [parts.gateScreen,'#194f41'],[parts.gateCoping,'#e4c989'],[parts.gateEnamel,'#c6d765'],
   ])
 }
 
@@ -562,9 +563,30 @@ function stationDetails(){
   }
 }
 
+function tennisDetails(){
+  const roof=[[parts.hallZinc,'#a2b0ac'],[parts.hallSeams,'#5e7376']] as const
+  return {
+    tennisEnd:paintedModel('Market Road end bays',roof),
+    tennisRoof:glazed('Market Road pitched roofs',[
+      ...roof,[parts.hallDaylight,'#69918e'],
+    ],parts.hallDaylight,.061),
+    gymBay:glazed('Market Road cladding',[
+      [parts.gymPanel,'#bfc3b7'],[parts.gymTrim,'#375554'],[parts.gymPane,'#426368'],
+    ],parts.gymPane,.25),
+    tennisSign:glazed('Islington Tennis Centre fascia',[
+      [parts.tennisFascia,'#1e5847'],[parts.tennisLettering,'#fff4dd'],
+    ],parts.tennisLettering,.58),
+    hutWindow:glazed('Highbury shuttered counters',[
+      [parts.hutJoinery,'#23584a'],[parts.hutFrame,'#f1dfba'],[parts.hutGlass,'#46696c'],
+      [parts.parkCanvas,'#246550'],[parts.parkPiping,'#f3e8c8'],
+    ],parts.hutGlass,.32),
+  }
+}
+
 export function createLandmarkDetails(){
   return {
     ...stationDetails(),
+    ...tennisDetails(),
     lodgeWindow:glazed('Canonbury sash windows',[
       [parts.lodgeSash,'#ecdcc0'],[parts.lodgePane,'#375058'],
     ],parts.lodgePane,.38),

@@ -1684,6 +1684,124 @@ def station_models():
 
 station_models()
 
+
+def courtside_models():
+    # A module is 22 m across the gable, 8 m along the ridge. The rolled
+    # ridge cap continues over the end walls as on Market Road (Geograph 7318465).
+    sheet = model("hallZinc", (.43, .50, .49), 355)
+    seams = model("hallSeams", (.245, .317, .31), 355)
+    strips = model("hallDaylight", (.196, .374, .365), 355)
+    rail(sheet, [(-11, 0), (11, 0), (11, .19), (0, 3.12), (-11, .19)], 8)
+    rail(seams, [(-.63, 2.9), (.63, 2.9)] +
+         [(.63*cos(tau*i/16), 3.44+.63*sin(tau*i/16)) for i in range(9)], 8)
+    rail(sheet, [(.43*cos(tau*i/16), 3.4+.43*sin(tau*i/16)) for i in range(16)], 8)
+    for side in [-1, 1]:
+        band(seams, side*10.89, .21, .21, .4, 8)
+        for y in [-3.94, -2, 0, 2, 3.94]:
+            rail(seams, [(side*x, z) for x,z in
+                         [(.6, 2.92), (10.96, .14), (10.96, .29), (.6, 3.05)]], .092, y)
+        # Leave a narrow zinc glazing bar between the pairs of panes.
+        for y in [-1, 1]:
+            for start, end in [(3.35, 5.55), (5.73, 7.93)]:
+                rail(strips, [(side*x, 3.12-2.93*x/11+h) for x,h in
+                              [(start, -.04), (end, -.04), (end, .065), (start, .065)]], 1.68, y)
+
+    # Ribbed two-tone panels with a continuous sill and a recessed band of glass.
+    zinc = model("gymPanel", (.63, .655, .57), 371)
+    trim = model("gymTrim", (.164, .23, .247), 371)
+    glass = model("gymPane", (.088, .206, .216), 371)
+    band(zinc, 0, 6.6, 5.5, 5.8, .17, -.033)
+    for x in range(-4, 5):
+        band(zinc, x*.59, 6.68, .085, 5.5, .153, -.126)
+    band(trim, 0, 3.48, 5.5, .82, .22, -.056)
+    band(trim, -2.62, 2, .26, 3.96, .28, -.05)
+    band(glass, .13, 2.08, 5.23, 1.97, .12, -.05)
+    for x in [-2.43, -1.16, .13, 1.41, 2.68]:
+        band(zinc, x, 2.08, .106, 1.99, .225, -.066)
+    for z in [1.07, 3.1, 9.43]:
+        board(trim if z>9 else zinc, 0, z, 5.5, .135, .367, at=-.114, bevel=.022)
+    band(trim, 0, 2.55, 5.47, .079, .12, -.132)
+
+    # Lettering uses Blender's built-in font. Export the face once so no web
+    # font or texture load is needed when the cell appears.
+    panel = model("tennisFascia", (.034, .159, .131), 383)
+    letters = model("tennisLettering", (.955, .92, .798), 383)
+    board(panel, 0, 0, 14.8, 2.02, .29, at=-.145, bevel=.08)
+    for z in [-.94, .94]:
+        band(panel, 0, z, 14.84, .113, .38, -.164)
+    curve = bpy.data.curves.new("Market Road", 'FONT')
+    curve.body = "ISLINGTON TENNIS CENTRE"
+    curve.align_x = curve.align_y = 'CENTER'
+    curve.resolution_u = 3
+    label = bpy.data.objects.new("Lettering", curve)
+    bpy.context.collection.objects.link(label)
+    evaluated = label.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    text = evaluated.to_mesh()
+    scale = 13.48 / label.dimensions.x
+    letters.from_mesh(text)
+    for v in letters.verts:
+        v.co = (v.co.x*scale, -.314, v.co.y*scale*1.49)
+    evaluated.to_mesh_clear()
+    bpy.data.objects.remove(label, do_unlink=True)
+    bpy.data.curves.remove(curve)
+
+    # Highbury's shuttered counter, narrow tongue-and-groove apron and sill.
+    joinery = model("hutJoinery", (.042, .157, .106), 393)
+    frame = model("hutFrame", (.806, .736, .55), 393)
+    panes = model("hutGlass", (.117, .286, .26), 393)
+    band(joinery, 0, 1.43, 3, 2.86, .124)
+    for i in range(-7, 8):
+        band(joinery, i*.195, .55, .152, .93, .08, -.092)
+    band(panes, 0, 1.73, 2.31, 1.43, .106, -.099)
+    for x in [-1.15, -.38, .38, 1.15]:
+        band(frame, x, 1.74, .078, 1.48, .201, -.111)
+    for x in [-1.35, 1.35]:
+        for i in range(8):
+            band(joinery, x, 1.1+i*.168, .256, .145, .18, -.134)
+    for z in [1.012, 2.11, 2.438]:
+        band(frame, 0, z, 2.39, .082, .13, -.171)
+    board(frame, 0, .994, 2.65, .108, .55, at=-.25, bevel=.028)
+    for x in [-.96, .96]:
+        band(joinery, x, .808, .086, .31, .335, -.239)
+
+    # Softened leading edge, narrow cream stripes and projecting side stays.
+    canvas = model("parkCanvas", (.038, .219, .149), 397)
+    piping = model("parkPiping", (.891, .838, .646), 397)
+    for i in range(-4, 5):
+        fabric = piping if i%2 else canvas
+        start = len(fabric.verts)
+        rail(fabric, [(0, .14), (1.1, -.226), (1.13, -.29), (1.13, -.5),
+                      (1.025, -.5), (1.025, -.317), (0, .035)], .334)
+        turn_recent(fabric, start, -tau/4, 'Z')
+        bmesh.ops.translate(fabric, vec=(i/3, 0, 0), verts=list(fabric.verts)[start:])
+    for side in [-1, 1]:
+        band(canvas, 1.448*side, -.328, .092, .076, 1.085, -.53)
+    # Bind both colours to the counter datum for a single instanced draw.
+    for fabric in [canvas, piping]:
+        bmesh.ops.translate(fabric, vec=(0, 0, 2.7), verts=list(fabric.verts))
+
+    # Both sides of the gate have a legible panel. Stay below its existing
+    # post caps and inside the clear interval between fence uprights.
+    screen = model("gateScreen", (.029, .128, .088), 400)
+    railcap = model("gateCoping", (.815, .728, .476), 400)
+    badge = model("gateEnamel", (.612, .733, .219), 400)
+    for side in [-1, 1]:
+        band(screen, side*1.128, .76, .58, 1.45, .139)
+        board(railcap, side*1.128, 1.49, .609, .073, .175)
+        band(screen, side*1.395, 1.09, .075, 2.18, .108)
+    board(screen, 0, 2.255, 2.9, .191, .435, at=-.127, bevel=.047)
+    band(railcap, 0, 2.235, 2.898, .055, .046, -.35)
+    band(screen, 0, 1.623, 1.123, .87, .152)
+    for side in [-1, 1]:
+        rail(badge, [(.339*cos(i*tau/20), 1.623+.339*sin(i*tau/20))
+                     for i in range(20)], .026, side*.086)
+        for sign in [-1, 1]:
+            arc = [(sign*(.102+.011*i*i), 1.623+.077*i) for i in range(-3, 4)]
+            rail(screen, arc+[(x+sign*.043, z) for x,z in reversed(arc)], .017, side*.103)
+
+
+courtside_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
@@ -1697,6 +1815,22 @@ for name, (mesh, bm) in parts.items():
                     inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if name == "hutJoinery":
+        # The slats sit on a solid backing. Keep only their fronts and tops.
+        bm.normal_update()
+        for face in list(bm.faces):
+            # The broad back board extends behind the wall, the brackets
+            # project beyond the counter apron.
+            if any(v.co.y > 0 or v.co.y < -.3 for v in face.verts):
+                continue
+            if face.normal.y > -.99 and face.normal.z < .99:
+                bm.faces.remove(face)
+    if name in ("parkCanvas", "parkPiping"):
+        # Adjacent stripes meet along the entire folded edge.
+        bm.normal_update()
+        for face in list(bm.faces):
+            if len(face.verts) == 7 and abs(face.calc_center_median().x) < 1.49:
+                bm.faces.remove(face)
     if bm is stem:
         bm.normal_update()
         for face in list(bm.faces):

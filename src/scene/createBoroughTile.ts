@@ -21,6 +21,7 @@ import { addRailDeck, addRailwayGantries } from './stationRail.ts'
 import { addLondonArchitecture } from './londonArchitecture.ts'
 import { addLondonStreetDetails, createStreetSignMaterials } from './londonStreetDetails.ts'
 import {addStationEntrance,addStationCanopy,createStationSignMaterials} from './stationEntrances.ts'
+import {addHighburyCounters,addTennisCentre} from './tennisBuildings.ts'
 import {dormerSites,ridgeStackSites,roofDetailSites,rooflightSite} from './boroughRoofDetails.ts'
 import { addBarbicanArchitecture } from './barbicanArchitecture.ts'
 import { addArtsLandmark } from './artsLandmarks.ts'
@@ -349,6 +350,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   .scale(new THREE.Vector3(.1,.1,.1)).setPosition(site.x,0,site.z))
  const landmarkInserts=new Map<THREE.BufferGeometry,THREE.Matrix4[]>()
  const architecture={
+  doorcase:doorcase.material,surround:surround.material,
   stationBrick,brick:londonBrick,concrete,glass,roof:londonRoof,terracotta,slate:roofs[0],trim,metal,dark:door,red:liftRed,
   detailPaint:materials.detailPaint,planting:finishes.parkGrass,polygon,collect,
   part:(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,pitch=0)=>
@@ -384,6 +386,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const id=Number(f.id),height=buildingHeight(f.tags,f.points),bounds=roofBounds(f.points),modern=bounds.width>2.2||['industrial','warehouse','commercial'].includes(f.tags?.building??'')
   if(addStationCanopy(f,{roof:flatRoofs[0],metal,polygon,part})){detailedBuildings++;continue}
   if(addStationEntrance(f,height,station)){entrances++;detailedBuildings++;continue}
+  if(addTennisCentre(f,height,architecture)){detailedBuildings++;continue}
   if(addCaledonianClockTower(f,height,architecture)){detailedBuildings++;continue}
   if(addRailDeck(f,architecture)||addLondonArchitecture(f,height,architecture)||addArtsLandmark(f,height,architecture)){detailedBuildings++;continue}
   if(addBarbicanArchitecture(f,height,{concrete,glass,roof:flatRoofs[0],dark:door,polygon,part})){detailedBuildings++;continue}
@@ -439,6 +442,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    }
    for(const {x,z} of stacks)part(wall,x,ridge-.045,z,.1,.1,.1,bounds.angle,stacksByTint)
   }else polygon(f,flatRoofs[1],height+.015,0,bounds,flatRoofTones[(seed>>>8)%flatRoofTones.length])
+  if(pavilion&&addHighburyCounters(f,height,architecture)){detailedBuildings++;continue}
   const parapet=!pitched&&modern
   const cornice=parapet||(!modern&&(seed>>>11)%3===0)?stone:trim
   const signed=f.points.slice(1).reduce((sum,b,i)=>sum+f.points[i][0]*b[1]-b[0]*f.points[i][1],0),sign=signed>0?1:-1
@@ -871,11 +875,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  for(const [g,matrices] of landmarkInserts){
   let lit:THREE.Matrix4[]=[],unlit=matrices
   const {portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection,
-   bookingHall,hallRoof,lanternRoof,signCase}=materials.landmarkDetails
+   bookingHall,hallRoof,lanternRoof,signCase,tennisRoof,gymBay,tennisSign,hutWindow}=materials.landmarkDetails
   // The roof lights share a single hall. Treating each section as a separate
   // room produces stripes across the glass at night.
   if([portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection,
-   bookingHall,hallRoof,lanternRoof,signCase].includes(g)){
+   bookingHall,hallRoof,lanternRoof,signCase,tennisRoof,gymBay,tennisSign,hutWindow].includes(g)){
    lit=matrices;unlit=[]
   }else if(g.hasAttribute('stationLight')){
    // Stable room occupancy through camera moves, pause and cell reloads.
@@ -916,7 +920,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // plain boxes together just as we do for permanent street furniture.
  function paintedBoxes(source:typeof instances){
   const painted=new Map<THREE.Material,THREE.Matrix4[]>()
-  for(const material of [trim,stone,metal,white,stopRed]){
+  // Fine railings use the plain door base colour. Only full-size door
+  // leaves have individual tints and the panel shader.
+  const colours=[trim,stone,metal,white,stopRed]
+  if(source===fine)colours.push(door)
+  for(const material of colours){
    const parts=source.get(material)
    if(parts){painted.set(material,parts);source.delete(material)}
   }

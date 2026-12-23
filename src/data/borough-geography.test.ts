@@ -194,9 +194,59 @@ test('the Highbury Tennis Office gains a single doorway without adding openings 
     const count=(material:THREE.Material)=>tile.root.children.reduce((n,o)=>n+(o instanceof THREE.InstancedMesh&&o.material===material?o.count:0),0)
     assert.equal(count(materials.doorcase.material),expected)
     assert.equal(count(materials.surround.material),expected*3)
+    assert.equal(tile.root.children.some(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.landmarkDetails.hutWindow),Boolean(expected))
    }finally{tile.dispose()}
   }
  }finally{materials.dispose()}
+})
+
+test('the Market Road pitches stay on the mapped hall and Highbury counters face out into the park',()=>{
+ const m=createBoroughMaterials(),parts=m.landmarkDetails,pick=courtPicker(venues)
+ const matrix=new THREE.Matrix4(),point=new THREE.Vector3()
+ try{
+  for(const [cellId,id] of [['-2_0',30198196],['2_-1',394446745],['2_-1',394446743]] as const){
+   const cell=boroughGeography.cells.find(c=>c.id===cellId)!
+   const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+   const host=data.buildings.find(f=>f.id===id)!
+   const tile=createBoroughTile({buildings:[host],roads:[],parks:data.parks,trees:[],water:[],railways:[]},m,undefined,cellId)
+   try{
+    const instances=(g:THREE.BufferGeometry)=>tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.geometry===g) as THREE.InstancedMesh|undefined
+    if(id===30198196){
+     const eaves=buildingHeight(host.tags,host.points)+.015
+     assert.equal(instances(parts.tennisSign)?.count,2)
+     assert.equal(instances(parts.gymBay)?.material,m.stationFront.material)
+     for(const [roof,count] of [[parts.tennisEnd,6],[parts.tennisRoof,18],[parts.lanternRoof,9]] as const){
+      const mesh=instances(roof)!,vertices=roof.getAttribute('position')
+      assert.equal(mesh.count,count)
+      for(let i=0;i<count;i++){
+       mesh.getMatrixAt(i,matrix)
+       assert.ok(Math.abs(matrix.elements[13]-eaves)<1e-5)
+       for(let j=0;j<vertices.count;j++){
+        point.fromBufferAttribute(vertices,j).applyMatrix4(matrix)
+        assert.ok(containsPoint(point.x,point.z,host.points),roof.name+' outside wall')
+       }
+      }
+     }
+    }else{
+     const counters=instances(parts.hutWindow)!
+     assert.equal(counters.count,id===394446745?1:3)
+     assert.equal(counters.material,m.stationFront.material)
+     const canvas=parts.hutWindow.getAttribute('position')
+     for(let i=0;i<counters.count;i++){
+      counters.getMatrixAt(i,matrix)
+      for(let j=0;j<canvas.count;j++){
+       point.fromBufferAttribute(canvas,j).applyMatrix4(matrix)
+       assert.equal(pick(point.x,point.z),null,'awnings stay outside court fences')
+      }
+      point.set(0,0,.5).applyMatrix4(matrix)
+      assert.ok(!containsPoint(point.x,point.z,host.points))
+      point.set(0,0,-.5).applyMatrix4(matrix)
+      assert.ok(containsPoint(point.x,point.z,host.points))
+     }
+    }
+   }finally{tile.dispose()}
+  }
+ }finally{m.dispose()}
 })
 
 test('terrace bays keep the wall on its source edge and the glass behind real brick returns',()=>{
@@ -916,6 +966,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   gates.geometry.computeBoundingBox()
   const frame=gates.geometry.boundingBox!
   assert.ok(frame.min.y===0&&frame.max.y<=2.4)
+  assert.ok(frame.min.z>=-.13&&frame.max.z<=.4,'the enamel and cap stay close to the fence')
   for(let i=0;i<gates.count;i++){
    gates.getMatrixAt(i,matrix)
    const origin=new THREE.Vector3().setFromMatrixPosition(matrix)
