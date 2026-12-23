@@ -1569,6 +1569,121 @@ def canal_models():
 
 canal_fans = canal_models()
 
+
+def station_models():
+    # Local station elevations. One bay faces -Y with its sill at Z=0.
+    # Holloway Road's segmental head, raised keystone and glazed tile piers.
+    tile = model("tubeFaience", (.247, .048, .029), 307)
+    rim = model("tubeMouldings", (.445, .113, .062), 307)
+    bars = model("tubeBronze", (.094, .123, .10), 307)
+    glass = model("tubeGlass", (.068, .144, .16), 307)
+    band(tile, 0, 2.02, 4.45, 4.62, .182, .074)
+    band(glass, 0, 1.07, 3.464, 2.14, .07, -.047)
+    fanlight(rim, glass, 1.732, 1.24, 2.14, .19, .268, 6)
+    for x in [-1.73, -.866, 0, .866, 1.73]:
+        band(bars, x, 1.07, .087, 2.14, .10, -.099)
+    for z in [.08, 1.36, 2.137]:
+        band(bars, 0, z, 3.51, .112, .10, -.104)
+    for side in [-1, 1]:
+        band(rim, side*1.822, 1.07, .176, 2.16, .23, -.09)
+        band(tile, side*2.06, 1.02, .29, 2.27, .248, -.10)
+        board(rim, side*2.06, 2.18, .335, .35, .36, at=-.112, bevel=.067)
+    rail(rim, [(-.14, 3.189), (.14, 3.189), (.259, 3.86), (-.259, 3.86)], .34, -.153)
+    for z, h, d, m in [(-.06, .18, .38, rim), (3.98, .217, .39, tile), (4.22, .26, .47, rim)]:
+        board(m, 0, z, 4.45, h, d, at=-.104, bevel=.046)
+
+    # Paired upper lights and panelled pilasters on the Cowcross Street front.
+    stone = model("hallStone", (.802, .747, .562), 312)
+    frame = model("hallFrame", (.178, .224, .205), 312)
+    windows = model("hallGlass", (.057, .143, .161), 312)
+    band(stone, 0, 1.75, 3.38, 3.92, .14, .061)
+    for s in [-1, 1]:
+        x = s*.594
+        band(windows, x, 1.38, 1.074, 2.34, .093, -.046)
+        for z in [1.05, 1.82]:
+            band(frame, x, z, 1.12, .068, .08, -.117)
+        band(frame, x, 1.38, .058, 2.35, .079, -.12)
+        band(stone, s*1.171, 1.39, .13, 2.42, .23, -.088)
+        band(stone, s*1.505, 1.69, .254, 3.39, .24, -.077)
+        for z in [.338, 2.959]:
+            board(stone, s*1.505, z, .34, .275, .318, at=-.124, bevel=.058)
+    band(stone, 0, 1.38, .118, 2.39, .246, -.073)
+    board(stone, 0, .16, 2.576, .21, .363, at=-.123, bevel=.04)
+    board(stone, 0, 2.657, 2.616, .191, .397, at=-.126, bevel=.04)
+    for i in range(-3, 4):
+        band(stone, i*.438, 3.195, .169, .28, .286, -.124)
+    board(stone, 0, 3.414, 3.38, .224, .504, at=-.168, bevel=.057)
+
+    # Glazed concourse bay with a recessed kick plate, opening lights and cill.
+    mullions = model("lobbyMullions", (.078, .108, .118), 316)
+    sill = model("lobbySill", (.643, .594, .49), 316)
+    panes = model("lobbyGlass", (.096, .223, .249), 316)
+    band(panes, 0, 1.735, 2.96, 2.61, .095, -.048)
+    band(mullions, 0, .28, 2.98, .53, .18, -.052)
+    for x in [-1.45, -.49, .49, 1.45]:
+        band(mullions, x, 1.56, .09, 3.08, .175, -.097)
+    for z in [1.05, 2.376, 3.05]:
+        band(mullions, 0, z, 2.924, .106, .16, -.107)
+    board(sill, 0, .5, 2.995, .115, .30, at=-.082, bevel=.022)
+    board(sill, 0, 3.152, 2.995, .144, .34, at=-.107, bevel=.024)
+
+    # A curved run of wired glass and raised glazing ribs over the ticket hall.
+    roof = model("hallRoofGlass", (.135, .25, .253), 321)
+    ribs = model("hallRibs", (.299, .356, .329), 321)
+    def arch(radius):
+        return [(2*radius*cos(i*tau/16), .19+.924*radius*sin(i*tau/16)) for i in range(9)]
+    band(ribs, 0, .1, 3.96, .2, 4)
+    rail(roof, arch(1), 3.94)
+    for s in [-1, 1]:
+        band(ribs, s*1.937, .149, .192, .298, 4)
+        band(ribs, s*1.412, .843, .078, .089, 4)
+    board(ribs, 0, 1.12, .171, .105, 4)
+    for y in [-1.94, 0, 1.94]:
+        rail(ribs, arch(1.04)+arch(.954)[::-1], .112, y)
+
+    # Pitched plate glass over the smaller halls. Both profiles join at 4 m.
+    panes = model("lanternGlass", (.095, .194, .223), 337)
+    zinc = model("lanternZinc", (.318, .373, .36), 337)
+    band(zinc, 0, .11, 4.12, .22, 4)
+    rail(panes, [(-1.95, .2), (1.95, .2), (0, 1.08)], 3.96)
+    board(zinc, 0, 1.07, .2, .14, 4)
+    for side in [-1, 1]:
+        band(zinc, side*1.9, .23, .14, .22, 4)
+        for y in [-1.93, 0, 1.93]:
+            rail(zinc, [(0, .98), (side*1.98, .13), (side*1.98, .31), (0, 1.15)], .13, y)
+
+    # Shallow steel awning, folded nose and triangular brackets.
+    shade = model("stationShade", (.213, .362, .391), 325)
+    edge = model("stationEdge", (.737, .721, .617), 325)
+    iron = model("stationBraces", (.095, .138, .155), 325)
+    band(shade, 0, 0, 1.496, .09, 1.391, -.751)
+    board(edge, 0, 0, 1.5, .185, .121, at=-1.434, bevel=.034)
+    band(iron, -.692, -.009, .096, .151, 1.423, -.744)
+    rail(iron, [(-.739, -.09), (-.645, -.09), (-.645, -.436), (-.739, -.436)], .118, -.126)
+    start = len(iron.verts)
+    rail(iron, [(.127, -.445), (.126, -.347), (1.113, -.038), (1.333, -.066)], .082)
+    turn_recent(iron, start, -tau/4, 'Z')
+    bmesh.ops.translate(iron, vec=(-.692, 0, 0), verts=list(iron.verts)[start:])
+
+    # The mounting is separate from the map's existing network lettering.
+    case = model("roundelCase", (.79, .734, .54), 328)
+    back = model("roundelMount", (.065, .115, .127), 328)
+    rail(case, [(1.091*cos(i*tau/32), 1.091*sin(i*tau/32)) for i in range(32)], .117, -.538)
+    annulus(back, 1.087, 1.146, .185, -.432, 32)
+    for x in [-.522, .522]:
+        band(back, x, -.55, .106, 1.709, .168, -.392)
+        band(back, x, 0, .11, .124, .458, -.205)
+    mosaic = model("arsenalTiles", (.68, .058, .044), 332)
+    grout = model("arsenalGrout", (.357, .067, .053), 332)
+    annulus(grout, .99, 1.463, .089, -.514, 36)
+    for i in range(36):
+        a, b = (i+.022)*tau/36, (i+.978)*tau/36
+        rail(mosaic, [(r*cos(t), r*sin(t)) for t, r in
+                      [(a, 1), (a, 1.46), (b, 1.46), (b, 1)]], .067, -.623)
+
+
+station_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

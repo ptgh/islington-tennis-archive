@@ -532,8 +532,39 @@ export function createRailwayDetails(){
 }
 export type RailwayModel=keyof ReturnType<typeof createRailwayDetails>
 
+function stationDetails(){
+  return {
+    oxbloodArch:glazed('Holloway Road faience arches',[
+      [parts.tubeFaience,'#792e28'],[parts.tubeMouldings,'#ac5040'],
+      [parts.tubeBronze,'#534936'],[parts.tubeGlass,'#36525b'],
+    ],parts.tubeGlass,.27),
+    faienceBay:glazed('Cowcross Street paired windows',[
+      [parts.hallStone,'#ede3cb'],[parts.hallFrame,'#667773'],[parts.hallGlass,'#415862'],
+    ],parts.hallGlass,.32),
+    bookingHall:glazed('Station concourse glazing',[
+      [parts.lobbyMullions,'#314c4e'],[parts.lobbyGlass,'#56787a'],[parts.lobbySill,'#c9c1a8'],
+    ],parts.lobbyGlass,.44),
+    hallRoof:glazed('Station roof lights',[
+      [parts.hallRibs,'#88918a'],[parts.hallRoofGlass,'#4f7479'],
+    ],parts.hallRoofGlass,.075),
+    lanternRoof:glazed('Pitched station roof lights',[
+      [parts.lanternZinc,'#87918c'],[parts.lanternGlass,'#3f5d65'],
+    ],parts.lanternGlass,.075),
+    awning:paintedModel('Station awning brackets',[
+      [parts.stationShade,'#57787a'],[parts.stationEdge,'#e0d8bd'],[parts.stationBraces,'#364e52'],
+    ]),
+    signCase:glazed('Station sign housings',[
+      [parts.roundelCase,'#f6efd8'],[parts.roundelMount,'#334349'],
+    ],parts.roundelCase,.15),
+    arsenalRing:paintedModel('Gillespie Road tilework',[
+      [parts.arsenalTiles,'#ce4938'],[parts.arsenalGrout,'#8e392e'],
+    ]),
+  }
+}
+
 export function createLandmarkDetails(){
   return {
+    ...stationDetails(),
     lodgeWindow:glazed('Canonbury sash windows',[
       [parts.lodgeSash,'#ecdcc0'],[parts.lodgePane,'#375058'],
     ],parts.lodgePane,.38),

@@ -359,6 +359,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    landmarkInserts.set(g,rows)
   },
  }
+ const station={
+  ...architecture,roof:flatRoofs[0],front:materials.stationFront.material,red:stopRed,
+  orange:materials.overgroundOrange,signs:materials.stationSigns,
+  polygon:(f:GeoFeature,m:THREE.Material,y:number,h=0)=>polygon(f,m,y,h,h?undefined:roofBounds(f.points)),
+ }
  addRailwayGantries(cellId,data.railways,architecture)
  for(const f of data.railways)for(let i=1;i<f.points.length;i++){
   const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),angle=-Math.atan2(dz,dx)
@@ -378,7 +383,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(++done%14===0)yield
   const id=Number(f.id),height=buildingHeight(f.tags,f.points),bounds=roofBounds(f.points),modern=bounds.width>2.2||['industrial','warehouse','commercial'].includes(f.tags?.building??'')
   if(addStationCanopy(f,{roof:flatRoofs[0],metal,polygon,part})){detailedBuildings++;continue}
-  if(addStationEntrance(f,{front:materials.stationFront.material,dark:door,trim,red:stopRed,orange:materials.overgroundOrange,signs:materials.stationSigns,part,collect}))entrances++
+  if(addStationEntrance(f,height,station)){entrances++;detailedBuildings++;continue}
   if(addCaledonianClockTower(f,height,architecture)){detailedBuildings++;continue}
   if(addRailDeck(f,architecture)||addLondonArchitecture(f,height,architecture)||addArtsLandmark(f,height,architecture)){detailedBuildings++;continue}
   if(addBarbicanArchitecture(f,height,{concrete,glass,roof:flatRoofs[0],dark:door,polygon,part})){detailedBuildings++;continue}
@@ -865,8 +870,12 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  for(const [g,matrices] of landmarkInserts){
   let lit:THREE.Matrix4[]=[],unlit=matrices
-  const {portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection}=materials.landmarkDetails
-  if([portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection].includes(g)){
+  const {portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection,
+   bookingHall,hallRoof,lanternRoof,signCase}=materials.landmarkDetails
+  // The roof lights share a single hall. Treating each section as a separate
+  // room produces stripes across the glass at night.
+  if([portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection,
+   bookingHall,hallRoof,lanternRoof,signCase].includes(g)){
    lit=matrices;unlit=[]
   }else if(g.hasAttribute('stationLight')){
    // Stable room occupancy through camera moves, pause and cell reloads.

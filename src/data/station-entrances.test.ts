@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import {stationEntrances,stationArrival} from './stationEntrances.ts';
-import {boroughGeography,containsPoint,type BoroughCell} from '../scene/boroughGeometry.ts';
+import {boroughGeography,buildingHeight,containsPoint,type BoroughCell} from '../scene/boroughGeometry.ts';
 import {createBoroughMaterials,createBoroughTile} from '../scene/createBoroughTile.ts';
 import {roofDetailSites} from '../scene/boroughRoofDetails.ts';
 import {destinationLabelHeight} from '../scene/destinationHighlight.ts';
 const source=(id:string):BoroughCell=>JSON.parse(fs.readFileSync('public/'+boroughGeography.cells.find(c=>c.id===id)!.url,'utf8'));
+const stationCells=['1_4','1_7','6_0','1_0','0_-2','1_-3','3_0','3_2'];
 
 test('station street arrivals match source hosts and outward facade signs; cells release their own geometry',()=>{
  const materials=createBoroughMaterials();let sharedReleased=0;
@@ -24,7 +25,7 @@ test('station street arrivals match source hosts and outward facade signs; cells
  materials.setNight(true);assert.ok(material.emissiveIntensity>0);
  materials.setNight(false);assert.equal(material.emissiveIntensity,0);
  for(const sign of materials.stationSigns.values())sign.addEventListener('dispose',()=>sharedReleased++);
- try{for(const [i,id] of ['1_4','1_7','6_0','1_0','0_-2','1_-3','3_0','3_2'].entries()){
+ try{for(const [i,id] of stationCells.entries()){
   const entry=stationEntrances[i],data=source(id),host=data.buildings.find(f=>Number(f.id)===entry.building)!;
   assert.ok(host);const before=JSON.stringify(data),a=host.points[entry.edge],b=host.points[entry.edge+1],dx=b[0]-a[0],dz=b[1]-a[1];
   const signed=host.points.slice(1).reduce((sum,q,i)=>sum+host.points[i][0]*q[1]-q[0]*host.points[i][1],0),sign=signed>0?1:-1;
@@ -34,8 +35,10 @@ test('station street arrivals match source hosts and outward facade signs; cells
   const tile=createBoroughTile(data,materials,undefined,id);
   try{
    assert.equal(tile.root.userData.coverage.stationEntrances,1);
-   const front=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===material) as THREE.InstancedMesh;
-   assert.ok(front);assert.equal(front.count,1);assert.equal(front.geometry,geometry);
+   // Glazed bays share the night material. Only the original portal is the arrival.
+   const fronts=tile.root.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh&&o.geometry===geometry);
+   assert.equal(fronts.length,1);
+   const [front]=fronts;assert.equal(front.count,1);assert.equal(front.material,material);
    const transform=new THREE.Matrix4();front.getMatrixAt(0,transform);
    const outward=new THREE.Vector3(0,0,1).transformDirection(transform);
    assert.ok(Math.abs(outward.x-Math.sin(entry.facing))<1e-5&&Math.abs(outward.z-Math.cos(entry.facing))<1e-5);
@@ -63,6 +66,56 @@ test('station street arrivals match source hosts and outward facade signs; cells
  }}finally{materials.dispose();}
  assert.equal(frontReleased,2);
  assert.equal(sharedReleased,materials.stationSigns.size);assert.deepEqual(stationArrival('Unverified station',51,-.1,18),{lat:51,lng:-.1,zoom:18});
+});
+
+test('station halls retain the source walls and seat the glazed roofs inside each footprint',()=>{
+ const materials=createBoroughMaterials(),parts=materials.landmarkDetails;
+ const build=(buildings:BoroughCell['buildings'])=>createBoroughTile({buildings,roads:[],water:[],parks:[],trees:[],railways:[]},materials);
+ try{for(const [i,id] of stationCells.entries()){
+  const {name,building,network}=stationEntrances[i],host=source(id).buildings.find(f=>Number(f.id)===building)!;
+  const tile=build([host]),height=buildingHeight(host.tags,host.points);
+  try{
+   const instances=tile.root.children.filter((o):o is THREE.InstancedMesh=>o instanceof THREE.InstancedMesh);
+   const count=(g:THREE.BufferGeometry)=>instances.reduce((n,m)=>n+(m.geometry===g?m.count:0),0);
+   assert.equal(count(parts.oxbloodArch),name==='Holloway Road'?6:0);
+   assert.equal(count(parts.arsenalRing),name==='Arsenal'?1:0);
+   assert.equal(count(parts.signCase),network==='rail'?0:1);
+   assert.equal(count(parts.bookingHall)>0,name!=='Canonbury');
+   const walls=tile.root.children.find((o):o is THREE.Mesh=>o instanceof THREE.Mesh&&!(o instanceof THREE.InstancedMesh)&&
+    [materials.stationBrick,materials.londonBrick,materials.concrete].some(m=>m===o.material));
+   assert.ok(walls,name);
+   const vertices=walls.geometry.getAttribute('position'),point=new THREE.Vector3(),matrix=new THREE.Matrix4();
+   for(const [x,z] of host.points)for(const y of [.012,height+.012]){
+    const corner=new THREE.Vector3(x,y,z);
+    let found=false;
+    for(let j=0;j<vertices.count&&!found;j++)found=point.fromBufferAttribute(vertices,j).distanceTo(corner)<.00003;
+    assert.ok(found,name+' lost part of its mapped wall');
+   }
+   assert.ok(count(parts.hallRoof)+count(parts.lanternRoof)>0,name);
+   for(const m of instances){
+    assert.ok(m.instanceMatrix.array.every(Number.isFinite));
+    if(m.geometry!==parts.hallRoof&&m.geometry!==parts.lanternRoof)continue;
+    assert.equal(m.material,materials.stationFront.material,name+' needs continuous lighting across the hall');
+    const positions=m.geometry.getAttribute('position');
+    for(let j=0;j<m.count;j++){
+     m.getMatrixAt(j,matrix);
+     let low=Infinity;
+     for(let k=0;k<positions.count;k++){
+      point.fromBufferAttribute(positions,k).applyMatrix4(matrix);low=Math.min(low,point.y);
+      assert.ok(containsPoint(point.x,point.z,host.points)&&!host.holes?.some(h=>containsPoint(point.x,point.z,h)),name+' roof overhang');
+     }
+     assert.ok(Math.abs(low-height-.015)<.00001,name+' detached roof light');
+    }
+   }
+  }finally{tile.dispose();}
+  if(name==='Arsenal'){
+   const unrelated=build([{...host,id:1}]);
+   try{
+    assert.equal(unrelated.root.userData.coverage.stationEntrances,0);
+    assert.ok(!unrelated.root.children.some(o=>o instanceof THREE.InstancedMesh&&[parts.arsenalRing,parts.signCase,parts.lanternRoof].includes(o.geometry)));
+   }finally{unrelated.dispose();}
+  }
+ }}finally{materials.dispose();}
 });
 
 test('roof detail clearance respects concave outlines, courtyard holes and cell budgets',()=>{
