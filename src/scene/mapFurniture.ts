@@ -608,7 +608,16 @@ function stationDetails(){
 
 function tennisDetails(){
   const roof=[[parts.hallZinc,'#a2b0ac'],[parts.hallSeams,'#5e7376']] as const
+  const shop=(name:string,paint:string,letters:typeof parts.timber)=>glazed(name,[
+    [parts.shopJoinery,paint],[parts.shopGlass,'#416468'],[parts.shopStone,'#f1e6c9'],
+    [parts.shopBrass,'#e4b75e'],[letters,'#ffefc9'],
+  ],parts.shopGlass,.45)
   return {
+    wigmore:shop('Wigmore Sports','#243f55',parts.wigmoreName),
+    yorkShop:shop('All Things Tennis','#225340',parts.yorkName),
+    veranda:glazed('York Bridge veranda',[
+      [parts.yorkFrame,'#28624e'],[parts.yorkShade,'#f6ebcd'],[parts.yorkGlass,'#406166'],
+    ],parts.yorkGlass,.29),
     tennisEnd:paintedModel('Market Road end bays',roof),
     tennisRoof:glazed('Market Road pitched roofs',[
       ...roof,[parts.hallDaylight,'#69918e'],

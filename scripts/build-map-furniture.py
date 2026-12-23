@@ -2045,12 +2045,94 @@ def road_models():
 
 road_models()
 
+
+def shop_models():
+    # Both shops share an eight-metre glazed front. The joinery stands
+    # proud of the source wall, with the doors set back between two bays.
+    frame = model("shopJoinery", (.023, .106, .082), 498)
+    stone = model("shopStone", (.838, .737, .529), 498)
+    panes = model("shopGlass", (.085, .205, .225), 498)
+    brass = model("shopBrass", (.819, .485, .137), 498)
+    band(frame, 0, 1.49, 8, 2.98, .14, -.062)
+    band(panes, 0, 1.23, 1.44, 2.24, .062, -.15)
+    band(frame, 0, 1.22, .068, 2.32, .11, -.17)
+    board(stone, 0, .048, 1.72, .096, .55, at=-.24)
+    for side in [-1, 1]:
+        x = 2.34*side
+        band(brass, .117*side, 1.08, .043, .57, .05, -.246)
+        band(panes, x, 1.394, 2.85, 1.92, .127, -.224)
+        for post in [.81, 3.86]:
+            band(stone, post*side, 1.225, .208, 2.45, .42, -.19)
+            for z in [.18, 2.37]:
+                board(frame, post*side, z, .29, .186, .49, at=-.227, bevel=.034)
+        board(stone, x, .419, 2.87, .12, .47, at=-.206, bevel=.027)
+        band(frame, x, 1.961, 2.9, .081, .117, -.321)
+        for u in [-.478, .478]:
+            band(frame, x+u, 1.415, .076, 1.93, .129, -.31)
+        # Three small racquet hoops with handles in each display.
+        for j in [-1, 0, 1]:
+            cx = x+.941*j
+            for i in range(10):
+                a, b = tau*i/10, tau*(i+1)/10
+                rail(brass if j else stone,
+                     [(cx+rx*cos(t), 1.39+rz*sin(t)) for rx, rz, t in [
+                         (.278, .366, a), (.278, .366, b),
+                         (.211, .292, b), (.211, .292, a)]], .035, -.322)
+            band(brass if j else stone, cx, .899, .081, .388, .044, -.32)
+    # Sloped fascia catches the map light. Use the same pitch on the lettering.
+    def slope(mesh, outline, span, x=0):
+        start = len(mesh.verts)
+        rail(mesh, outline, span)
+        turn_recent(mesh, start, -tau/4, 'Z')
+        bmesh.ops.translate(mesh, vec=(x, 0, 0), verts=list(mesh.verts)[start:])
+
+    slope(frame, [(0, 2.4), (0, 3.18), (.24, 3.18), (1, 2.42), (1, 2.31), (.36, 2.31)], 8.04)
+    band(brass, 0, 2.354, 8.06, .064, .115, -.969)
+    board(stone, 0, 3.18, 8.12, .096, .346, at=-.1, bevel=.031)
+    for name, title, offset in [('wigmoreName', 'WIGMORE SPORTS', 508),
+                                ('yorkName', 'ALL THINGS TENNIS', 518)]:
+        letters = model(name, (.989, .932, .781), offset)
+        curve = bpy.data.curves.new(name, 'FONT')
+        curve.body = title
+        curve.align_x = curve.align_y = 'CENTER'
+        curve.resolution_u = 2
+        label = bpy.data.objects.new(name, curve)
+        bpy.context.collection.objects.link(label)
+        obj = label.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        letters.from_mesh(obj.to_mesh())
+        scale = 7.18/label.dimensions.x
+        for v in letters.verts:
+            rise = v.co.y*scale*1.06
+            v.co = (v.co.x*scale, -.68+rise, 2.776+rise)
+        obj.to_mesh_clear()
+        bpy.data.objects.remove(label, do_unlink=True)
+        bpy.data.curves.remove(curve)
+
+    # Repeating veranda on the court side of the York Bridge pavilion.
+    posts = model("yorkFrame", (.048, .151, .117), 529)
+    shade = model("yorkShade", (.816, .774, .612), 529)
+    glass = model("yorkGlass", (.074, .206, .224), 529)
+    band(posts, 0, 1.45, 5.97, 2.9, .091, -.036)
+    band(glass, 0, 1.47, 5.62, 1.97, .049, -.095)
+    for i in range(-2, 3):
+        band(shade, i*1.408, 1.448, .085, 2.04, .102, -.118)
+    for side in [-1, 1]:
+        band(posts, 2.862*side, 1.16, .147, 2.32, .167, -1.07)
+    board(shade, 0, .443, 5.82, .105, .319, at=-.11)
+    for i in range(-4, 5):
+        slope(posts if i%2==0 else shade, [(.02, 2.84), (1.32, 2.32),
+              (1.32, 2.12), (1.22, 2.12), (1.22, 2.251), (.02, 2.732)], .66, i*.66)
+    band(shade, 0, 2.12, 5.94, .058, .11, -1.267)
+
+
+shop_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if name == "busPanes":
-        # Single-sided glazing already faces out.
+    if name in ("busPanes", "wigmoreName", "yorkName"):
+        # Single-sided glazing and lettering already face out.
         bm.normal_update()
     elif bm in (cord, hoop):
         bm.normal_update()

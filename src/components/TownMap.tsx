@@ -31,7 +31,7 @@ import { freeLabel, type NextFree } from '../data/freeCourts'
 import { cameraAvailability, type TrafficCamera } from '../data/trafficCameras'
 import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, fitBoroughHaze, SCENE_TONE_MAPPING, createOcclusionExclusionTracker } from '../scene/renderQuality'
 import { createIslington, type IslingtonWorld, type BusRideStatus } from '../scene/createIslington'
-import { boroughBounds, boroughCourts, boroughGeography, courtPicker, courtsNearVenue, highburyNorthCourts, otherCourtPins } from '../scene/boroughGeometry'
+import { boroughBounds, westernLimit, boroughCourts, boroughGeography, courtPicker, courtsNearVenue, highburyNorthCourts, otherCourtPins } from '../scene/boroughGeometry'
 import { BOROUGH_NEIGHBOURS, NEIGHBOUR_LABEL_MAX_ZOOM } from '../scene/createBoroughBoundary'
 import '../scene/TownMap.css'
 import {places} from '../data/places'
@@ -209,10 +209,15 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const centre=geoPosition(lat,lng)
       const place=places.find(p=>p.lat===lat&&p.lng===lng)?.id
       const landmark=place&&landmarkViews.get(place)
+      const shop=mappedServices.find(s=>s.lat===lat&&s.lng===lng)?.id
       const phone=(hostRef.current?.clientWidth??0)<=760
       let offset=entry?new THREE.Vector3(Math.sin(entry.facing)*700,650,Math.cos(entry.facing)*700):undefined
       // Compose each arrival around its public elevation. The pin stays on the source point.
-      if(place==='st-pancras-station'){
+      if(shop==='wigmore-sports'||shop==='all-things-tennis-regents'){
+        const park=shop==='all-things-tennis-regents'
+        offset=park?new THREE.Vector3(720,540,10):new THREE.Vector3(200,680,-670)
+        zoom=phone?(park?43:40):(park?54:60)
+      }else if(place==='st-pancras-station'){
         centre.x+=2.8;centre.z+=5.7
         if(phone)zoom=Math.min(zoom,12)
       }else if(place==='british-library'){
@@ -371,7 +376,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const mobile=width<=760, bounds=host.getBoundingClientRect()
       const sheet=host.parentElement?.querySelector<HTMLElement>('.directory-panel')
       // Use the resting sheet position even during the phone slide-in.
-      if(mobile&&sheet&&host.closest('.hub-section-courts.panel-open')&&sheet.querySelector('.court-detail')&&height>=560){
+      if(mobile&&sheet&&host.closest('.panel-open:is(.hub-section-courts,.hub-section-gear)')&&sheet.querySelector('.court-detail')&&height>=560){
         const layers=host.parentElement?.querySelector('.layer-controls')?.getBoundingClientRect()
         const top=layers?.height?layers.bottom-bounds.top+8:156
         return {left:64,right:width-70,top,bottom:Math.max(top+64,sheet.offsetTop-58)}
@@ -757,7 +762,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       project(world.vanPosition.clone().setY(.3),vanRef.current,runtime.showShops&&runtime.visibleIds.includes('sweet-spot-stringer'))
       const ride=world.busRideStatus()
       if(ride&&world.busPosition(ride.id,followedPosition))project(followedPosition.clone().setY(.65),busPinRef.current,!!followedRoute&&runtime.showBuses&&ride.progress<1)
-      for(const service of mappedServices)project(geoPosition(service.lat,service.lng).setY(.3),shopRefs.current.get(service.id),runtime.showShops&&runtime.visibleIds.includes(service.id))
+      for(const service of mappedServices){
+        const height=service.id==='wigmore-sports' ? (phoneLayout.matches ? .43 : .65)
+          : service.id==='all-things-tennis-regents' ? .36 : .3
+        project(geoPosition(service.lat,service.lng).setY(height),shopRefs.current.get(service.id),runtime.showShops&&runtime.visibleIds.includes(service.id))
+      }
 
     }
     const engine: SceneHandle = { camera, controls, world, scene, sunlight, ambient, renderer, reset, resize, frame, focus, travel, cancelTravel, followRoute, visitCourt, miniView }
@@ -788,7 +797,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         if(progress===1){journey=null;world.endFlight();if(!game)controls.maxZoom=mapMaxZoom}
       }
       // Panning stops at the surveyed map, so nobody can drift off into empty ground.
-      const heldX=THREE.MathUtils.clamp(controls.target.x,boroughBounds.minX,boroughBounds.maxX)-controls.target.x
+      const heldX=THREE.MathUtils.clamp(controls.target.x,westernLimit(controls.target.z),boroughBounds.maxX)-controls.target.x
       const heldZ=THREE.MathUtils.clamp(controls.target.z,boroughBounds.minZ,boroughBounds.maxZ)-controls.target.z
       if(heldX||heldZ){controls.target.x+=heldX;controls.target.z+=heldZ;camera.position.x+=heldX;camera.position.z+=heldZ;needsFrame=true}
       controls.update()

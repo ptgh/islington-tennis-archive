@@ -454,6 +454,19 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    if(len<.22)continue
    part(cornice,(a[0]+b[0])/2+nx*.012,height+(parapet?.035:0),(a[1]+b[1])/2+nz*.012,len,parapet?.060:.035,.045,angle)
    part(stone,(a[0]+b[0])/2,.04,(a[1]+b[1])/2,len,.065,.025,angle)
+   // These two source walls face Wigmore Street and the York Bridge courts.
+   // Fit the shop into the last two bays on the street, or between the
+   // veranda sections on the single-storey pavilion.
+   const wigmore=id===-22326400&&len>4.5&&nz<-.9
+   if(wigmore)architecture.insert('wigmore',a[0]+dx*.875,.012,a[1]+dz*.875,outward,len*.295,.94,1)
+   if(id===26841454&&len>3.6&&nx>.9){
+    const bays=[[0,.184,'veranda'],[.184,.416,'yorkShop'],[.416,.61,'veranda'],[.61,.804,'veranda'],[.804,1,'veranda']] as const
+    for(const [from,to,model] of bays){
+     const t=(from+to)/2
+     architecture.insert(model,a[0]+dx*t,.012,a[1]+dz*t,outward,len*(to-from)/(model==='yorkShop' ? .82 : .6),.95,1)
+    }
+    continue
+   }
    if(len<.3||(height<.45&&!pavilion))continue
    const columns=Math.max(1,Math.min(24,Math.floor(len/(modern?.55:.32)))),span=len/columns
    const w=pavilion?.143:recessed?span*bay.width:modern?Math.min(.32,span*.7):.102
@@ -467,6 +480,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     const group=Math.floor(col/3)
     const bayWall=group>0&&columns>=6&&((seed>>>(group+16))&1)?brick[palette^1]:wall
     for(let floor=0;floor<floors;floor++){
+     if(wigmore&&floor===0&&col>=columns-2)continue
      // An entrance replaces the ground-floor window, including its sill and bars.
      if(entrance&&floor===0){
       if(recessed)part(bayWall,x,.012+storey/2,z,span,storey,1,outward,solid)
@@ -875,11 +889,11 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  for(const [g,matrices] of landmarkInserts){
   let lit:THREE.Matrix4[]=[],unlit=matrices
   const {portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection,
-   bookingHall,hallRoof,lanternRoof,signCase,tennisRoof,gymBay,tennisSign,hutWindow}=materials.landmarkDetails
+   bookingHall,hallRoof,lanternRoof,signCase,tennisRoof,gymBay,tennisSign,hutWindow,wigmore,yorkShop,veranda}=materials.landmarkDetails
   // The roof lights share a single hall. Treating each section as a separate
   // room produces stripes across the glass at night.
   if([portal,marketClock,chapelPorch,rose,loadingDoor,fanlight,theatreDoors,projection,
-   bookingHall,hallRoof,lanternRoof,signCase,tennisRoof,gymBay,tennisSign,hutWindow].includes(g)){
+   bookingHall,hallRoof,lanternRoof,signCase,tennisRoof,gymBay,tennisSign,hutWindow,wigmore,yorkShop,veranda].includes(g)){
    lit=matrices;unlit=[]
   }else if(g.hasAttribute('stationLight')){
    // Stable room occupancy through camera moves, pause and cell reloads.

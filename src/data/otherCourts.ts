@@ -9,7 +9,7 @@ export const otherCourtSites:OtherCourtSite[]=[
  {id:"waterlow-park",name:"Waterlow Park",courtIds:[375395533,375395534,375395535,375395536,375395537,375395538]},
  {id:"channing-school",name:"Channing School",note:"School courts",courtIds:[447921160,447921161,1368073603,1368073604,1368073605]},
  {id:"cartwright-gardens",name:"Cartwright Gardens",courtIds:[803099055,803099056,1024496319,1024496320]},
- {id:"regents-park",name:"The Regent's Park",courtIds:[1339500076,1339500085,1339500086,1339500087]},
+ {id:"regents-park",name:"The Regent's Park",courtIds:[1339500075,1339500076,1339500078,1339500079,1339500080,1339500081,1339500082,1339500083,1339500084,1339500085,1339500086,1339500087]},
  {id:"la-sainte-union",name:"La Sainte Union School",note:"School courts",courtIds:[1384560789,1384560792,1384560794,1384560796]},
  {id:"camden-street",name:"Camden Street",courtIds:[1392165419,1392165420,1392165421,1392165422]},
  {id:"golden-lane",name:"Golden Lane Estate",courtIds:[191261853,1182277530]},

@@ -2,6 +2,8 @@
 """Build the continuous borough/context map from OSM API map XML extracts.
 
 Source grid: 4x4 over -0.152,51.516,-0.075,51.580 (two concurrent downloads maximum).
+Include the York Bridge extract (-0.1553,51.5246,-0.152,51.5273) in the same
+directory. This adds the rest of The Courts without stretching the overview.
 Boundary: https://api.openstreetmap.org/api/0.6/relation/51821/full
 Usage: python3 scripts/import-islington-geography.py /tmp/islington-osm /tmp/islington-boundary.xml
 Rendering tags only. Coordinates use the app's shared geographic projection;
@@ -12,6 +14,9 @@ import json, math, sys, hashlib, xml.etree.ElementTree as ET
 from pathlib import Path
 
 BBOX=[-.152,51.516,-.075,51.580]
+YORK_BRIDGE=[-.1553,51.5246,BBOX[0],51.5273]
+def in_source(lng,lat):
+    return any(w<=lng<=e and s<=lat<=n for w,s,e,n in (BBOX,YORK_BRIDGE))
 CELL=40 # 400 m cells, shared coordinates without per-cell ground plates.
 TAGS={'building','building:levels','height','roof:shape','leisure','sport','surface','highway','landuse','natural','water','railway','lit','name','area','tunnel','layer','building:part'}
 nodes,ways,relations={}, {}, {}
@@ -76,8 +81,8 @@ for ident,rel in sorted(relations.items(),key=lambda x:int(x[0])):
 for ident,(refs,t) in sorted(ways.items(),key=lambda x:int(x[0])):
     if not refs or any(ref not in nodes for ref in refs):continue
     pts=[coord(ref) for ref in refs]
-    # Restrict to the extraction rectangle; complete OSM ways can extend outside it.
-    if not any(BBOX[0]<=nodes[ref][0]<=BBOX[2] and BBOX[1]<=nodes[ref][1]<=BBOX[3] for ref in refs):continue
+    # Complete OSM ways can extend outside the two source rectangles.
+    if not any(in_source(*nodes[ref][:2]) for ref in refs):continue
     if ident not in used:polygon(ident,pts,t)
     if (t.get('highway') or t.get('railway') in ('rail','light_rail')) and t.get('tunnel')!='yes' and t.get('highway') not in ('corridor','elevator','proposed','construction','platform'):
         kind='roads' if t.get('highway') else 'railways'
@@ -89,9 +94,9 @@ for ident,(refs,t) in sorted(ways.items(),key=lambda x:int(x[0])):
                 p=[[round(a[k]+(b[k]-a[k])*v/steps,4) for k in (0,1)] for v in (step,step+1)]
                 put(kind,dict(id=f'{ident}:{index}:{step}',kind=t.get('highway',t.get('railway')),points=p))
 for ident,(lng,lat,t) in sorted(nodes.items(),key=lambda x:int(x[0])):
-    if t.get('natural')=='tree' and BBOX[0]<=lng<=BBOX[2] and BBOX[1]<=lat<=BBOX[3]:put('trees',dict(id=int(ident),points=[project((lng,lat))]))
+    if t.get('natural')=='tree' and in_source(lng,lat):put('trees',dict(id=int(ident),points=[project((lng,lat))]))
 out=Path('public/map/islington');out.mkdir(parents=True,exist_ok=True)
-manifest=dict(checked='2026-10-30',source='https://api.openstreetmap.org/api/0.6/map',boundarySource='https://api.openstreetmap.org/api/0.6/relation/51821/full',bbox=BBOX,boundary=boundary,cellSize=CELL,counts=counts,courts=courts,cells=[])
+manifest=dict(checked='2026-10-30',source='https://api.openstreetmap.org/api/0.6/map',boundarySource='https://api.openstreetmap.org/api/0.6/relation/51821/full',bbox=BBOX,yorkBridge=YORK_BRIDGE,boundary=boundary,cellSize=CELL,counts=counts,courts=courts,cells=[])
 for key,data in sorted(cells.items()):
     encoded=json.dumps(data,separators=(',',':')).encode(); digest=hashlib.sha256(encoded).hexdigest()[:10]; filename=f'{key}-{digest}.json'
     (out/filename).write_bytes(encoded)

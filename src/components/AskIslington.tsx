@@ -3,13 +3,15 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, type UIMessage } from 'ai';
 import { Icon } from './Icon';
+import { guideAnswer, suggestions } from '../data/guideAnswers';
+import { mappedServices } from '../data/hub';
 import { ASK_THREADS_KEY, parseThreads, threadTitle, type AskThread } from '../data/askThreads';
 import { boundGuideWindow, initialGuideWindow, type GuideWindow } from '../data/guideWindow';
 import './AskIslington.css';
 
 const ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ask-islington`;
 const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const SUGGESTIONS = ['Which courts can I use for free?', 'Where can I play indoors in winter?', 'What landmarks are near Highbury Fields?', 'How do I find a doubles partner?'];
+type VisitShop = (id: string) => void;
 
 function loadThreads(): AskThread[] { try { return parseThreads(localStorage.getItem(ASK_THREADS_KEY)); } catch { return []; } }
 function saveThreads(threads: AskThread[]) { try { localStorage.setItem(ASK_THREADS_KEY, JSON.stringify(threads)); } catch { /* storage full or blocked */ } }
@@ -26,25 +28,61 @@ function Markdown({ text }: { text: string }) {
   return <>{text.split(/\n+/).map(l => l.replace(/^\s*(?:[-*•]|\d+[.)]|#+)\s+/, '').trim()).filter(Boolean).map((l, i) => <p key={i}>{inline(l)}</p>)}</>;
 }
 
-function Conversation({ thread, onSave, input, setInput, visible }: { thread: AskThread; onSave: (id: string, messages: UIMessage[]) => void; input: string; setInput: (text: string) => void; visible: boolean }) {
+function Conversation({ thread, onSave, input, setInput, visible, onShop }: { thread: AskThread; onSave: (id: string, messages: UIMessage[]) => void; input: string; setInput: (text: string) => void; visible: boolean; onShop: VisitShop }) {
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null); const end = useRef<HTMLDivElement>(null);
-  const { messages, sendMessage, status, stop } = useChat({
+  const { messages, sendMessage, status, stop, setMessages, clearError, regenerate } = useChat({
     id: thread.id, messages: thread.messages as UIMessage[],
     transport: new DefaultChatTransport({ api: ENDPOINT, headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, body: { threadId: thread.id } }),
-    onError: e => { let msg = 'The guide couldn’t answer just now. Please try again.'; try { msg = JSON.parse(e.message).error ?? msg; } catch { if (/fetch|network/i.test(e.message)) msg = 'You seem to be offline. Check your connection and try again.'; } setError(msg); },
+    onError: e => {
+      let msg = 'The online guide is unavailable. You can still find shops by name or try a question below.';
+      try { msg = JSON.parse(e.message).error ?? msg; }
+      catch { if (/fetch|network/i.test(e.message)) msg = 'Check your connection. Map lookups still work here.'; }
+      setError(msg);
+    },
   });
   const busy = status === 'submitted' || status === 'streaming';
+  const last = messages.at(-1);
+  const unanswered = last?.role === 'user' ? last.parts.find(p => p.type === 'text')?.text : undefined;
   useEffect(() => { if (status === 'ready' || status === 'error') onSave(thread.id, messages); }, [status, messages, thread.id, onSave]);
   useEffect(() => { if (visible && messages.length) end.current?.scrollIntoView({ block: 'end' }); }, [messages, status, visible]);
   useEffect(() => { if (visible) box.current?.focus({ preventScroll: true }); }, [visible]);
-  function send(text: string) { const t = text.trim(); if (!t || busy) return; setError(null); setInput(''); sendMessage({ text: t }); }
+  function send(text: string) {
+    const t = text.trim();
+    if (!t || busy) return;
+    setError(null);
+    if (t === input.trim()) setInput('');
+    const answer = guideAnswer(t);
+    const repeated = unanswered === t;
+    if (answer) {
+      clearError();
+      const question: UIMessage = { id: newId(), role: 'user', parts: [{ type: 'text', text: t }] };
+      setMessages([...messages, ...(repeated ? [] : [question]), {
+        id: newId(), role: 'assistant', parts: [{ type: 'text', text: answer.text }],
+        metadata: { shopIds: answer.shopIds },
+      }]);
+    } else if (repeated) {
+      regenerate();
+    } else {
+      sendMessage({ text: t });
+    }
+  }
+  const prompts = <div className="ask-suggestions">{suggestions.map(s => <button key={s} onClick={() => send(s)}>{s}</button>)}</div>;
   return <div className="ask-conversation">
     <div className="ask-transcript" aria-live="polite">
-      {messages.length === 0 && <div className="ask-welcome"><Icon name="ball" size={28} /><h3>Ask about Islington’s courts</h3><p>Answers come only from the courts, landmarks and transport shown on this map.</p><div className="ask-suggestions">{SUGGESTIONS.map(s => <button key={s} onClick={() => send(s)}>{s}</button>)}</div></div>}
-      {messages.map(m => <div key={m.id} className={`ask-message ${m.role}`}>{m.parts.map((p, i) => p.type === 'text' ? (m.role === 'user' ? <p key={i}>{p.text}</p> : <Markdown key={i} text={p.text} />) : null)}</div>)}
+      {messages.length === 0 && <div className="ask-welcome"><Icon name="ball" size={28} /><h3>Ask about Islington’s courts</h3><p>Ask about courts, tennis shops, landmarks or transport on the map.</p>{prompts}</div>}
+      {messages.map(m => {
+        const ids = (m.metadata as {shopIds?: string[]} | undefined)?.shopIds;
+        return <div key={m.id} className={`ask-message ${m.role}`}>
+          {m.parts.map((p, i) => p.type === 'text' ? (m.role === 'user' ? <p key={i}>{p.text}</p> : <Markdown key={i} text={p.text} />) : null)}
+          {m.role === 'assistant' && Array.isArray(ids) && mappedServices.filter(s => ids.includes(s.id)).map(s =>
+            <button key={s.id} className="ask-shop" onClick={() => onShop(s.id)}><Icon name="pin" size={16}/> Show {s.name.split(' · ')[0]} on the map</button>)}
+        </div>;
+      })}
       {status === 'submitted' && <div className="ask-message assistant ask-typing" aria-label="The guide is thinking"><span /><span /><span /></div>}
-      {error && <p className="ask-error" role="alert">{error}</p>}
+      {status === 'ready' && unanswered && guideAnswer(unanswered) &&
+        <div className="ask-suggestions"><button onClick={() => send(unanswered)}>Answer from the map</button></div>}
+      {error && <><p className="ask-error" role="alert">{error} <button onClick={() => { setError(null); regenerate(); }}>Retry</button></p>{prompts}</>}
       <div ref={end} />
     </div>
     <form className="ask-composer" onSubmit={e => { e.preventDefault(); send(input); }}>
@@ -54,7 +92,7 @@ function Conversation({ thread, onSave, input, setInput, visible }: { thread: As
   </div>;
 }
 
-export function AskIslington({ threadId, onNavigate, onClose, minimized, showDock, onMinimizedChange }: { threadId: string | null; onNavigate: (id: string) => void; onClose: () => void; minimized: boolean; showDock: boolean; onMinimizedChange: (minimized: boolean) => void }) {
+export function AskIslington({ threadId, onShop, onNavigate, onClose, minimized, showDock, onMinimizedChange }: { threadId: string | null; onShop: VisitShop; onNavigate: (id: string) => void; onClose: () => void; minimized: boolean; showDock: boolean; onMinimizedChange: (minimized: boolean) => void }) {
   const backdrop = useRef<HTMLDivElement>(null);
   const restore = useRef<HTMLButtonElement>(null);
   const [geometry, setGeometry] = useState(() => initialGuideWindow(window.innerWidth, window.innerHeight));
@@ -127,7 +165,7 @@ export function AskIslington({ threadId, onNavigate, onClose, minimized, showDoc
       </aside>}
       <div className="ask-main">
         <header className="ask-header"><div className="ask-title" onPointerDown={startGesture} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture}><div className="ask-eyebrow"><Icon name="ball" size={16}/> YOUR NEIGHBOURHOOD GUIDE</div><h2>Ask the guide</h2></div><div className="ask-window-actions"><button className="ask-window-button ask-move" aria-label="Move guide" title="Drag to move, or use arrow keys" onPointerDown={e => startGesture(e)} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture} onKeyDown={e => adjust(e)}><Icon name="move" size={18}/></button><button type="button" className="ask-window-button close-button" onClick={() => onMinimizedChange(true)} aria-label="Minimize guide" title="Minimize guide"><Icon name="minus" size={17}/></button><CloseButton label="Close guide" onClick={onClose} className="ask-window-button"/></div></header>
-        {active ? <Conversation key={active.id} thread={active} onSave={onSave} input={drafts[active.id] ?? ''} setInput={text => setDrafts(prev => ({ ...prev, [active.id]: text }))} visible={!minimized} /> : <div className="ask-conversation" />}
+        {active ? <Conversation key={active.id} thread={active} onShop={onShop} onSave={onSave} input={drafts[active.id] ?? ''} setInput={text => setDrafts(prev => ({ ...prev, [active.id]: text }))} visible={!minimized} /> : <div className="ask-conversation" />}
       </div>
       <button className="ask-resize" aria-label="Resize guide" title="Drag to resize, or use arrow keys" onPointerDown={e => startGesture(e, true)} onPointerMove={moveGesture} onPointerUp={endGesture} onPointerCancel={endGesture} onLostPointerCapture={endGesture} onKeyDown={e => adjust(e, true)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 11 11 4M8 11l3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg></button>
     </section>

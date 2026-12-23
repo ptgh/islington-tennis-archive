@@ -43,6 +43,10 @@
 .ask-message ul,.ask-message ol{margin:0 0 8px;padding-left:20px}
 .ask-message.user{align-self:flex-end;background:var(--ink);color:var(--paper);padding:10px 15px;border-radius:16px 16px 4px 16px}
 .ask-message.assistant{align-self:flex-start}
+.ask-shop{display:flex;align-items:center;gap:7px;padding:9px 12px;min-height:44px;margin-top:8px;color:var(--ink);background:#e7ecdf;border:1px solid #cbd5c4;border-radius:10px;text-align:left;font-size:12px}
+.ask-shop:hover{background:#dce6d4}
+.ask-shop svg{flex:none}
+.ask-error button{color:inherit;text-decoration:underline;padding:6px}
 .ask-typing{display:flex;gap:5px;padding:6px 0}
 .ask-typing span{width:7px;height:7px;border-radius:50%;background:#8fa286;animation:ask-bounce 1s infinite ease-in-out}
 .ask-typing span:nth-child(2){animation-delay:.15s}.ask-typing span:nth-child(3){animation-delay:.3s}
