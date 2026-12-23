@@ -266,6 +266,40 @@
   }
   .app.panel-closed:not(.court-visit) .map-footer .layer-controls { display: flex; }
 }
+/* Keep the two groups clear of one another after closing a detail sheet.
+   The station panel is positioned relative to the translated right group. */
+@media(max-width:760px){
+  .app.panel-closed:not(.court-visit) .mobile-panel-toggle.map-bottom-actions {
+    left: calc(100% - 19px);
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    transform: translateX(-100%);
+  }
+  .app.panel-closed .map-stations__panel { left: calc(100% - var(--app-visible-width,100vw)/2 + 19px); }
+  .app.panel-closed:has(.map-stations__panel) .map-play-launchers .map-courts { visibility: visible; }
+  .app.panel-closed .bus-tour { bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+@media(max-width:499px){
+  .app.panel-closed :is(.map-bottom-actions > .pill,.map-stations > .pill,.map-courts__trigger,.mini-tennis-footer) {
+    flex-direction: column;
+    min-width: 44px;
+    padding-inline: clamp(4px, calc((var(--app-visible-width,100vw) - 288px)/8), 16px);
+    gap: 3px;
+    font-size: 11px;
+  }
+}
+@media(max-width:760px) and (max-height:700px){
+  .app.panel-closed .bus-tour { padding-block: 5px; }
+  .app .bus-tour p { font-size: 18px; margin: 0 0 6px; }
+  .app .bus-tour small { margin: 4px 0; line-height: 1.35; }
+}
+@media(min-width:500px) and (max-width:760px) and (max-height:539px){
+  .app.panel-closed:not(.court-visit) .map-toolbar { bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
+  .app.panel-closed .bus-tour {
+    width: min(250px, 42vw);
+    max-height: calc(var(--app-visible-height,100dvh) - 205px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+}
 @media(max-width:499px), (min-height:540px) and (max-width:760px){
   .app.panel-closed:not(.court-visit) .map-toolbar { bottom: calc(145px + env(safe-area-inset-bottom)); }
 }
