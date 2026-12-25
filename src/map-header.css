@@ -266,6 +266,19 @@
   }
   .app.panel-closed:not(.court-visit) .map-footer .layer-controls { display: flex; }
 }
+/* Without WebGL, leave the directory available and keep its status clear of
+   the phone sheet and the two navigation rows. */
+@media(max-width:760px) and (min-height:540px){
+  .app:has(.town-map__fallback) .map-toolbar,
+  .app.panel-open:has(.town-map__fallback) .layer-controls { display: none; }
+  .app .town-map__fallback { inset: 200px 19px auto; gap: 3px; padding: 12px; font-size: 13px; }
+  .app .town-map__fallback strong { font-size: 16px; }
+  .app.panel-open .town-map__fallback { top: 132px; }
+}
+@media(max-width:760px) and (min-height:540px) and (max-height:660px){
+  .app.panel-open .town-map__fallback strong { font-size: 14px; }
+  .app.panel-open .town-map__fallback span { display: none; }
+}
 /* Keep the two groups clear of one another after closing a detail sheet.
    The station panel is positioned relative to the translated right group. */
 @media(max-width:760px){
@@ -305,6 +318,38 @@
 }
 @media(max-width:760px) and (max-height:610px){
   .app.panel-closed .traffic-cameras { left: 19px; right: auto; }
+}
+/* Keep all five phone layer controls on one line, clear of the court pins. */
+.traffic-cameras > .pill svg { display: none; }
+@media(min-width:320px) and (max-width:499px) and (min-height:540px){
+  .app.panel-closed:not(.court-visit) {
+    --camera-width: clamp(54px, 16vw, 70px);
+    --layer-inset: 19px;
+  }
+  .app.panel-closed:not(.court-visit) .map-footer {
+    left: var(--layer-inset);
+    right: calc(var(--layer-inset) + var(--camera-width) + 7px);
+  }
+  .app.panel-closed:not(.court-visit) .traffic-cameras {
+    top: 132px;
+    left: auto;
+    right: var(--layer-inset);
+  }
+  .app .map-footer .layer-controls { flex: 1; }
+  .app .map-footer .layer-controls .pill, .app .traffic-cameras > .pill {
+    flex: 1 0 auto;
+    flex-direction: column;
+    padding: 0 2px;
+    min-width: 44px;
+    min-height: 44px;
+    gap: 3px;
+    font-size: clamp(10px, 2.85vw, 11px);
+  }
+  .app .traffic-cameras > .pill { width: var(--camera-width); min-height: 48px; border-radius: 12px; }
+  .app .traffic-cameras > .pill svg { display: block; }
+}
+@media(max-width:360px){
+  .app.panel-closed:not(.court-visit) { --layer-inset: 12px; }
 }
 @media(min-width:500px) and (max-width:760px) and (max-height:539px){
   .app .app-header { display: flex; top: 8px; left: 12px; right: 12px; gap: 6px; }

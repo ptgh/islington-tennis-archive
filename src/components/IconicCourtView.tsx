@@ -2,12 +2,14 @@ import { attachMapOrbitGesture, orbitMapCamera } from '../scene/mapNavigation';
 import type { ViewSettings } from '../data/viewQuality'
 import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
+  createCourtClockCase, createRoofLantern,
   createDormer, createFlowerBorder, createLandmarkClock, createMapBench, createMapCourtKit,
   createMapDoorcase, createMapNetPost, createRoofExtractor, createStandAisle, createStandSeat,
   createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture'
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows'
 import { MapViewControl } from './MapViewControl'
+import { startWithMapDetails } from './useVisibleViewport'
 import { QualityControl } from './QualityControl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -234,6 +236,13 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   const ivy=id==='wimbledon'?createWallIvy():null
   const bracket=id==='queens'?createBalconyBracket():null
   const clockFace=createLandmarkClock()
+  const clockCase=createCourtClockCase(id), lantern=createRoofLantern()
+  const rooflight=(x:number,y:number,z:number)=>{
+    transform.position.set(x,y,z)
+    transform.rotation.set(0,0,0)
+    transform.scale.setScalar(1)
+    instance(paintKit,false,lantern)
+  }
   // Facade helpers work in the local outward-facing frame of each wall.
   const sash=(y:number,w:number,h:number,hood=false)=>{
     transform.position.set(0,y,0)
@@ -308,6 +317,15 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     if (featured) {
       for (const side of [-1, 1]) {
         padRun(cx,cz+side*fenceZ,Math.PI/2,2*fenceX-.162)
+        // A clock in each opposite corner sits on the end maintenance strip.
+        // Reuse the facade dial, pitched to match the Blender cabinet.
+        place(cx-side*(fenceX-2.35),cz+side*(fenceZ-.1),side>0?Math.PI:0,1,()=>{
+          prop(clockCase,0,.185,0)
+          transform.position.set(0,.185+.765,.405)
+          transform.rotation.set(-Math.atan(.4),0,0)
+          transform.scale.setScalar(.605)
+          instance(paintKit,true,clockFace)
+        })
         for(const half of [-1,1]){
           padRun(cx+side*fenceX,cz+half*(fenceZ+1.1)/2,0,fenceZ-1.1)
           // The plinth sits on the grass outside the boards, clear of both entrances.
@@ -525,7 +543,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       instance(paintKit,true,frame)
     })
   }
-  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, dormer, border, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
+  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, rooflight, dormer, border, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
   const lamps = createClubStreetlights(mapped.lampSites)
   scene.add(lamps.posts, lamps.bulbs, lamps.pools)
 
@@ -630,7 +648,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<SceneHandle | null>(null)
   const [failed, setFailed] = useState(false)
-  const [panelOpen, setPanelOpen] = useState(true)
+  const [panelOpen, setPanelOpen] = useState(startWithMapDetails)
   const panel = useRef<HTMLDivElement>(null)
   const detailsButton = useRef<HTMLButtonElement>(null)
   const [card, setCard] = useState<'time' | 'quality' | 'angle' | null>(null)
@@ -647,7 +665,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     const initialize = () => {
     let renderer: THREE.WebGLRenderer
     try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }) }
-    catch { setFailed(true); return }
+    catch { setFailed(true); setPanelOpen(true); return }
     let textureDirty = false
     let activeId = clubId
     let world = buildScene(activeId, () => { textureDirty = true })

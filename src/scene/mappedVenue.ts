@@ -23,6 +23,7 @@ export type VenuePrimitives = {
   parkedCar: (colour:string,variation:number)=>void
   court: (x:number,z:number,width?:number,depth?:number,apron?:number,surface?:ClubCourtSurface)=>void
   extractor: (x:number,y:number,z:number)=>void
+  rooflight: (x:number,y:number,z:number)=>void
   dormer: (x:number,y:number,z:number,angle:number,detailed:boolean)=>void
   border: (x:number,z:number,angle:number)=>void
   sash: (y:number,width:number,height:number,hood?:boolean)=>void
@@ -359,15 +360,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
         for(let z=-b.depth/2+5;z<b.depth/2-3;z+=9)for(const x of [-b.width*.18,b.width*.18]) {
           if(!clear(x,z,1.65,2.65))continue
           occupiedRoof.push({x,z,width:1.65,depth:2.65})
-          // Low-profile rooflight: a raised curb, inset glazing, edge caps
-          // and a single glazing bar, rather than a solid green roof block.
-          box(x,height+.17,z,1.65,.20,2.65,'#9aa89b',false)
-          box(x,height+.29,z,1.43,.045,2.43,'#456b63',false)
-          for(const side of [-1,1]){
-            box(x+side*.77,height+.32,z,.11,.09,2.65,'#9aa89b',false)
-            box(x,height+.32,z+side*1.27,1.65,.09,.11,'#9aa89b',false)
-          }
-          box(x,height+.32,z,1.43,.055,.055,'#9aa89b',false)
+          api.rooflight(x,height+.035,z)
         }
         if(modern)for(let unit=0;unit<Math.min(4,Math.floor(b.area/1000));unit++){
           const x=(random(f.id+unit*13)-.5)*b.width*.55,z=(random(f.id+unit*29+9)-.5)*b.depth*.55

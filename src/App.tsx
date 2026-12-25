@@ -8,7 +8,7 @@ import type { BookingComparison, BookingProposal } from './data/nearbyBookings';
 import { MapCourts } from './components/MapCourts';
 import { chooseMiniCourt, type MiniCourt } from './scene/miniCourt';
 import { courtViews, courtsNearVenue, otherCourtPins, watchableCourts } from './scene/boroughGeometry';
-import { useVisibleViewport } from './components/useVisibleViewport';
+import { startWithMapDetails, useVisibleViewport } from './components/useVisibleViewport';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TownMap, type TownMapHandle } from './components/TownMap';
 import { CourtDirectory } from './components/CourtDirectory';
@@ -154,7 +154,8 @@ export default function App() {
   const [askMinimized,setAskMinimized]=useState(false);
   useEffect(()=>{const sync=()=>setAskHash(threadIdFromHash(window.location.hash));window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[]);
   const closeAsk=useCallback(()=>{history.pushState(null,'',window.location.pathname+window.location.search);setAskHash(undefined);setAskMinimized(false);if(restoreSheet.current){restoreSheet.current=false;setPanelOpen(true);}document.querySelector<HTMLButtonElement>('.ask-launch')?.focus({preventScroll:true});},[]);
-  const [panelOpen,setPanelOpen]=useState(()=>threadIdFromHash(window.location.hash)===undefined);
+  const [startExpanded]=useState(startWithMapDetails);
+  const [panelOpen,setPanelOpen]=useState(startExpanded&&askHash===undefined);
   const [isMobile,setIsMobile]=useState(()=>window.matchMedia('(max-width:760px)').matches);
   // One thing open at a time, on every screen: the hub, a floating map card or the
   // guide. Opening one drops the others; closing a card or the guide brings the hub
@@ -192,7 +193,7 @@ export default function App() {
   const [cameraId,setCameraId]=useState('JamCams_00001.09705');
   const cameraDirectory=useTrafficCameras(card==='cameras'&&!atlas);
   const cameraPins=useMemo(()=>cameraDirectory.cameras.filter(cameraInMap),[cameraDirectory.cameras]);
-  const restoreSheet=useRef(threadIdFromHash(window.location.hash)!==undefined);
+  const restoreSheet=useRef(startExpanded&&askHash!==undefined);
   const askOpen=askHash!==undefined&&!askMinimized;
   const restoreTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
   const selectCamera=(camera:TrafficCamera)=>{setCameraId(camera.id);if(!cameraInMap(camera))return;restoreSheet.current=false;setPanelOpen(false);locateMap(camera.lat,camera.lng);};
@@ -405,8 +406,11 @@ export default function App() {
   },[about,atlas,racquetRoom,miniTennisOpen,visitId,practiceOpen,card,isMobile]);
   return <main className={`app ${night?'night':''} ${panelOpen?'panel-open':'panel-closed'} ${visitId?'court-visit':''} ${card?'card-open':''} ${miniTennisOpen?'mini-tennis-open':''} hub-section-${section}`}>
     <a className="skip-link" href="#court-browser" onClick={()=>setPanelOpen(true)}>Skip to tennis hub</a>
-    <TownMap favourites={section==='courts'?favourites:undefined} locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id,courtId);else visitCourt(id,courtId,id===visitId?visitComparison:undefined);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined}
-      pinWeather={pinWeather} proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} visitViews={!miniTennisOpen&&visitPitch===undefined&&views.length>1?views:undefined} onSelectService={selectService} onReset={leaveVisit} onReady={()=>setReady(true)}/>
+    <TownMap hubOpen={panelOpen} favourites={section==='courts'?favourites:undefined} locatedPlace={locatedPlace} onClearPlace={()=>setLocatedPlace(null)} naturalTime={manualNight===null} cameras={cameraPins} showCameras={card==='cameras'} showOtherCourts={section==='courts'||!!visitId} onVisitSite={(id,courtId)=>{if(visitId===id&&(visitPitch===undefined||visitPitch===courtId))openMiniTennis(id,courtId);else visitCourt(id,courtId,id===visitId?visitComparison:undefined);}} selectedCameraId={cameraId} onSelectCamera={selectCamera} viewSettings={viewSettings} ref={map} suspended={atlas} venues={venues} selectedId={section==='play'?playFocusId:section==='coaching'?service?.venueId??coachVenue:selectedId??service?.venueId??null} playCounts={section==='play'?playCounts:section==='coaching'?coachCounts:undefined} nextFree={section==='courts'&&!visitId?nextFree:undefined}
+      pinWeather={pinWeather} proposal={section==='courts'&&!visitId&&plannedVenue&&plannedStart?{id:plannedVenue.id,start:plannedStart.start}:undefined} coachingPins={section==='coaching'} visibleIds={visibleIds} onSelect={id=>{if(section==='coaching'){setCoachVenue(id);setServiceId(null);setPanelOpen(true);}else if(section==='play')browsePlayAtVenue(id);else select(id);}} night={night} lightingTime={lightingTime} weather={weather} windMph={windMph} showTransit={stations} trainRunning={motionRunning&&!atlas&&!miniTennisOpen} activityRunning={motionRunning&&!atlas&&!miniTennisOpen} showBuses={showBuses} showTrains={showTrains} busRouteId={routeId} showShops={section==='gear'} selectedServiceId={serviceId} followVan={followVan} activeVisitId={visitId} activeCourtId={visitPitch} visitViews={!miniTennisOpen&&visitPitch===undefined&&views.length>1?views:undefined} onSelectService={selectService} onReset={leaveVisit} onReady={hasMap=>{
+        setReady(true);
+        if(!hasMap&&askHash===undefined)setPanelOpen(true);
+      }}/>
     <div className="map-vignette"/>
     <TrafficCameras directory={cameraDirectory} {...cardProps('cameras')} selectedId={cameraId} onSelect={selectCamera}/>
     <header className="app-header">

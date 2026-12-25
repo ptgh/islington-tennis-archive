@@ -1,5 +1,6 @@
 import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
+  createCourtClockCase, createRoofLantern,
   createDormer, createFlowerBorder, createLandmarkClock, createStandAisle, createStandSeat,
   createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture.ts'
@@ -208,7 +209,9 @@ test('Queen’s gallery spans the three rear edges and clears the seats and neig
 test('Blender details retain their paint, clearance and tier attachment points',()=>{
   const seat=createStandSeat('wimbledon'),red=createStandSeat('queens'),steps=createStandAisle('queens')
   const tree=createClubTrunk(),sash=createClubSash(true),clock=createLandmarkClock()
+  const lantern=createRoofLantern(),green=createCourtClockCase('wimbledon'),blue=createCourtClockCase('queens')
   const meshes=[seat,red,steps,tree,sash,clock,createBalconyBracket(),createWallIvy(),
+    lantern,green,blue,
     ...Object.values(createWimbledonRoof()),...Object.values(createQueensGallery())]
   try{
     for(const g of meshes){
@@ -224,6 +227,18 @@ test('Blender details retain their paint, clearance and tier attachment points',
     assert.notDeepEqual(seat.getAttribute('color').array,red.getAttribute('color').array)
     assert.ok(sash.boundingBox!.min.z<SASH_GLASS_DEPTH && sash.boundingBox!.max.z>SASH_GLASS_DEPTH)
     assert.equal(clock.boundingBox!.max.x,1)
+    const light=lantern.boundingBox!
+    assert.equal(light.min.y,0)
+    assert.ok(light.min.x>=-.825 && light.max.x<=.825 && light.min.z>=-1.3251 && light.max.z<=1.3251)
+    assert.ok(light.max.y<.6 && lantern.getAttribute('position').count/3<=140)
+    assert.notDeepEqual(green.getAttribute('color').array,blue.getAttribute('color').array)
+    for(const cabinet of [green,blue]){
+      const {min,max}=cabinet.boundingBox!
+      assert.equal(min.y,0)
+      assert.ok(min.z>=0 && max.z<=.7,'case fits between end padding and grass')
+      assert.ok(max.y<1.46 && Math.max(-min.x,max.x)<2.35-.082,'clear of both padded runs')
+      assert.ok(cabinet.getAttribute('position').count/3<=210)
+    }
     const p=steps.getAttribute('position')
     const rail=(z:number)=>Math.max(...Array.from({length:p.count},(_,i)=>p.getZ(i)===z?p.getY(i):0))
     assert.ok(Math.abs(rail(.5)-rail(-.5)-1)<1e-6,'handrails must join across each riser')

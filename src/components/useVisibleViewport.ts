@@ -1,5 +1,11 @@
 import { useEffect } from 'react'
 
+// Sample once on entry. Rotation and browser chrome changes must respect the
+// visitor's choice to open or close the hub or club details.
+export function startWithMapDetails() {
+ return !window.matchMedia('(max-width:760px), (max-height:560px) and (pointer:coarse)').matches
+}
+
 /** Keep map controls inside the visible browser area, including pinch zoom and
  * mobile chrome/keyboard changes. The guide retains its own fixed-sheet bounds. */
 export function useVisibleViewport() {

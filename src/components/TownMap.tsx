@@ -52,6 +52,7 @@ export interface TownMapHandle {
 }
 
 interface TownMapProps {
+  hubOpen: boolean
   viewSettings: ViewSettings
   suspended?: boolean
   venues: MapVenue[]
@@ -86,7 +87,7 @@ interface TownMapProps {
   visitViews?: {id:number;x:number;z:number}[]
   onSelectService: (id: string) => void
   onReset?: () => void
-  onReady?: () => void
+  onReady?: (hasMap:boolean) => void
   cameras?: readonly TrafficCamera[]
   showCameras?: boolean
   showOtherCourts?: boolean
@@ -106,6 +107,7 @@ interface SceneHandle {
   renderer: THREE.WebGLRenderer
   reset: () => void
   resize: () => void
+  fitHomeToHub: () => void
   frame: () => void
   focus: (point: THREE.Vector3) => void
   travel: (point: THREE.Vector3, zoom: number, immediate?:boolean, offset?:THREE.Vector3) => void
@@ -137,7 +139,7 @@ const RALLY_MAX_ZOOM = 44
 /** Quiet map labels hide before they reach the header and the bottom row of buttons. */
 const LABEL_CLEAR_TOP = 110, LABEL_CLEAR_BOTTOM = 90
 
-export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ viewSettings, suspended = false, venues, selectedId, favourites, playCounts, nextFree, pinWeather, proposal, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, activeCourtId, visitViews, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
+export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap({ hubOpen, viewSettings, suspended = false, venues, selectedId, favourites, playCounts, nextFree, pinWeather, proposal, coachingPins, onSelect, visibleIds, night, lightingTime, naturalTime = false, locatedPlace, onClearPlace, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showTrains, busRouteId, showShops, selectedServiceId, followVan = true, activeVisitId, activeCourtId, visitViews, onSelectService, onReset, onReady, cameras = [], showCameras = false, showOtherCourts = false, selectedCameraId, onSelectCamera, onVisitSite }, forwardedRef) {
   const hostRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<SceneHandle | null>(null)
   const markerRefs = useRef(new Map<string, HTMLButtonElement>())
@@ -253,7 +255,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
     } catch {
       setFailed(true)
-      runtimeRef.current.onReady?.()
+      runtimeRef.current.onReady?.(false)
       return
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5))
@@ -367,12 +369,16 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const raycaster = new THREE.Raycaster()
     let journey: {start:number;fromPosition:THREE.Vector3;toPosition:THREE.Vector3;fromTarget:THREE.Vector3;toTarget:THREE.Vector3;fromZoom:number;toZoom:number;duration:number;cruise:number|null}|null=null
     let followedRoute: string | null = null
-    let homeView: {x:number;z:number;zoom:number}|null = null
+    let homeView: {target:THREE.Vector3;eye:THREE.Vector3;zoom:number}|null = null
+    const atHome=()=>!homeView||(
+      controls.target.distanceTo(homeView.target)<.5 && camera.position.distanceTo(homeView.eye)<.5 &&
+      Math.abs(camera.zoom/homeView.zoom-1)<.01
+    )
     let lastRideUpdate=0
     const followedPosition = new THREE.Vector3(), followedPrevious = new THREE.Vector3(), followedDelta = new THREE.Vector3()
     let game: {view:MiniView; target:THREE.Vector3; offset:THREE.Vector3; zoom:number; width:number; height:number} | null = null
     const cancelTravel=()=>{if(!game)controls.maxZoom=mapMaxZoom;journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
-    const visibleMapFrame=()=>{
+    const visibleMapFrame=(home=false)=>{
       const mobile=width<=760, bounds=host.getBoundingClientRect()
       const sheet=host.parentElement?.querySelector<HTMLElement>('.directory-panel')
       // Use the resting sheet position even during the phone slide-in.
@@ -380,6 +386,13 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const layers=host.parentElement?.querySelector('.layer-controls')?.getBoundingClientRect()
         const top=layers?.height?layers.bottom-bounds.top+8:156
         return {left:64,right:width-70,top,bottom:Math.max(top+64,sheet.offsetTop-58)}
+      }
+      // The sheet's transform is still moving when the hub first opens. Its
+      // layout edge leaves room for the Explore map button and the pin above it.
+      if(home&&mobile&&height>=560&&sheet?.matches('.panel-open .directory-panel:not(.has-detail)')){
+        const layers=host.parentElement?.querySelector('.layer-controls')?.getBoundingClientRect()
+        const top=(layers?.height?layers.bottom-bounds.top:122)+32
+        return {left:24,right:width-24,top,bottom:Math.max(top+12,sheet.offsetTop-68)}
       }
       // Short landscape places the zoom strip beside the visit bar. Frame a
       // selected court in the clear space above it, away from the booking menu.
@@ -401,8 +414,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const bottom=mobile&&panelVisible?panel!.top-bounds.top-28:height-180
       return {left,right,top,bottom:Math.max(top+100,bottom)}
     }
-    const frameCentre=()=>{
-      const {left,right,top,bottom}=visibleMapFrame()
+    const frameCentre=({left,right,top,bottom}=visibleMapFrame())=>{
       return {x:(left+right)/2,y:(top+bottom)/2}
     }
     const travel=(point:THREE.Vector3,zoom:number,immediate=false,offset=CAMERA_OFFSET,aim?:{x:number;y:number})=>{
@@ -550,8 +562,9 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const points=[bounds.minX-3,bounds.maxX+3].flatMap(x=>[bounds.minZ-3,bounds.maxZ+3].map(z=>new THREE.Vector3(x,0,z).project(preview)))
         const spanX=(Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)))*width/2
         const spanY=(Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y)))*height/2
-        const available=visibleMapFrame(),zoom=Math.min((available.right-available.left)*.98/spanX,(available.bottom-available.top)*.96/spanY)
-        travel(center,THREE.MathUtils.clamp(zoom,4.5,18),true);homeView={x:controls.target.x,z:controls.target.z,zoom:camera.zoom};return
+        const available=visibleMapFrame(true),zoom=Math.min((available.right-available.left)*.98/spanX,(available.bottom-available.top)*.96/spanY)
+        travel(center,THREE.MathUtils.clamp(zoom,4.5,18),true,CAMERA_OFFSET,frameCentre(available))
+        homeView={target:controls.target.clone(),eye:camera.position.clone(),zoom:camera.zoom}
       }
 
     }
@@ -586,6 +599,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       resolutionDirty = false
       quality.pause()
     }
+    const fitHomeToHub = () => {
+      if(width>760 || height<560 || game || journey || followedRoute || runtimeRef.current.activeVisitId) return
+      if(host.parentElement?.querySelector('.directory-panel.has-detail')) return
+      if((window.visualViewport?.scale??1)<=1.01 && atHome()) reset()
+    }
     const resize = () => {
       const wasMobile = width <= 760
       const changed=width!==host.clientWidth||height!==host.clientHeight
@@ -608,10 +626,9 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       // The app follows the visible area, so a browser pinch-zoom looks like a resize.
       // Neither that nor a window change may take the camera away from where someone is looking.
       const pinched=(window.visualViewport?.scale??1)>1.01
-      const atHome=!homeView||(Math.hypot(controls.target.x-homeView.x,controls.target.z-homeView.z)<.5&&Math.abs(camera.zoom/homeView.zoom-1)<.01)
       if(changed&&game){miniView(game.view);return}
       if(changed&&runtimeRef.current.activeVisitId&&!pinched)visitCourt(runtimeRef.current.activeVisitId,true)
-      else if(wasMobile!==(width<=760)&&!pinched&&atHome)reset()
+      else if(wasMobile!==(width<=760)&&!pinched&&atHome())reset()
       frame()
     }
     const project = (point: THREE.Vector3, element: HTMLElement | undefined | null, enabled = true, lift = 0, top = 32, bottom = 40) => {
@@ -769,7 +786,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
 
     }
-    const engine: SceneHandle = { camera, controls, world, scene, sunlight, ambient, renderer, reset, resize, frame, focus, travel, cancelTravel, followRoute, visitCourt, miniView }
+    const engine: SceneHandle = { camera, controls, world, scene, sunlight, ambient, renderer, reset, resize, fitHomeToHub, frame, focus, travel, cancelTravel, followRoute, visitCourt, miniView }
     engineRef.current = engine
     // Reuse the manual retry path. Only the current view needs its missing cells.
     const reconnect = () => {
@@ -954,7 +971,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const contextLost = (event: Event) => { event.preventDefault(); setFailed(true) }
     renderer.domElement.addEventListener('webglcontextlost', contextLost)
     setReady(true)
-    world.ready.then(()=>{if(!destroyed)runtimeRef.current.onReady?.()})
+    world.ready.then(()=>{if(!destroyed)runtimeRef.current.onReady?.(true)})
     return () => {
       destroyed = true
       cancelAnimationFrame(animation)
@@ -992,6 +1009,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
 
   useEffect(() => { engineRef.current?.frame() }, [viewSettings, suspended])
   useEffect(() => { engineRef.current?.reset() }, [ready])
+  useEffect(() => { if(ready) engineRef.current?.fitHomeToHub() }, [hubOpen])
 
   useEffect(() => {
     const engine = engineRef.current

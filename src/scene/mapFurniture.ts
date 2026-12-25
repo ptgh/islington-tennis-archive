@@ -464,6 +464,15 @@ export const createLandmarkClock=()=>paintedModel('Enamel clock',[
   [parts.clockBezel,'#bb9459'],[parts.clockFace,'#fff4d4'],[parts.clockHands,'#203e34'],
 ])
 
+export const createRoofLantern=()=>paintedModel('Club roof lanterns',[
+  [parts.lanternCurb,'#76877d'],[parts.lanternPanes,'#456b63'],[parts.lanternBars,'#c2c9b7'],
+])
+
+export const createCourtClockCase=(club:'wimbledon'|'queens')=>paintedModel('Courtside clock cases',[
+  [parts.courtClockCase,club==='wimbledon'?'#185443':'#243f72'],
+  [parts.courtClockVents,club==='wimbledon'?'#44735b':'#486387'],[parts.courtClockTrim,'#c1a16a'],
+])
+
 // Reuse the station entrance lighting. Only the glass takes the warm
 // emission, leaving iron frames, masonry and slate in the ambient light.
 function glazed(name:string,pieces:Parameters<typeof paintedModel>[1],glass:typeof parts.timber,strength=.57){

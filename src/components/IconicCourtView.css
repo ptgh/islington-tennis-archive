@@ -96,6 +96,23 @@ html .tennis-atlas .atlas-court-tools :is(.quality-panel,.map-view-panel){
   .atlas-court-view--panel-closed .atlas-court-panel-toggle{bottom:var(--club-bottom)}
   .atlas-court-preparing{top:108px;font-size:11px}
 }
+/* Leave the far stand visible on phones without dropping the control labels. */
+@container (min-width:294px) and (max-width:520px) and (min-height:386px){
+  .atlas-court-switch{left:var(--edge);right:auto}
+  .atlas-court-switch button{min-height:44px;font-size:clamp(11px,3.6cqw,12px);padding-inline:clamp(3px,8cqw - 21px,12px)}
+  .app .atlas-court-panel-toggle{min-height:44px}
+  .atlas-court-world{top:var(--edge)}
+  .atlas-court-world>button,.atlas-court-world .lighting-control>button{
+    flex-direction:column;gap:2px;min-height:44px;min-width:44px;padding:3px 5px;font-size:11px;
+  }
+  .atlas-court-world .lighting-control .lighting-popover{max-height:calc(100cqh - 78px)}
+  .atlas-court-view:has(.atlas-court-fallback) :is(.atlas-court-world,.atlas-court-tools){display:none}
+  .atlas-court-view:not(.atlas-court-view--panel-closed) .atlas-court-fallback{
+    height:calc(100% - var(--club-sheet-height) - var(--club-bottom) - 54px);padding:64px 15px 0;
+  }
+  .atlas-court-fallback .atlas-miniature{min-height:0;object-fit:contain}
+  .atlas-court-fallback p{margin:4px 0 0}
+}
 @container (max-height:385px){
   .atlas-court-tools{flex-direction:row;gap:4px;--tool:38px}
   .atlas-court-controls{flex-direction:row}

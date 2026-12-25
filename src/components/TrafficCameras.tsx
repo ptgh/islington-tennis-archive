@@ -67,7 +67,7 @@ export function TrafficCameras({ directory, open, onOpenChange, selectedId, onSe
   return <div className="traffic-cameras" onKeyDown={event => {
     if (event.key === 'Escape' && open && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); close() }
   }}>
-    <button ref={trigger} className="pill" aria-expanded={open} aria-controls="traffic-cameras-panel" onClick={() => onOpenChange(!open)}>Cameras</button>
+    <button ref={trigger} className="pill" aria-expanded={open} aria-controls="traffic-cameras-panel" onClick={() => onOpenChange(!open)}><Icon name="camera" size={15}/>Cameras</button>
     {open && <section id="traffic-cameras-panel" className="traffic-cameras-panel" aria-label="Public traffic cameras">
       <div className="weather-heading"><h2>Street views</h2><CloseButton label="Close cameras" onClick={close}/></div>
       <p>TfL’s public traffic camera directory. These show roads, not the tennis courts.</p>

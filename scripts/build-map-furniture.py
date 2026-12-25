@@ -2127,6 +2127,45 @@ def shop_models():
 
 shop_models()
 
+
+def club_details():
+    # A low, three-bay roof lantern within the existing 1.65 x 2.65 m curb.
+    curb = model("lanternCurb", (.22, .28, .25), 540)
+    glass = model("lanternPanes", (.077, .197, .194), 540)
+    cap = model("lanternBars", (.56, .62, .53), 540)
+    rail(curb, [(-.825, 0), (.825, 0), (.825, .135), (.76, .197),
+                (-.76, .197), (-.825, .135)], 2.65)
+    rail(glass, [(-.743, .19), (.743, .19), (.743, .239),
+                 (0, .534), (-.743, .239)], 2.54)
+    for y in (-1.255, -.42, .42, 1.255):
+        rail(cap, [(-.775, .202), (0, .501), (.775, .202), (.775, .258),
+                   (0, .567), (-.775, .258)], .065, y)
+    board(cap, 0, .555, .119, .075, 2.59, bevel=.024)
+
+    # The court clock reuses the enamel face. Rake the cabinet 2 in 5 to
+    # keep the dial legible from the stands. Front is local -Y, back at 0.
+    case = model("courtClockCase", (.018, .11, .067), 544)
+    vents = model("courtClockVents", (.055, .18, .12), 544)
+    trim = model("courtClockTrim", (.57, .41, .21), 544)
+    rail(case, [(0, .12), (.663, .12), (.145, 1.415), (0, 1.415)], 3.02)
+    turn_recent(case, 0, -tau/4, 'Z')
+    band(case, 0, .06, 3.1, .12, .69, -.345)
+    board(vents, 0, 1.425, 3.08, .06, .191, at=-.096, bevel=.025)
+    band(trim, 0, .13, 3.04, .032, .038, -.662)
+    for side in (-1, 1):
+        for i in range(5):
+            z = .36+i*.204
+            front = .405+.4*(.765-z)
+            start = len(vents.verts)
+            rail(vents, [(front, z-.047), (front+.092, z-.047),
+                         (front+.038, z+.047), (front-.04, z+.047)], .61)
+            turn_recent(vents, start, -tau/4, 'Z')
+            bmesh.ops.translate(vents, vec=(side*1.09, 0, 0), verts=list(vents.verts)[start:])
+        band(trim, side*1.09, 1.24, .61, .04, .059, -.234)
+
+
+club_details()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
