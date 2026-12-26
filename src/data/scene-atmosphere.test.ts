@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { createTownLife } from '../scene/createTownLife.ts'
 import { createSpectatorKit } from '../scene/mapFurniture.ts'
+import { mappedCourtPosition } from '../scene/mappedVenue.ts'
 import { curvedRow, straightRow } from '../scene/standRows.ts'
 import { createStandSpectators, spectatorRow } from '../scene/standSpectators.ts'
 import { lightCycle, skyPosition, updateSceneLight } from '../scene/sceneAtmosphere.ts'
@@ -11,6 +12,7 @@ test('venue-only life animates players and balls, pauses, and never projects tra
   const world = createTownLife([{ center: new THREE.Vector3(10, 0, 20), rotation: 0, scale: 1.25, halfLength: 9.5 }], [], () => { throw new Error('Venue scenes must not construct Islington transport') }, [], false)
   const meshes: THREE.InstancedMesh[] = []
   world.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
+  assert.ok(!meshes.some(mesh => mesh.geometry.name === 'Ball crew heads'))
   const snapshot = () => meshes.map(mesh => Array.from(mesh.instanceMatrix.array))
   const before = snapshot()
   world.animate(.8, true, false)
@@ -96,6 +98,64 @@ test('courtside characters stay seated and follow the ball on rotated courts, in
     assert.equal(local(body).determinant(), 0)
     life.setNight(false)
     assert.deepEqual(local(head), end)
+  }
+})
+
+test('ball crews clear the nets and backboards and follow their rally on each show court', () => {
+  for (const [club, stop] of [
+    ['wimbledon','centre'], ['wimbledon','number-one'], ['wimbledon','number-two'],
+    ['wimbledon','number-three'], ['queens','arena'],
+  ] as const) {
+    const court = mappedCourtPosition(club,stop)
+    assert.ok('angle' in court)
+    const center = new THREE.Vector3(court.x,0,court.z)
+    const frame = new THREE.Matrix4().makeRotationY(court.angle).setPosition(court.x,.18,court.z)
+    const doubles = court.width/2, fenceZ = court.depth/.88/2 + 4.8
+    const nightPlayable = stop === 'centre' || stop === 'number-one'
+    const life = createTownLife([{
+      center, rotation:court.angle, scale:1.25, groundY:.23, halfLength:court.depth/.88*.34/1.25,
+      nightPlayable, crew:{club,frame,doubles,fenceZ},
+    }], [], () => new THREE.Vector3(), [], false)
+    const meshes = new Map<string,THREE.InstancedMesh>()
+    life.root.traverse(n => { if (n instanceof THREE.InstancedMesh) meshes.set(n.geometry.name,n) })
+    const local = (name:string, i:number) => {
+      const matrix = new THREE.Matrix4()
+      meshes.get(name)!.getMatrixAt(i,matrix)
+      return frame.clone().invert().multiply(matrix)
+    }
+    assert.equal(meshes.get('Ball crew heads')?.count,6)
+    assert.equal(meshes.get('Spare tennis balls')?.count,4)
+    for (const [name,count] of [['Kneeling net crew',2],['Baseline crew',4]] as const) {
+      const mesh = meshes.get(name)!
+      assert.equal(mesh.count,count)
+      mesh.geometry.computeBoundingBox()
+      for (let i=0;i<count;i++) {
+        const {min,max} = mesh.geometry.boundingBox!.clone().applyMatrix4(local(name,i))
+        assert.ok(Math.abs(min.y) < .0001)
+        if (name === 'Kneeling net crew') {
+          assert.ok(min.x > doubles+.4 || max.x < -doubles-.4)
+          assert.ok(Math.max(Math.abs(min.x),Math.abs(max.x)) < doubles+2.6)
+          assert.ok(min.z > -1.2 && max.z < 1.2)
+        } else {
+          assert.ok(min.z > court.depth/2 || max.z < -court.depth/2)
+          assert.ok(Math.max(Math.abs(min.z),Math.abs(max.z)) < fenceZ-.8)
+          // The clock cases extend 3.9 m in from the side boards.
+          assert.ok(Math.max(Math.abs(min.x),Math.abs(max.x)) < court.width/.88/2 + 4.8 - 3.9)
+        }
+      }
+    }
+    const gaze = () => new THREE.Vector3(0,0,1).transformDirection(local('Ball crew heads',0))
+    const start = gaze(), stance = local('Kneeling net crew',0)
+    life.animate(1.6,true,false)
+    assert.ok(start.x > 0 && gaze().x > 0 && start.z*gaze().z < 0)
+    assert.deepEqual(local('Kneeling net crew',0),stance)
+    const held = local('Ball crew heads',0)
+    life.animate(2,false,false)
+    assert.deepEqual(local('Ball crew heads',0),held)
+    life.setNight(true)
+    for (let i=0;i<6;i++) assert.equal(local('Ball crew heads',i).determinant() > 0,nightPlayable)
+    life.setNight(false)
+    assert.deepEqual(local('Ball crew heads',0),held)
   }
 })
 

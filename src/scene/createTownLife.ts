@@ -6,7 +6,7 @@ import roadRoutes from '../data/borough-transport.json' with {type:'json'}
 import { moveRoadTraffic,type TrafficSpace } from './trafficSpace.ts'
 import { inCourtArea, busRouteLine, type CourtArea } from './courtGeometry.ts'
 import { createMiniatureCyclist } from './miniatureCyclist.ts'
-import { createBusBody, createCourtsideKit, createRallyKit } from './mapFurniture.ts'
+import { createBallCrewKit, createBusBody, createCourtsideKit, createRallyKit } from './mapFurniture.ts'
 
 type Project = (lat: number, lng: number) => THREE.Vector3
 type Part = { node: THREE.Object3D; color: string }
@@ -20,9 +20,10 @@ type Figure = {
 }
 type Player = Figure & { grip: THREE.Object3D; feet: THREE.Object3D[] }
 type Courtside = { seat: THREE.Matrix4; role: 'park' | 'wimbledon' | 'queens' }
+type BallCrew = { club: 'wimbledon' | 'queens'; frame: THREE.Matrix4; doubles: number; fenceZ: number }
 export type RallyCourt = {
   center: THREE.Vector3; rotation: number; scale: number; halfLength?: number; groundY?: number
-  nightPlayable?: boolean; courtside?: Courtside
+  nightPlayable?: boolean; courtside?: Courtside; crew?: BallCrew
   spectators?: {root: THREE.Group; follow: (ball: THREE.Vector3) => void}
 }
 // Still deliberately oversized so a return reads at neighbourhood zoom.
@@ -163,10 +164,52 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     return { base, scale: base.scale.x, head, toSeat: seat.clone().invert() }
   }
 
+  // Share one set of instances across the club's show courts. Keep crew
+  // positions in the metre frame of the posts and pads, like the chair.
+  type CrewPart = keyof ReturnType<typeof createBallCrewKit>
+  const crews = new Map<BallCrew['club'], Record<CrewPart, Part[]>>()
+  function ballCrew({club,frame,doubles,fenceZ}: BallCrew, index: number) {
+    const pieces = crews.get(club) ?? {
+      back: [], backSkin: [], arms: [], spare: [], net: [], netSkin: [], face: [], cap: [], hair: [], tail: [],
+    }
+    crews.set(club, pieces)
+    const base = new THREE.Group()
+    frame.decompose(base.position, base.quaternion, base.scale)
+    activity.add(base)
+    const heads: { head: THREE.Object3D; toBody: THREE.Matrix4 }[] = []
+    function member(x: number, z: number, kneel: boolean, ponytail: boolean, behind = false) {
+      const n = index + heads.length
+      const skin = ['#a66f4c','#dbaf84','#815b43','#c58e68'][n%4]
+      const hair = ['#493e34','#735041','#393638','#ac8153','#49342d'][n%5]
+      const body = part(base, kneel ? pieces.net : pieces.back, '#ffffff', x, 0, z)
+      body.rotation.y = Math.atan2(-x, -z)
+      body.scale.setScalar(1.04 + .035*(n%3))
+      part(body, kneel ? pieces.netSkin : pieces.backSkin, skin, 0, 0, 0)
+      if (!kneel) {
+        const arms = part(body, pieces.arms, skin, 0, 0, 0)
+        if (behind) arms.rotation.y = Math.PI
+        part(arms, pieces.spare, '#ffffff', 0, 0, 0)
+      }
+      const head = part(body, pieces.face, skin, 0, kneel ? .617 : .891, kneel ? .222 : 0)
+      part(head, pieces.cap, '#ffffff', 0, 0, 0)
+      part(head, pieces.hair, hair, 0, 0, 0)
+      if (ponytail) part(head, pieces.tail, hair, 0, 0, 0)
+      body.updateMatrix()
+      heads.push({ head, toBody: frame.clone().multiply(body.matrix).invert() })
+    }
+    for (const side of [-1,1]) {
+      // Offset the kneeling pair on opposite sides of the tape. The four
+      // at the back stay in front of the pads and inside the corner clocks.
+      member(side*(doubles+1.22), side*.59, true, side > 0)
+      for (const end of [-1,1]) member(side*(doubles-.38), end*(fenceZ-1.55), false, side === end, side > 0)
+    }
+    return { base, scale: base.scale.x, heads }
+  }
+
   const forehand = new THREE.Vector3(), backhand = new THREE.Vector3()
   const contact = (shot: number) => strokeSide(shot) > 0 ? forehand : backhand
   const stanceX = (shot: number) => hitX(shot) + baseline(shot) * contact(shot).x
-  const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true,courtside,spectators}, index) => {
+  const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true,courtside,spectators,crew}, index) => {
     const players = [player(index % 2 ? '#cf7458' : '#638e82', index), player('#eee2ad', index + 1)]
     // Measure both contacts once on the unscaled skeleton. The Blender
     // string bed is 430 mm from the fist, and the ball touches its front.
@@ -178,6 +221,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     players.forEach(p=>p.root.scale.setScalar(scale));ball.scale.multiplyScalar(scale);
     if (spectators) activity.add(spectators.root)
     return { center, rotation, scale, halfLength, groundY, nightPlayable, players, ball, spectators, watcher: courtside && observer(courtside),
+      crew: crew && ballCrew(crew,index),
       phase: index * .83, flight: 1.6 + index % 4 * .12 }
   })
 
@@ -229,6 +273,10 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         { parts: parts.jacket, geometry: outfit.jacket, material },
         { parts: parts.hat, geometry: outfit.hat, material },
       ]
+    }),
+    ...[...crews].flatMap(([club, pieces]) => {
+      const kit = createBallCrewKit(club)
+      return (Object.keys(kit) as CrewPart[]).map(key => ({ parts:pieces[key], geometry:kit[key], material }))
     }),
   ].map((batch) => {
     // Combine per-instance colours with the painted kit in one shared
@@ -296,6 +344,13 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       at(match.ball.position, THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), u), height + ballRadius,
         fromSide * THREE.MathUtils.lerp(match.halfLength - from.z, to.z - match.halfLength, u))
       if (match.spectators?.root.visible) match.spectators.follow(match.ball.position)
+      if (match.crew?.base.scale.x) {
+        for (const {head,toBody} of match.crew.heads) {
+          sight.copy(match.ball.position).applyMatrix4(toBody).sub(head.position)
+          head.rotation.set(-.58*Math.atan2(sight.y,Math.hypot(sight.x,sight.z)),
+            .74*Math.atan2(sight.x,sight.z),0,'YXZ')
+        }
+      }
       if (match.watcher) {
         const { head, toSeat } = match.watcher
         sight.copy(match.ball.position).applyMatrix4(toSeat).sub(head.position)
@@ -363,6 +418,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         match.players.forEach(player => player.root.scale.setScalar(scale))
         match.ball.scale.setScalar(ballRadius * scale)
         if (match.watcher) match.watcher.base.scale.setScalar(scale ? match.watcher.scale : 0)
+        if (match.crew) match.crew.base.scale.setScalar(scale ? match.crew.scale : 0)
         if (match.spectators) match.spectators.root.visible = scale > 0
       }
       updateActivity(activityTime)

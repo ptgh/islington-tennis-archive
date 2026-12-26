@@ -421,6 +421,29 @@ export function createCourtsideKit(role:'park'|'wimbledon'|'queens'){
   }
 }
 
+/** The standing crew can hold a spare at the waist or behind the back.
+ * Skin and hair use per-instance colours, like the rally players. */
+export function createBallCrewKit(club:'wimbledon'|'queens'){
+  const green=club==='wimbledon'
+  const polo=green?'#283f5c':'#38678b', stripe=green?'#79b396':'#a4d6e8', ivory='#fff4db'
+  return {
+    back:paintedModel('Baseline crew',[
+      [parts.crewBackPolo,polo],[parts.crewBackWhites,ivory],[parts.crewBackStripe,stripe],
+    ]),
+    backSkin:paintedModel('Baseline legs and neck',[[parts.crewBackSkin,'#ffffff']]),
+    arms:paintedModel('Baseline arms',[[parts.crewArms,'#ffffff']]),
+    spare:paintedModel('Spare tennis balls',[[parts.crewSpare,'#e3ed78']]),
+    net:paintedModel('Kneeling net crew',[
+      [parts.crewNetPolo,polo],[parts.crewNetWhites,ivory],[parts.crewNetStripe,stripe],
+    ]),
+    netSkin:paintedModel('Net crew limbs and neck',[[parts.crewNetSkin,'#ffffff']]),
+    face:paintedModel('Ball crew heads',[[parts.crewFace,'#ffffff']]),
+    cap:paintedModel('Ball crew caps',[[parts.crewCap,green?polo:ivory],[parts.crewPiping,green?ivory:polo]]),
+    hair:paintedModel('Ball crew hair',[[parts.crewHair,'#ffffff']]),
+    tail:paintedModel('Ball crew ponytails',[[parts.crewPonytail,'#ffffff']]),
+  }
+}
+
 // Separate the windows so every route can share the same dusk lighting.
 export function createBusBody(){
   return {

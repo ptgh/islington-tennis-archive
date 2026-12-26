@@ -2503,6 +2503,102 @@ def spectator_models():
 
 spectator_models()
 
+
+def ball_crew_models():
+    """Two ready positions in the players' +Z frame. Dimensions are in metres."""
+    navy, ivory, accent = (.035,.078,.16), (.93,.89,.76), (.18,.46,.36)
+    skin, hair = (.57,.29,.16), (.093,.05,.036)
+
+    def oval(mesh, rows, x=0, sides=8):
+        # Height, forward reach, half width and half depth.
+        loft(mesh, [[(x+w*cos(i*tau/sides), -f+d*sin(i*tau/sides), z)
+                     for i in range(sides)] for z,f,w,d in rows])
+
+    def limb(mesh, a, b, radii):
+        start, end = (Vector((x,-f,z)) for x,f,z in (a,b))
+        axis = (end-start).normalized()
+        u = axis.orthogonal().normalized()
+        v = axis.cross(u)
+        loft(mesh, [[start.lerp(end,t)+r*(u*cos(i*tau/6)+v*sin(i*tau/6))
+                     for i in range(6)] for t,r in radii])
+
+    for kneeling in (False, True):
+        name, offset = ("crewNet", 260) if kneeling else ("crewBack", 258)
+        polo = model(name+"Polo", navy, offset)
+        whites = model(name+"Whites", ivory, offset)
+        stripe = model(name+"Stripe", accent, offset)
+        legs = model(name+"Skin", skin, offset)
+        arms = legs if kneeling else model("crewArms", skin, offset)
+        # Lean forward on one knee at the net. Both fitted collars stop
+        # below the neck pivot, leaving room for the moving chin.
+        hip, top, lean = (.248,.59,.222) if kneeling else (.456,.864,0)
+        def chest(t, w, d):
+            return (hip+(top-hip)*t, lean*t, w, d)
+        oval(polo, [chest(0,.156,.114),chest(.25,.145,.106),
+                    chest(.8,.194,.122),chest(1,.081,.078)])
+        oval(stripe, [chest(.58,.178,.121),chest(.701,.19,.125)])
+        oval(whites, [chest(.7,.19,.125),chest(.735,.192,.125)])
+        oval(whites, [chest(.94,.112,.094),chest(1.035,.08,.074)])
+        oval(legs, [(top,lean,.056,.054),(top+.063,lean,.052,.05)])
+        for s in (-1,1):
+            # Fold the collar points down along the slope of the shirt.
+            loft(whites, [[(s*x,-lean*t-depth,hip+(top-hip)*t)
+                           for x,t in ((.005,.972),(.089,.973),(.064,.82))]
+                          for depth in (.063,.116)])
+            x = .091*s
+            # A flat sole on the front foot and a folded leg with the toe
+            # planted behind. The rear knee touches down just above the turf.
+            rear = kneeling and s == 1
+            knee = (s*.129,.072,.066) if rear else (s*.129,.276,.301) if kneeling else (s*.107,.02,.269)
+            ankle = (s*.135,-.24,.088) if rear else (s*.132,.275 if kneeling else 0,.084)
+            limb(polo, (x,-.023,hip+.043), knee, [(0,.101),(.45,.092),(.72,.088)])
+            limb(legs, (x,0,hip), knee, [(.42,.075),(.96,.071),(1.13,.051)])
+            limb(legs, knee, ankle, [(-.06,.053),(.32,.071),(1,.043)])
+            limb(whites, knee, ankle, [(.63,.064),(1.08,.054)])
+            limb(stripe, knee, ankle, [(.68,.065),(.75,.064)])
+            if rear:
+                oval(whites, [(0,-.297,.062,.042),(.047,-.286,.069,.065),
+                              (.148,-.269,.064,.069)], ankle[0])
+            else:
+                f = ankle[1]
+                oval(polo, [(0,f+.037,.07,.117),(.024,f+.037,.072,.119)], ankle[0])
+                oval(whites, [(.022,f+.037,.072,.119),(.067,f+.038,.068,.112),
+                              (.107,f,.055,.061)], ankle[0])
+            shoulder = (s*.17,lean*.81,top-.074)
+            if kneeling:
+                elbow = (s*.215,.249,.283) if rear else (s*.223,.145,.352)
+                hand = (s*.21,.364,.044) if rear else (s*.13,.303,.391)
+            else:
+                # The same pair of clasped hands can be turned to rest
+                # behind the back without mirroring the body or the cap.
+                elbow, hand = (s*.213,0,.57), (s*.069,.183,.52)
+            limb(polo, shoulder, elbow, [(-.19,.033),(-.05,.069),(.15,.081),(.59,.071)])
+            limb(whites, shoulder, elbow, [(.5,.074),(.575,.073)])
+            limb(arms, shoulder, elbow, [(.52,.059),(.97,.053),(1.13,.037)])
+            limb(arms, elbow, hand, [(-.1,.037),(.23,.056),(.94,.038)])
+            oval(arms, [(hand[2]+h,hand[1],w,d) for h,w,d in
+                        [(-.044,.032,.043),(0,.052,.059),(.042,.038,.043)]], hand[0], 6)
+
+    ball = model("crewSpare", (.8,.87,.12), 258)
+    bmesh.ops.create_icosphere(ball, subdivisions=2, radius=.062,
+                              matrix=Matrix.Translation((0,-.202,.56)))
+    face = model("crewFace", skin, 262)
+    cap = model("crewCap", navy, 262)
+    piping = model("crewPiping", ivory, 262)
+    crop = model("crewHair", hair, 262)
+    tail = model("crewPonytail", hair, 263)
+    oval(face, [(0,.012,.066,.065),(.071,.014,.101,.094),
+                (.14,0,.103,.098),(.18,0,.075,.081)])
+    oval(crop, [(.055,-.062,.084,.042),(.14,-.033,.11,.091),(.174,0,.099,.093)])
+    oval(tail, [(-.011,-.179,.046,.053),(.078,-.154,.058,.065),(.115,-.109,.042,.048)])
+    oval(cap, [(.135,0,.117,.121),(.199,-.008,.098,.099),(.226,-.008,.048,.062)], sides=10)
+    oval(cap, [(.116,.105,.109,.1),(.14,.096,.111,.103)], sides=10)
+    oval(piping, [(.143,0,.117,.122),(.157,-.002,.114,.118)], sides=10)
+    oval(piping, [(.217,-.008,.025,.024),(.236,-.008,.017,.019)], sides=6)
+
+
+ball_crew_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

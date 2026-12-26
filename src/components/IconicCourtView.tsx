@@ -358,9 +358,10 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     const chairX = cx+fenceX-1.14
     prop(chair,chairX,.18,cz)
     const courtside = featured ? {role:id, seat:new THREE.Matrix4().makeTranslation(chairX,.18,cz).premultiply(placement)} : undefined
+    const crew = featured ? { club:id, frame:new THREE.Matrix4().makeTranslation(cx,.18,cz).premultiply(placement), doubles, fenceZ } : undefined
     const scale = new THREE.Vector3().setFromMatrixScale(placement).x
     const rotation = Math.atan2(placement.elements[8], placement.elements[10])
-    matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23, courtside })
+    matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23, courtside, crew })
   }
   const roofFabric = '#dce1d9'
   const roof=id==='wimbledon'?createWimbledonRoof():null
@@ -618,6 +619,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   const lightTarget = new THREE.Vector3(0, 0, id === 'wimbledon' ? 15 : 0)
   const fitShadows = createViewShadowFitter()
   return { scene, haze, occlusionExclusions: collectOcclusionExclusions(scene), weatherClearance: matches.map(match => match.center),
+    showCourts: matches.filter(match => match.crew).map(match => match.center),
     setStandDetail(pixelsPerMetre:number) { for(const stand of stands)stand.setDetail(pixelsPerMetre) },
     fitShadows(camera: THREE.OrthographicCamera) { fitShadows(sun, camera) },
     animate(delta: number, running: boolean, night: boolean, weather: WeatherSceneKind, lightingTime: number | null, windMph?:number, naturalTime=false) {
@@ -809,8 +811,9 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         const point = mappedCourtPosition(activeId,selectedCourt.current)
         const projected = new THREE.Vector3(point.x,0,point.z).project(camera)
         const x = (projected.x + 1) * element.clientWidth / 2
-        // Clear the full playing rectangle, even when the court turns diagonally.
-        const y = (1 - projected.y) * element.clientHeight / 2 - 14 * camera.zoom * element.clientHeight / viewSpan - 10
+        // On show courts clear the crew behind the far baseline as well as the lines.
+        const clearance = world.showCourts.some(p => Math.hypot(p.x-point.x,p.z-point.z) < 1) ? 17 : 14
+        const y = (1 - projected.y) * element.clientHeight / 2 - clearance * camera.zoom * element.clientHeight / viewSpan - 10
         label.style.display = Math.abs(projected.z)<1 && x>35 && x<element.clientWidth-35 && y>38 && y<element.clientHeight-45 ? '' : 'none'
         label.style.transform = `translate3d(${x}px,${y}px,0)`
         label.style.setProperty('--label-x',`${x}px`)
