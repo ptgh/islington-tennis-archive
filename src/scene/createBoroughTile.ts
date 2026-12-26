@@ -29,7 +29,7 @@ import { addCaledonianClockTower } from './caledonianClockTower.ts'
 import { boroughRoadProfile, boroughStreetDecorations } from './boroughStreetEdges.ts'
 import { createWaterFinish } from './waterFinish.ts'
 import { createBoroughRailFinish } from './boroughRailFinish.ts'
-import { buildingHeight, containsPoint, roofBounds, boroughCourts, boroughGeography, type BoroughCell, type GeoFeature } from './boroughGeometry.ts'
+import { buildingHeight, containsPoint, roofBounds, boroughCourts, boroughCourtDimensions, boroughGeography, type BoroughCell, type GeoFeature } from './boroughGeometry.ts'
 
 export const BOROUGH_SILL_THICKNESS=.012
 const treesInsideBuildings=new Set(treeOverlaps)
@@ -572,6 +572,9 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const crowns:THREE.Matrix4[]=[],crownTints:THREE.Color[]=[]
  let pilotTrees=0,courtsideTrees=0
  const parkTrunks:THREE.Matrix4[]=[]
+ const fences=nearbyCourts.map(c=>({
+  x:c.x,z:c.z,cos:Math.cos(c.rotation),sin:Math.sin(c.rotation),...boroughCourtDimensions(c),
+ }))
  function tree(x:number,z:number,index:number,source=false,habit?:keyof typeof parkSizes){
   // Stable source IDs vary illustrative mature canopies without moving mapped
   // trunks or consuming the decorative planting stream. Keep three lobes.
@@ -579,7 +582,17 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const pilot=source&&inHighburyPlanting(x,z)&&pilotTrees++<24
   const courtside=courtsideTrees<32&&nearCourt(x,z)
   if(courtside)courtsideTrees++
-  const size=habit?parkSizes[habit][0]+seed*parkSizes[habit][1]:source?.78+seed*.38:.56+(index%7)*.045
+  let size=habit?parkSizes[habit][0]+seed*parkSizes[habit][1]:source?.78+seed*.38:.56+(index%7)*.045
+  // Prune the illustrative trees beside the fence so a crown doesn't
+  // hide the baseline in the oblique view. Keep each surveyed trunk.
+  for(const f of fences){
+   const dx=x-f.x,dz=z-f.z
+   if(dx*dx+dz*dz>25)continue
+   const across=Math.abs(dx*f.cos-dz*f.sin)-f.ow/20
+   const along=Math.abs(dx*f.sin+dz*f.cos)-f.od/20
+   const gap=Math.hypot(Math.max(0,across),Math.max(0,along))
+   size=Math.min(size,.51+gap*.55)
+  }
   // One hue per tree, so a canopy reads as a single plant. Vary the
   // silhouette independently from its colour without moving the trunk.
   const greens=habit==='fruit'?orchardColours:pilot?terraceColours:treeColours
@@ -879,6 +892,25 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    const scale=name==='meadow'?new THREE.Vector3(.08+.02*Math.sin(x),.10+.04*Math.cos(z),.085+.015*Math.sin(angle)):metre
    return new THREE.Matrix4().makeRotationY(angle).scale(scale).setPosition(x,-.004,z)
   })
+  // The narrow green around Maria Fidelis has no room for the perimeter
+  // trees. Low illustrative borders leave the central bench and corners open.
+  const schoolGreen=name==='flowers'&&data.parks.find(p=>p.id===1022714331)
+  if(schoolGreen){
+   const court=nearbyCourts.find(c=>c.id===1423690318)
+   if(court){
+    // A shallow stone edge defines the surveyed lawn against the soft
+    // overview texture beneath it. Use the existing kerb batch.
+    for(let i=1;i<schoolGreen.points.length;i++){
+     const [x,z]=schoolGreen.points[i-1],[u,v]=schoolGreen.points[i]
+     part(kerb.material,(x+u)/2,-.004,(z+v)/2,Math.hypot(u-x,v-z),.055,.1,-Math.atan2(v-z,u-x))
+    }
+    const local=new THREE.Matrix4().makeRotationY(court.rotation).setPosition(court.x,-.004,court.z)
+    for(const side of [-1,1])for(const end of [-1,1])for(const z of [.67,1.21]){
+     matrices.push(new THREE.Matrix4().makeRotationY(side*end*Math.PI/2)
+      .scale(new THREE.Vector3(.09,z<1?.069:.058,.058)).setPosition(side*.95,0,end*z).premultiply(local))
+    }
+   }
+  }
   const mesh=batch(geometry,name==='lamp'?materials.stationFront.material:materials.detailPaint,matrices,name!=='meadow')
   if(mesh)mesh.name=geometry.name
  }

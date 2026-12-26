@@ -2,7 +2,7 @@
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 import { newMatch, server, award, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
-import { movePlayer, inReach } from './footwork.js';
+import { movePlayer, inReach, contactDepth, receivingStance } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
 
@@ -358,6 +358,9 @@ function readyServe() {
 function toss() {
   G.ball.held = false;
   G.ball.vz = TOSS_VZ;
+  G.ball.strikeAt = G.server && !G.twoPlayer ? .55 : .62;
+  // Release from the free hand and meet the toss over the hitting shoulder.
+  if (G.match) G.ball.vy = endOf(G.server)*1.05;
   G.ball.t = 0;
   G.phase = 'toss';
   G.who[G.server].stroke = G.serve;
@@ -383,7 +386,7 @@ function strike(by, x, y, T, kind, style = 'drive') {
   if (G.match) {
     // Take deep drives on the rise, before the contact point runs out
     // of court behind the baseline. Keep the receiver inside the apron.
-    const room = (APRON_X-REACH_X-.2-Math.abs(x)) / Math.abs(shot.v2x);
+    const room = (12.55-contactDepth-Math.abs(x)) / Math.abs(shot.v2x);
     if (room > 0) {
       shot.tc = Math.min(shot.tc,T+room);
       shot.wS = Math.max(T,Math.min(shot.wS,shot.tc-.08));
@@ -401,6 +404,16 @@ function strike(by, x, y, T, kind, style = 'drive') {
         shot.wS = shot.wE = shot.tc = c.at;
       }
     }
+    // The feet and backswing anticipate the same instant as the queued
+    // return. Don't run backwards chasing the ball after the bounce.
+    if (!G.twoPlayer && (by===0 || !G.manual)) {
+      const at = by===0 || shot.volley ? shot.tc : Math.min(shot.wS+.12,shot.tc);
+      const c = shot.volley ? {x:b.x+vx*at,y:b.y+vy*at+.5*acceleration*at*at} : ballAt(shot,at);
+      const dt = shot.volley ? at : at-T;
+      const z = (shot.volley ? b.z+vz*dt : BALL_R+up*dt)-.5*GRAVITY*dt*dt;
+      shot.meet = {...c,z,at};
+      Object.assign(receiver,receivingStance(receiver,c,endOf(1-by),shot.volley));
+    }
   }
   G.ball = shot;
   if (by === 0 || (!returning() && !G.follow)) G.queuedHit = false;
@@ -416,12 +429,12 @@ function strike(by, x, y, T, kind, style = 'drive') {
   sound(kind === 'serve' ? 'serve' : 'hit', .4 + pace() * .6);
   if (G.twoPlayer) return;
   if (by === 0) planBot();
-  else {
-    const me = G.who[0], c = volleying() || shot.volley ? volleyContact(shot) : ballAt(shot, shot.wS);
-    if (volleying() || shot.volley) {
+  else if (!G.match) {
+    const me = G.who[0], c = volleying() ? volleyContact(shot) : ballAt(shot, shot.wS);
+    if (volleying()) {
       shot.wS = shot.wE = c.at;
       // The volley meets the ball with the racquet extended in front.
-      me.tx = c.x + (shot.volley ? 1.18 : 1.65); me.ty = c.y + .5*acceleration*c.at*c.at + .55;
+      me.tx = c.x + 1.65; me.ty = c.y + .55;
     } else {
       me.tx = c.x + REACH_X; me.ty = c.y + REACH_Y;
     }
@@ -432,8 +445,11 @@ function ballAt(b, t) {
 }
 // the rival sets off after a beat and decides from how far it had to run how good its reply can be
 function planBot() {
-  const b = G.ball, bot = G.who[1], c = b.volley ? {x:-2.8,y:b.y+b.vy*b.tc+.5*b.acceleration*b.tc*b.tc} : ballAt(b, b.tc);
-  bot.tx = c.x - REACH_X; bot.ty = c.y - REACH_Y;
+  const b = G.ball, bot = G.who[1];
+  if (!G.match) {
+    const c = ballAt(b,b.tc);
+    bot.tx = c.x - REACH_X; bot.ty = c.y - REACH_Y;
+  }
   bot.react = G.match ? opponents[G.level].reaction : .1;
   const d = Math.hypot(bot.tx - bot.x, bot.ty - bot.y);
   bot.stretch = d / (botSpeed() * Math.max(.2, b.tc - .1));
@@ -446,7 +462,7 @@ function botReturn() {
   // Crosscourt to line needs a second ball on the same wing as the serve.
   if (G.follow) return strike(1, 7.8, G.side * (changing() ? -2.5 : 1.9), 1.28, 'rally');
   const rival = G.match && opponents[G.level];
-  if (gap > (rival ? rival.reach : BOT_REACH)) { b.passed = G.time; return; }
+  if (gap > (rival ? rival.reach : BOT_REACH) || (rival && !inReach(bot,b,-1))) { b.passed = G.time; return; }
   const s = clamp(bot.stretch, 0, 1), miss = (.02 + .26 * s * s * s + pace() * .03) * (rival ? rival.error : 1);
   const T = lerp(SLOW_T, FAST_T, pace());
   if (Math.random() < miss) {
@@ -495,6 +511,10 @@ function activeRetry() {
   return retryGuide(G.previousMisses, targets[G.drill.length], G.follow);
 }
 function isIn(target) { return targetIsIn(target, G.side, COURT_Y); }
+// Arriving near the planned stance alone is insufficient on a late swing.
+function canReturn(p,b) {
+  return !G.match || (Math.hypot(p.tx-p.x,p.ty-p.y) <= (b.volley ? .95 : 1.05) && inReach(p,b));
+}
 function returnShot(target,by=0) {
   if (volleying()) return strike(0, target.x, target.y, .68 - target.x * .014, 'volley');
   if (G.match) {
@@ -549,15 +569,18 @@ function tap(point,i=0) {
   }
   if (G.phase === 'rally' && b.by !== i && !b.hit && !G.queuedHit) {
     G.shotTarget = selectedTarget(false,i);
-    if (G.match) G.shotTarget.style = G.who[i].shot;
-    if (G.manual) {
+    if (G.match) {
+      G.shotTarget.style = G.who[i].shot;
       G.who[i].stroke = G.shotTarget.style;
+    }
+    if (G.manual) {
       G.shotTarget.queuedAt = b.t;
       G.queuedHit = true;
       return;
     }
+    if (b.meet && b.t < b.meet.at) { G.queuedHit = true; return; }
     if (b.t >= b.wS && b.t <= b.wE && (!G.match || b.volley || b.landed)) {
-      if (G.match && Math.hypot(G.who[0].tx-G.who[0].x,G.who[0].ty-G.who[0].y)>1.05) return;
+      if (!canReturn(G.who[0],b)) return;
       return returnShot(G.shotTarget);
     }
     if (canQueueReturn(G.phase, b)) G.queuedHit = true;
@@ -728,7 +751,13 @@ function stepBall(b, dt) {
   if (Math.abs(b.y) > APRON_Y) { b.y = Math.sign(b.y) * APRON_Y; b.vy *= -.25; }
 }
 function moveTo(p, tx, ty, speed, dt) {
-  const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), step = Math.min(d, speed * dt);
+  const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
+  if (G.match) {
+    // Push off after the follow-through and shorten the final steps.
+    if (p.swing >= 0) speed *= clamp((p.swing-.38)/.27,0,1);
+    speed = Math.min(speed,Math.sqrt(88*d));
+  }
+  const step = Math.min(d, speed * dt);
   if (d > .001) { p.x += dx / d * step; p.y += dy / d * step; }
   p.moved = dt > 0 && d > .001 ? step / dt : 0;
   p.vx = p.moved * dx / (d || 1);
@@ -752,7 +781,7 @@ function update(dt) {
   G.spark = Math.max(0, G.spark - dt);
   G.timer += dt;
   const b = G.ball, me = G.who[0], bot = G.who[1];
-  for (const p of G.who) if (p.swing >= 0) { p.swing += dt / .3; if (p.swing >= 1) { p.swing = -1; p.serving = false; } }
+  for (const p of G.who) if (p.swing >= 0) { p.swing += dt / (G.match ? .5 : .3); if (p.swing >= 1) { p.swing = -1; p.serving = false; } }
   for (const d of G.dust) { d.x += d.vx * dt; d.y += d.vy * dt; d.z += d.vz * dt; d.vz -= 7 * dt; d.life -= dt; }
   if (G.dust.length) G.dust = G.dust.filter(d => d.life > 0 && d.z > 0);
 
@@ -765,9 +794,9 @@ function update(dt) {
     srv.moved = srv.vx = srv.vy = 0;
     if (G.manual && (G.twoPlayer || G.server)) footwork(dt,1-G.server);
     b.t += dt;
-    if (G.autoServe && b.t >= .62) {
+    if (G.autoServe && b.t >= b.strikeAt) {
       playerServe(G.shotTarget);
-    } else if (!G.twoPlayer && G.server === 1 && b.t >= .55) {
+    } else if (!G.twoPlayer && G.server === 1 && b.t >= b.strikeAt) {
       // Practise both sides against the same legal feed, without random faults.
       if (returning()) return strike(1, SERVE_X, -G.side * 2.5, .9, 'serve');
       const fails = Math.random() < (G.faults ? .03 : .14);
@@ -789,14 +818,16 @@ function update(dt) {
       }
     } else if (b.by === 1 && !b.hit) {
       if ((volleying() || b.volley) && b.t >= b.wS) {
-        if (G.queuedHit && (!b.volley || Math.hypot(me.tx-me.x,me.ty-me.y)<.95)) return returnShot(G.shotTarget);
+        if (G.queuedHit && canReturn(me,b)) return returnShot(G.shotTarget);
         return pointEnd(1, 'missed');
       }
-      if (G.queuedHit && b.t >= b.wS + .12 && (!G.match || b.landed)) {
-        if (G.match && Math.hypot(me.tx-me.x,me.ty-me.y) > 1.05) return pointEnd(1,'missed');
+      const meetAt = b.meet?.at ?? b.wS+.12;
+      if (G.queuedHit && b.t >= meetAt && (!G.match || b.landed)) {
+        if (!canReturn(me,b)) return pointEnd(1,'missed');
         return returnShot(G.shotTarget);
       }
-      if (b.t >= b.wS) { me.tx = b.x + REACH_X; me.ty = b.y + REACH_Y; }
+      if (!G.match && b.t >= b.wS) { me.tx = b.x + REACH_X; me.ty = b.y + REACH_Y; }
+      if (b.meet && b.t > meetAt) me.tx = Math.min(12.55,b.x+contactDepth);
       const left = b.wS - b.t;
       const speed = G.match ? 8.6 : PLAYER_SPEED;
       moveTo(me, me.tx, me.ty, left > .02 ? Math.min(speed, Math.hypot(me.tx - me.x, me.ty - me.y) / left) : speed, dt);
@@ -823,6 +854,7 @@ function update(dt) {
     bot.moved = 0;
     if (G.phase === 'point-end' && G.timer > (G.collection?.duration ?? 1.7)) startPoint();
   }
+  if (G.match && G.ball !== b) return; // The new flight still has t = 0.
   if (G.ball && !G.ball.held && !G.collection) for (let k = 0; k < 4; k++) {
     stepBall(G.ball, dt / 4);
     if (G.collection) break;
@@ -953,7 +985,9 @@ window.attachCourt = (drawCourt, elevation = Math.PI/6, portrait = Math.PI/4) =>
   fitCourt();
   return projection;
 };
+let drawnBall;
 function draw() {
+  drawnBall = G.ball;
   const models = courtRenderer && !G.classic;
   if (courtRenderer) courtRenderer(G, G.drill ? null : aim(), !!G.classic);
   if (models && !G.drill) {
@@ -1267,7 +1301,13 @@ function frame(now) {
   // Keep the original map cadence. Full view draws live rallies at up to 60 Hz.
   const active = projection.immersive && (G.phase === 'rally' || G.phase === 'toss' || G.manual);
   if (accumulator >= 1 / (active ? 60 : 30)) {
-    while (accumulator >= 1 / 120) { tick(1 / 120); accumulator -= 1 / 120; }
+    // Present the contact frame even if a strike falls between displays.
+    // The next frame consumes the remaining time at the same tick rate.
+    while (accumulator >= 1 / 120) {
+      if (G.match && G.ball !== drawnBall && G.ball.t === 0 && G.phase === 'rally') break;
+      tick(1 / 120);
+      accumulator -= 1 / 120;
+    }
     draw();
   }
   raf = requestAnimationFrame(frame);

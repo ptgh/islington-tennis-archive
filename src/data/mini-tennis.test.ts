@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
+import { createRallyHand, orientRallyGrip } from '../scene/mapFurniture.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -594,7 +595,39 @@ test('portrait play fits the mapped court across the screen from either end',()=
   }
 });
 
-const {movePlayer,inReach}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+const {movePlayer,inReach,receivingStance}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+
+test('both players leave room on the incoming side and take volleys farther in front',()=>{
+  for(const end of [1,-1])for(const side of [-1,1]){
+    const ball={x:end*5,y:side*3,z:1.1,landed:true};
+    const ground=receivingStance({y:0},ball,end,false);
+    const net=receivingStance({y:0},ball,end,true);
+    for(const {tx,ty} of [ground,net]){
+      assert.ok((tx-ball.x)*end>0 && (ball.y-ty)*side>.5);
+      assert.ok(inReach({x:tx,y:ty},ball,end));
+    }
+    assert.ok((net.tx-ground.tx)*end>0);
+    assert.ok(Math.abs(net.ty-ball.y)<Math.abs(ground.ty-ball.y));
+  }
+});
+
+test('the grip follows the handle without snapping when the elbow crosses its axis',()=>{
+  const hand=new Object3D(), axis=new Vector3(0,1,0);
+  const geometry=createRallyHand();
+  geometry.computeBoundingBox();
+  const bounds=geometry.boundingBox!;
+  assert.ok(bounds.min.y>-.08*.82 && bounds.max.y<.097*.82,'fingers fit between butt and finishing tape');
+  geometry.dispose();
+  for(const dx of [1,.01,0,-.01,-1]){
+    const before=hand.quaternion.clone();
+    orientRallyGrip(hand,axis,new Vector3(dx,1,0).normalize(),1/60);
+    assert.ok(before.angleTo(hand.quaternion)<.41);
+    assert.ok(new Vector3(0,1,0).applyQuaternion(hand.quaternion).distanceTo(axis)<1e-7);
+  }
+  const overhead=new Vector3(.1,1,.12).normalize();
+  orientRallyGrip(hand,overhead,overhead,1/60);
+  assert.ok(new Vector3(0,1,0).applyQuaternion(hand.quaternion).distanceTo(overhead)<1e-7);
+});
 
 test('a disconnected gamepad leaves the other end assigned, even with sparse browser indices',()=>{
   const start=assignPads([1,3],[null,null],false);

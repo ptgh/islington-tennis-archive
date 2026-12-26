@@ -722,6 +722,9 @@ export function createMiniatureMaterials(worldScale=1) {
   function applyGroundGrain(material: THREE.MeshStandardMaterial) {
     const prepare = material.onBeforeCompile
     const key = material.customProgramCacheKey()
+    // The borough overview is magnified behind the detailed courts. Bring
+    // the fine grain into view there and soften the larger cloudy patches.
+    const borough = worldScale === .1
     material.onBeforeCompile = (shader, renderer) => {
       prepare.call(material, shader, renderer)
       shader.uniforms.groundGrainMap = { value: gravelMap }
@@ -731,9 +734,9 @@ export function createMiniatureMaterials(worldScale=1) {
       shader.fragmentShader = 'uniform sampler2D groundGrainMap; varying vec2 groundMetres;\n' + shader.fragmentShader.replace('#include <alphamap_fragment>', `
         #include <alphamap_fragment>
         float groundPatch = texture2D(groundGrainMap, groundMetres / 76.0).r - .746;
-        float groundGrain = texture2D(groundGrainMap, groundMetres / 7.0).r - .746;
+        float groundGrain = texture2D(groundGrainMap, groundMetres / ${borough ? '16.0' : '7.0'}).r - .746;
         float groundPixel = max(length(dFdx(groundMetres)), length(dFdy(groundMetres)));
-        diffuseColor.rgb *= 1.0 + (groundPatch * .72 + groundGrain * .30) * (1.0 - smoothstep(.7, 2.4, groundPixel));
+        diffuseColor.rgb *= 1.0 + dot(vec2(groundPatch,groundGrain),${borough ? 'vec2(.44,.67)' : 'vec2(.72,.30)'}) * (1.0 - smoothstep(.7, 2.4, groundPixel));
       `)
     }
     material.customProgramCacheKey = () => `${key}-ground-grain-${worldScale}`

@@ -17,11 +17,22 @@ export function movePlayer(p, right, down, baseline, sprint, servingSide, dt, en
   p.moved = Math.hypot(p.vx,p.vy);
 }
 
+// Leave room to swing on the incoming side. Both rigs hold the racquet
+// in their left hand, so the preferred side reverses across the net.
+export const contactDepth = .72;
+export function receivingStance(player, contact, end, volley) {
+  const wing = (contact.y-player.y)*end < 0 ? -1 : 1;
+  return {
+    tx: contact.x + end*(volley ? .82 : contactDepth),
+    ty: contact.y - end*wing*(volley ? .56 : wing > 0 ? .94 : .84),
+  };
+}
+
 // Mirror depth for the far player. A player at net can intercept a drive,
 // but must let a serve bounce. A lob above the outstretched arm sails through.
 export function inReach(p,b,end = 1) {
   const ahead = (p.x-b.x)*end;
   if (end*b.x <= 0 || b.z < .31 || b.z > 2.38 || ahead < -.32) return false;
   if (!b.landed && (b.kind === 'serve' || p.x*end > 7)) return false;
-  return Math.hypot((ahead-.5)/1.12,(p.y-b.y)/1.57) <= 1;
+  return Math.hypot((ahead-.42)/.77,(p.y-b.y)/1.42) <= 1;
 }

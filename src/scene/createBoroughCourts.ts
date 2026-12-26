@@ -50,7 +50,7 @@ function floodlightGlow(lens:THREE.BufferGeometry,masts:THREE.Matrix4[]){
 function endFenceFinish(wire:THREE.MeshStandardMaterial) {
  const finish=wire.clone()
  finish.name='Mapped court windbreak'
- finish.customProgramCacheKey=()=>'borough-end-fence-v3'
+ finish.customProgramCacheKey=()=>'borough-end-fence-v4'
  finish.onBeforeCompile=shader=>{
   // courtFenceGeometry tiles its UVs every eight metres along the fence.
   shader.vertexShader='varying vec3 fencePoint;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
@@ -74,17 +74,30 @@ function endFenceFinish(wire:THREE.MeshStandardMaterial) {
    float eyelet=(1.0-smoothstep(.012,.012+aa,abs(stud-.031)))*(1.0-smoothstep(.025,.08,aa));
    canvas=mix(canvas,vec3(.12,.25,.18),hemStitch);
    canvas=mix(canvas,vec3(.63,.45,.19),eyelet);
-   // A small, two-colour tennis-ball stencil in the centre of the cloth.
-   vec2 mark=mat2(.8,.6,-.6,.8)*vec2(fencePoint.x,fencePoint.y+.15);
-   float disc=1.-smoothstep(.42-aa*.5,.42+aa*.5,length(mark));
-   float arc=abs(length(vec2(abs(mark.x)-.52,mark.y))-.37);
-   float thread=1.-smoothstep(.017,.038+aa*.45,arc);
-   canvas=mix(canvas,mix(vec3(.31,.45,.18),vec3(.95,.9,.67),thread),
-              disc*(1.-smoothstep(.065,.19,aa)));
    diffuseColor.rgb=mix(diffuseColor.rgb,canvas,cover);
    diffuseColor.a=mix(diffuseColor.a,0.56+0.25*hem+0.17*diffuseColor.a,cover);`)
  }
  return finish
+}
+
+// Keep the apron and playing paint distinct even under a dark surface scan.
+// The shared, mipmapped aggregate is also present before the scans arrive.
+function courtPaint(material:THREE.MeshStandardMaterial,aggregate:THREE.Texture,apron:boolean){
+ const previous=material.onBeforeCompile,key=material.customProgramCacheKey()
+ material.onBeforeCompile=(shader,renderer)=>{
+  previous.call(material,shader,renderer)
+  shader.uniforms.courtAggregate={value:aggregate}
+  shader.vertexShader='varying vec2 paintMetres;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+   #include <uv_vertex>
+   paintMetres=(uv-.5)*10.0*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));`)
+  shader.fragmentShader='uniform sampler2D courtAggregate; varying vec2 paintMetres;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
+   #include <alphamap_fragment>
+   float grit=texture2D(courtAggregate,paintMetres/16.0).r-.65;
+   float mottling=texture2D(courtAggregate,paintMetres/57.0).r-.65;
+   diffuseColor.rgb=mix(diffuseColor.rgb,${apron?'vec3(.045,.205,.143),.62':'vec3(.068,.306,.457),.48'});
+   diffuseColor.rgb*=1.0+grit*.56+mottling*.20-${apron?'edge*.15':'baseline*footfall*irregular*.10'};`)
+ }
+ material.customProgramCacheKey=()=>key+(apron?'-apron':'-paint')+'-v1'
 }
 
 /** Real court dimensions/orientations. Indoor courts remain inside their mapped halls. */
@@ -100,6 +113,8 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  // illustration takes the blue paint, with a green run-off at every site.
  surfaces.synthetic.color.multiply(new THREE.Color(.45,1.8,3.6))
  outer.color.multiply(new THREE.Color(.45,1.35,.65))
+ courtPaint(surfaces.synthetic,materials.finishes.hardCourt.map!,false)
+ courtPaint(outer,materials.finishes.hardCourt.map!,true)
  const {housing,lens}=createMapFloodlight()
  const seats:THREE.Matrix4[]=[],masts:THREE.Matrix4[]=[],posts:THREE.Matrix4[]=[]
  const post=createMapNetPost(),postFinish=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.59,metalness:.26})

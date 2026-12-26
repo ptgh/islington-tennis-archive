@@ -838,6 +838,32 @@ test('park planting and furniture stay within each green, clear of paths, rails,
  }
 })
 
+test('Maria Fidelis borders fit the mapped green and leave the enclosure and bench clear',()=>{
+ const court=boroughCourts.find(c=>c.id===1423690318)!,{ow}=boroughCourtDimensions(court)
+ const cell=boroughGeography.cells.find(c=>c.id==='-3_5')!
+ const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+ const green=data.parks.find(p=>p.id===1022714331)!
+ const materials=createBoroughMaterials(),tile=createBoroughTile(data,materials,undefined,cell.id)
+ try{
+  const geometry=materials.parkDetails.flowers
+  const mesh=tile.root.getObjectByName(geometry.name) as THREE.InstancedMesh
+  assert.equal(mesh.geometry,geometry)
+  assert.equal(mesh.count,8)
+  geometry.computeBoundingBox()
+  const {min,max}=geometry.boundingBox!,matrix=new THREE.Matrix4()
+  const courtSpace=new THREE.Matrix4().makeRotationY(court.rotation).setPosition(court.x,0,court.z).invert()
+  for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,matrix)
+   for(const u of [min.x,max.x])for(const v of [min.z,max.z]){
+    const p=new THREE.Vector3(u,max.y,v).applyMatrix4(matrix)
+    assert.ok(containsPoint(p.x,p.z,green.points)&&p.y<.1)
+    p.applyMatrix4(courtSpace)
+    assert.ok(Math.abs(p.x)>ow/20&&Math.abs(p.z)>.3)
+   }
+  }
+ }finally{tile.dispose();materials.dispose()}
+})
+
 test('park models share geometry across visits, with canopy proxies and night-only lamp pools',()=>{
  const materials=createBoroughMaterials(),models=materials.parkDetails
  const disposed=new Set<THREE.BufferGeometry>()
@@ -1000,7 +1026,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   gates.geometry.computeBoundingBox()
   const frame=gates.geometry.boundingBox!
   assert.ok(frame.min.y===0&&frame.max.y<=2.4)
-  assert.ok(frame.min.z>=-.13&&frame.max.z<=.4,'the enamel and cap stay close to the fence')
+  assert.ok(frame.min.z>=-.13&&frame.max.z<=.4,'the latch and cap stay close to the fence')
   for(let i=0;i<gates.count;i++){
    gates.getMatrixAt(i,matrix)
    const origin=new THREE.Vector3().setFromMatrixPosition(matrix)
@@ -1024,6 +1050,15 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
    assert.equal(pick(matrix.elements[12],matrix.elements[14]),null,'no seat in a neighbouring enclosure')
   }
   const layers=batches.filter(m=>m.material.customProgramCacheKey().startsWith('club-surface-')&&m.count!==boroughCourts.length)
+  const painted=layers.filter(m=>m.material.customProgramCacheKey().startsWith('club-surface-synthetic-'))
+  assert.equal(new Set(painted.map(m=>m.material.customProgramCacheKey())).size,4,'separate paint and apron for daylight and floodlights')
+  for(const {material} of painted){
+   const shader={vertexShader:THREE.ShaderLib.standard.vertexShader,fragmentShader:THREE.ShaderLib.standard.fragmentShader,uniforms:{} as Record<string,{value:unknown}>}
+   material.onBeforeCompile(shader as Parameters<typeof material.onBeforeCompile>[0],{} as THREE.WebGLRenderer)
+   assert.equal(shader.uniforms.courtAggregate.value,materials.finishes.hardCourt.map)
+   assert.match(shader.fragmentShader,/float baseline =/,'retains the scanned surface wear')
+   assert.equal(shader.fragmentShader.includes('vec2 lightOffset'),material.customProgramCacheKey().includes('floodlight'))
+  }
   const seen=new Map<number,number>()
   courts.setNight(true)
   assert.equal(glow.visible,true)
@@ -1093,6 +1128,28 @@ test('permanent courtside forks are capped and other trees gain limbs only at st
  try{
   assert.equal(trunkCount(3),40+32*3)
   assert.equal(trunkCount(12),40)
+ }finally{materials.dispose()}
+})
+
+test('beside a rotated fence, prune the tree without moving its surveyed base',()=>{
+ const court=boroughCourts.find(c=>c.id===1423690318)!
+ const {ow}=boroughCourtDimensions(court),materials=createBoroughMaterials()
+ const sizeAt=(gap:number)=>{
+  const x=court.x+Math.cos(court.rotation)*(ow/20+gap)
+  const z=court.z-Math.sin(court.rotation)*(ow/20+gap)
+  const tile=createBoroughTile({buildings:[],roads:[],parks:[],trees:[{id:1,points:[[x,z]]}],railways:[],water:[]},materials)
+  try{
+   const trunks=tile.root.children.find(m=>m instanceof THREE.InstancedMesh&&m.material===materials.trunk) as THREE.InstancedMesh
+   const matrix=new THREE.Matrix4()
+   trunks.getMatrixAt(0,matrix)
+   const base=new THREE.Vector3().setFromMatrixPosition(matrix)
+   assert.ok(Math.hypot(base.x-x,base.z-z)<.00002)
+   return new THREE.Vector3().setFromMatrixScale(matrix).y
+  }finally{tile.dispose()}
+ }
+ try{
+  assert.ok(sizeAt(.08)<sizeAt(1.8))
+  assert.equal(sizeAt(1.8),sizeAt(2.2))
  }finally{materials.dispose()}
 })
 

@@ -1,8 +1,10 @@
 import * as T from 'three'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ballRunner } from './ballRun.ts'
 import { createBallCrewKit, createChangeoverShade, createCourtClockCase, createCourtPad, createCourtsideKit,
-  createFlowerBorder, createLandmarkClock, createMatchBoard, createSpectatorKit, createStandAisle,
+  createLandmarkClock, createMatchBoard, createSpectatorKit, createStandAisle,
   createStandSeat, createUmpireChair } from './mapFurniture.ts'
+import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { createStandSpectators } from './standSpectators.ts'
 
 export type Collection = {x:number; y:number; side:number; end:number; net:boolean; duration:number}
@@ -84,8 +86,8 @@ export function createMatchStadium(venue:string,title:string) {
   const dark=green?'#11342c':'#142640'
   const trim=green?'#9674ad':'#eaceaf'
   const seats:T.Matrix4[]=[],people:T.Matrix4[]=[]
-  const pads:T.Matrix4[]=[],aisles:T.Matrix4[]=[],beds:T.Matrix4[]=[]
-  const steps:T.Matrix4[]=[],paints:string[]=[]
+  const pads:T.Matrix4[]=[],aisles:T.Matrix4[]=[]
+  const steps:T.Matrix4[]=[],paints:string[]=[],seatTones:string[]=[]
   function block(x:number,y:number,z:number,w:number,h:number,d:number,color:string) {
     steps.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
     paints.push(color)
@@ -114,7 +116,6 @@ export function createMatchStadium(venue:string,title:string) {
     node.rotation.y=yaw
     return node
   }
-  block(0,-.075,0,32.8,.13,20.1,'#50763f')
   const rows=venue==='centre'?9:venue==='number-one'?8:venue==='arena'?7:6
   const endWall=16.15, sideWall=9.76, padOffset=.125, halfCap=.081
   const endFace=endWall-padOffset-halfCap, sideFace=sideWall-padOffset-halfCap
@@ -154,24 +155,34 @@ export function createMatchStadium(venue:string,title:string) {
           continue
         }
         seats.push(seat)
-        if(random()<(green ? .79 : .73))people.push(seat)
+        const occupied=random()<(green ? .79 : .73)
+        if(occupied)people.push(seat)
+        // The pan is shaded under a seated spectator. Leave the upper
+        // tiers a shade cooler and dimmer than the courtside seats.
+        seatTones.push(occupied ? '#b9c1c7' : row<rows*.55 ? '#fffaf1' : '#e2e8ef')
       }
     }
     const rim=.28+rows*.91, top=1.95+rows*.325, span=width+rows*1.82+.8
     beam(0,top-.95,rim,span,1.84,.48,wall)
     beam(0,top,rim,span,.09,.51,trim)
     beam(0,top-.21,rim+.24,span,.13,.085,dark)
+    beam(0,top-.14,rim-.25,span,.07,.11,dark)
     const bays=Math.floor((span-1)/6)
     for(let i=-bays;i<=bays;i++) {
       beam(i*3,top-1,rim+.24,.16,1.78,.15,wall)
     }
   }
-  batch(new T.BoxGeometry(),tint('#ffffff'),steps,paints)
-  batch(createCourtPad(club),paint,pads)
+  const padding=createCourtPad(club)
+  const foam=padding.getAttribute('position'),dye=padding.getAttribute('color')
+  for(let i=0;i<foam.count;i++){
+    const light=.66+.34*T.MathUtils.smoothstep(foam.getY(i),0,1.22)
+    dye.setXYZ(i,dye.getX(i)*light,dye.getY(i)*light,dye.getZ(i)*light)
+  }
+  batch(padding,paint,pads)
   batch(createStandAisle(club),paint,aisles)
   const shadePaint=paint.clone()
   shadePaint.color.set('#c1c9ce')
-  batch(createStandSeat(club),shadePaint,seats)
+  batch(createStandSeat(club),shadePaint,seats,seatTones)
   const spectators=createStandSpectators(people,createSpectatorKit(),shadePaint)
   root.add(spectators.root)
 
@@ -179,6 +190,10 @@ export function createMatchStadium(venue:string,title:string) {
   const face=new T.MeshBasicMaterial({map:screen.texture,toneMapped:false})
   const display=new T.PlaneGeometry(3.6,1.14)
   for(const [x,z,yaw] of [[-8.2,-sideFace+.114,0],[-endFace+.114,0,Math.PI/2]]) {
+    // Sit the enamel case on a recessed plinth with a wider weather sill.
+    for(const [y,w,h,d,c] of [[.15,4.48,.31,.33,dark],[.299,4.65,.052,.385,wall],[.042,4.59,.084,.38,wall]] as const){
+      block(x,y,z,yaw?d:w,h,yaw?w:d,c)
+    }
     const base=group(root,x,1.02,z,yaw)
     mesh(base,board)
     mesh(base,display,face,0,0,.097).castShadow=false
@@ -189,17 +204,107 @@ export function createMatchStadium(venue:string,title:string) {
   const dial=createLandmarkClock().scale(.605,.605,.605).rotateX(-Math.atan(.4)).translate(0,.765,.405)
   batch(createCourtClockCase(club),paint,clocks).castShadow=true
   batch(dial,paint,clocks)
-  const shade=createChangeoverShade(club)
-  for(const side of [-1,1]) {
-    mesh(root,shade,paint,side*2.65,0,-7.4).rotation.y=Math.PI/2
+  // A single grass texture beneath the playable inset carries grain and
+  // contact shade where the walls and cabinets meet the turf.
+  const grass=document.createElement('canvas')
+  grass.width=820
+  grass.height=504
+  const ctx=grass.getContext('2d')!
+  ctx.setTransform(25,0,0,25,410,252)
+  ctx.fillStyle='#50763f'
+  ctx.fillRect(-16.4,-10.08,32.8,20.16)
+  for(let i=0;i<9000;i++){
+    const x=random()*32-16,z=random()*19.2-9.6
+    if(Math.abs(x)<11.4&&Math.abs(z)<6.2)continue
+    ctx.fillStyle=i%2?'#fbffd918':'#1528191c'
+    ctx.fillRect(x,z,.025+random()*.06,.028)
   }
-  // The exported trough extends 43 cm below the soil. Seat it on the
-  // grass and keep the inside edge outside the ball runners' paths.
+  function contact(x:number,z:number,width:number,depth:number){
+    ctx.save()
+    ctx.translate(x,z)
+    ctx.scale(width*.5,depth*.5)
+    const gradient=ctx.createRadialGradient(0,0,0,0,0,1)
+    gradient.addColorStop(0,'#12261acd')
+    gradient.addColorStop(.65,'#172d1d61')
+    gradient.addColorStop(1,'#172d1d00')
+    ctx.fillStyle=gradient
+    ctx.fillRect(-1,-1,2,2)
+    ctx.restore()
+  }
+  for(const side of [-1,1]){
+    contact(side*endFace,0,1.56,46)
+    contact(0,side*sideFace,72,1.56)
+  }
+  contact(-endFace+.18,0,1.05,6)
+  contact(-8.2,-sideFace+.18,6,1.05)
+  contact(-endFace+.3,7.5,1.15,4.2)
+  contact(8.2,-sideFace+.3,4.2,1.15)
+  contact(0,-8.2,1.9,1.75)
+  // Reuse the map's compact branch clusters for low planting, with
+  // cupped, scalloped flowers. Both batches stay out of the shadow atlas.
+  const greens:T.Matrix4[]=[],flowers:T.Matrix4[]=[],foliage:string[]=[],petals:string[]=[]
+  const palette=green?['#afa3d7','#9979b5','#e2cbea','#fff1d6']:['#c45755','#d47163','#e99981','#fff1d6']
+  function plant(x:number,z:number,y:number,side:number,count:number,spacing:number){
+    for(let j=0;j<count;j++){
+      const cx=x+(j-(count-1)/2)*spacing,cz=z+(random()-.5)*.19
+      const h=.15+random()*.16,w=spacing*(.87+random()*.4),cy=y+.56*h
+      greens.push(new T.Matrix4().makeRotationY(random()*Math.PI).scale(new T.Vector3(w,h,.245)).setPosition(cx,cy,cz))
+      foliage.push(['#537044','#6d874b','#486747','#829255'][Math.floor(random()*4)])
+      const colour=palette[Math.floor(random()*palette.length)]
+      for(let k=0;k<4;k++){
+        const angle=k*2.4+random(),size=.047+random()*.047
+        flowers.push(new T.Matrix4().makeRotationFromEuler(new T.Euler(-side*(.35+random()*.67),angle,-.44))
+          .scale(new T.Vector3(size,size,size)).setPosition(cx+w*.49*Math.cos(angle),cy+h*(.64+random()*.21),cz+.122*Math.sin(angle)))
+        petals.push(colour)
+      }
+    }
+  }
+  const shade=createChangeoverShade(club)
+  // Tuck the bench planters' broad blooms down into the lower foliage.
+  const pos=shade.getAttribute('position'),cloth=shade.getAttribute('color')
+  for(let i=0;i<pos.count;i++){
+    const y=pos.getY(i)
+    if(y>.44&&y<.85&&Math.abs(pos.getZ(i))>1.2)pos.setY(i,.44+(y-.44)*.38)
+    if(y>1.94){
+      const light=.67+.36*T.MathUtils.smoothstep(y,2.04,2.52)
+      cloth.setXYZ(i,cloth.getX(i)*light,cloth.getY(i)*light,cloth.getZ(i)*light)
+    }
+  }
+  toCreasedNormals(shade,.85)
+  // Single-ply fabric should cast a complete shadow, including the
+  // canopy itself rather than just the pole and its scalloped binding.
+  const fabric=paint.clone()
+  fabric.side=T.DoubleSide
+  for(const side of [-1,1]) {
+    mesh(root,shade,fabric,side*2.65,0,-7.4).rotation.y=Math.PI/2
+    contact(side*2.65,-7.4,5,1.67)
+    for(const end of [-1,1])plant(side*2.65+end*1.57,-7.4,.44,-1,4,.225)
+  }
   for(const x of [-12.7,-7.9,0,7.9,12.7])for(const side of [-1,1]) {
     if(side<0 && Math.abs(x)<10)continue
-    beds.push(new T.Matrix4().makeScale(.96,.8,.54).setPosition(x,.43*.8,side*9.07))
+    const z=side*9.07
+    block(x,.04,z,3.64,.10,.64,dark)
+    block(x,.19,z,3.78,.24,.74,wall)
+    block(x,.31,z,3.86,.05,.79,dark)
+    contact(x,z,5.35,1.53)
+    plant(x,z,.325,side,13,.284)
   }
-  batch(createFlowerBorder(club),paint,beds).castShadow=true
+  const bloom=new T.CircleGeometry(1,10).rotateX(-Math.PI/2)
+  const tips=bloom.getAttribute('position')
+  for(let i=1;i<tips.count;i++){
+    const r=i%2 ? 1 : .65
+    tips.setXYZ(i,tips.getX(i)*r,r*.42,tips.getZ(i)*r)
+  }
+  bloom.computeVertexNormals()
+  batch(createFoliageGeometry(true),paint,greens,foliage)
+  batch(bloom,tint('#ffffff'),flowers,petals)
+  batch(new T.BoxGeometry(),tint('#ffffff'),steps,paints)
+  const texture=new T.CanvasTexture(grass)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  const apron=mesh(root,new T.PlaneGeometry(32.8,20.16),new T.MeshStandardMaterial({map:texture}),0,-.01)
+  apron.rotation.x=-Math.PI/2
+  apron.castShadow=false
   const seat=group(root,0,0,-8.27,Math.PI/2)
   mesh(seat,createUmpireChair(club))
   const official=createCourtsideKit(club)
@@ -264,5 +369,5 @@ export function createMatchStadium(venue:string,title:string) {
       lastLook=state.time
     }
   }
-  return {root,update,background:new T.Color(dark),dispose(){screen.texture.dispose();disposeModels(root)}}
+  return {root,update,background:new T.Color(dark),dispose(){texture.dispose();screen.texture.dispose();disposeModels(root)}}
 }

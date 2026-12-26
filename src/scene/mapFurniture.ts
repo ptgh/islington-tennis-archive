@@ -352,7 +352,7 @@ export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(p
 export function createParkGate(){
   return paintedModel('Park court gates',[
     [parts.parkGate,'#24534a'],[parts.gateFittings,'#a3b5b0'],[parts.gateTrim,'#eacb84'],
-    [parts.gateScreen,'#194f41'],[parts.gateCoping,'#e4c989'],[parts.gateEnamel,'#c6d765'],
+    [parts.gateScreen,'#194f41'],[parts.gateCoping,'#e4c989'],
   ])
 }
 
@@ -395,7 +395,7 @@ export function createRallyKit(movingHead=false){
   return {
     shirt:model(parts.rallyPolo),
     whites:paintedModel('Rally whites',movingHead ? [[parts.rallyWhites,'#f6efd9']] :
-      [[parts.rallyWhites,'#f6efd9'],[parts.rallyVisor,'#f6efd9']]),
+      [[parts.rallyWhites,'#f6efd9'],[parts.rallyVisor,'#f6efd9'],[parts.rallyPeak,'#f6efd9']]),
     shoe:paintedModel('Court shoe',[[parts.rallyShoe,'#f5efda'],[parts.rallySole,'#395851']]),
     racket:paintedModel('Rally racquet',[
       [parts.rallyFrame,'#d9db9b'],[parts.rallyGrip,'#324e46'],[parts.rallyStrings,'#fff2cb'],
@@ -404,11 +404,53 @@ export function createRallyKit(movingHead=false){
 }
 
 export function createRallyHead(skin:string,hair:string,cap:boolean){
-  return paintedModel('Rally head',[
-    [parts.rallyFace,skin],[parts.rallyFeatures,cap?'#805043':'#5a352e'],
-    [parts.rallyEyes,cap?'#d5b89e':'#c39d80'],[parts.rallyIris,'#493329'],
-    [parts.rallyHair,hair],[parts.rallyCrown,cap?'#f7efd8':hair],[parts.rallyVisor,'#f7efd8'],
-  ])
+  const pieces:[typeof parts.timber,string][]=[
+    [parts.rallyFace,skin],[parts.rallyFeatures,cap?'#804f40':'#56342e'],
+    [parts.rallyEyes,cap?'#dfc3a8':'#c8a28b'],[parts.rallyIris,'#493329'],
+    [parts.rallyHair,hair],[parts.rallyVisor,'#f7efd8'],
+  ]
+  if(cap)pieces.push([parts.rallyCrown,'#f7efd8'],[parts.rallyPeak,'#f7efd8'])
+  else pieces.push([parts.rallyCrop,hair])
+  return paintedModel('Rally head',pieces)
+}
+
+export function createRallyHand(){
+  const grip=model(parts.rallyHand)
+  grip.name='Rally grip hand'
+  return grip
+}
+
+export function createRallyFreeHand(){
+  const palm=model(parts.rallyFreeHand)
+  palm.name='Rally toss hand'
+  return palm
+}
+
+const wristAxis=new THREE.Vector3(), palmNormal=new THREE.Vector3(), gripBasis=new THREE.Matrix4()
+const previousWrist=new THREE.Vector3()
+
+/** Lock the fingers around the handle (+Y), with the heel of the hand
+ * towards the elbow (+X). Ease only the roll as the elbow crosses the
+ * handle axis. Smoothing the whole pose would pull fingers off the grip. */
+export function orientRallyGrip(hand:THREE.Object3D,axis:THREE.Vector3,direction:THREE.Vector3,dt=0){
+  previousWrist.set(1,0,0).applyQuaternion(hand.quaternion).projectOnPlane(axis)
+  if(previousWrist.lengthSq()<.0025){
+    palmNormal.set(0,0,1).applyQuaternion(hand.quaternion)
+    previousWrist.crossVectors(axis,palmNormal)
+  }
+  previousWrist.normalize()
+  wristAxis.copy(direction).projectOnPlane(axis)
+  if(wristAxis.lengthSq()<.0025)wristAxis.copy(previousWrist)
+  else {
+    wristAxis.normalize()
+    if(dt>0){
+      palmNormal.crossVectors(axis,previousWrist)
+      const roll=Math.atan2(wristAxis.dot(palmNormal),wristAxis.dot(previousWrist))
+      wristAxis.copy(previousWrist).applyAxisAngle(axis,THREE.MathUtils.clamp(roll,-24*dt,24*dt))
+    }
+  }
+  palmNormal.crossVectors(wristAxis,axis)
+  hand.quaternion.setFromRotationMatrix(gripBasis.makeBasis(wristAxis,axis,palmNormal))
 }
 
 /** The seated kit uses the bench or chair's own metre frame. Keep the

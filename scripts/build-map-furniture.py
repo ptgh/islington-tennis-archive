@@ -1805,24 +1805,15 @@ def courtside_models():
     for fabric in [canvas, piping]:
         bmesh.ops.translate(fabric, vec=(0, 0, 2.7), verts=list(fabric.verts))
 
-    # Both sides of the gate have a legible panel. Stay below its existing
-    # post caps and inside the clear interval between fence uprights.
+    # Keep the centre of the gate open between the two side panels.
     screen = model("gateScreen", (.029, .128, .088), 400)
     railcap = model("gateCoping", (.815, .728, .476), 400)
-    badge = model("gateEnamel", (.612, .733, .219), 400)
     for side in [-1, 1]:
         band(screen, side*1.128, .76, .58, 1.45, .139)
         board(railcap, side*1.128, 1.49, .609, .073, .175)
         band(screen, side*1.395, 1.09, .075, 2.18, .108)
     board(screen, 0, 2.255, 2.9, .191, .435, at=-.127, bevel=.047)
     band(railcap, 0, 2.235, 2.898, .055, .046, -.35)
-    band(screen, 0, 1.623, 1.123, .87, .152)
-    for side in [-1, 1]:
-        rail(badge, [(.339*cos(i*tau/20), 1.623+.339*sin(i*tau/20))
-                     for i in range(20)], .026, side*.086)
-        for sign in [-1, 1]:
-            arc = [(sign*(.102+.011*i*i), 1.623+.077*i) for i in range(-3, 4)]
-            rail(screen, arc+[(x+sign*.043, z) for x,z in reversed(arc)], .017, side*.103)
 
 
 courtside_models()
@@ -2305,6 +2296,11 @@ def rally_models():
     sole = model("rallySole", (.09, .18, .15), 244)
     frame = model("rallyFrame", (.69, .77, .32), 245)
     handle = model("rallyGrip", (.04, .12, .1), 245)
+    hand = model("rallyHand", (.63, .31, .17), 245)
+    free = model("rallyFreeHand", (.63, .31, .17), 244.77)
+    # Display the hand gripping the racket in Blender. Export in its wrist frame.
+    bpy.data.objects["rallyHand"].rotation_euler.y = tau/4
+    bpy.data.objects["rallyHand"].scale *= 1/.82
     strings = model("rallyStrings", (.93, .87, .68), 245)
     face = model("rallyFace", (.63, .31, .17), 246)
     features = model("rallyFeatures", (.19, .09, .055), 246)
@@ -2313,6 +2309,8 @@ def rally_models():
     hair = model("rallyHair", (.1, .06, .035), 246)
     crown = model("rallyCrown", (.94, .87, .65), 246)
     visor = model("rallyVisor", (.94, .87, .65), 246)
+    peak = model("rallyPeak", (.94, .87, .65), 246)
+    crop = model("rallyCrop", (.07, .045, .028), 246.35)
 
     def oval(mesh, rows, sides=10):
         loft(mesh, [[(w*cos(a), d*sin(a)-forward, z) for a in (tau*i/sides for i in range(sides))]
@@ -2339,39 +2337,50 @@ def rally_models():
                       for z, w, seam in ((.326, .187, .019), (.395, .182, 0), (.486, .164, 0))])
     # The neck is the pivot. Shape the jaw, cheekbones and brow in
     # profile, leaving a little room under the brim to look up on serve.
-    oval(face, [(.932, .033, .039, .036), (.946, .059, .061, .024),
-                (.976, .078, .083, .011), (1.008, .088, .092, .005),
-                (1.032, .089, .09, .002), (1.049, .09, .094, .002),
+    oval(face, [(.929, .026, .032, .045), (.941, .052, .054, .031),
+                (.959, .069, .077, .013), (.979, .074, .084, .01),
+                (1.005, .087, .092, .005), (1.021, .088, .088, .003),
+                (1.037, .089, .091, .002), (1.049, .09, .094, .002),
                 (1.086, .089, .088, -.003), (1.117, .066, .068, -.007)], 16)
-    oval(face, [(.989, .007, .006, .094), (.995, .015, .01, .097),
-                (1.001, .012, .013, .099), (1.014, .008, .011, .096),
-                (1.044, .006, .006, .091)], 8)
+    oval(face, [(.987, .006, .005, .093), (.992, .014, .01, .096),
+                (.998, .011, .014, .097), (1.008, .008, .011, .095),
+                (1.035, .006, .006, .09)], 8)
     for s in (-1, 1):
-        loft(face, [[(s*(.087+w*cos(a)), .006+d*sin(a), z) for a in (tau*j/6 for j in range(6))]
-                    for z, w, d in ((.983, .006, .006), (1.007, .014, .016), (1.029, .008, .01))])
+        loft(face, [[(s*(.085+w*cos(a)), .006+d*sin(a), z) for a in (tau*j/6 for j in range(6))]
+                    for z, w, d in ((.984, .006, .006), (1.01, .014, .015), (1.029, .009, .009))])
         # Set the eye into the curve of the cheek, with a shaded upper lid
         # and the iris tucked just underneath the crease.
         for mesh, profile in (
-            (eyes, ((.018, .092, .001), (.03, .09, .005), (.04, .086, .005), (.055, .076, .001))),
-            (iris, ((.029, .091, .003), (.032, .091, .005), (.038, .089, .005), (.041, .087, .003)))):
+            (eyes, ((.018, .091, .001), (.026, .09, .004), (.035, .087, .005),
+                    (.044, .083, .004), (.053, .076, .001))),
+            (iris, ((.028, .091, .003), (.031, .091, .005), (.037, .089, .005), (.04, .087, .003)))):
             loft(mesh, [[(s*x, -d+back, 1.021+up*h) for back, up in
                          ((0, 1), (-.001, -1), (.004, -1), (.004, 1))] for x, d, h in profile])
         # A small reflection from the same side of both eyes.
-        x = s*.035-.002
-        rail(eyes, [(x-.0015, 1.022), (x+.0015, 1.021), (x, 1.024)], .004, -.09-s*.001)
-        for arc in (((.017, .094, 1.04), (.041, .09, 1.043), (.061, .074, 1.038)),
-                    ((.018, .093, 1.023), (.035, .09, 1.027), (.055, .077, 1.023)),
-                    ((0, .095, .967), (.012, .094, .967), (.026, .09, .97))):
+        x = s*.034-.002
+        rail(eyes, [(x-.0015, 1.022), (x+.0015, 1.021), (x, 1.024)], .005, -.091-s*.001)
+        for arc in (((.016, .093, 1.037), (.027, .092, 1.039), (.042, .085, 1.041), (.059, .072, 1.037)),
+                    ((.018, .092, 1.022), (.028, .092, 1.026), (.04, .087, 1.026), (.053, .077, 1.023)),
+                    ((0, .095, .968), (.006, .095, .968), (.016, .093, .968), (.025, .09, .971))):
             loft(features, [[(s*x, -d+back, z+up*t) for back, up in ((0, -1), (0, 1), (.011, 0))]
-                            for (x, d, z), t in zip(arc, (.002, .003, .001))])
+                            for (x, d, z), t in zip(arc, (.001, .002, .002, .001))])
     oval(hair, [(.969, .054, .025, -.046), (1.007, .084, .051, -.04),
                 (1.059, .095, .067, -.033), (1.086, .089, .068, -.025)], 12)
     oval(crown, [(1.064, .099, .103, -.003), (1.105, .095, .1, -.005),
                  (1.136, .076, .082, -.009), (1.155, .045, .049, -.012),
                  (1.16, .012, .014, -.012)], 12)
-    sweep(visor, [(0, 1.061, .109, -4), (0, 1.084, .107, -4)], 14)
-    loft(visor, [[(.101*cos(a), -.082-.086*sin(a), z-.012*sin(a))
-                  for a in (tau*j/14 for j in range(14))] for z in (1.068, 1.079)])
+    oval(crown, [(1.159, .011, .011, -.012), (1.164, .009, .009, -.012)], 8)
+    # The far player wears an open headband with a swept, asymmetric crop.
+    # Keep the brow visible from the elevated baseline camera.
+    loft(crop, [[(dx+w*cos(a), d*sin(a)+.004, z+.055*w*cos(3*a)) for a in
+                 (tau*j/14 for j in range(14))] for z,w,d,dx in
+                ((1.068,.098,.101,0), (1.103,.101,.105,0), (1.132,.078,.089,-.009),
+                 (1.147,.045,.053,-.017), (1.152,.019,.026,-.026))])
+    oval(visor, [(1.062, .1, .105, -.003), (1.081, .1, .105, -.003)], 16)
+    # The near player's cap has a shallow arched peak, tucked into the band.
+    loft(peak, [[(.093*u, -d*(1-.55*u*u), z-.017*u*u) for d,z in
+                 ((.066,1.07), (.148,1.074), (.148,1.081), (.066,1.079))]
+                for u in (j*.2 for j in range(-5,6))])
 
     # Low heel, longer toe box and a contrasting outsole. +Z in Three faces the net.
     oval(sole, [(-.04, .053, .103, .041), (-.027, .058, .112, .044)])
@@ -2388,29 +2397,56 @@ def rally_models():
     # Slim graphite beam with a protective head guard. Keep the centre
     # 430 mm along X in kit space so both rigs can aim the strings.
     rim = []
-    for i in range(20):
-        a = tau*i/20
+    for i in range(24):
+        a = tau*i/24
         rim.append([frame.verts.new((.43 + w*cos(a), y, h*sin(a)))
-                    for w, h, y in ((.174, .145, -.011), (.157, .129, -.011),
-                                    (.157, .129, .011), (.174, .145, .011))])
+                    for w, h, y in ((.174, .145, -.011), (.16, .132, -.011),
+                                    (.16, .132, .011), (.174, .145, .011))])
     for i, row in enumerate(rim):
         prev = rim[i-1]
         for j in range(4):
             frame.faces.new((prev[j-1], prev[j], row[j], row[j-1]))
     loft(handle, [[(.43+w*cos(a), y, h*sin(a)) for w, h, y in
                    ((.172, .143, -.009), (.178, .149, -.009), (.178, .149, .009), (.172, .143, .009))]
-                  for a in (tau*i/20 for i in range(-4, 5))])
+                  for a in (tau*i/24 for i in range(-5, 6))])
     for s in (-1, 1):
-        rail(frame, [(.098, 0), (.098, s*.018), (.181, s*.04), (.305, s*.101),
-                     (.298, s*.079), (.19, s*.024)], .022)
+        rail(frame, [(.098, 0), (.098, s*.016), (.181, s*.037), (.319, s*.104),
+                     (.301, s*.08), (.19, s*.022), (.121, 0)], .021)
     # Bevelled handle, flared butt and a contrasting finishing tape.
     for mesh, rows in ((handle, ((-.08, .024), (-.066, .024), (-.057, .019), (.122, .019))),
                        (frame, ((.097, .021), (.111, .021)))):
         loft(mesh, [[(x, r*cos(a), r*sin(a)) for a in (tau*i/8 for i in range(8))] for x, r in rows])
-    for k in range(-3, 4):
-        chord = (1-(k/4)**2)**.5
-        band(strings, .43+k*.039, 0, .004, .264*chord, .003, -.002)
-        band(strings, .43, k*.032, .32*chord, .004, .003, .002)
+    for k in range(-4, 5):
+        chord = (1-(k/5)**2)**.5
+        band(strings, .43+k*.032, 0, .003, .27*chord, .003, -.002)
+        band(strings, .43, k*.0265, .33*chord, .003, .003, .002)
+
+    # Wrist frame: +Z follows the handle and +X faces the elbow. Leave a
+    # bore around the grip, curl the fingers, then close the opposing thumb.
+    loft(hand, [[(x+w*cos(a), d*sin(a), z) for a in (tau*j/8 for j in range(8))]
+                for z,x,w,d in ((-.034,.023,.008,.013), (-.023,.025,.017,.025),
+                                (.02,.024,.017,.028), (.034,.02,.009,.017))])
+    for i,z in enumerate((-.025,-.009,.007,.025)):
+        # The index finger sits a little higher, apart from the other three.
+        loft(hand, [[((.022+r*cos(a))*cos(t), (.022+r*cos(a))*sin(t),
+                      z+r*sin(a)+(-.001 if i==3 else .0005)*t) for a in (tau*j/6 for j in range(6))]
+                    for t,r in ((-.55,.011), (-1.35,.01), (-2.16,.009),
+                                (-2.99,.009), (-3.78,.008), (-4.19,.006))])
+    loft(hand, [[(x,y+r*cos(a),z+r*sin(a)) for a in (tau*j/7 for j in range(7))]
+                for x,y,z,r in ((.031,.011,-.011,.014), (.017,.023,-.006,.014),
+                                (.001,.026,.001,.011), (-.013,.026,.008,.01), (-.019,.023,.012,.007))])
+
+    # Toss hand. +Z runs from wrist to fingers and +Y faces into the cup.
+    # Stagger the fingertips so the ball can roll off the index and middle.
+    oval(free, [(-.04,.019,.016,0), (-.017,.026,.017,.001),
+                (.005,.031,.014,0), (.019,.026,.01,-.004)], 7)
+    for x,tip in ((-.021,.055), (-.007,.059), (.007,.054), (.021,.044)):
+        loft(free, [[(x*spread+r*cos(a),y+r*sin(a),z) for a in (tau*j/5 for j in range(5))]
+                    for z,y,spread,r in ((.009,.002,.95,.009), (tip*.63,.005,1.11,.007),
+                                         (tip*.9,.013,1.16,.006), (tip,.021,1.13,.004))])
+    loft(free, [[(x+r*cos(a),y+r*sin(a),z) for a in (tau*j/6 for j in range(6))]
+                for z,x,y,r in ((-.026,-.014,.005,.01), (-.011,-.023,.01,.013),
+                                (.004,-.032,.02,.009), (.018,-.034,.027,.006))])
 
 
 rally_models()

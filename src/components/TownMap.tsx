@@ -519,9 +519,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if(!venue&&!site)return
       const points:THREE.Vector3[]=[]
       const sourceCourts=site?site.courts:courtsNearVenue(venue!.lat,venue!.lng)
-      // A direct tap follows the exact enclosure. Directory visits still frame the site.
+      // A single-court site has the same enclosure from the list or a tap.
+      // Multi-court visits still frame the whole site unless a court was picked.
       const {activeVisitId,activeCourtId}=runtimeRef.current
-      const focus=activeVisitId===id?sourceCourts.find(c=>c.id===activeCourtId):undefined
+      const focus=sourceCourts.length===1 ? sourceCourts[0] :
+        activeVisitId===id ? sourceCourts.find(c=>c.id===activeCourtId) : undefined
       if(focus){
         for(const {x,z} of rallyCorners(focus))for(const y of [0,focus.lit?1.2:.27])points.push(new THREE.Vector3(x,y,z))
       }else{
