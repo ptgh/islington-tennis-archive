@@ -90,7 +90,6 @@
 .court-outline{position:absolute;inset:0;z-index:1;width:100%;height:100%;pointer-events:none;fill:#ffe9a00a;stroke:#ffedabba;stroke-width:1.5;stroke-linejoin:round}
 .town-map--over-court .court-outline{stroke:#ffedab;fill:#ffe9a01a}
 .court-view-number{position:absolute;top:-9px;left:-9px;z-index:2;width:18px;height:18px;border-radius:50%;background:#faf8eaf0;color:#193f36;box-shadow:0 1px 5px #0c302e66;text-align:center;font:700 11px/18px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums;pointer-events:none;transition:none}
-.court-hover small span:not(:empty){display:block;color:#315d4c;margin-top:4px}
 .court-site:hover,.court-site:focus-visible{z-index:6}
 .court-site:hover .court-site__dot,.court-site:focus-visible .court-site__dot{scale:1.25}
 .court-site:hover .court-site__label,.court-site:focus-visible .court-site__label{background:#fff}
@@ -98,9 +97,10 @@
 .town-map--night .court-site__label{background:#1d3036e0;border-color:#ffffff1f;color:#e6eadb}
 .town-map--night .court-site__label small{color:#b5c2ae}
 .town-map--over-court:not(.town-map--moving) .town-map__canvas{cursor:pointer}
-.court-hover{position:absolute;left:0;top:0;z-index:8;align-items:baseline;flex-wrap:wrap;gap:4px 7px;width:max-content;max-width:calc(100% - 24px);padding:5px 11px;white-space:normal;border-radius:20px;background:#fbfaf0f2;border:1px solid #e2e2d499;color:#294237;box-shadow:0 3px 10px #233e2326;pointer-events:none}
-.court-hover b{min-width:0;overflow-wrap:anywhere;font:500 12px/1.3 Georgia,serif}
-.court-hover small{font:500 10px/1 'DM Sans',sans-serif;color:#6f7f70}
+.court-hover{position:absolute;left:0;top:0;z-index:8;flex-direction:column;gap:3px;width:max-content;max-width:calc(100% - 24px);padding:7px 12px;white-space:normal;border-radius:13px;background:#fbfaf0f7;border:1px solid #e2e2d499;color:#294237;box-shadow:0 3px 10px #233e2326;pointer-events:none}
+.court-hover b{overflow-wrap:anywhere;font:500 14px/1.2 Georgia,serif}
+.court-hover small{display:flex;align-items:center;flex-wrap:wrap;gap:3px;font:500 11px/1.3 'DM Sans',sans-serif;color:#315d4c}
+.court-hover small span:not(:empty){border-left:1px solid #b7c4ad;margin-left:4px;padding-left:7px;color:#526855}
 .court-site--covered .court-site__label{visibility:hidden}
 
 .map-destination__dismiss{display:grid;place-items:center;flex:none;width:32px;height:32px;background:#edf0e5;border-radius:8px;pointer-events:auto;touch-action:manipulation}

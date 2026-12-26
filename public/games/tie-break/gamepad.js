@@ -34,36 +34,61 @@ export function menuInput(panel, pressed) {
   } else if (pressed(0) && items.includes(item)) item.click();
 }
 
-export function connectPad(play, unplug) {
-  let moving = false, index = -1, previous = [], request = 0, last = 0, active = false;
+// Bind browser indices to ends of the court. A remaining pad must never
+// become its opponent when the other player disconnects mid-rally.
+export function assignPads(indices, previous, paired) {
+  const next = previous.map(index => indices.includes(index) ? index : null);
+  if (!paired && next[0] === null) next.reverse();
+  for (const index of indices) {
+    const free = next.indexOf(null);
+    if (free < 0) break;
+    if (!next.includes(index)) next[free] = index;
+  }
+  return next;
+}
+
+export function connectPad(play, paired, onChange) {
+  let indices = [null,null], request = 0, last = 0;
+  const previous = [[],[]], moving = [false,false];
   const pads = () => {
     try { return Array.from(navigator.getGamepads?.() || []).filter(p=>p?.connected && p.mapping==='standard'); }
     catch { return []; }
   };
   function poll(time) {
     request = 0;
-    const all = pads(), pad = all.find(p=>p.index===index) || all[0];
-    if (index >= 0 && pad?.index !== index && active) { active = false; unplug(); }
-    if (!pad) { index = -1; return; }
-    const held = pad.buttons.map(b=>b.pressed);
-    const pressed = id => held[id] && !previous[id];
-    const changed = index !== pad.index;
-    index = pad.index;
+    const all = pads(), both = paired();
+    const next = assignPads(all.map(p=>p.index),indices,both);
+    const changed = next.map((index,i)=>index!==indices[i]);
+    if (changed.some(Boolean)) onChange(next,indices);
+    indices = next;
+    if (!all.length) return;
     request = requestAnimationFrame(poll);
-    if (!document.hidden && document.hasFocus() && !changed) {
+    const panel = document.querySelector('dialog[open]');
+    const focused = !document.hidden && document.hasFocus();
+    let handled = false;
+    for (const [i,index] of indices.entries()) {
+      const pad = all.find(p=>p.index===index);
+      if (!pad) continue;
+      const held = pad.buttons.map(b=>b.pressed);
+      const old = previous[i];
+      previous[i] = held;
+      if (!focused || changed[i] || handled || (i && !both)) continue;
+      const pressed = id => held[id] && !old[id];
       const [x,y] = stick(pad), [rx,ry] = stick(pad,2), [mx,my] = analog(pad,0);
-      const panel = document.querySelector('dialog[open]');
-      const wasMoving = moving;
-      moving = !!(mx || my);
-      if (held.some((_,i)=>pressed(i)) || x || y || rx || ry || wasMoving) {
-        active = true;
-        document.documentElement.dataset.keyboard = '';
-        if (panel) menuInput(panel,pressed);
-        else play(pressed,x,y,Math.min(.05,(time-last)/1000),{mx,my,rx,ry,sprint:held[5]});
+      const wasMoving = moving[i];
+      moving[i] = !!(mx || my);
+      const edge = held.some((_,j)=>pressed(j));
+      if (!edge && !(x || y || rx || ry || wasMoving)) continue;
+      document.documentElement.dataset.keyboard = '';
+      if (panel) {
+        if (edge) { menuInput(panel,pressed); handled = true; }
+      } else {
+        // A menu/pause button changes the whole screen. Consume its frame
+        // once, while still sampling both players' button edges.
+        handled = !!play(i,pressed,x,y,Math.min(.05,(time-last)/1000),{mx,my,rx,ry,sprint:held[5]});
       }
     }
     last = time;
-    previous = held;
   }
   function start() { if (!request) request = requestAnimationFrame(poll); }
   window.addEventListener('gamepadconnected',start);

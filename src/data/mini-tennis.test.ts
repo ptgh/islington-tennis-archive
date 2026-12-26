@@ -311,7 +311,7 @@ test('the game matches the inset corners of every selectable enclosure from eith
 
 const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots, collectionPlan} =
   await import(new URL('../../public/games/tie-break/match.js',import.meta.url).href);
-const {stick} = await import(new URL('../../public/games/tie-break/gamepad.js',import.meta.url).href);
+const {stick,assignPads} = await import(new URL('../../public/games/tie-break/gamepad.js',import.meta.url).href);
 
 test('controller aim ignores drift, respects diagonals and lets the D-pad take over',()=>{
   const pad={axes:[.13,-.08],buttons:Array.from({length:16},()=>({pressed:false}))};
@@ -471,6 +471,53 @@ test('portrait play fits the mapped court across the screen from either end',()=
 });
 
 const {movePlayer,inReach}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+
+test('a disconnected gamepad leaves the other end assigned, even with sparse browser indices',()=>{
+  const start=assignPads([1,3],[null,null],false);
+  assert.deepEqual(start,[1,3]);
+  assert.deepEqual(assignPads([3,1],start,true),start);
+  const missing=assignPads([3],start,true);
+  assert.deepEqual(missing,[null,3]);
+  assert.deepEqual(assignPads([3,4],missing,true),[4,3]);
+  assert.deepEqual(assignPads([1],start,true),[1,null]);
+  assert.deepEqual(assignPads([3],missing,false),[3,null]);
+  assert.deepEqual(assignPads([],start,true),[null,null]);
+});
+
+test('both ends use the same screen directions but only reach their own half of the court',()=>{
+  for(const end of [1,-1]){
+    const p={x:end*11.4,y:end*1.6,vx:0,vy:0,moved:0};
+    for(let i=0;i<90;i++)movePlayer(p,1,0,true,false,end,1/120,end);
+    assert.equal(p.x,end*11.4);
+    assert.ok(p.y<end*1.6 && p.y*end>=.5);
+    for(let i=0;i<240;i++)movePlayer(p,0,-end,true,true,0,1/120,end);
+    assert.equal(p.x,end*1.1);
+    const b={x:end*.6,y:p.y,z:1.4,kind:'serve',landed:false};
+    assert.equal(inReach(p,b,end),false);
+    assert.equal(inReach(p,{...b,landed:true},end),true);
+    assert.equal(inReach(p,{...b,kind:'rally'},end),true);
+    assert.equal(inReach(p,{...b,kind:'rally',x:-b.x},end),false);
+    assert.equal(inReach(p,{...b,kind:'rally',z:2.7},end),false);
+    for(let i=0;i<240;i++)movePlayer(p,0,end,true,true,0,1/120,end);
+    assert.equal(p.x,end*12.55);
+  }
+});
+
+test('two-player tie-break pressure, server changes and winners use the correct side',()=>{
+  const m=newMatch('tie-break',0);
+  const servers=[];
+  for(let i=0;i<6;i++){
+    servers.push(server(m));
+    award(m,1,'winner',0);
+  }
+  assert.deepEqual(servers,[0,1,1,0,0,1]);
+  assert.equal(pressure(m,['P1','P2']),'Match point · P2');
+  assert.equal(award(m,1,'ace',0),'Match');
+  assert.equal(m.winner,1);
+  assert.deepEqual(m.stats.aces,[0,1]);
+  assert.deepEqual(m.stats.winners,[0,6]);
+  assert.ok(shots.smash.time<shots.volley.time);
+});
 
 test('manual movement is camera relative, bounded, and independent of the aiming stick',()=>{
   const pad={axes:[1,0,0,-1],buttons:[]};

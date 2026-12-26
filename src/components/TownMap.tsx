@@ -122,6 +122,8 @@ interface SceneHandle {
 const majorStation = (name:string) => name === 'Highbury & Islington' || name === 'Angel'
 const STATIONS = mapStations.map(s=>({...s,network:stationNetwork(s.lines)}))
 const CAMERA_OFFSET = new THREE.Vector3(275, 480, 475)
+// Clear the near fence and foreground foliage when following a single rally.
+const COURT_OFFSET = new THREE.Vector3(343, 618, 182)
 const landmarkViews=new Map([
   ['union-chapel',{offset:new THREE.Vector3(-800,530,445),height:2.34,desktop:42,phone:28}],
   ['clock-tower',{offset:new THREE.Vector3(130,480,835),height:2.53,desktop:51,phone:37}],
@@ -136,8 +138,8 @@ const landmarkViews=new Map([
 const DAY_BACKGROUND = '#b8bca8'
 /** Only miniature traffic moves on a still map: 30 frames a second is plenty, and drawing flat out just heats the machine. */
 const IDLE_FRAME_MS = 31
-/** Close enough that the players read at a one-court site; bigger venues still fit in view. */
-const RALLY_MAX_ZOOM = 44
+/** Site visits retain the neighbourhood around a court. A specific rally can come closer. */
+const SITE_MAX_ZOOM = 44
 /** Quiet map labels hide before they reach the header and the bottom row of buttons. */
 const LABEL_CLEAR_TOP = 110, LABEL_CLEAR_BOTTOM = 90
 
@@ -518,12 +520,13 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const focus=activeVisitId===id?sourceCourts.find(c=>c.id===activeCourtId):undefined
       for(const court of focus?[focus]:sourceCourts)for(const [x,z] of court.points)for(const y of [0,1.2])points.push(new THREE.Vector3(x,y,z))
       if(!points.length){const point=geoPosition(venue!.lat,venue!.lng);for(const x of [-5,5])for(const z of [-5,5])points.push(point.clone().add(new THREE.Vector3(x,0,z)))}
-      frameCourts(points,immediate)
+      frameCourts(points,immediate,!!focus)
     }
-    const frameCourts=(points:THREE.Vector3[],immediate=false)=>{
+    const frameCourts=(points:THREE.Vector3[],immediate:boolean,single:boolean)=>{
       if(!points.length)return
+      const offset=single?COURT_OFFSET:CAMERA_OFFSET
       const center=new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3()).setY(0)
-      const preview=camera.clone();preview.position.copy(center).add(CAMERA_OFFSET);preview.lookAt(center);preview.zoom=1
+      const preview=camera.clone();preview.position.copy(center).add(offset);preview.lookAt(center);preview.zoom=1
       preview.updateProjectionMatrix();preview.updateMatrixWorld()
       const projected=points.map(point=>point.clone().project(preview))
       const minX=Math.min(...projected.map(p=>p.x)),maxX=Math.max(...projected.map(p=>p.x))
@@ -536,7 +539,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       raycaster.ray.intersectPlane(ground,framedCenter)
       const available=visibleMapFrame()
       const zoom=Math.min((available.right-available.left)*.88/spanX,(available.bottom-available.top)*.82/spanY)
-      travel(framedCenter,THREE.MathUtils.clamp(zoom,.7,RALLY_MAX_ZOOM),immediate)
+      travel(framedCenter,THREE.MathUtils.clamp(zoom,.7,single?mapMaxZoom():SITE_MAX_ZOOM),immediate,offset)
     }
     const focus = (point: THREE.Vector3) => {
       camera.updateMatrixWorld()
@@ -951,6 +954,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       coverLabel(null)
       if(courtHoverRef.current)courtHoverRef.current.style.display='none'
     }
+    const pointerCancel=()=>{press=null;hideCourtHover()}
     const pointerMove=(event:PointerEvent)=>{
       if(event.pointerType!=='mouse')return
       const court=event.buttons?null:courtUnder(event),tip=courtHoverRef.current,name=courtHoverNameRef.current
@@ -973,21 +977,25 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       tip.style.display='flex'
       tip.style.maxWidth=''
       let tipBox=tip.getBoundingClientRect()
-      const pointerX=event.clientX-box.left,pointerY=event.clientY-box.top
-      let x=Math.max(12,Math.min(pointerX+14,box.width-tipBox.width-12))
-      const placeY=()=>{const above=pointerY-tipBox.height-12;return Math.max(12,Math.min(above>=12?above:pointerY+14,box.height-tipBox.height-12))}
+      // Keep the hint off the players and ball when there is room above the court.
+      const pitch=courtOutlineRef.current?.getBoundingClientRect()
+      const aboveCourt=pitch&&pitch.width>0&&pitch.top-box.top>LABEL_CLEAR_TOP+tipBox.height+12
+      const left=()=>aboveCourt?pitch.left-box.left+(pitch.width-tipBox.width)/2:event.clientX-box.left+14
+      const anchorY=(aboveCourt?pitch.top:event.clientY)-box.top
+      let x=Math.max(12,Math.min(left(),box.width-tipBox.width-12))
+      const placeY=()=>{const above=anchorY-tipBox.height-12;return Math.max(12,Math.min(above>=12?above:anchorY+14,box.height-tipBox.height-12))}
       let y=placeY()
       const toolbar=app?.querySelector('.map-toolbar')?.getBoundingClientRect()
       if(toolbar&&x+tipBox.width>toolbar.left-box.left-12&&x<toolbar.right-box.left&&y+tipBox.height>toolbar.top-box.top&&y<toolbar.bottom-box.top){
         // Leave the quality/zoom controls clear, wrapping the hint when needed.
         tip.style.maxWidth=`${Math.max(1,toolbar.left-box.left-24)}px`
-        tipBox=tip.getBoundingClientRect();x=Math.max(12,Math.min(pointerX+14,toolbar.left-box.left-tipBox.width-12));y=placeY()
+        tipBox=tip.getBoundingClientRect();x=Math.max(12,Math.min(left(),toolbar.left-box.left-tipBox.width-12));y=placeY()
       }
       tip.style.transform=`translate3d(${x}px,${y}px,0)`
     }
     renderer.domElement.addEventListener('pointerdown',pointerDown)
     renderer.domElement.addEventListener('pointerup',pointerUp)
-    renderer.domElement.addEventListener('pointercancel',pointerUp)
+    renderer.domElement.addEventListener('pointercancel',pointerCancel)
     renderer.domElement.addEventListener('pointermove',pointerMove)
     renderer.domElement.addEventListener('pointerleave',hideCourtHover)
     const doubleClick = (event: MouseEvent) => { event.preventDefault(); if(courtUnder(event))return; if(runtimeRef.current.activeVisitId&&runtimeRef.current.onReset)runtimeRef.current.onReset();else reset() }
@@ -1013,7 +1021,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       renderer.domElement.removeEventListener('dblclick', doubleClick)
       renderer.domElement.removeEventListener('pointerdown',pointerDown)
       renderer.domElement.removeEventListener('pointerup',pointerUp)
-      renderer.domElement.removeEventListener('pointercancel',pointerUp)
+      renderer.domElement.removeEventListener('pointercancel',pointerCancel)
       renderer.domElement.removeEventListener('pointermove',pointerMove)
       renderer.domElement.removeEventListener('pointerleave',hideCourtHover)
       renderer.domElement.removeEventListener('webglcontextlost', contextLost)
@@ -1108,7 +1116,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
           if(label)viewRefs.current.set(id,{position:new THREE.Vector3(x,.03,z),label})
           else viewRefs.current.delete(id)
         }}>{i+1}</span>)}
-      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}><b ref={courtHoverNameRef}/><small><small ref={courtHoverAction}>Watch a rally</small><span ref={courtHoverOperator}/></small></div>
+      <div className="court-hover" ref={courtHoverRef} aria-hidden="true" style={{display:'none'}}>
+        <b ref={courtHoverNameRef}/>
+        <small><Icon name="play" size={12}/><strong ref={courtHoverAction}>Watch a rally</strong><span ref={courtHoverOperator}/></small>
+      </div>
       <div className="town-map__labels" aria-label="Courts on the map">
         {venues.map((venue, index) => (
           <button

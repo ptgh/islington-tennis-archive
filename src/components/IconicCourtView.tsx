@@ -1,4 +1,4 @@
-import { attachMapOrbitGesture, orbitMapCamera } from '../scene/mapNavigation';
+import { attachMapOrbitGesture, clubCourtEye, clubOverviewEye, orbitMapCamera, zoomClubOverview } from '../scene/mapNavigation';
 import type { ViewSettings } from '../data/viewQuality'
 import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
@@ -753,6 +753,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     const lens = new ShaderPass(createLensFinish())
     composer.addPass(beauty); composer.addPass(occlusion); composer.addPass(output); composer.addPass(antialias); composer.addPass(lens)
     let viewSpan = 270
+    let mainCourt = mappedCourtPosition(activeId, COURTS[activeId][0].id)
     // Shift the projection, never the orbit pivot. The selected court stays
     // in the clear space when the sheet closes or the camera turns north.
     let sideInset = 0, bottomInset = 0, projectedZoom = 0
@@ -767,6 +768,9 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       bottomInset = bottom ? Math.max(0, element.clientHeight - details.offsetTop - 48) : 0
     }
     const updateProjection = () => {
+      if (projectedZoom && projectedZoom !== camera.zoom && !journey && !courtLabel.current) {
+        zoomClubOverview(camera, controls.target, projectedZoom, mainCourt)
+      }
       projectedZoom = camera.zoom
       const units = viewSpan / Math.max(1,element.clientHeight)
       world.setStandDetail(camera.zoom/units)
@@ -779,7 +783,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       camera.updateProjectionMatrix()
     }
     const overview = new THREE.Vector3(0,0,0)
-    const offset = new THREE.Vector3(420, 510, 680)
+    const offset = clubOverviewEye
     camera.position.copy(offset).add(overview)
     camera.lookAt(overview)
     const controls = new OrbitControls(camera, renderer.domElement)
@@ -865,7 +869,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       const width = Math.max(1,element.clientWidth - sideInset)
       const group = stop.id === 'outer' || stop.id === 'practice'
       // For a single pitch look over the roof edge, keeping the full baseline in view.
-      const eye = (group ? offset : new THREE.Vector3(345,775,425)).clone().add(target)
+      const eye = (group ? offset : clubCourtEye).clone().add(target)
       const span = group ? 158 : 48
       const destinationZoom = THREE.MathUtils.clamp(viewSpan / span * Math.min(1,width/element.clientHeight), 1.35, controls.maxZoom)
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -886,6 +890,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         }
         quality.pause()
         activeId = id; world = next
+        mainCourt = mappedCourtPosition(activeId, COURTS[activeId][0].id)
         world.scene.add(weatherWorld.root)
         beauty.scene = world.scene; occlusion.scene = world.scene
         renderer.domElement.setAttribute('aria-label', `Illustrated interactive courts at ${iconicClubs.find(item => item.id === id)?.name}.`)

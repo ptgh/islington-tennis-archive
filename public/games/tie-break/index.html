@@ -17,7 +17,7 @@
       <div class="team" id="rival"><b id="s1">0</b><span>Rival</span><i id="d1" role="img" aria-label="Serving"></i></div>
     </div>
     <div class="rally-strip"><span>Rally <b id="rally-count">0</b></span><span title="Most returns in one rally">Best <b id="best">0</b></span></div>
-    <button type="button" id="options" aria-haspopup="dialog" aria-controls="setup" aria-expanded="false" aria-label="Match settings, statistics and pixel archive">Match</button>
+    <button type="button" id="options" aria-haspopup="dialog" aria-controls="setup" aria-expanded="false" aria-label="Match settings, players, statistics and pixel archive" title="Choose one or two players, match format and court">Match</button>
     <div id="drill-score" role="status" aria-atomic="true">
       <strong id="attempt"></strong><span id="marks" aria-hidden="true"></span><span id="hits"></span>
     </div>
@@ -26,6 +26,7 @@
   <div id="run" aria-hidden="true"><i></i></div>
   <p id="status" role="status" aria-live="polite"></p>
   <nav class="court-tools" aria-label="Game controls">
+    <div id="ends"><span><b>P1</b><span id="shot0"></span></span><span><b>P2</b><span id="shot1"></span></span></div>
     <div id="shots" aria-label="Choose your shot" role="group">
       <button data-shot="drive" aria-keyshortcuts="1">Drive</button>
       <button data-shot="topspin" aria-keyshortcuts="2">Topspin</button>
@@ -47,10 +48,14 @@
     <h2 id="setup-heading">Match centre</h2>
     <p id="summary"></p>
     <table aria-label="Match statistics">
-      <thead><tr><th>Match stats</th><th>You</th><th>Rival</th></tr></thead>
+      <thead><tr><th>Current match</th><th>You</th><th>Rival</th></tr></thead>
       <tbody id="stats"></tbody>
     </table>
     <form method="dialog">
+      <div id="players" role="group" aria-label="Players">
+        <button type="button" aria-pressed="true">One player</button>
+        <button type="button" aria-pressed="false">Two players</button>
+      </div>
       <label id="venue-choice">Court
         <select id="venue">
           <option value="local">Current map court</option>
@@ -83,6 +88,11 @@
           <option value="manual">Manual · You move</option>
         </select>
       </label>
+      <section id="controllers" hidden>
+        <div role="status"><span></span><span></span></div>
+        <p></p>
+        Left stick to move, RB / R1 to sprint. Aim with the right stick and hit with A / ✕ or RT / R2.
+      </section>
       <p id="movement-guide" hidden>Move with the left stick, WASD or touch pad. Aim with the right stick, arrows or a tap. Hold RB or Shift to sprint.</p>
       <p id="reset-note">Starting a new match clears this score. Your best rally stays saved.</p>
       <div><button value="cancel" autofocus>Back to court</button><button value="new">Start match</button></div>
@@ -106,12 +116,13 @@
       <p class="model-guide"><strong>Placement.</strong> The lime sight marks your aim. The white marker closes in on the predicted bounce. On grass, expect a faster, lower rebound.</p>
       <p><strong>Movement.</strong> Assisted follows the ball. Choose Manual under Match to control your player. Run with the left stick or WASD, sprint with RB / R1 or Shift. On touch, drag the pad to move and stretch to the edge to sprint. Slide along your baseline before serving.</p>
       <p><strong>Manual returns.</strong> Run towards the white marker. Get behind the bounce or come forward to volley. Press hit early to prepare a swing, or plant your feet and hit as the ball arrives for more pace. You must be in reach.</p>
+      <p><strong>Two players.</strong> Open Match, select Two players and press a button on each standard gamepad. You share this screen. P1 wears green at the near end and P2 wears coral at the far end. Both sticks follow the screen. Move behind the serve and let it bounce. Choose Drive on a high volley for an overhead. If a pad disconnects, reconnect it and press Start.</p>
       <p><strong>Controller.</strong> Press a button to connect. Aim with the D-pad, left stick in Assisted or right stick in Manual. A / ✕ or RT / R2 hits, including a second tap to power serve. X / □ switches drive and topspin, B / ○ selects slice, Y / △ lob, LB / L1 drop, RB / R1 net approach in Assisted.</p>
       <p><strong>Menus.</strong> F or R3 toggles Full view. Start pauses. View / Create opens Match. Use the D-pad up and down to choose a setting, left and right to change it. A / ✕ confirms and B / ○ goes back.</p>
       <p><strong>Assisted movement.</strong> Select Rush net or press V before your shot. Aim and hit early to volley before the bounce. Choose Stay back to recover to the baseline.</p>
       <p><strong>Scoring.</strong> Win four points by two for a game. At deuce, win advantage and the next point. Six games by two win a set. At 6–6 play a tie-break to seven by two. Open Match for formats, difficulty, statistics and the pixel archive.</p>
     </div>
-    <p class="match-only"><span class="classic-only">Reach 7 points with a two-point lead to win. </span>The yellow dot marks the server. Best counts your returns in one rally.</p>
+    <p class="match-only"><span class="classic-only">Reach 7 points with a two-point lead to win. </span>The yellow dot marks the server. Best counts the near player’s returns in one rally.</p>
     <form method="dialog"><button autofocus>Back to court</button></form>
     <footer><a href="https://github.com/amirmushichge/pixel-plays" target="_blank" rel="noreferrer">Pixel Plays</a> · Amir Mushich · abhi · <a href="./LICENSE.txt" target="_blank" rel="noreferrer">MIT</a></footer>
   </dialog>

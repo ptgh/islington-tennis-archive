@@ -40,6 +40,23 @@ export function flightZoom(fromZoom: number, toZoom: number, cruise: number | nu
   return Math.exp(from + (to - from) * eased - dip * 4 * eased * (1 - eased));
 }
 
+/** Climb above the near roof as the grounds give way to the main show court.
+ * Follow the same path back out, leaving a manually panned or rotated view alone. */
+export const clubOverviewEye = new THREE.Vector3(420, 510, 680);
+export const clubCourtEye = new THREE.Vector3(345, 775, 425);
+export function zoomClubOverview(camera: THREE.OrthographicCamera, target: THREE.Vector3, previousZoom: number, court: {x:number; z:number}) {
+  const approach = (zoom:number) => THREE.MathUtils.smoothstep(Math.log(zoom), 0, Math.log(3.8));
+  const from = approach(previousZoom), to = approach(camera.zoom);
+  if (from === to) return;
+  const centre = new THREE.Vector3(court.x, 0, court.z);
+  const pivot = centre.clone().multiplyScalar(from);
+  const eye = clubOverviewEye.clone().lerp(clubCourtEye, from).add(pivot);
+  if (target.distanceToSquared(pivot) > 1e-8 || camera.position.distanceToSquared(eye) > 1e-8) return;
+  target.copy(centre).multiplyScalar(to);
+  camera.position.lerpVectors(clubOverviewEye, clubCourtEye, to).add(target);
+  camera.lookAt(target);
+}
+
 const OWN_SCROLLING = 'dialog,.tennis-atlas,.directory-panel,.ask-dialog,.map-courts__panel,.places-panel,.weather-panel,.lighting-popover,.map-view-panel';
 const FLOATS_OVER_MAP = '.pill,.icon-button,.map-toolbar,.map-footer,.app-header';
 /** Pins, labels and floating buttons sit on top of the canvas, so a gesture that starts on

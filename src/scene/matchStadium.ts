@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { ballRunner } from './ballRun.ts'
-import { createBallCrewKit, createChangeoverShade, createCourtsideKit, createFlowerBorder,
-  createMatchBoard, createSpectatorKit, createStandSeat, createUmpireChair } from './mapFurniture.ts'
+import { createBallCrewKit, createChangeoverShade, createCourtClockCase, createCourtPad, createCourtsideKit,
+  createFlowerBorder, createLandmarkClock, createMatchBoard, createSpectatorKit, createStandAisle,
+  createStandSeat, createUmpireChair } from './mapFurniture.ts'
 import { createStandSpectators } from './standSpectators.ts'
 
 export type Collection = {x:number; y:number; side:number; end:number; net:boolean; duration:number}
 type Match = {sets:number[][]; games:number[]; winner:number|null; format:string}
 export type StadiumState = {
-  venue:string; timer:number; time:number; match:Match|null; labels:string[]
+  venue:string; timer:number; time:number; match:Match|null; labels:string[]; twoPlayer?:boolean
   collection:Collection|null; server:number; ball:{x:number;y:number;z:number}
 }
 
@@ -27,7 +28,7 @@ export function disposeModels(root:T.Object3D) {
 }
 
 // One texture for both match boards, updated only when a score changes.
-function scorePanel(title:string,green:boolean) {
+export function scorePanel(title:string,green:boolean,accent=green?'#976ab0':'#ce6d5d') {
   const canvas=document.createElement('canvas')
   canvas.width=768
   canvas.height=244
@@ -36,14 +37,14 @@ function scorePanel(title:string,green:boolean) {
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=4
   let last=''
-  function update({match:m,labels,server}:StadiumState) {
+  function update({match:m,labels,server,twoPlayer}:StadiumState) {
     if(!m)return
-    const key=[server,...m.games,...m.sets,...labels,m.winner].join('/')
+    const key=[twoPlayer,m.format,server,...m.games,...m.sets,...labels,m.winner].join('/')
     if(last===key)return
     last=key
     ctx.fillStyle=green?'#102a21':'#122139'
     ctx.fillRect(0,0,768,244)
-    ctx.fillStyle=green?'#976ab0':'#ce6d5d'
+    ctx.fillStyle=accent
     ctx.fillRect(0,0,768,53)
     ctx.fillStyle='#fff8de'
     ctx.font='bold 38px Georgia'
@@ -55,7 +56,7 @@ function scorePanel(title:string,green:boolean) {
       const y=128+i*92
       ctx.fillStyle='#fff8de'
       ctx.textAlign='left'
-      ctx.fillText(i?'RIVAL':'YOU',68,y)
+      ctx.fillText(twoPlayer?'P'+(i+1):i?'RIVAL':'YOU',68,y)
       ctx.textAlign='center'
       if(m.format!=='set')m.sets.forEach((pair,j)=>ctx.fillText(String(pair[i]),first+interval*j,y))
       if(m.winner===null && m.format!=='tie-break')ctx.fillText(String(m.games[i]),first+interval*m.sets.length,y)
@@ -83,6 +84,7 @@ export function createMatchStadium(venue:string,title:string) {
   const dark=green?'#11342c':'#142640'
   const trim=green?'#9674ad':'#eaceaf'
   const seats:T.Matrix4[]=[],people:T.Matrix4[]=[]
+  const pads:T.Matrix4[]=[],aisles:T.Matrix4[]=[],beds:T.Matrix4[]=[]
   const steps:T.Matrix4[]=[],paints:string[]=[]
   function block(x:number,y:number,z:number,w:number,h:number,d:number,color:string) {
     steps.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
@@ -96,6 +98,7 @@ export function createMatchStadium(venue:string,title:string) {
       if(colors)obj.setColorAt(i,new T.Color(colors[i]))
     })
     root.add(obj)
+    return obj
   }
   function mesh(parent:T.Object3D,geometry:T.BufferGeometry,material:T.Material=paint,x=0,y=0,z=0) {
     const part=new T.Mesh(geometry,material)
@@ -113,19 +116,29 @@ export function createMatchStadium(venue:string,title:string) {
   }
   block(0,-.075,0,32.8,.13,20.1,'#50763f')
   const rows=venue==='centre'?9:venue==='number-one'?8:venue==='arena'?7:6
+  const endWall=16.15, sideWall=9.76, padOffset=.125, halfCap=.081
+  const endFace=endWall-padOffset-halfCap, sideFace=sideWall-padOffset-halfCap
+  const aisleSize=new T.Vector3(.7,.325,.91)
   let seed=rows*239
   const random=()=>((seed=seed*16807%2147483647)/2147483647)
   for(const side of [-1,1])for(const end of [false,true]) {
-    const depth=end?16.15:9.76, width=end?19.5:32.7
+    const depth=end?endWall:sideWall, width=end?19.5:32.7
     const yaw=end?side*Math.PI/2:side>0?0:Math.PI
     function beam(offset:number,y:number,distance:number,length:number,height:number,size:number,color:string) {
       const p=side*(depth+distance)
       if(end)block(p,y,offset,size,height,length,color)
       else block(offset,y,p,length,height,size,color)
     }
-    beam(0,.55,0,width,1.13,.28,wall)
-    beam(0,1.15,0,width,.08,.31,trim)
-    beam(0,.09,0,width,.18,.32,dark)
+    // Fit the Atlas padding to the lower game walls. Butt the short runs
+    // against the faces of the long runs so the rolled corners stay clean.
+    beam(0,.55,.09,width,1.13,.27,dark)
+    const run=2*(end?sideFace:endFace+2*halfCap), count=Math.ceil(run/2)
+    const padSize=new T.Vector3(1,.83,run/(2*count))
+    for(let i=0;i<count;i++) {
+      const offset=run*((i+.5)/count-.5), p=side*(depth-padOffset)
+      pads.push(new T.Matrix4().makeRotationY(end?0:Math.PI/2).scale(padSize)
+        .setPosition(end?p:offset,0,end?offset:p))
+    }
     for(let row=0;row<rows;row++) {
       const h=.89+row*.325, d=.66+row*.91, p=side*(depth+d)
       const span=width+row*1.82+(end?1.82:0)
@@ -133,19 +146,29 @@ export function createMatchStadium(venue:string,title:string) {
       const n=Math.floor((span-.8)/1.44)
       for(let i=-n;i<=n;i++) {
         const offset=i*.72
+        const seat=new T.Matrix4().makeRotationY(yaw).setPosition(end?p:offset,h,end?offset:p)
         if(Math.abs(i)%12===6) {
-          beam(offset,h+.04,d,.68,.08,.86,'#b9ad94')
+          // Each pair of treads rises to the next row. Leave a level landing at the top.
+          if(row<rows-1)aisles.push(seat.scale(aisleSize))
+          else beam(offset,h+.015,d,.68,.03,.86,'#b9ad94')
           continue
         }
-        const seat=new T.Matrix4().makeRotationY(yaw).setPosition(end?p:offset,h,end?offset:p)
         seats.push(seat)
         if(random()<(green ? .79 : .73))people.push(seat)
       }
     }
-    beam(0,1+rows*.325,.28+rows*.91,width+rows*1.82+.8,1.84,.48,wall)
-    beam(0,1.95+rows*.325,.28+rows*.91,width+rows*1.82+.8,.09,.51,trim)
+    const rim=.28+rows*.91, top=1.95+rows*.325, span=width+rows*1.82+.8
+    beam(0,top-.95,rim,span,1.84,.48,wall)
+    beam(0,top,rim,span,.09,.51,trim)
+    beam(0,top-.21,rim+.24,span,.13,.085,dark)
+    const bays=Math.floor((span-1)/6)
+    for(let i=-bays;i<=bays;i++) {
+      beam(i*3,top-1,rim+.24,.16,1.78,.15,wall)
+    }
   }
   batch(new T.BoxGeometry(),tint('#ffffff'),steps,paints)
+  batch(createCourtPad(club),paint,pads)
+  batch(createStandAisle(club),paint,aisles)
   const shadePaint=paint.clone()
   shadePaint.color.set('#c1c9ce')
   batch(createStandSeat(club),shadePaint,seats)
@@ -155,16 +178,28 @@ export function createMatchStadium(venue:string,title:string) {
   const board=createMatchBoard(club), screen=scorePanel(title,green)
   const face=new T.MeshBasicMaterial({map:screen.texture,toneMapped:false})
   const display=new T.PlaneGeometry(3.6,1.14)
-  for(const [x,z,yaw] of [[-8.2,-9.51,0],[-15.9,0,Math.PI/2]]) {
+  for(const [x,z,yaw] of [[-8.2,-sideFace+.114,0],[-endFace+.114,0,Math.PI/2]]) {
     const base=group(root,x,1.02,z,yaw)
     mesh(base,board)
     mesh(base,display,face,0,0,.097).castShadow=false
   }
-  const shade=createChangeoverShade(club), planter=createFlowerBorder(club)
+  // The enamel dials sit on the same raked cabinets as Court view.
+  const clocks=[new T.Matrix4().makeRotationY(Math.PI/2).setPosition(-endFace,0,7.5),
+    new T.Matrix4().setPosition(8.2,0,-sideFace)]
+  const dial=createLandmarkClock().scale(.605,.605,.605).rotateX(-Math.atan(.4)).translate(0,.765,.405)
+  batch(createCourtClockCase(club),paint,clocks).castShadow=true
+  batch(dial,paint,clocks)
+  const shade=createChangeoverShade(club)
   for(const side of [-1,1]) {
     mesh(root,shade,paint,side*2.65,0,-7.4).rotation.y=Math.PI/2
-    for(const z of [-9.1,9.1])mesh(root,planter,paint,side*12.7,0,z)
   }
+  // The exported trough extends 43 cm below the soil. Seat it on the
+  // grass and keep the inside edge outside the ball runners' paths.
+  for(const x of [-12.7,-7.9,0,7.9,12.7])for(const side of [-1,1]) {
+    if(side<0 && Math.abs(x)<10)continue
+    beds.push(new T.Matrix4().makeScale(.96,.8,.54).setPosition(x,.43*.8,side*9.07))
+  }
+  batch(createFlowerBorder(club),paint,beds).castShadow=true
   const seat=group(root,0,0,-8.27,Math.PI/2)
   mesh(seat,createUmpireChair(club))
   const official=createCourtsideKit(club)

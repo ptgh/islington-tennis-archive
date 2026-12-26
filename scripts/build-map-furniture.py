@@ -2312,23 +2312,28 @@ def rally_models():
                     for z, w, d, forward in rows])
 
     # Tapered shoulders, turned collar, split shorts and a curved visor.
-    oval(polo, [(.473, .173, .117, 0), (.54, .152, .102, 0),
-                (.802, .226, .135, .012), (.89, .087, .08, .01)])
+    oval(polo, [(.473, .171, .115, 0), (.544, .154, .104, 0),
+                (.581, .168, .112, .004), (.802, .226, .135, .012),
+                (.834, .201, .124, .012), (.89, .087, .08, .01)])
     # A knitted waist band and cream piping across the back yoke.
     oval(whites, [(.49, .174, .118, 0), (.505, .169, .115, 0)])
-    oval(whites, [(.761, .219, .135, .01), (.776, .224, .137, .011)])
-    oval(whites, [(.86, .116, .09, .015), (.913, .081, .074, .015)])
+    oval(whites, [(.763, .222, .137, .01), (.777, .225, .139, .011)])
+    oval(whites, [(.86, .143, .11, .012), (.886, .098, .082, .015),
+                  (.913, .088, .076, .015)])
     for s in (-1, 1):
         rail(whites, [(s*.01, .88), (s*.088, .891), (s*.071, .816)], .041, -.113)
         loft(whites, [[(s*x, y, z) for x, y in ((seam, -.096), (.123, -.108), (w, -.062),
                                               (w, .062), (.123, .108), (seam, .096))]
                       for z, w, seam in ((.326, .195, .026), (.395, .182, 0), (.486, .163, 0))])
     sweep(whites, [(0, 1.066, .111, 0), (0, 1.098, .114, 0)], 10)
-    oval(whites, [(1.062, .116, .087, .099), (1.081, .115, .085, .098)])
+    # Dropped visor nose and a curved lip that shades the face on the toss.
+    loft(whites, [[(.116*cos(a), -.098-.094*sin(a), z-.023*sin(a))
+                   for a in (tau*i/10 for i in range(10))] for z in (1.062, 1.078)])
 
     # Low heel, longer toe box and a contrasting outsole. +Z in Three faces the net.
-    oval(sole, [(-.04, .072, .12, .045), (-.019, .072, .12, .045)])
-    oval(shoe, [(-.021, .07, .118, .045), (.02, .067, .111, .04), (.057, .056, .058, 0)])
+    oval(sole, [(-.04, .068, .114, .041), (-.024, .074, .125, .046)])
+    oval(shoe, [(-.024, .073, .124, .046), (.009, .068, .12, .046),
+                (.03, .062, .087, .026), (.057, .056, .058, 0)])
     sweep(shoe, [(0, .05, .053, 0), (0, .108, .053, 0)], 6)
 
     # Heel tabs, striped crew socks and three raised lace bars.
@@ -2355,9 +2360,11 @@ def rally_models():
     band(frame, -.073, 0, .022, .058, .058)
     for i in range(3):
         band(frame, -.041+.032*i, 0, .007, .049, .049)
-    for k in (-1, 0, 1):
-        band(strings, .43+k*.071, 0, .009, .234 if k else .26, .006, -.0035)
-        band(strings, .43, k*.056, .29 if k else .331, .009, .006, .0035)
+    # Cut each string to the chord of the oval, ending just inside the rim.
+    for k in range(-2, 3):
+        chord = (1-(k/3)**2)**.5
+        band(strings, .43+k*.053, 0, .007, .262*chord, .006, -.0035)
+        band(strings, .43, k*.042, .331*chord, .007, .006, .0035)
 
 
 rally_models()

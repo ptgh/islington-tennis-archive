@@ -27,11 +27,11 @@ function wonMatch(m, i) {
   const needed = m.format === 'five' ? 3 : m.format === 'three' ? 2 : 1;
   return 1 + m.sets.filter(pair => pair[i] > pair[1-i]).length >= needed;
 }
-export function pressure(m) {
+export function pressure(m, names = ['You','Rival']) {
   const i = m.points[0] > m.points[1] ? 0 : 1;
   if (wonGame(m, i, 1)) {
     const what = wonSet(m, i) ? wonMatch(m, i) ? 'Match' : 'Set' : server(m) === i ? 'Game' : 'Break';
-    return what + ' point · ' + (i ? 'Rival' : 'You');
+    return what + ' point · ' + names[i];
   }
   if (!inTieBreak(m) && m.points[0] >= 3 && m.points[0] === m.points[1]) return 'Deuce';
   return '';
@@ -77,6 +77,7 @@ export const shots = {
   slice: { time:1.08, bounce:.52, carry:.52 },
   lob: { time:1.42, bounce:.61, carry:.38 },
   drop: { time:1.03, bounce:.47, carry:.28 },
+  smash: { time:.68, bounce:.78, carry:.69 },
   volley: { time:.79, bounce:.58, carry:.55 },
 };
 

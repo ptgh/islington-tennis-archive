@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap } from '../scene/mapNavigation.ts';
+import { clubCourtEye,clubOverviewEye,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
 
 test('station names yield to court pins, neighbouring signs and the viewport edge',()=>{
@@ -30,6 +30,29 @@ test('map orbit preserves geographic focus, distance and zoom and clamps tilt',(
  assert.ok(Math.abs(north.theta)<1e-10&&Math.abs(north.phi-.2)<1e-10);
  assert.ok(Math.abs(north.radius-distance)<1e-10);
  assert.deepEqual(target,original);assert.equal(camera.zoom,3);
+});
+
+test('club overview zoom centres the show court above the roof and backs out along the same path',()=>{
+ const camera=new THREE.OrthographicCamera(),target=new THREE.Vector3(),court=new THREE.Vector3(18,0,28);
+ camera.position.copy(clubOverviewEye);
+ const zoom=(scale:number)=>{
+   const previous=camera.zoom;camera.zoom=scale;
+   zoomClubOverview(camera,target,previous,court);
+ };
+ zoom(2);
+ const halfway=target.clone();
+ assert.ok(halfway.x>0&&halfway.x<court.x);
+ zoom(1.25**6);
+ assert.deepEqual(target,court);
+ assert.deepEqual(camera.position.clone().sub(target),clubCourtEye);
+ zoom(2);assert.deepEqual(target,halfway);
+ zoom(1);assert.deepEqual(target,new THREE.Vector3());assert.deepEqual(camera.position,clubOverviewEye);
+ target.x=10;camera.position.x+=10;
+ zoom(2);assert.equal(target.x,10,'pan keeps its own pivot');
+ target.x=0;camera.position.copy(clubOverviewEye);camera.zoom=1;
+ orbitMapCamera(camera,target,0,1.4,'north',0);
+ const north=camera.position.clone();
+ zoom(4);assert.deepEqual(camera.position,north,'manual orbit retains north');
 });
 test('tour actions are limited to routes with stored road geometry',()=>{
  for(const id of ['19','30','43','393'])assert.equal(supportsBusTour(id),true);
