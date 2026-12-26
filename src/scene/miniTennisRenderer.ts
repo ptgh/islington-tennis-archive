@@ -1,16 +1,16 @@
 import * as T from 'three'
-import { createMapBench, createMapCourtKit, createMapNetPost, createRallyKit } from './mapFurniture.ts'
+import { createFlowerBorder, createMapBench, createMapCourtKit, createMapNetPost, createRallyKit } from './mapFurniture.ts'
 import { townCourtSurface } from './clubSurfaces.ts'
 import { applySceneGrade, SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { createMatchStadium, disposeModels, type StadiumState } from './matchStadium.ts'
 
 type Point = { x:number; y:number; z:number }
-type Player = { x:number; y:number; serving:boolean; moved:number; swing:number; contact?:Point }
+type Player = { x:number; y:number; serving:boolean; moved:number; vy?:number; swing:number; contact?:Point }
 type State = StadiumState & {
-  who:Player[]; queuedHit:boolean; phase:string
+  who:Player[]; manual:boolean; queuedHit:boolean; phase:string
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean }
 }
-type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; baseline:boolean; redraw:()=>void }
+type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; baseline:boolean; immersive:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
 type Draw = (state:State, aim:Point|null, classic:boolean)=>void
 type Game = Window & { attachCourt?:(draw:Draw|null)=>Projection }
 const { smoothstep } = T.MathUtils
@@ -63,6 +63,55 @@ function paintCourt(surface:string) {
   return texture
 }
 
+// A separate illustrated surround for local matches in Full view. The map
+// keeps its original camera and geometry. Build only on first use.
+function parkSurround(){
+  const root=new T.Group()
+  const blocks:T.Matrix4[]=[],colours:string[]=[]
+  function block(x:number,y:number,z:number,w:number,h:number,d:number,colour:string){
+    blocks.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+    colours.push(colour)
+  }
+  block(0,-.19,0,210,.2,210,'#427345')
+  block(0,-.062,0,31,.1,18.6,'#346957')
+  block(-18,-.085,0,2,.1,130,'#b0a188')
+  const fence='#204839', canvas='#28584b'
+  for(const s of [-1,1]){
+    block(0,.8,s*9.2,31,1.6,.08,canvas)
+    block(0,1.62,s*9.2,31,.06,.1,'#d7ce9b')
+    for(let i=-5;i<=5;i++)block(i*3.1,1,s*9.24,.09,2,.1,fence)
+  }
+  block(-15.42,1.13,0,.12,2.26,18.4,canvas)
+  block(-15.42,2.28,0,.14,.065,18.5,'#d7ce9b')
+  for(let i=-3;i<=3;i++)block(-15.34,1.28,i*3.05,.11,2.56,.1,fence)
+  const crowns:T.Matrix4[]=[],leaves:string[]=[]
+  for(let i=0;i<42;i++){
+    const x=i<18?-22-Math.cos(i*7)*1.3:-16+(i%12)*3.6
+    const z=i<18?(i-8.5)*4.8:(i<30?-1:1)*(13+Math.cos(i)*1.4)
+    block(x,1.6,z,.32,3.6,.3,'#654e39')
+    for(let k=0;k<6;k++){
+      const a=i+k*2.4, r=1.36+.4*Math.cos(a)
+      crowns.push(new T.Matrix4().makeScale(r*1.25,r,r).setPosition(x+Math.cos(a)*1.26,3+k*.42,z+Math.sin(a)*1.26))
+      leaves.push(['#214d36','#2c5c39','#35683e','#437644','#538345','#6e934d'][k])
+    }
+  }
+  function batch(geometry:T.BufferGeometry,matrices:T.Matrix4[],tints?:string[]){
+    const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({vertexColors:!tints}),matrices.length)
+    matrices.forEach((matrix,i)=>{
+      mesh.setMatrixAt(i,matrix)
+      if(tints)mesh.setColorAt(i,new T.Color(tints[i]))
+    })
+    mesh.receiveShadow=true
+    root.add(mesh)
+  }
+  batch(new T.BoxGeometry(),blocks,colours)
+  batch(new T.IcosahedronGeometry(1,0),crowns,leaves)
+  const beds:T.Matrix4[]=[]
+  for(const s of [-1,1])for(let j=0;j<5;j++)beds.push(new T.Matrix4().setPosition(-14.75,0,s*(3+j*1.32)))
+  batch(createFlowerBorder(),beds)
+  return root
+}
+
 // The game clock and all input stay in the original iframe. A second, inert
 // canvas shares its grid cell underneath the transparent drill markings.
 export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(name:string)=>void) {
@@ -110,6 +159,18 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   const wood=solid('#af7852'),iron=solid('#28493e')
   const bench=createMapBench(wood,iron), accessories=createMapCourtKit()
   wood.dispose()
+  // Mipmapped weave stays legible close up and softens in the map view.
+  const weave=document.createElement('canvas')
+  weave.width=weave.height=32
+  const thread=weave.getContext('2d')!
+  thread.fillStyle='#ffffff3a'
+  thread.fillRect(0,0,32,32)
+  thread.fillStyle='#fff'
+  thread.fillRect(0,0,5,32)
+  thread.fillRect(0,0,32,5)
+  const netting=new T.CanvasTexture(weave)
+  netting.wrapS=netting.wrapT=T.RepeatWrapping
+  netting.repeat.set(52,8)
   const ivory=solid('#fff6dc')
   for(const s of [-1,1]){
     mesh(ground,posts,paint,0,0,s*6.12)
@@ -123,7 +184,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     tape.scale.set(.068,.081,6.13)
     tape.rotation.x=-s*.022
     const screen=mesh(ground,new T.PlaneGeometry(6.12,.93),new T.MeshStandardMaterial({
-      color:'#113733',side:T.DoubleSide,transparent:true,opacity:.42,depthWrite:false
+      color:'#113733',map:netting,side:T.DoubleSide,transparent:true,opacity:.87,depthWrite:false
     }),0,.502,s*3.06)
     screen.rotation.y=Math.PI/2
     screen.rotation.x=-s*.022
@@ -187,14 +248,19 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         hit.z+=sweep*.51
         strings.lerp(hit,swing)
       }
-      const axis=strings.clone().sub(new V(.21,.746,0)).normalize()
+      const shoulderPivot=new V(.21,.746,0)
+      // A sprint can carry the body past the contact point during follow-through.
+      const axis=strings.clone().sub(shoulderPivot).clampLength(.45,.988)
+      strings.copy(shoulderPivot).add(axis)
+      axis.normalize()
       const hold=strings.clone().addScaledVector(axis,-.43)
       racket.position.copy(hold)
       const facing=new V(0,0,1)
       const across=facing.clone().cross(axis).normalize()
       racket.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(axis,across,axis.clone().cross(across)))
       for(const {side,thigh,calf,foot,sleeve,upper,lower,wrist,hand} of limbs){
-        const ankle=new V(side*(.144+.08*(1-running)),.039+Math.max(0,-step*side)*.115,step*side*.21)
+        const shuffle=state.manual && i===0 ? (person.vy??0)/Math.max(1,person.moved) : 0
+        const ankle=new V(side*(.144+.08*(1-running)+step*shuffle*.096),.039+Math.max(0,-step*side)*.115,step*side*.21*(1-Math.abs(shuffle)))
         const hip=new V(.095*side,.4,0)
         const knee=hip.clone().lerp(ankle,.5)
         knee.z+=.07+Math.max(0,step*side)*.08
@@ -211,6 +277,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     }
   }
   const players=[player(0),player(1)]
+  const feet=new T.Mesh(new T.RingGeometry(.62,.666,48),new T.MeshBasicMaterial({
+    transparent:true,depthWrite:false,opacity:.72,toneMapped:false
+  }))
+  feet.rotation.x=-Math.PI/2
+  scene.add(feet)
   const ball=mesh(scene,sphere,new T.MeshStandardMaterial({color:'#e1ed59',emissive:'#515510'}))
   ball.scale.setScalar(.195)
   // A screen-facing sight stays round regardless of court aspect or camera.
@@ -250,43 +321,71 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   }
   const aim=marker(false),landing=marker(true)
   const camera=new T.OrthographicCamera()
+  const baselineCam=new T.PerspectiveCamera(35,1,.1,180)
+  const ray=new T.Vector3()
+  const backdrop=new T.Color('#396342')
+  let park:T.Group|undefined, immersive=false
+  function pick(x:number,y:number){
+    ray.set(2*x/game.innerWidth-1,1-2*y/game.innerHeight,.5).unproject(baselineCam).sub(baselineCam.position)
+    ray.multiplyScalar(-baselineCam.position.y/Math.min(-.0001,ray.y)).add(baselineCam.position)
+    return {x:ray.x,y:ray.z}
+  }
   let projection:Projection, ppm=1, current='', grass:T.CanvasTexture|undefined
   let stadium:ReturnType<typeof createMatchStadium>|undefined
   function draw(state:State,target:Point|null,classic:boolean){
     if(canvas.hidden!==classic)canvas.hidden=classic
     const venue=state.match?state.venue:'local'
-    if(current!==venue) {
-      current=venue
-      stadium?.dispose()
-      const label=venue==='local'?'':Array.from(game.document.querySelectorAll<HTMLOptionElement>('#venue option')).find(o=>o.value===venue)?.textContent||''
-      stadium=label?createMatchStadium(venue,label.split(' · ').pop()!):undefined
-      if(stadium)scene.add(stadium.root)
-      scene.background=stadium?.background??null
-      courtMaterial.map=stadium?(grass??=paintCourt('grass')):texture
-      onVenue?.(label)
+    if(current!==venue || immersive!==projection.immersive) {
+      immersive=projection.immersive
+      if(immersive && venue==='local' && !park){
+        park=parkSurround()
+        scene.add(park)
+      }
+      if(park)park.visible=immersive && venue==='local'
+      if(current!==venue) {
+        current=venue
+        stadium?.dispose()
+        const label=venue==='local'?'':Array.from(game.document.querySelectorAll<HTMLOptionElement>('#venue option')).find(o=>o.value===venue)?.textContent||''
+        stadium=label?createMatchStadium(venue,label.split(' · ').pop()!):undefined
+        if(stadium)scene.add(stadium.root)
+        courtMaterial.map=stadium?(grass??=paintCourt('grass')):texture
+        onVenue?.(label)
+      }
+      scene.background=stadium?.background??(immersive?backdrop:null)
       resize()
     }
     if(classic || !projection)return
     const b=state.ball
     players.forEach(update=>update(state,projection))
+    feet.visible=state.manual && (state.phase==='serve-wait'||state.phase==='rally')
+    if(feet.visible){
+      feet.position.set(state.who[0].x*projection.x,.015,state.who[0].y*projection.y)
+      feet.material.color.set(state.queuedHit?'#eaff73':'#fff8df')
+    }
     ball.scale.setScalar(.195)
     ball.position.set(b.x*projection.x,b.z,b.y*projection.y)
     stadium?.update(state,ball,ppm)
     const size=T.MathUtils.clamp(.86*ppm,21,33)
+    const markerScale=(sprite:T.Sprite)=>{
+      if(!immersive)return size/ppm
+      const depth=-ray.copy(sprite.position).applyMatrix4(baselineCam.matrixWorldInverse).z
+      return size*2*depth/(game.innerHeight*baselineCam.projectionMatrix.elements[5])
+    }
     aim.visible=!!target && !(state.phase==='rally' && b.by===0)
     if(target) {
       aim.position.set(target.x*projection.x,.012,target.y*projection.y)
-      aim.scale.setScalar(size/ppm*(state.queuedHit ? .8 : 1))
+      aim.scale.setScalar(markerScale(aim)*(state.queuedHit ? .8 : 1))
     }
     landing.visible=state.phase==='rally' && b.by===1 && !b.volley && !b.landed && !!b.land
     if(landing.visible && b.land) {
       landing.position.set(b.land.x*projection.x,.012,b.land.y*projection.y)
-      landing.scale.setScalar(size/ppm*(1.24-.62*smoothstep(b.t,0,b.T)))
+      landing.scale.setScalar(markerScale(landing)*(1.24-.62*smoothstep(b.t,0,b.T)))
     }
-    renderer.render(scene,camera)
+    renderer.render(scene,immersive?baselineCam:camera)
   }
   input.after(canvas)
   projection=game.attachCourt(draw)
+  projection.pick=pick
   function resize(){
     const rect=input!.getBoundingClientRect()
     if(!rect.width||!rect.height)return
@@ -294,7 +393,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     ground.scale.set(projection.x,1,projection.y)
     // The input canvas remains the projection reference. Extend the same
     // camera beyond it to show the stands behind the HUD, including on resize.
-    const w=stadium?game.innerWidth:rect.width,h=stadium?game.innerHeight:rect.height
+    const wide=stadium||immersive
+    const w=wide?game.innerWidth:rect.width,h=wide?game.innerHeight:rect.height
     const cx=(stadium?rect.left:0)+ox*rect.width/width
     const cy=(stadium?rect.top:0)+oy*rect.height/height
     ppm=rect.width*scale/width
@@ -302,9 +402,26 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     camera.lookAt(0,0,0)
     Object.assign(camera,{left:-cx/ppm,right:(w-cx)/ppm,top:cy/ppm,bottom:(cy-h)/ppm,near:.1,far:90})
     camera.updateProjectionMatrix()
+    if(immersive){
+      // Frame the near player's feet, far toss and both tramlines. Raise
+      // the sightline on phones. The off-axis frustum accounts for the HUD.
+      const ratio=rect.width/rect.height
+      const portrait=T.MathUtils.clamp(1.5-ratio,0,1)
+      const distance=24+portrait*10, rise=8.8+portrait*33
+      const near=Math.atan2(rise,distance-13.3), far=Math.atan2(rise-3.5,distance+12.2)
+      const angle=(near+far)/2
+      const nearest=(distance-12.65)*Math.cos(angle)+(rise-2.2)*Math.sin(angle)
+      const half=Math.max((near-far)/2,Math.atan2(6.55,nearest*ratio))
+      baselineCam.position.set(distance,rise,0)
+      baselineCam.lookAt(distance-Math.cos(angle),rise-Math.sin(angle),0)
+      baselineCam.fov=T.MathUtils.radToDeg(2*half)
+      baselineCam.setViewOffset(rect.width,rect.height,-rect.left,-rect.top,w,h)
+      baselineCam.updateMatrixWorld()
+      ppm=rect.height/(2*Math.tan(half)*Math.hypot(distance,rise))
+    }
     renderer.setPixelRatio(Math.min(2,window.devicePixelRatio,1800/Math.max(w,h)))
-    renderer.setSize(w,h,!stadium)
-    if(stadium)canvas.style.width=canvas.style.height='100%'
+    renderer.setSize(w,h,!wide)
+    if(wide)canvas.style.width=canvas.style.height='100%'
   }
   const observer=new ResizeObserver(()=>{
     resize()
@@ -322,6 +439,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     grass?.dispose()
     aim.material.map?.dispose()
     landing.material.map?.dispose()
+    netting.dispose()
     texture.dispose()
     sun.shadow.dispose()
     renderer.dispose()

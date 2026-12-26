@@ -1,4 +1,16 @@
+:root{--court-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23365d4a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 .map-layers{position:relative}
+:is(.club-weather,.map-courts__venue) select.tennis-choice{
+  background-image:var(--court-chevron);background-position:right 9px center;background-size:16px;cursor:pointer
+}
+.map-courts__venue select:focus-visible{outline:2px solid #55785a;outline-offset:1px}
+@media(min-width:986px) and (min-height:520px){
+  :is(.map-layers__trigger,.map-courts__trigger)::after{
+    content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.7px 1.7px 0;
+    transform:translateY(2px) rotate(225deg);margin-inline:2px
+  }
+  :is(.map-layers__trigger,.map-courts__trigger)[aria-expanded=true]::after{transform:translateY(-2px) rotate(45deg)}
+}
 .map-layers__panel,.map-layers__links,.map-layers__title{display:none}
 @media(min-width:761px){
  .map-footer__left{display:flex;align-items:center;gap:8px}

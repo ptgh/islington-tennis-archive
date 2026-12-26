@@ -2,6 +2,7 @@
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 import { newMatch, server, award, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan } from './match.js';
+import { movePlayer, inReach } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
 
@@ -162,7 +163,7 @@ if (home && [...venue.options].some(o => o.value === home && home !== 'local')) 
 document.documentElement.classList.toggle('with-matches', withMatches);
 let targets = drillTargets(challenge);
 const G = {
-  format: 'set', level: 'club', match: null, classic: !withMatches,
+  manual: false, format: 'set', level: 'club', match: null, classic: !withMatches,
   venue: venue.value, collection: null, grass: new URLSearchParams(location.search).get('surface') === 'grass',
   shot: 'drive', serve: 'drive', rush: false, attack: false,
   drill: ['serve','return','plus','receive','change','volley'].includes(challenge) ? [] : null,
@@ -199,6 +200,26 @@ const marks = targets.map(() => document.getElementById('marks').appendChild(doc
 const selectors = Array.from(document.querySelectorAll('[data-shot]'));
 const approach = document.getElementById('approach');
 const format = document.getElementById('format'), opponent = document.getElementById('opponent');
+const movement = document.getElementById('movement');
+const run = document.getElementById('run');
+const heldKeys = new Set();
+let padRun, touchRun;
+function releaseFeet() {
+  padRun = touchRun = null;
+  heldKeys.clear();
+  run.firstElementChild.style.transform = '';
+  G.who[0].vx = G.who[0].vy = 0;
+}
+function footwork(dt) {
+  const p = G.who[0];
+  const side = choosingServe() ? G.side : 0;
+  const key = code => Number(heldKeys.has(code));
+  const {mx,my,sprint} = touchRun || padRun || {
+    mx:key('KeyD')-key('KeyA'), my:key('KeyS')-key('KeyW'), sprint:key('ShiftLeft')||key('ShiftRight')
+  };
+  movePlayer(p,mx,my,G.baseline,sprint,side,dt);
+  if (side) G.ball.y = p.y-.42;
+}
 const choosingServe = () => G.phase === 'serve-wait' && G.server === 0;
 const stadium = () => !!G.match && G.venue !== 'local';
 function renderShots() {
@@ -210,6 +231,8 @@ function renderShots() {
     button.textContent = serve && key === 'drive' ? 'Flat' : serve && key === 'topspin' ? 'Kick' : key[0].toUpperCase()+key.slice(1);
     button.setAttribute('aria-pressed', String(key === (serve ? G.serve : G.shot)));
   }
+  approach.hidden = G.manual;
+  document.documentElement.classList.toggle('manual',G.manual);
   approach.setAttribute('aria-pressed', String(G.rush));
   approach.textContent = G.rush ? 'Stay back' : 'Rush net';
 }
@@ -220,6 +243,7 @@ function setLine(m) {
 }
 function renderHud() {
   document.documentElement.classList.toggle('full', !!G.match);
+  if (!G.match) document.documentElement.classList.remove('manual');
   document.documentElement.classList.toggle('pixel', G.classic);
   document.getElementById('options').textContent = G.classic ? '3D match' : 'Match';
   renderShots();
@@ -290,11 +314,13 @@ function startPoint() {
   G.attack = false;
   G.serve = 'drive';
   G.faults = 0;
+  G.contactHint = '';
   G.rally = 0; G.returns = 0;
   readyServe();
   renderHud();
 }
 function readyServe() {
+  G.who[0].vx = G.who[0].vy = 0;
   const srv = G.who[G.server], rcv = G.who[1 - G.server], sign = G.server === 0 ? 1 : -1;
   srv.x = sign * (COURT_X + .4); srv.y = G.side * 1.6; srv.swing = -1; srv.serving = true;
   rcv.x = -sign * BASE_X; rcv.y = -G.side * 3; rcv.swing = -1; rcv.serving = false;
@@ -341,7 +367,7 @@ function strike(by, x, y, T, kind, style = 'drive') {
     }
     if (kind === 'volley') G.match.stats.volleys[by]++;
     const receiver = G.who[1-by];
-    const pressing = by === 0 ? G.attack : G.rush;
+    const pressing = by === 0 ? G.attack : !G.manual && G.rush;
     // A serve must bounce. A high lob can push an attacker back again.
     if (pressing && kind !== 'serve' && Math.abs(receiver.x) < 6.8) {
       const c = volleyContact({...shot, x:by ? b.x : -b.x, vx:by ? vx : -vx});
@@ -406,7 +432,7 @@ function botReturn() {
   const side = G.who[0].y > 0 ? -1 : 1;
   if (rival) {
     G.attack = b.volley || (s < .91 && Math.random() < rival.net);
-    const lob = G.rush && G.who[0].x < 6 && Math.random() < .35;
+    const lob = (G.manual || G.rush) && G.who[0].x < 6 && Math.random() < .35;
     const style = lob ? 'lob' : b.volley ? 'volley' : s > .88 ? 'slice' : Math.random()<.55 ? 'topspin' : 'drive';
     const flight = shots[style].time * rival.pace + .09*s - .09*pace();
     const width = s > .88 ? Math.random()*3-1.5 : side * lerp(2.5,4.25,Math.random());
@@ -448,7 +474,14 @@ function returnShot(target) {
     const volley = G.ball.volley;
     const style = volley && target.style === 'drive' ? 'volley' : target.style;
     const flight = shots[style].time + (11+target.x)*.031 - pace()*.095;
-    return strike(0,target.x,target.y,flight,volley?'volley':'rally',style);
+    // Plant the feet and time the swing for pace. A stretched running
+    // return floats a little longer, giving the opponent time to recover.
+    const adjustment = G.manual ? clamp((G.who[0].moved-3)*.014 + (G.ball.t-target.queuedAt-.2)*.12,-.065,.15) : 0;
+    if (G.manual) {
+      G.contactAt = G.time;
+      G.contactHint = volley ? 'Volley' : adjustment < -.025 ? 'Clean strike' : adjustment > .105 ? 'Stretched return' : 'Return';
+    }
+    return strike(0,target.x,target.y,flight+adjustment,volley?'volley':'rally',style);
   }
   // Short placements need more arc to clear the net; deep shots travel faster.
   strike(0, target.x, target.y, lerp(SLOW_T, FAST_T, pace()) + (11 + target.x) * .035, 'rally');
@@ -490,6 +523,11 @@ function tap(point) {
   if (G.phase === 'rally' && b.by === 1 && !b.hit && !G.queuedHit) {
     G.shotTarget = selectedTarget();
     if (G.match) G.shotTarget.style = G.shot;
+    if (G.manual) {
+      G.shotTarget.queuedAt = b.t;
+      G.queuedHit = true;
+      return;
+    }
     if (b.t >= b.wS && b.t <= b.wE && (!G.match || b.volley || b.landed)) {
       if (G.match && Math.hypot(G.who[0].tx-G.who[0].x,G.who[0].ty-G.who[0].y)>1.05) return;
       return returnShot(G.shotTarget);
@@ -627,6 +665,11 @@ function stepBall(b, dt) {
       else pointEnd(1 - b.by, b.by === 0 ? 'net' : 'rival netted it');
     }
   }
+  if (G.manual && G.phase === 'rally' && b.by === 1 && b.landed &&
+      (b.z <= BALL_R || b.x > APRON_X || Math.abs(b.y) > APRON_Y)) {
+    b.hit = true;
+    return pointEnd(1,b.kind === 'serve' ? 'ace' : 'missed');
+  }
   if (b.z <= BALL_R) {
     b.z = BALL_R;
     if (!b.landed && b.T) {
@@ -678,8 +721,11 @@ function update(dt) {
 
   if (G.phase === 'serve-wait') {
     me.moved = bot.moved = 0;
+    if (G.manual) footwork(dt);
     if (G.server === 1 && !returning() && G.timer > .85) toss();
   } else if (G.phase === 'toss') {
+    if (G.manual && G.server) footwork(dt);
+    else me.moved = me.vx = me.vy = 0;
     b.t += dt;
     if (G.server === 0 && G.autoServe && b.t >= .62) {
       playerServe(G.shotTarget);
@@ -694,7 +740,14 @@ function update(dt) {
     }
   } else if (G.phase === 'rally' && b) {
     b.t += dt;
-    if (b.by === 1 && !b.hit) {
+    if (G.manual) footwork(dt);
+    if (G.manual && b.by === 1 && !b.hit) {
+      moveTo(bot, G.attack ? -4.2 : -BASE_X, bot.y * .3, G.attack ? botSpeed() : 2.6, dt);
+      if (G.queuedHit && inReach(me,b)) {
+        b.volley = !b.landed;
+        return returnShot(G.shotTarget);
+      }
+    } else if (b.by === 1 && !b.hit) {
       if ((volleying() || b.volley) && b.t >= b.wS) {
         if (G.queuedHit && (!b.volley || Math.hypot(me.tx-me.x,me.ty-me.y)<.95)) return returnShot(G.shotTarget);
         return pointEnd(1, 'missed');
@@ -714,7 +767,7 @@ function update(dt) {
       }
     } else if (b.by === 0 && !b.hit) {
       if (volleying()) moveTo(me, b.kind === 'serve' ? 5.3 : 3.7, 0, 6, dt);
-      else moveTo(me, G.rush ? 4.2 : BASE_X, 0, 6, dt);
+      else if (!G.manual) moveTo(me, G.rush ? 4.2 : BASE_X, 0, 6, dt);
       if (b.t < bot.react) bot.moved = 0;
       else moveTo(bot, bot.tx, bot.ty, plusOne() ? 6 : botSpeed(), dt);
       if ((b.landed || b.volley) && b.t >= b.tc) {
@@ -816,12 +869,16 @@ let courtRenderer;
 const stage = document.getElementById('stage');
 const projection = { width:W, height:H, ox:OX, oy:OY, scale:S, ...courtScale, baseline:false, redraw:draw };
 function fitCourt() {
+  const immersive = !!(courtRenderer && G.match && document.documentElement.classList.contains('expanded'));
+  document.documentElement.classList.toggle('immersive',immersive);
+  canvas.dataset.immersive = String(immersive);
+  projection.immersive = immersive;
   const show = !!courtRenderer && stadium();
   document.documentElement.classList.toggle('stadium',show);
-  Object.assign(courtScale,show ? {x:1,y:1} : localScale);
+  Object.assign(courtScale,show || immersive ? {x:1,y:1} : localScale);
   // In portrait, look straight down the court. Keep the archive and drills
   // on their original diagonal grid, including the hand-painted markers.
-  const baseline = !!(courtRenderer && G.match && (show ? innerHeight>innerWidth : stage.clientHeight > stage.clientWidth*.94));
+  const baseline = !!(courtRenderer && G.match && (immersive || (show ? innerHeight>innerWidth : stage.clientHeight > stage.clientWidth*.94)));
   const width = baseline ? 2*APRON_Y*courtScale.y+(show ? 4.4 : 1.4) : W;
   const height = baseline ? Math.SQRT2*APRON_X*courtScale.x+3.6 : H;
   G.baseline = baseline;
@@ -830,6 +887,10 @@ function fitCourt() {
   canvas.dataset.baseline = String(baseline);
   canvas.dataset.span = baseline ? 2*APRON_Y*courtScale.y/width : diagonalSpan;
   canvas.dataset.netY = projection.oy/height;
+  if (immersive) {
+    canvas.style.width = canvas.style.height = '100%';
+    return;
+  }
   if (!baseline) return fit();
   const scale = Math.min(stage.clientWidth/width, stage.clientHeight/height);
   canvas.style.width = width*scale+'px';
@@ -935,18 +996,38 @@ function drawMarkers(models) {
 }
 
 /* ---------- input ---------- */
+function steer(event) {
+  const rect = run.getBoundingClientRect();
+  const x = event.clientX-rect.left-rect.width/2, y = event.clientY-rect.top-rect.height/2;
+  const radius = Math.max(rect.width*.34, Math.hypot(x,y));
+  touchRun = {mx:x/radius,my:y/radius,sprint:Math.hypot(x,y)>=rect.width*.4};
+  run.firstElementChild.style.transform = 'translate('+touchRun.mx*rect.width*.27+'px,'+touchRun.my*rect.width*.27+'px)';
+}
+run.addEventListener('pointerdown',event=>{
+  if (G.paused) return;
+  run.setPointerCapture(event.pointerId);
+  steer(event);
+});
+run.addEventListener('pointermove',event=>{if(run.hasPointerCapture(event.pointerId) && !G.paused) steer(event);});
+run.addEventListener('lostpointercapture',()=>{touchRun=null;run.firstElementChild.style.transform='';});
+document.addEventListener('keyup',event=>heldKeys.delete(event.code));
 function pointAt(event) {
   const rect = canvas.getBoundingClientRect();
+  if (projection.immersive && projection.pick) {
+    G.aimPoint = projection.pick(event.clientX,event.clientY);
+    return;
+  }
   const sx = (event.clientX-rect.left)*projection.width/rect.width;
   const sy = (event.clientY-rect.top)*projection.height/rect.height;
   G.aimPoint = projection.baseline
     ? { x:(sy-projection.oy)*Math.SQRT2/courtScale.x, y:(projection.ox-sx)/courtScale.y }
     : unproject(OX+(sx-OX)*S/projection.scale,OY+(sy-OY)*S/projection.scale);
 }
-canvas.addEventListener('pointermove', event => { if (!event.isPrimary) return; pointAt(event); if (G.paused || manualClock) draw(); });
+canvas.addEventListener('pointermove', event => { if (!event.isPrimary && !touchRun) return; pointAt(event); if (G.paused || manualClock) draw(); });
 canvas.addEventListener('pointerleave', () => { G.aimPoint = null; });
 canvas.addEventListener('pointerdown', e => {
-  if (e.button !== 0 || !e.isPrimary) return;
+  // A second finger can hit while the first one is steering.
+  if (e.button !== 0 || (!e.isPrimary && !touchRun)) return;
   e.preventDefault(); canvas.focus({ preventScroll: true }); pointAt(e); tap(G.aimPoint); draw();
 });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keyboard; });
@@ -955,12 +1036,18 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape' && !document.fullscreenElement && window.parent !== window) {
     e.preventDefault();
-    window.parent.postMessage({ type: 'islington-tennis:close-game' }, location.origin);
+    if (document.documentElement.classList.contains('expanded')) fullscreen();
+    else window.parent.postMessage({ type: 'islington-tennis:close-game' }, location.origin);
   }
   if (e.target.closest('select, input')) return;
   if (e.key.toLowerCase() === 'p' && !e.repeat) { e.preventDefault(); setPaused(!G.paused); }
   if (e.key.toLowerCase() === 'f' && !e.repeat) { e.preventDefault(); fullscreen(); }
   if (e.target.closest('button, a')) return;
+  if (G.manual && !G.paused && /^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(e.code)) {
+    e.preventDefault();
+    heldKeys.add(e.code);
+    return;
+  }
   if (G.match && !G.paused && !e.repeat && /^[1-5v]$/i.test(e.key)) {
     const button = e.key.toLowerCase()==='v' ? approach : selectors[Number(e.key)-1];
     if (!button.hidden) { e.preventDefault(); button.click(); }
@@ -1090,11 +1177,18 @@ function renderControls() {
     hint = G.faults ? 'Second serve · ' + action : action + ' to serve';
   } else if (G.phase === 'over') hint += G.match ? (usingPad ? ' · View for stats · A / ✕ to replay' : ' · Match for stats · Tap for rematch') : ' · Select the court to play again';
   else if (G.phase === 'rally' && G.rally === 1) hint = 'Aim on the far side to return the ball';
+  if (G.manual && !G.paused && G.phase === 'rally') {
+    if (G.queuedHit) hint = 'Swing ready · Get in reach';
+    else if (G.ball.by === 0 && G.contactHint && G.time-G.contactAt < .58) hint = G.contactHint + ' · ' + (G.ball.style==='volley'?'Drive':G.ball.style);
+    else if (G.ball.by === 0) hint = usingPad ? 'Left stick to move · RB to sprint' : coarsePointer.matches ? 'Drag the stick to move' : 'WASD to move · Shift to sprint';
+    else hint = usingPad ? 'Right stick to aim · RT to hit' : coarsePointer.matches ? 'Move and tap to hit' : 'Move and press Space to hit';
+  }
   if (nodes.status.textContent !== hint) nodes.status.textContent = hint;
 }
 let raf = 0, last = 0, accumulator = 0, manualClock = false;
 function schedule() { if (!raf && !G.paused && !document.hidden && !manualClock) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 function setPaused(value) {
+  if (value) releaseFeet();
   G.paused = value; pauseButton.setAttribute('aria-label', value ? 'Resume play' : 'Pause play'); pauseButton.title = value ? 'Resume play' : 'Pause play'; pauseButton.setAttribute('aria-pressed', String(value));
   pauseButton.querySelector('span').textContent = value ? 'Resume' : 'Pause';
   canvas.setAttribute('aria-label', value ? 'Mini tennis paused' : 'Mini tennis court');
@@ -1106,7 +1200,9 @@ function frame(now) {
   raf = 0;
   if (document.hidden || G.paused || manualClock) return;
   accumulator += Math.min(.05, (now - last) / 1000); last = now;
-  if (accumulator >= 1 / 30) {
+  // Keep the original map cadence. Full view draws live rallies at up to 60 Hz.
+  const active = projection.immersive && (G.phase === 'rally' || G.phase === 'toss' || G.manual);
+  if (accumulator >= 1 / (active ? 60 : 30)) {
     while (accumulator >= 1 / 120) { tick(1 / 120); accumulator -= 1 / 120; }
     draw();
   }
@@ -1133,7 +1229,9 @@ function showPanel(id) {
   setPaused(true);
   panel.returnValue = '';
   panel.addEventListener('close', () => {
-    if (panel.returnValue === 'new') {
+    if (id === 'setup') document.getElementById('options').setAttribute('aria-expanded','false');
+    if (panel.returnValue === 'new' && !controlsOnly()) {
+      G.manual = !movement.disabled && movement.value === 'manual';
       G.format = format.value;
       G.level = opponent.value;
       G.venue = venue.value;
@@ -1141,7 +1239,18 @@ function showPanel(id) {
       G.aimPoint = null;
       restart();
     } else if (panel.returnValue === 'restart') restart();
-    else if (!wasPaused && !document.hidden && document.hasFocus()) setPaused(false);
+    else {
+      if (panel.returnValue === 'new') {
+        G.manual = movement.value === 'manual';
+        G.rush = false;
+        G.queuedHit = false;
+        // An assisted volley interception belongs to the old stance.
+        if (G.ball.by === 1) G.ball.volley = false;
+        renderShots();
+        draw();
+      }
+      if (!wasPaused && !document.hidden && document.hasFocus()) setPaused(false);
+    }
     canvas.focus({preventScroll:true});
   }, {once:true});
   panel.showModal();
@@ -1160,13 +1269,22 @@ approach.addEventListener('click', () => {
   renderShots();
   canvas.focus({preventScroll:true});
 });
+function controlsOnly() {
+  return !!G.match && G.phase !== 'over' && format.value === G.format && opponent.value === G.level &&
+    venue.value === G.venue && (movement.value === 'manual') !== G.manual;
+}
 function showFormat() {
   opponent.disabled = format.value === 'classic';
   venue.disabled = opponent.disabled;
-  document.querySelector('#setup button[value=new]').textContent = opponent.disabled ? 'Play archive' : 'Start match';
+  movement.disabled = opponent.disabled;
+  document.getElementById('movement-guide').hidden = movement.disabled || movement.value !== 'manual';
+  document.getElementById('reset-note').textContent = controlsOnly() ? 'Change movement and keep the current score.' : 'A new match resets the score. Your best rally stays saved.';
+  document.querySelector('#setup button[value=new]').textContent = opponent.disabled ? 'Play archive' : controlsOnly() ? 'Apply controls' : 'Start match';
 }
-format.addEventListener('change',showFormat);
+for (const field of [format,venue,opponent,movement]) field.addEventListener('change',showFormat);
 document.getElementById('options').addEventListener('click', () => {
+  document.getElementById('options').setAttribute('aria-expanded','true');
+  movement.value = G.manual ? 'manual' : 'assisted';
   venue.value = G.venue;
   format.value = G.format;
   opponent.value = G.level;
@@ -1225,8 +1343,9 @@ document.getElementById('restart').addEventListener('click', () => {
   else { restart(); canvas.focus({preventScroll:true}); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
-if (withMatches) connectPad((pressed,x,y,dt) => {
+if (withMatches) connectPad((pressed,x,y,dt,sticks) => {
   usingPad = true;
+  if (pressed(11) && G.match) return fullscreen();
   if (pressed(9)) return pauseButton.click();
   if (pressed(8) && !G.drill) return document.getElementById('options').click();
   if (G.paused) {
@@ -1238,24 +1357,31 @@ if (withMatches) connectPad((pressed,x,y,dt) => {
     const pick = pressed(2) ? (current === 'topspin' ? 0 : 1) :
       pressed(1) ? 2 : pressed(3) ? 3 : pressed(4) ? 4 : -1;
     if (pick >= 0 && !selectors[pick].hidden) selectors[pick].click();
-    if (pressed(5)) approach.click();
+    if (G.manual) {
+      padRun = sticks.mx || sticks.my ? sticks : null;
+      x = sticks.rx;
+      y = sticks.ry;
+    } else if (pressed(5)) approach.click();
   }
   const target = aim();
   if (target && !G.queuedHit && (G.phase !== 'toss' || returning()) && (x || y)) {
     G.aimPoint = pointerTarget({x:target.x+y*dt*(target.serve ? 4 : 9),y:target.y-x*dt*10},target.serve,G.side);
   }
-  if (pressed(0)) tap();
+  if (pressed(0) || (G.match && pressed(7))) tap();
   if (manualClock) draw();
 }, () => {
+  padRun = null;
   if (usingPad && G.phase !== 'over') setPaused(true);
   usingPad = false;
 });
 window.addEventListener('blur', () => {
+  releaseFeet();
   // Sizing the embedded court keeps play in the same page; leaving the page pauses it.
   try { if (window.parent !== window && window.parent.document.hasFocus()) return; } catch { /* Other origins cannot share focus state. */ }
   if (G.phase !== 'over') setPaused(true);
 });
 window.addEventListener('pagehide', () => { cancelAnimationFrame(raf); audio?.close(); });
+document.addEventListener('courtviewchange',()=>{fitCourt();draw();});
 new ResizeObserver(fitCourt).observe(stage);
 document.addEventListener('fullscreenchange', fitCourt);
 if (!G.drill && !G.classic) G.match = newMatch(G.format,G.first);
@@ -1263,6 +1389,7 @@ fit(); bake(); startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from rival (-) to you (+), y is across court, z is height.',
   mode: G.drill ? challenge + '-drill' : G.match?.format ?? 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
+  manual:G.manual, immersive:!!projection.immersive, speed:+G.who[0].moved.toFixed(2),
   view: courtRenderer && !G.classic ? '3D' : 'pixel', match: G.match, opponent: G.level,
   venue: stadium() ? G.venue : 'local', collection: G.collection && {...G.collection,elapsed:G.timer},
   shot: choosingServe() ? G.serve : G.shot, rush:G.rush, hint:nodes.status.textContent,

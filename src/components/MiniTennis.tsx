@@ -1,7 +1,7 @@
 import { isPracticeDrill, type PracticeDrill } from '../data/localWeek';
 import type { MiniCourt } from '../scene/miniCourt';
 import type { TownMapHandle } from './TownMap';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { CloseButton } from './CloseButton';
 import { Icon } from './Icon';
 import './MiniTennis.css';
@@ -16,6 +16,36 @@ type Props = {onClose:()=>void} & (
 export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
   const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
+  const ownsScreen=useRef(false);
+  const toggleView=useCallback(()=>{
+    const page=document.documentElement;
+    if(expanded){
+      if(ownsScreen.current&&document.fullscreenElement===page)void document.exitFullscreen().catch(()=>{});
+      ownsScreen.current=false;
+    }else if(!document.fullscreenElement&&document.fullscreenEnabled&&navigator.userActivation?.isActive!==false){
+      // Full view also works in browsers that decline native fullscreen.
+      ownsScreen.current=true;
+      void page.requestFullscreen().then(()=>{
+        if(!ownsScreen.current&&document.fullscreenElement===page)void document.exitFullscreen().catch(()=>{});
+      }).catch(()=>{ownsScreen.current=false;});
+    }
+    setExpanded(!expanded);
+    frame.current?.contentDocument?.querySelector<HTMLCanvasElement>('#c')?.focus({preventScroll:true});
+  },[expanded]);
+  useEffect(()=>{
+    const restore=()=>{
+      if(ownsScreen.current&&!document.fullscreenElement){
+        ownsScreen.current=false;
+        setExpanded(false);
+      }
+    };
+    document.addEventListener('fullscreenchange',restore);
+    return()=>{
+      document.removeEventListener('fullscreenchange',restore);
+      if(ownsScreen.current&&document.fullscreenElement===document.documentElement)void document.exitFullscreen().catch(()=>{});
+      ownsScreen.current=false;
+    };
+  },[]);
   const [loaded,setLoaded]=useState(false);
   const [venue,setVenue]=useState('');
   const surface=pitch?.court.surface;
@@ -29,7 +59,9 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
     return ()=>{disposed=true;detach?.();};
   },[loaded,surface]);
   useEffect(()=>{
-    frame.current?.contentDocument?.documentElement.classList.toggle('expanded',expanded);
+    const game=frame.current?.contentDocument;
+    game?.documentElement.classList.toggle('expanded',expanded);
+    game?.dispatchEvent(new Event('courtviewchange'));
   },[expanded,loaded]);
   useEffect(()=>{
     const iframe=frame.current,canvas=iframe?.contentDocument?.querySelector<HTMLCanvasElement>('#c');
@@ -44,7 +76,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
     const place=()=>{
       const rect=canvas.getBoundingClientRect(),offset=iframe.getBoundingClientRect();
       if(!rect.width||!rect.height)return;
-      if(!town||!pitch||venue||!canvas.dataset.span){reveal();return;}
+      if(!town||!pitch||venue||canvas.dataset.immersive==='true'||!canvas.dataset.span){reveal();return;}
       town.miniView({pitch,x:offset.left+rect.left+rect.width/2,
         y:offset.top+rect.top+rect.height*Number(canvas.dataset.netY),
         span:rect.width*Number(canvas.dataset.span),baseline:canvas.dataset.baseline==='true',reveal});
@@ -53,19 +85,19 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
     observer.observe(canvas);
     observer.observe(iframe);
     return ()=>{observer.disconnect();town?.miniView(null);};
-  },[loaded,map,pitch,venue]);
+  },[loaded,map,pitch,venue,expanded]);
   useEffect(()=>{
     const gameAction=(event:MessageEvent)=>{
       if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
       if(event.data?.type==='islington-tennis:close-game')onClose();
-      if(event.data?.type==='islington-tennis:resize-game')setExpanded(value=>!value);
+      if(event.data?.type==='islington-tennis:resize-game')toggleView();
       if(event.data?.type==='islington-tennis:plan-practice'&&isPracticeDrill(event.data.drill)){
         onPlan?.(event.data.drill,event.data.focus);
       }
     };
     window.addEventListener('message',gameAction);
     return()=>window.removeEventListener('message',gameAction);
-  },[onClose,onPlan]);
+  },[onClose,onPlan,toggleView]);
   useEffect(()=>{
     const dialog=root.current!,returnFocus=document.activeElement;
     dialog.showModal();
@@ -81,20 +113,17 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
       target?.focus({preventScroll:true});
     };
   },[]);
-  const sizeLabel=expanded?'Restore court size':'Enlarge court';
+  const sizeLabel=expanded?'Restore court view':'Full view';
   const source=pitch ? 'aspect='+pitch.length/pitch.width+(surface==='grass'?'&surface=grass':'') : 'aspect=1.57&venue='+clubCourt;
   return <dialog ref={root} className={`mini-tennis ${expanded?'is-expanded':''}${venue?' is-stadium':''}${clubCourt?' from-atlas':''}`} aria-label="Mini tennis"
-    onCancel={event=>{event.preventDefault();event.stopPropagation();onClose();}}>
+    onCancel={event=>{event.preventDefault();event.stopPropagation();if(expanded)toggleView();else onClose();}}>
     <header className="mini-tennis__heading">
       <div><Icon name="ball" size={24}/><div><strong>Mini tennis</strong><span>{venue||(pitch?pitch.name+(pitch.view?' · View '+pitch.view:''):'Tennis atlas')}</span></div></div>
-      <button className="mini-tennis__size" onClick={()=>{
-        setExpanded(value=>!value);
-        frame.current?.contentDocument?.querySelector('canvas')?.focus({preventScroll:true});
-      }} aria-label={sizeLabel} title={sizeLabel}>
+      <button className="mini-tennis__size" onClick={toggleView} aria-pressed={expanded} aria-keyshortcuts="F" aria-label={sizeLabel} title={sizeLabel}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d={expanded?'M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'}/>
         </svg>
-        <span>{expanded?'Restore':'Enlarge'}</span>
+        <span>{expanded?'Restore':'Full view'}</span>
       </button>
       <CloseButton label={clubCourt?'Back to the atlas':'Back to the map'} onClick={onClose}/>
     </header>

@@ -690,7 +690,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
   const playable = (clubId==='wimbledon' ? selected.id!=='outer' : selected.id==='arena') ? selected : courts[0]
   const playButton = <button className="atlas-match" aria-haspopup="dialog" disabled={preparing || failed}
     onClick={event=>{event.currentTarget.focus({preventScroll:true});setCard(null);setMatchCourt(playable.id)}}>
-    <Icon name="play" size={15}/> Play match <span>· {playable.name}</span>
+    <Icon name="ball" size={21}/><strong>Play Mini tennis<span>{playable.name}</span></strong><Icon name="play" size={17}/>
   </button>
 
   useEffect(() => {
@@ -1029,7 +1029,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       {!failed&&<label className="club-weather">
         <span><Icon name="cloud" size={16}/> Weather preview</span>
         <select className="tennis-choice" value={preview} onChange={e=>setPreview(e.target.value as WeatherSceneKind|'')}>
-          <option value="">Match map</option>
+          <option value="">Same as map</option>
           <option value="clear">Clear</option>
           <option value="cloud">Cloudy</option>
           <option value="rain">Rain</option>

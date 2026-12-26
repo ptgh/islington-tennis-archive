@@ -625,12 +625,16 @@ rail(shade_pole, [(.62, 2.14), (.56, 2.10), (-.05, 2.39), (-.03, 2.46)], .058)
 board(shade_pole, 0, 2.56, .075, .27, .075)
 for n in range(8):
     mat = shade_cloth if n % 2 == 0 else shade_edge
-    def fabric_arc(radius, h, dip=0):
-        return [mat.verts.new((cos((n+i*.5)*tau/8)*radius,
+    def fabric_arc(radius, h, dip=0, fabric=mat):
+        return [fabric.verts.new((cos((n+i*.5)*tau/8)*radius,
                                sin((n+i*.5)*tau/8)*radius, h-(dip if i==1 else 0))) for i in range(3)]
     crown, seam = fabric_arc(.08, 2.52), fabric_arc(.71, 2.37, .016)
     rim, hem = fabric_arc(1.19, 2.15, .03), fabric_arc(1.19, 2.04, .08)
     vent, top = fabric_arc(.28, 2.53), fabric_arc(.036, 2.60)
+    # Narrow contrasting binding around the scalloped edge.
+    lip, binding = fabric_arc(1.196, 2.066, .08, shade_edge), fabric_arc(1.196, 2.042, .08, shade_edge)
+    for ix in range(2):
+        shade_edge.faces.new([lip[ix], binding[ix], binding[ix+1], lip[ix+1]])
     for inner, outer in [(top, vent), (crown, seam), (seam, rim), (rim, hem)]:
         for ix in range(2):
             mat.faces.new([inner[ix], outer[ix], outer[ix+1], inner[ix+1]])
@@ -2310,6 +2314,9 @@ def rally_models():
     # Tapered shoulders, turned collar, split shorts and a curved visor.
     oval(polo, [(.473, .173, .117, 0), (.54, .152, .102, 0),
                 (.802, .226, .135, .012), (.89, .087, .08, .01)])
+    # A knitted waist band and cream piping across the back yoke.
+    oval(whites, [(.49, .174, .118, 0), (.505, .169, .115, 0)])
+    oval(whites, [(.761, .219, .135, .01), (.776, .224, .137, .011)])
     oval(whites, [(.86, .116, .09, .015), (.913, .081, .074, .015)])
     for s in (-1, 1):
         rail(whites, [(s*.01, .88), (s*.088, .891), (s*.071, .816)], .041, -.113)
@@ -2323,6 +2330,12 @@ def rally_models():
     oval(sole, [(-.04, .072, .12, .045), (-.019, .072, .12, .045)])
     oval(shoe, [(-.021, .07, .118, .045), (.02, .067, .111, .04), (.057, .056, .058, 0)])
     sweep(shoe, [(0, .05, .053, 0), (0, .108, .053, 0)], 6)
+
+    # Heel tabs, striped crew socks and three raised lace bars.
+    sweep(sole, [(0, .087, .054, 0), (0, .097, .054, 0)], 6)
+    board(sole, 0, .018, .061, .049, .019, at=.06, bevel=.005)
+    for i in range(3):
+        board(sole, 0, .053-i*.007, .073-i*.005, .008, .009, at=-.069-i*.017, bevel=.002)
 
     # Closed rim and crossed strings read from both baselines. The string
     # centre is 430 mm from the player's hand, along the local X axis.
@@ -2340,6 +2353,8 @@ def rally_models():
         rail(frame, [(.094, 0), (.094, s*.021), (.304, s*.109), (.304, s*.083)], .03)
     band(handle, .021, 0, .19, .046, .046)
     band(frame, -.073, 0, .022, .058, .058)
+    for i in range(3):
+        band(frame, -.041+.032*i, 0, .007, .049, .049)
     for k in (-1, 0, 1):
         band(strings, .43+k*.071, 0, .009, .234 if k else .26, .006, -.0035)
         band(strings, .43, k*.056, .29 if k else .331, .009, .006, .0035)

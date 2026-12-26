@@ -24,8 +24,8 @@
 .mini-tennis iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:transparent;visibility:hidden}
 .mini-tennis iframe.ready{visibility:visible;animation:clay-arrival .48s ease-out}
 .mini-tennis:is(.is-stadium,.from-atlas){background:#173f35}
-.mini-tennis.is-stadium iframe{position:absolute;inset:0;height:100%}
-.mini-tennis.is-stadium .mini-tennis__heading{margin-bottom:0}
+.mini-tennis:is(.is-stadium,.is-expanded) iframe{position:absolute;inset:0;height:100%}
+.mini-tennis:is(.is-stadium,.is-expanded) .mini-tennis__heading{margin-bottom:0}
 @keyframes clay-arrival{from{opacity:0;filter:brightness(1.35)}to{opacity:1;filter:brightness(1)}}
 @media(prefers-reduced-motion:reduce){.mini-tennis iframe.ready{animation:none}}
 @container mini (min-width:1000px) and (min-height:520px){
@@ -33,12 +33,16 @@
   .mini-tennis__heading>div{max-width:calc(50% - 190px)}
 }
 @container mini (max-width:675px) or (max-height:500px){
-  .mini-tennis__heading .mini-tennis__size{display:none}
+  .mini-tennis__heading .mini-tennis__size{padding:0}
+  .mini-tennis__heading .mini-tennis__size span{display:none}
+  .mini-tennis__heading>div{overflow:hidden}
+  .mini-tennis__heading>button{flex:none}
   .mini-tennis__heading>div{padding:4px 12px}
   .mini-tennis__heading strong{font-size:21px}
 }
 @container mini (max-height:420px){
   .mini-tennis__heading>div>div{display:flex;align-items:center;gap:10px}
+  .mini-tennis__heading>div{max-width:calc(100% - 112px)}
   .mini-tennis__heading strong{font-size:19px}
 }
 .app.mini-tennis-open :is(.app-header,.place-title,.directory-panel,.map-footer,.visit-bar,.map-toolbar,.traffic-cameras,.map-bottom-actions,.town-map > :not(canvas)){visibility:hidden}
@@ -87,6 +91,8 @@
   align-items:center;
 }
 .app .visit-bar .visit-picker { grid-area:1/2/3/3; display:flex; gap:4px; }
+.app .visit-bar .visit-views:focus-visible,.app .visit-picker .visit-step:focus-visible{outline:2px solid #55785a;outline-offset:1px}
+.app .visit-picker .visit-step:hover{background:#dee9d7}
 .visit-picker label { position:relative; display:flex; }
 .app .visit-picker .visit-step { padding:0; width:44px; }
 /* In short landscape the zoom controls share this row. Use the actual bar width. */
@@ -110,9 +116,9 @@
   border-radius:10px;
   min-height:44px;
   appearance:none;
-  background-image:linear-gradient(45deg, transparent 48%, currentColor 50% 70%, transparent 72%),linear-gradient(-45deg, transparent 48%, currentColor 50% 70%, transparent 72%);
-  background-size:5px 6px;
-  background-position:right 13px center, right 9px center;
+  background-image:var(--court-chevron);
+  background-size:15px 15px;
+  background-position:right 7px center;
   background-repeat:no-repeat;
   padding-inline:47px 25px;
   font:500 12px var(--sans,sans-serif);

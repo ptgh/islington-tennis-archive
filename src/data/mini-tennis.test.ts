@@ -469,3 +469,42 @@ test('portrait play fits the mapped court across the screen from either end',()=
     }
   }
 });
+
+const {movePlayer,inReach}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+
+test('manual movement is camera relative, bounded, and independent of the aiming stick',()=>{
+  const pad={axes:[1,0,0,-1],buttons:[]};
+  assert.deepEqual(stick(pad),[1,0]);
+  assert.deepEqual(stick(pad,2),[0,-1]);
+  const p={x:11.4,y:1.6,vx:0,vy:0,moved:0};
+  function run(right:number,down:number,side=0,baseline=true,sprint=false){
+    for(let i=0;i<120;i++)movePlayer(p,right,down,baseline,sprint,side,1/120);
+  }
+  run(0,0);
+  assert.equal(p.x,11.4);
+  run(1,-1,1);
+  assert.equal(p.x,11.4,'stay behind baseline until the toss');
+  assert.equal(p.y,.5,'respect serving half');
+  run(1,-1);
+  assert.ok(Math.abs(p.moved-7.3)<.001,'diagonal input cannot accelerate the player');
+  assert.ok(p.y<0&&p.x<8);
+  run(1,-1,0,true,true);
+  assert.equal(p.x,1.1);
+  assert.equal(p.y,-6.1);
+  run(0,0);
+  assert.equal(p.moved,0);
+  run(0,1,0,false,true);
+  assert.ok(p.moved>9&&p.y>0&&p.x>7,'screen down follows the diagonal map camera');
+});
+
+test('manual contact must reach the live ball and respect the service bounce',()=>{
+  const player={x:4,y:-.5};
+  const ball={x:3,y:0,z:1.3,kind:'serve',landed:false};
+  assert.equal(inReach(player,ball),false);
+  assert.equal(inReach(player,{...ball,landed:true}),true);
+  const volley={...ball,kind:'drive'};
+  assert.equal(inReach(player,volley),true);
+  for(const missed of [{z:2.8},{y:2},{x:4.6},{x:-1},{z:.22}])
+    assert.equal(inReach(player,{...volley,...missed}),false);
+  assert.equal(inReach({x:11,y:0},{...volley,x:10.7}),false,'let a long drive pass');
+});
