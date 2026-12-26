@@ -962,6 +962,26 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   kit.geometry.computeBoundingBox()
   const pick=courtPicker(venues)
   const publicIds=new Set(venues.filter(v=>v.access==='public').flatMap(v=>courtsNearVenue(v.lat,v.lng).map(c=>c.id)))
+  const waiting:THREE.InstancedMesh[]=[]
+  courts.root.traverse(o=>{if(o instanceof THREE.InstancedMesh&&o.geometry.name==='Courtside figure')waiting.push(o)})
+  assert.equal(waiting.length,1,'all waiting players share one body mesh')
+  const publicSeats=new Map<number,THREE.Matrix4>()
+  for(let i=0;i<bench.count;i++){
+   bench.getMatrixAt(i,matrix)
+   // A bench faces -X, 1.4 m beyond the sideline. Look just inside its own fence.
+   const inside=new THREE.Vector3(-1.6,0,0).applyMatrix4(matrix)
+   const hit=pick(inside.x,inside.z)
+   if(hit&&publicIds.has(hit.courtId))publicSeats.set(hit.courtId,matrix.clone())
+  }
+  assert.ok(publicSeats.size>0)
+  assert.equal(waiting[0].count,publicSeats.size)
+  for(let i=0;i<waiting[0].count;i++){
+   waiting[0].getMatrixAt(i,matrix)
+   const inside=new THREE.Vector3(-1.6,0,0).applyMatrix4(matrix)
+   const id=pick(inside.x,inside.z)!.courtId
+   assert.ok(publicSeats.get(id)?.elements.every((v,j)=>Math.abs(v-matrix.elements[j])<1e-5))
+   publicSeats.delete(id)
+  }
   assert.equal(gates.material,kit.material)
   gates.geometry.computeBoundingBox()
   const frame=gates.geometry.boundingBox!

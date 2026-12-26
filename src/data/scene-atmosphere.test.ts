@@ -59,6 +59,43 @@ test('rotated town and club rallies meet the strings, clear the net and bounce o
   }
 })
 
+test('courtside characters stay seated and follow the ball on rotated courts, including after a pause', () => {
+  for (const role of ['park','wimbledon','queens'] as const) {
+    const park = role === 'park', scale = park ? .1 : 1, rotation = .78
+    const center = new THREE.Vector3(17, 0, -6)
+    const seat = new THREE.Matrix4().makeRotationY(rotation).scale(new THREE.Vector3().setScalar(scale)).setPosition(center)
+      .multiply(new THREE.Matrix4().makeTranslation(park ? -9 : 9, park ? .076 : .18, 0))
+    if (park) seat.multiply(new THREE.Matrix4().makeRotationY(Math.PI))
+    const life = createTownLife([{ center, rotation, scale, halfLength: 10, nightPlayable: false, courtside: { role, seat } }],
+      [], () => new THREE.Vector3(), [], false)
+    const meshes: THREE.InstancedMesh[] = []
+    life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
+    const body = meshes.find(m => m.geometry.name === 'Courtside figure')!
+    const head = meshes.find(m => m.geometry.name === 'Courtside headwear')!
+    const matrix = new THREE.Matrix4()
+    const local = (mesh: THREE.InstancedMesh) => {
+      mesh.getMatrixAt(0, matrix)
+      return seat.clone().invert().multiply(matrix)
+    }
+    assert.ok(body && head)
+    const forward = () => new THREE.Vector3(-1, 0, 0).transformDirection(local(head))
+    const start = forward()
+    assert.ok(start.x < -.5 && (park ? start.z > .25 : start.z < -.25))
+    life.animate(1.6, true, false)
+    const end = local(head)
+    assert.ok(forward().x < -.5 && start.z * forward().z < 0)
+    const identity = new THREE.Matrix4()
+    assert.ok(local(body).elements.every((v,i) => Math.abs(v-identity.elements[i]) < .0001))
+    life.animate(2, false, false)
+    assert.deepEqual(local(head), end)
+    life.setNight(true)
+    assert.equal(local(head).determinant(), 0)
+    assert.equal(local(body).determinant(), 0)
+    life.setNight(false)
+    assert.deepEqual(local(head), end)
+  }
+})
+
 test('clock-led lighting changes direction across a London day and softens in rain', () => {
   const morning = lightCycle(new Date('2026-10-05T07:00:00Z'), false, 'clear')
   const evening = lightCycle(new Date('2026-10-05T16:00:00Z'), false, 'clear')

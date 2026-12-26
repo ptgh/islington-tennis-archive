@@ -26,7 +26,7 @@ import { MapCredit } from './MapCredit'
 import { Icon } from './Icon'
 import { LightingControl } from './LightingControl'
 import { cloneArchitecturalFinish, createMiniatureMaterials, SHADOW_PROXY_LAYER } from '../scene/miniatureMaterials'
-import { createTownLife } from '../scene/createTownLife'
+import { createTownLife, type RallyCourt } from '../scene/createTownLife'
 import { createVenueLighting } from '../scene/createVenueLighting'
 import { updateSceneLight, weatherWind } from '../scene/sceneAtmosphere'
 import { createClubStreetlights, CLUB_UNITS_PER_MAP_UNIT } from '../scene/streetLighting'
@@ -98,7 +98,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     placement = previous.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), angle), new THREE.Vector3(scale, scale, scale)))
     try { draw() } finally { placement = previous }
   }
-  const matches: { center: THREE.Vector3; rotation: number; scale: number; halfLength: number; groundY: number }[] = []
+  const matches: RallyCourt[] = []
   const grassColours = new Set(['#a4bd8b', '#a9bd90', '#8eac70', '#95b579', '#668e4d', '#6d9653', '#739b57', '#2f6948', '#3b6e4b'])
   const pavingColours = new Set(['#d6d5bf', '#dcdac4', '#d8d4be', '#ddd7c4', '#ded9c6'])
   const material = (colour: string) => {
@@ -352,10 +352,12 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       prop(kit,benchX,.19,z,Math.PI)
       if(featured)prop(shade,benchX,.19,z,Math.PI)
     }
-    prop(chair,cx+fenceX-1.14,.18,cz)
+    const chairX = cx+fenceX-1.14
+    prop(chair,chairX,.18,cz)
+    const courtside = featured ? {role:id, seat:new THREE.Matrix4().makeTranslation(chairX,.18,cz).premultiply(placement)} : undefined
     const scale = new THREE.Vector3().setFromMatrixScale(placement).x
     const rotation = Math.atan2(placement.elements[8], placement.elements[10])
-    matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23 })
+    matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23, courtside })
   }
   const roofFabric = '#dce1d9'
   const roof=id==='wimbledon'?createWimbledonRoof():null

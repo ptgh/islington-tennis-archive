@@ -471,6 +471,27 @@ for k in (-1, 0, 1):
     face_up(cord, [(x-.003, .53-dy), (x+.003, .53-dy), (x+.003, .53+dy), (x-.003, .53+dy)], .499)
     face_up(cord, [(-dx, y-.003), (dx, y-.003), (dx, y+.003), (-dx, y+.003)], .5)
 
+# Free the seat by resting the frame on its rim against the bag end of
+# the bench. Keep the original flat arrangement on the club changeovers.
+for original, name in (("racquetHoop", "parkHoop"), ("racquetCord", "parkCord")):
+    mesh, source = parts[original]
+    target = model(name, mesh.materials[0].diffuse_color[:3], 20)
+    source.normal_update()
+    corners = {}
+    for v in source.verts:
+        x, y, z = v.co
+        rise = .694-y
+        corners[v] = target.verts.new((-.344 + rise*.14 - (z-.497)*.99, x-.48,
+                                       rise*.99 + (z-.497)*.14))
+    for face in source.faces:
+        points = [corners[v] for v in face.verts]
+        if face.normal.z < 0 and face.calc_center_median().z > .49:
+            points.reverse()
+        target.faces.new(points)
+    bottom = min(v.co.z for v in target.verts)
+    for v in target.verts:
+        v.co.z -= bottom
+
 # A folded terry towel over the back slat. Two woven stripes follow the
 # fall of the cloth. The four-sided bag handle above pays for these faces.
 towel = model("courtTowel", (.98, .93, .8), 20)
@@ -2263,6 +2284,15 @@ def rail_models():
 rail_models()
 
 
+def loft(mesh, profiles):
+    rings = [[mesh.verts.new(p) for p in profile] for profile in profiles]
+    for low, high in zip(rings, rings[1:]):
+        for j in range(len(low)):
+            mesh.faces.new((low[j-1], low[j], high[j], high[j-1]))
+    for end in (rings[0], rings[-1]):
+        mesh.faces.new(end)
+
+
 def rally_models():
     """Fitted to the miniature skeleton. The shoe and frame pivot at ankle and fist."""
     polo = model("rallyPolo", (.125, .28, .21), 243)
@@ -2272,14 +2302,6 @@ def rally_models():
     frame = model("rallyFrame", (.69, .77, .32), 245)
     handle = model("rallyGrip", (.04, .12, .1), 245)
     strings = model("rallyStrings", (.93, .87, .68), 245)
-
-    def loft(mesh, profiles):
-        rings = [[mesh.verts.new(p) for p in profile] for profile in profiles]
-        for low, high in zip(rings, rings[1:]):
-            for j in range(len(low)):
-                mesh.faces.new((low[j-1], low[j], high[j], high[j-1]))
-        for end in (rings[0], rings[-1]):
-            mesh.faces.new(end)
 
     def oval(mesh, rows):
         loft(mesh, [[(w*cos(a), d*sin(a)-forward, z) for a in (tau*i/8 for i in range(8))]
@@ -2325,11 +2347,96 @@ def rally_models():
 
 rally_models()
 
+
+def courtside_models(official):
+    """Both seats face -X. The visor and sun hat pivot at the base of the head."""
+    offset = 249 if official else 247
+    name = "umpire" if official else "reserve"
+    jacket = model(name+"Jacket", (.04, .085, .16) if official else (.14, .36, .31), offset)
+    cream = model(name+"Ivory", (.92, .87, .72), offset)
+    dark = model(name+"Dark", (.035, .085, .085), offset)
+    trim = model(name+"Trim", (.54, .31, .16) if official else (.78, .87, .2), offset)
+    hat = model(name+"Hat", (.91, .84, .64), offset+1)
+    ribbon = model(name+"Ribbon", (.08, .24, .18), offset+1)
+    # Height of the top slat. The park player sits beside the holdall.
+    h, at = (1.967, 0) if official else (.483, .32)
+
+    def shape(mesh, rows, sides=8):
+        loft(mesh, [[(x+depth*cos(i*tau/sides), y+width*sin(i*tau/sides), z)
+                     for i in range(sides)] for x, y, z, depth, width in rows])
+
+    def sleeve(mesh, a, b, r, end, shoulder=False):
+        axis = (Vector(b)-Vector(a)).normalized()
+        u = axis.orthogonal().normalized()
+        v = axis.cross(u)
+        rows = [(a, r), (b, end)]
+        if shoulder:
+            rows = [(Vector(a)-axis*.045, .047), *rows, (Vector(b)+axis*.035, .049)]
+        loft(mesh, [[Vector(p)+radius*(cos(i*tau/6)*u+sin(i*tau/6)*v)
+                     for i in range(6)] for p, radius in rows])
+
+    # A slight lean over the knees, fitted collar and a contrasting placket.
+    shape(jacket, [(0, at, h+.07, .126, .17), (0, at, h+.19, .117, .161),
+                   (-.043, at, h+.405, .129, .229), (-.065, at, h+.485, .083, .095)])
+    shape(cream, [(-.063, at, h+.455, .092, .115), (-.065, at, h+.51, .081, .092)])
+    if official:
+        loft(cream, [[(x+dx, at+dy, h+z) for dx,dy in ((0,-w),(0,w),(.026,w),(.026,-w))]
+                     for x,w,z in ((-.149,.014,.29),(-.178,.074,.405),(-.152,.087,.474))])
+        rail(trim, [(-.153,h+.306), (-.184,h+.41), (-.154,h+.481), (-.136,h+.46)], .034, at)
+        band(cream, -.131, h+.39, .025, .028, .074, at-.135)
+        # Clipboard, ruled scoresheet and a pencil beside the umpire's hand.
+        band(dark, -.28, 2.218, .192, .016, .29)
+        band(cream, -.28, 2.228, .16, .006, .26)
+        for x in (-.32, -.28, -.24):
+            band(trim, x, 2.232, .006, .002, .219)
+        sleeve(trim, (-.297,.058,2.236), (-.23,.141,2.365), .008, .008)
+    else:
+        # Wrap the horizontal stripe around the facets of the tracksuit.
+        shape(cream, [(-.031, at, h+.345, .131, .216), (-.037, at, h+.375, .133, .225)])
+        rail(cream, [(-.128,h+.146), (-.179,h+.405), (-.155,h+.48), (-.111,h+.15)], .018, at)
+        # A practice ball cupped between both hands.
+        bmesh.ops.create_icosphere(trim, subdivisions=1, radius=.058,
+                                  matrix=Matrix.Translation((-.278, at, h+.241)))
+    for s in (-1, 1):
+        # Tapered trousers, with the official's shoes resting on tread five.
+        leg = cream if official else dark
+        foot = 1.448 if official else 0
+        ankle = -.326 if official else -.225 + .021*s
+        y = at+s*(.11 if official else .146)
+        knee = -.36 if official else -.321
+        loft(leg, [[(x, at+s*.096+w*cos(i*tau/8), h+z+r*sin(i*tau/8)) for i in range(8)]
+                   for x,w,z,r in ((.089,.089,.08,.08),(-.21,.087,.08,.08),
+                                   (knee,.082,.076,.079),(knee-.056,.052,.069,.047))])
+        shape(leg, [(ankle, y, foot+.094, .055, .058), (ankle-.014, y, foot+.251, .072, .07),
+                    (knee, at+s*.104, h+.071, .075, .073)], 6)
+        shape(dark, [(ankle-.036,y,foot,.113,.068), (ankle-.036,y,foot+.03,.116,.072)])
+        shape(dark if official else cream, [(ankle-.036,y,foot+.025,.113,.069),
+              (ankle-.034,y,foot+.071,.11,.067), (ankle,y,foot+.125,.064,.059)])
+        shoulder = (-.046, at+s*.19, h+.403)
+        elbow = (-.104, at+s*.234, h+(.298 if official else .183))
+        wrist = (-.248, at+s*(.149 if official else .091), h+(.312 if official else .212))
+        sleeve(jacket, shoulder, elbow, .083, .069, shoulder=True)
+        sleeve(jacket, elbow, Vector(elbow).lerp(Vector(wrist), .85), .071, .054)
+        sleeve(cream, Vector(elbow).lerp(Vector(wrist), .8), wrist, .064, .056)
+    # The crown is open on the visor. The official has a wider brim and a
+    # contrasting band which echoes the lacquer on the chair below.
+    if official:
+        shape(hat, [(-.013,0,.129,.19,.173), (-.013,0,.15,.19,.173),
+                    (0,0,.157,.12,.122), (.005,0,.232,.101,.103), (0,0,.25,.09,.086)], 12)
+        shape(ribbon, [(0,0,.155,.123,.125), (0,0,.183,.118,.12)], 12)
+    else:
+        shape(hat, [(-.088,0,.121,.117,.125), (-.084,0,.142,.114,.12)], 10)
+        shape(ribbon, [(0,0,.137,.113,.113), (0,0,.172,.114,.114)], 10)
+
+
+courtside_models(False)
+courtside_models(True)
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if name in ("busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen"):
+    if name in ("busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord"):
         # Single-sided glazing and lettering already face out.
         bm.normal_update()
     elif bm in (cord, hoop):

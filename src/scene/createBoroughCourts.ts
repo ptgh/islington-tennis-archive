@@ -3,7 +3,7 @@ import { boroughCourts, boroughCourtDimensions, courtsNearVenue } from './boroug
 import { createClubSurfaces, cloneCourtFinish, courtFenceGeometry, townCourtSurface } from './clubSurfaces.ts'
 import { courtBenchFits, createMapCourtKit, createMapFloodlight, createMapNetPost, createParkGate } from './mapFurniture.ts'
 import { createCourtNetGeometries } from './courtNet.ts'
-import { createTownLife } from './createTownLife.ts'
+import { createTownLife, type RallyCourt } from './createTownLife.ts'
 import type { BoroughMaterials } from './createBoroughTile.ts'
 import type { MapVenue } from './types.ts'
 
@@ -144,7 +144,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  const tapeHeight=.055,courtNets=createCourtNetGeometries(1.07,tapeHeight)
  const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post,kit,gate]
  const fenceEdges:{a:THREE.Vector3;b:THREE.Vector3}[]=[]
- const animated:Parameters<typeof createTownLife>[0]=[]
+ const animated:RallyCourt[]=[]
  const batches=new Map<THREE.Material,THREE.Matrix4[]>(),transform=new THREE.Object3D()
  function part(g:THREE.Group,material:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number){
   transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,0,0);transform.updateMatrix()
@@ -196,20 +196,22 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   const tape=new THREE.Mesh(courtNets.tape,binding);tape.name='Mapped court net tape';tape.position.set(0,1.22,0);tape.scale.set(postOffset*2,tapeHeight,.04);tape.updateMatrix();tape.applyMatrix4(g.matrixWorld);root.add(tape)
   const strapBase=.16,strapTop=1.22-courtNets.sag
   part(g,binding,0,(strapBase+strapTop)/2,0,.045,strapTop-strapBase,.065)
-  // Both models face local -X. Turn them towards the net on the left.
+  // Only seat a waiting player where a public court already has a safe bench.
+  let courtside:RallyCourt['courtside']
   for(const side of [1,-1]){
    const seat=new THREE.Matrix4().makeRotationY(side===1?0:Math.PI)
     .setPosition(side*(ow/2+1.4),.076,0).premultiply(g.matrixWorld)
    const x=seat.elements[12],z=seat.elements[14]
    if(!courtBenchFits(x,z)||seats.some(m=>Math.hypot(m.elements[12]-x,m.elements[14]-z)<.205))continue
    seats.push(seat)
+   if(publicCourts.has(c))courtside={seat,role:'park'}
    break
   }
   if(c.lit)for(const side of [-1,1])for(const end of [-1,1]){
    masts.push(new THREE.Matrix4().makeRotationY(side===1?0:Math.PI)
     .setPosition(side*(ow/2+.45),0,end*(od/2-.7)).premultiply(g.matrixWorld))
   }
-  if(w>7&&w<20&&d>16&&d<34)animated.push({center:new THREE.Vector3(c.x,0,c.z),rotation:c.rotation,scale:.1,halfLength:d*.5*.9,groundY:.016,nightPlayable:c.lit})
+  if(w>7&&w<20&&d>16&&d<34)animated.push({center:new THREE.Vector3(c.x,0,c.z),rotation:c.rotation,scale:.1,halfLength:d*.5*.9,groundY:.016,nightPlayable:c.lit,courtside})
  }
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[]){
   if(!matrices.length)return

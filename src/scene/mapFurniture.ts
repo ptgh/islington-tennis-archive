@@ -362,7 +362,7 @@ export function createMapCourtKit(club?:'wimbledon'|'queens'){
   const pieces = [[parts.benchFlags,'#afa797'],[parts.courtBag,'#c25a36'],
     [parts.bagStraps,'#243a42'],[parts.bagPiping,'#f0d8ac'],
     [parts.courtFlask,'#318f91'],[parts.courtBalls,'#e4f74b'],
-    [parts.racquetHoop,'#135442'],[parts.racquetCord,'#fff2cb'],
+    [club?parts.racquetHoop:parts.parkHoop,'#135442'],[club?parts.racquetCord:parts.parkCord,'#fff2cb'],
     [parts.courtTowel,'#fff6df'],[parts.towelStripe,club==='wimbledon'?'#665085':club==='queens'?'#293b68':'#176456']] as const
   return paintedModel('Mapped courtside kit',pieces)
 }
@@ -398,6 +398,25 @@ export function createRallyKit(){
     shoe:paintedModel('Court shoe',[[parts.rallyShoe,'#f5efda'],[parts.rallySole,'#395851']]),
     racket:paintedModel('Rally racquet',[
       [parts.rallyFrame,'#d9db9b'],[parts.rallyGrip,'#324e46'],[parts.rallyStrings,'#fff2cb'],
+    ]),
+  }
+}
+
+/** The seated kit uses the bench or chair's own metre frame. Keep the
+ * headwear separate so the brim turns with the head, above a fixed collar. */
+export function createCourtsideKit(role:'park'|'wimbledon'|'queens'){
+  const park=role==='park', wimbledon=role==='wimbledon'
+  return {
+    body:paintedModel('Courtside figure',park?[
+      [parts.reserveIvory,'#fff5dc'],[parts.reserveDark,'#284a48'],[parts.reserveTrim,'#e3ed78'],
+    ]:[
+      [parts.umpireIvory,'#f7eed7'],[parts.umpireDark,'#27383b'],[parts.umpireTrim,'#c98d51'],
+    ]),
+    jacket: model(park?parts.reserveJacket:parts.umpireJacket),
+    hat:paintedModel('Courtside headwear',park?[
+      [parts.reserveHat,'#fff5dc'],[parts.reserveRibbon,'#fff5dc'],
+    ]:[
+      [parts.umpireHat,'#f5e3b9'],[parts.umpireRibbon,wimbledon?'#664a84':'#25395b'],
     ]),
   }
 }

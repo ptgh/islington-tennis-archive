@@ -6,7 +6,7 @@ import roadRoutes from '../data/borough-transport.json' with {type:'json'}
 import { moveRoadTraffic,type TrafficSpace } from './trafficSpace.ts'
 import { inCourtArea, busRouteLine, type CourtArea } from './courtGeometry.ts'
 import { createMiniatureCyclist } from './miniatureCyclist.ts'
-import { createBusBody, createRallyKit } from './mapFurniture.ts'
+import { createBusBody, createCourtsideKit, createRallyKit } from './mapFurniture.ts'
 
 type Project = (lat: number, lng: number) => THREE.Vector3
 type Part = { node: THREE.Object3D; color: string }
@@ -19,6 +19,11 @@ type Figure = {
   phase: number
 }
 type Player = Figure & { grip: THREE.Object3D; feet: THREE.Object3D[] }
+type Courtside = { seat: THREE.Matrix4; role: 'park' | 'wimbledon' | 'queens' }
+export type RallyCourt = {
+  center: THREE.Vector3; rotation: number; scale: number; halfLength?: number; groundY?: number
+  nightPlayable?: boolean; courtside?: Courtside
+}
 // Still deliberately oversized so a return reads at neighbourhood zoom.
 const ballRadius = .11
 const hitX = (shot: number) => Math.sin(shot * .93) * 1.15
@@ -44,7 +49,7 @@ function swing(player: Player, side: number, t: number) {
 }
 
 /** Decorative, deterministic miniatures. These never represent live court use or vehicles. */
-export function createTownLife(courts: {center:THREE.Vector3;rotation:number;scale:number;halfLength?:number;groundY?:number;nightPlayable?:boolean}[], walks: THREE.Vector3[][], project: Project, exclusions:CourtArea[], transport = true, geographic = false, trafficSpace?:TrafficSpace) {
+export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], project: Project, exclusions:CourtArea[], transport = true, geographic = false, trafficSpace?:TrafficSpace) {
   const trafficScope=trafficSpace?.scope()??''
   const routeLine = geographic ? (points:[number,number][])=>points : (points:[number,number][])=>busRouteLine(points,exclusions)
   const root = new THREE.Group()
@@ -126,10 +131,41 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
     return { ...person, grip, feet }
   }
 
+  // The furniture is in metres even where rally players are enlarged. Use
+  // its exact transform, including the half turn on a left-hand bench.
+  const seated = new Map<Courtside['role'], { body: Part[]; jacket: Part[]; hat: Part[] }>()
+  function observer({seat, role}: Courtside) {
+    const pieces = seated.get(role) ?? { body: [], jacket: [], hat: [] }
+    seated.set(role, pieces)
+    const index = pieces.body.length, park = role === 'park'
+    const base = new THREE.Group()
+    seat.decompose(base.position, base.quaternion, base.scale)
+    activity.add(base)
+    const h = park ? .483 : 1.967, z = park ? -.32 : 0
+    const skin = ['#a66f4c', '#dbaf84', '#815b43', '#c58e68'][index % 4]
+    const hair = ['#493e34', '#75634b', '#393d37', '#b1ada1'][index % 4]
+    const jacket = park ? ['#638e82', '#c96e52', '#497389', '#d6b165'][index % 4]
+      : role === 'wimbledon' ? '#24395b' : '#29465e'
+    part(base, pieces.body, '#ffffff', 0, 0, 0)
+    part(base, pieces.jacket, jacket, 0, 0, 0)
+    for (const side of [-1, 1]) {
+      part(base, roundParts, skin, -.268, h + (park ? .221 : .303), z + side * (park ? .065 : .128), .051, .047, .051)
+    }
+    part(base, roundParts, skin, -.065, h+.519, z, .054, .06, .054)
+    const head = part(base, pieces.hat, '#ffffff', -.065, h+.513, z)
+    part(head, roundParts, skin, 0, .105, 0, .106, .108, .104)
+    part(head, roundParts, hair, .073, .118, 0, .045, .081, .094)
+    if (park) {
+      part(head, roundParts, hair, .012, .179, 0, .104, .062, .103)
+      if (index % 2 === 0) part(head, roundParts, hair, .134, .123, 0, .059, .07, .06)
+    }
+    return { base, scale: base.scale.x, head, toSeat: seat.clone().invert() }
+  }
+
   const forehand = new THREE.Vector3(), backhand = new THREE.Vector3()
   const contact = (shot: number) => strokeSide(shot) > 0 ? forehand : backhand
   const stanceX = (shot: number) => hitX(shot) + baseline(shot) * contact(shot).x
-  const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true}, index) => {
+  const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true,courtside}, index) => {
     const players = [player(index % 2 ? '#cf7458' : '#638e82', index), player('#eee2ad', index + 1)]
     // Measure both contacts once on the unscaled skeleton. The Blender
     // string bed is 430 mm from the fist, and the ball touches its front.
@@ -139,7 +175,8 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
     }
     const ball = part(activity, ballParts, '#e3ed78', center.x, 1.7, center.z, ballRadius, ballRadius, ballRadius)
     players.forEach(p=>p.root.scale.setScalar(scale));ball.scale.multiplyScalar(scale);
-    return { center, rotation, scale, halfLength, groundY, nightPlayable, players, ball, phase: index * .83, flight: 1.6 + index % 4 * .12 }
+    return { center, rotation, scale, halfLength, groundY, nightPlayable, players, ball, watcher: courtside && observer(courtside),
+      phase: index * .83, flight: 1.6 + index % 4 * .12 }
   })
 
   // People follow visible park paths, not arbitrary lines through buildings or courts.
@@ -183,6 +220,14 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
       { parts: shoeParts, geometry: kit.shoe, material },
       { parts: racketParts, geometry: kit.racket, material },
     ] : [],
+    ...[...seated].flatMap(([role, parts]) => {
+      const outfit = createCourtsideKit(role)
+      return [
+        { parts: parts.body, geometry: outfit.body, material },
+        { parts: parts.jacket, geometry: outfit.jacket, material },
+        { parts: parts.hat, geometry: outfit.hat, material },
+      ]
+    }),
   ].map((batch) => {
     // Combine per-instance colours with the painted kit in one shared
     // day/night material. Unpainted parts use the instance colour alone.
@@ -205,6 +250,7 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
   })
 
   let activityTime = 0
+  const sight = new THREE.Vector3()
   function updateActivity(time: number) {
     for (const match of matches) {
       const flight = match.flight
@@ -247,6 +293,14 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
         : (to.y - ballRadius) * t * (2 - t)
       at(match.ball.position, THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), u), height + ballRadius,
         fromSide * THREE.MathUtils.lerp(match.halfLength - from.z, to.z - match.halfLength, u))
+      if (match.watcher) {
+        const { head, toSeat } = match.watcher
+        sight.copy(match.ball.position).applyMatrix4(toSeat).sub(head.position)
+        // Facing -X, follow some of the arc with the head and leave the
+        // rest to the eyes. Derive it from the ball so pause holds the pose.
+        head.rotation.set(0, .72 * Math.atan2(sight.z, -sight.x),
+          -.55 * Math.atan2(sight.y, Math.hypot(sight.x, sight.z)), 'YXZ')
+      }
     }
     const walkingDelta=Math.min(.08,Math.max(0,time-previousActivityTime))
     previousActivityTime=time
@@ -305,6 +359,7 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
         const scale = night && !match.nightPlayable ? 0 : match.scale
         match.players.forEach(player => player.root.scale.setScalar(scale))
         match.ball.scale.setScalar(ballRadius * scale)
+        if (match.watcher) match.watcher.base.scale.setScalar(scale ? match.watcher.scale : 0)
       }
       updateActivity(activityTime)
     },
