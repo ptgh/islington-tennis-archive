@@ -137,3 +137,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Fixed a failing deciding-set test and the WebGL cleanup warning. In Chromium, checked a full two-set result, a kick serve and a slice volley, help, pause, restart, archive, tie-break, and exit. Also checked touch targeting and 3D to archive switching in Android and WebKit emulation.
 - Played each of the six drills in 3D and checked all five return choices, a first fault, second serve and double fault. Power serve accuracy varies with toss timing.
 - All 442 tests and the production build passed. Existing Zod annotation and bundle size warnings remain. Phone testing used browser emulation.
+
+## Playable Wimbledon and Queen’s show courts
+- Court view launches the selected Wimbledon show court or the Andy Murray Arena. Match also lets a player change courts, choose the match length up to best of five, or return to the Pixel archive. The Atlas pauses behind the game and regains focus on close.
+- Exported the scoreboard case, trim and louvres in Blender. The previous 357 meshes were unchanged. Both scoreboards follow live scoring. Spectators watch the ball and a net or baseline runner collects it after the point.
+- Tightened the grass bounce and carry, replaced the oval with two round screen-facing cues and aligned line calls with the calculated first bounce. Added generated racquet, bounce and applause effects, standard controller input and disconnect pause.
+- Played full simulated matches through the Atlas at both clubs, checked all five show courts, the archive, audio playback and mute, and used an emulated standard gamepad. Checked Android Chromium and mobile WebKit layouts including the short landscape controls. A WebKit test that sent two immediate Escapes crashed in the browser key handler. Single Escape and the touch exit both passed on repeat.
+- Reproduced a stale landscape width after rotating back to portrait. Capped the map and match at layout size, then verified the original portrait width and scale while paused and finished a set with scripted returns. Physical phones and controllers were not tested.
+- The full 445-test suite passed. Rechecked the 39 game and scene tests after final scorecard adjustments. The production build still reports the existing Zod annotation and chunk size warnings.

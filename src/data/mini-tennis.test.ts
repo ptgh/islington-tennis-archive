@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OrthographicCamera, Vector3 } from 'three';
+import { Matrix4, Object3D, OrthographicCamera, Vector3 } from 'three';
+import { ballRunner } from '../scene/ballRun.ts';
 import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, miniCamera, miniCourtCorners } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -308,8 +309,61 @@ test('the game matches the inset corners of every selectable enclosure from eith
   }
 });
 
-const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots} =
+const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots, collectionPlan} =
   await import(new URL('../../public/games/tie-break/match.js',import.meta.url).href);
+const {stick} = await import(new URL('../../public/games/tie-break/gamepad.js',import.meta.url).href);
+
+test('controller aim ignores drift, respects diagonals and lets the D-pad take over',()=>{
+  const pad={axes:[.13,-.08],buttons:Array.from({length:16},()=>({pressed:false}))};
+  assert.deepEqual(stick(pad),[0,0]);
+  pad.axes=[1,-1];
+  const [x,y]=stick(pad);
+  assert.ok(Math.abs(Math.hypot(x,y)-1)<1e-10 && x>0 && y===-x);
+  pad.buttons[14].pressed=true;
+  assert.deepEqual(stick(pad),[-.55,0]);
+  pad.buttons[13].pressed=true;
+  assert.deepEqual(stick(pad),[-.55,.55]);
+});
+
+test('a single runner on the correct side retrieves the real ball and resets after a skip',()=>{
+  const frame=new Matrix4().makeRotationY(-Math.PI/2);
+  const stations=new Set();
+  for(const end of [-1,1])for(const x of [.02,9.75])for(const side of [-1,1]){
+    const plan=collectionPlan({x:end*x,y:side*4.5,vx:end*19,vy:side*9});
+    assert.equal(plan.end,end);
+    assert.equal(plan.net,x<1);
+    assert.equal(plan.side,plan.net?-end:side);
+    assert.ok(Math.abs(plan.y)<=7.6 && plan.x*end>=.94 && plan.x*end<=13.8);
+    stations.add([plan.end,plan.side,plan.net].join('/'));
+    const body=new Object3D(),uniform=new Object3D(),head=new Object3D(),ball=new Object3D();
+    body.position.set(plan.side*(plan.net?6.84:5.2),0,-end*(plan.net ? .62 : 14.8));
+    body.scale.setScalar(1.33);
+    const home=body.position.clone();
+    const update=ballRunner(body,uniform,head,frame,(parent,_key,a,b,c,w=1,h=1,d=1)=>{
+      const part=new Object3D();
+      part.position.set(a,b,c);
+      part.scale.set(w,h,d);
+      parent.add(part);
+      return part;
+    },!plan.net);
+    const pickup={from:new Vector3(side*4.5,1,-end*x),to:new Vector3(plan.y,.12,-plan.x)};
+    update(0,ball,.195,pickup);
+    assert.ok(ball.position.distanceTo(new Vector3(end*x,1,side*4.5))<1e-8);
+    update(2.15,ball,.195,pickup);
+    const stop=new Vector3(plan.x,.12,plan.y);
+    assert.ok(ball.position.distanceTo(stop)<1e-8);
+    assert.equal(uniform.scale.x,0);
+    update(2.17,ball,.195,pickup);
+    assert.ok(ball.position.distanceTo(stop)<.12);
+    update(3,ball,.195,pickup);
+    assert.ok(ball.position.y>.35);
+    update(-1,ball,.195);
+    assert.deepEqual(body.position,home);
+    assert.equal(uniform.scale.x,1);
+    assert.equal(head.position.y,plan.net ? .617 : .891);
+  }
+  assert.equal(stations.size,6);
+});
 function playGame(m: ReturnType<typeof newMatch>, winner:number) {
   for(let i=0;i<4;i++)award(m,winner,'winner',0);
 }
@@ -362,6 +416,20 @@ test('6–6 tie-break serve rotation, extended tie-break and three-set decider',
   const over=structuredClone(m);
   award(m,1,'winner',0);
   assert.deepEqual(m,over);
+});
+
+test('best of five continues after two sets won and awards a deciding set only once',()=>{
+  const m=newMatch('five',0);
+  for(const i of [1,0,0,1,1]){
+    assert.equal(m.winner,null);
+    for(let game=0;game<6;game++)playGame(m,i);
+  }
+  assert.equal(m.winner,1);
+  assert.deepEqual(m.sets,[[0,6],[6,0],[6,0],[0,6],[0,6]]);
+  const straight=newMatch('five',1);
+  for(let i=0;i<18;i++)playGame(straight,0);
+  assert.equal(straight.winner,0);
+  assert.equal(straight.sets.length,3);
 });
 
 test('single set ends at six by two and quick mode still plays a standalone tie-break',()=>{

@@ -1,7 +1,9 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
-import { newMatch, server, award, pointLabels, inTieBreak, pressure, opponents, shots } from './match.js';
+import { newMatch, server, award, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan } from './match.js';
+import { connectPad } from './gamepad.js';
+import { courtSound } from './courtSound.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 // Match the actual mapped enclosure while keeping the same canvas and
@@ -15,6 +17,7 @@ if (onMap) {
   document.documentElement.classList.add('on-map');
 }
 const diagonalSpan = (project(APRON_X, -APRON_Y, 0).sx - project(-APRON_X, APRON_Y, 0).sx) / W;
+const localScale = {...courtScale};
 
 const NET_Y = 5.2, NET_Z = 1.03, FENCE_X = -13.4, FENCE_Y = -8.8, FENCE_Z = 3.2;
 const GRAVITY = 14, BALL_R = .22, BOUNCE_UP = .7, BOUNCE_ALONG = .55;
@@ -150,10 +153,17 @@ const pristinePix = new Uint32Array(W * H);
 /* ---------- game state ---------- */
 let challenge = new URLSearchParams(location.search).get('drill');
 const withMatches = new URLSearchParams(location.search).get('play') === 'match';
+const venue = document.getElementById('venue');
+const home = new URLSearchParams(location.search).get('venue');
+if (home && [...venue.options].some(o => o.value === home && home !== 'local')) {
+  venue.value = home;
+  venue.options[0].remove();
+}
 document.documentElement.classList.toggle('with-matches', withMatches);
 let targets = drillTargets(challenge);
 const G = {
   format: 'set', level: 'club', match: null, classic: !withMatches,
+  venue: venue.value, collection: null, grass: new URLSearchParams(location.search).get('surface') === 'grass',
   shot: 'drive', serve: 'drive', rush: false, attack: false,
   drill: ['serve','return','plus','receive','change','volley'].includes(challenge) ? [] : null,
   follow: false,
@@ -190,6 +200,7 @@ const selectors = Array.from(document.querySelectorAll('[data-shot]'));
 const approach = document.getElementById('approach');
 const format = document.getElementById('format'), opponent = document.getElementById('opponent');
 const choosingServe = () => G.phase === 'serve-wait' && G.server === 0;
+const stadium = () => !!G.match && G.venue !== 'local';
 function renderShots() {
   if (!G.match) return;
   const serve = choosingServe();
@@ -205,7 +216,7 @@ function renderShots() {
 function setLine(m) {
   const sets = m.sets.map(pair => pair.join('–'));
   if (m.winner === null) sets.push(m.games.join('–'));
-  return sets.join(' · ');
+  return sets.join(sets.length > 3 ? ' ' : ' · ');
 }
 function renderHud() {
   document.documentElement.classList.toggle('full', !!G.match);
@@ -240,14 +251,19 @@ function renderHud() {
   }
   document.getElementById('rally-count').textContent = G.rally;
   document.getElementById('best').textContent = G.best;
-  const labels = G.match ? pointLabels(G.match) : G.score;
+  let labels = G.match ? pointLabels(G.match) : G.score;
   document.getElementById('scoreboard').setAttribute('aria-label', G.match ? 'Match score' : 'Tie-break score');
   if (G.match) {
     const m = G.match;
-    document.getElementById('sets').textContent = m.format === 'tie-break' ? 'Tie-break' :
-      (m.winner !== null ? 'Final' : inTieBreak(m) ? 'Tie-break' : 'Set ' + (m.sets.length+1)) + ' · ' + setLine(m);
-    if (m.winner !== null && m.format !== 'tie-break') labels.fill('–');
+    const line = document.getElementById('sets');
+    if (m.winner !== null) {
+      line.textContent = m.sets.length > 1 ? 'Final · ' + setLine(m) : 'Final';
+      if (m.format === 'set') labels = m.sets[0].map(String);
+      if (m.sets.length > 1) labels = [0,1].map(i=>String(m.sets.filter(pair=>pair[i]>pair[1-i]).length));
+    } else line.textContent = m.format === 'tie-break' ? 'Tie-break' :
+      (inTieBreak(m) ? 'Tie-break' : 'Set ' + (m.sets.length+1)) + ' · ' + setLine(m);
   }
+  G.labels = labels;
   for (let t = 0; t < 2; t++) {
     if (nodes.s[t].textContent !== String(labels[t])) nodes.s[t].textContent = labels[t];
     nodes.d[t].classList.toggle('on', G.server === t && G.phase !== 'over');
@@ -264,6 +280,7 @@ const botSpeed = () => G.match ? opponents[G.level].speed : 4.2;
 /* ---------- points ---------- */
 function startPoint() {
   const n = totalPoints();
+  G.collection = null;
   G.bounce = null;
   G.follow = false;
   G.server = G.drill ? (returning() ? 1 : 0) : G.match ? server(G.match) : serverForPoint(G.first, n);
@@ -302,8 +319,9 @@ function strike(by, x, y, T, kind, style = 'drive') {
   const b = G.ball, hitter = G.who[by];
   hitter.contact = { x:b.x, y:b.y, z:b.z };
   const vx = (x - b.x) / T, vy = (y - b.y) / T, vz = (BALL_R - b.z + .5 * GRAVITY * T * T) / T;
-  const rebound = G.match ? shots[style].bounce : BOUNCE_UP;
-  const carry = G.match ? shots[style].carry : BOUNCE_ALONG;
+  const grass = G.match && (stadium() || G.grass);
+  const rebound = G.match ? shots[style].bounce * (grass ? .9 : 1) : BOUNCE_UP;
+  const carry = G.match ? shots[style].carry * (grass ? 1.1 : 1) : BOUNCE_ALONG;
   const up = (GRAVITY * T - vz) * rebound, after = up / GRAVITY * 1.15;
   const shot = {
     x: b.x, y: b.y, z: b.z, vx, vy, vz, by, kind, t: 0, T, land: { x, y }, landed: false, held: false,
@@ -442,7 +460,7 @@ function tap(point) {
     if (G.timer > .5) resetMatch(G.drill ? retryRing(G.misses, point) : undefined);
     return;
   }
-  if (G.phase === 'point-end') { if (G.timer > .4) startPoint(); return; }
+  if (G.phase === 'point-end') { if (G.timer > .4) { effects?.clear(); startPoint(); } return; }
   if (G.match && G.phase === 'toss' && G.server === 0 && G.ball.t > .14) {
     // Optional second tap at the apex. Early contact is lower and can
     // clip the net, so leaving the toss alone remains a safe serve.
@@ -472,7 +490,7 @@ function tap(point) {
   if (G.phase === 'rally' && b.by === 1 && !b.hit && !G.queuedHit) {
     G.shotTarget = selectedTarget();
     if (G.match) G.shotTarget.style = G.shot;
-    if (b.t >= b.wS && b.t <= b.wE) {
+    if (b.t >= b.wS && b.t <= b.wE && (!G.match || b.volley || b.landed)) {
       if (G.match && Math.hypot(G.who[0].tx-G.who[0].x,G.who[0].ty-G.who[0].y)>1.05) return;
       return returnShot(G.shotTarget);
     }
@@ -489,8 +507,12 @@ function pointEnd(winner, text) {
   const [a, b] = G.score;
   G.timer = 0;
   if (winner === 0 && G.rally > 2 || text === 'winner') G.clap = 1.4;
-  sound('point', winner === 0 ? 1 : .4);
   const result = G.match && award(G.match, winner, text, G.faults);
+  if (stadium()) {
+    G.collection = collectionPlan(G.ball);
+    G.clap = result === 'Match' ? 3.8 : result !== 'Point' || G.rally >= 6 ? 2.65 : 1.45;
+  }
+  sound('point', winner === 0 ? 1 : .4);
   if (G.match ? result === 'Match' : matchWinner([a, b]) !== null) {
     G.phase = 'over';
     G.clap = 2.4;
@@ -534,9 +556,10 @@ function fault(text) {
   G.phase = 'fault-wait';
   G.timer = 0;
   setStatus(text);
-  sound('net', .5);
+  if (G.classic) sound('net', .5);
 }
 function resetMatch(round) {
+  effects?.clear();
   if (G.drill) {
     targets = round ?? drillTargets(challenge);
     rings = targets.map(makeRing);
@@ -607,6 +630,11 @@ function stepBall(b, dt) {
   if (b.z <= BALL_R) {
     b.z = BALL_R;
     if (!b.landed && b.T) {
+      // Judge the calculated first contact, not a fraction of a step later.
+      if (G.match && !b.judged && G.phase === 'rally') {
+        b.x = b.land.x;
+        b.y = b.land.y;
+      }
       land(b);
       b.vz = -b.vz * b.rebound; b.vx *= b.carry; b.vy *= b.carry;
     } else if (b.vz < -1) {
@@ -671,7 +699,7 @@ function update(dt) {
         if (G.queuedHit && (!b.volley || Math.hypot(me.tx-me.x,me.ty-me.y)<.95)) return returnShot(G.shotTarget);
         return pointEnd(1, 'missed');
       }
-      if (G.queuedHit && b.t >= b.wS + .12) {
+      if (G.queuedHit && b.t >= b.wS + .12 && (!G.match || b.landed)) {
         if (G.match && Math.hypot(me.tx-me.x,me.ty-me.y) > 1.05) return pointEnd(1,'missed');
         return returnShot(G.shotTarget);
       }
@@ -700,9 +728,12 @@ function update(dt) {
   } else {
     moveTo(me, me.x, me.y, 0, dt);
     bot.moved = 0;
-    if (G.phase === 'point-end' && G.timer > 1.7) startPoint();
+    if (G.phase === 'point-end' && G.timer > (G.collection?.duration ?? 1.7)) startPoint();
   }
-  if (G.ball && !(G.ball.held)) for (let k = 0; k < 4; k++) stepBall(G.ball, dt / 4);
+  if (G.ball && !G.ball.held && !G.collection) for (let k = 0; k < 4; k++) {
+    stepBall(G.ball, dt / 4);
+    if (G.collection) break;
+  }
 }
 
 /* ---------- drawing ---------- */
@@ -783,14 +814,19 @@ function makeRing(target) {
 let rings = targets.map(makeRing);
 let courtRenderer;
 const stage = document.getElementById('stage');
-const projection = { width:W, height:H, ox:OX, oy:OY, scale:S, ...courtScale, baseline:false };
+const projection = { width:W, height:H, ox:OX, oy:OY, scale:S, ...courtScale, baseline:false, redraw:draw };
 function fitCourt() {
+  const show = !!courtRenderer && stadium();
+  document.documentElement.classList.toggle('stadium',show);
+  Object.assign(courtScale,show ? {x:1,y:1} : localScale);
   // In portrait, look straight down the court. Keep the archive and drills
   // on their original diagonal grid, including the hand-painted markers.
-  const baseline = !!(courtRenderer && G.match && stage.clientHeight > stage.clientWidth*.94);
-  const width = baseline ? 2*APRON_Y*courtScale.y+1.4 : W;
+  const baseline = !!(courtRenderer && G.match && (show ? innerHeight>innerWidth : stage.clientHeight > stage.clientWidth*.94));
+  const width = baseline ? 2*APRON_Y*courtScale.y+(show ? 4.4 : 1.4) : W;
   const height = baseline ? Math.SQRT2*APRON_X*courtScale.x+3.6 : H;
-  Object.assign(projection,{baseline,width,height,ox:width/2,oy:baseline ? height/2+.8 : OY,scale:baseline ? 1 : S});
+  G.baseline = baseline;
+  const diagonalScale = show ? S*1.24 : S;
+  Object.assign(projection,{...courtScale,baseline,width,height,ox:width/2,oy:baseline ? height/2+.8 : OY,scale:baseline ? 1 : diagonalScale});
   canvas.dataset.baseline = String(baseline);
   canvas.dataset.span = baseline ? 2*APRON_Y*courtScale.y/width : diagonalSpan;
   canvas.dataset.netY = projection.oy/height;
@@ -905,7 +941,7 @@ function pointAt(event) {
   const sy = (event.clientY-rect.top)*projection.height/rect.height;
   G.aimPoint = projection.baseline
     ? { x:(sy-projection.oy)*Math.SQRT2/courtScale.x, y:(projection.ox-sx)/courtScale.y }
-    : unproject(sx,sy);
+    : unproject(OX+(sx-OX)*S/projection.scale,OY+(sy-OY)*S/projection.scale);
 }
 canvas.addEventListener('pointermove', event => { if (!event.isPrimary) return; pointAt(event); if (G.paused || manualClock) draw(); });
 canvas.addEventListener('pointerleave', () => { G.aimPoint = null; });
@@ -947,13 +983,14 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- sound ---------- */
-let audio = null, muted = true, noiseBuffer = null;
+let audio = null, muted = true, noiseBuffer = null, effects = null;
 function ensureAudio() {
   if (muted) return;
   if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   try { audio = new AC(); } catch { return; }
+  effects = courtSound(audio);
   noiseBuffer = audio.createBuffer(1, audio.sampleRate / 4, audio.sampleRate);
   const data = noiseBuffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -969,6 +1006,7 @@ function burst(at, length, level, freq) {
 }
 function sound(kind, amount = .6) {
   if (!audio || muted) return;
+  if (!G.classic) return effects.play(kind,amount,G);
   const now = audio.currentTime;
   if (kind === 'point' && amount > .6) {
     for (let k = 0; k < 9; k++) burst(now + .05 + k * .09 + Math.random() * .05, .05, .05 + Math.random() * .05, 1500 + Math.random() * 1200);
@@ -996,7 +1034,8 @@ muteButton.addEventListener('click', () => {
   muteButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
   muteButton.title = muted ? 'Turn sound on' : 'Turn sound off';
   muteButton.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
-  if (!muted) ensureAudio(); else audio?.suspend();
+  if (!muted && !G.paused) ensureAudio();
+  else { effects?.clear(); audio?.suspend(); }
   muteButton.setAttribute('aria-pressed', String(!muted));
 });
 
@@ -1007,9 +1046,12 @@ const bestKey = 'islington-tennis:mini-tennis-best';
 function readBest() { try { const n = Number(localStorage.getItem('islington-tennis:mini-tennis-best')); return Number.isSafeInteger(n) && n >= 0 ? n : 0; } catch { return 0; } }
 function saveBest(n) { try { localStorage.setItem(bestKey, String(n)); } catch { /* Play remains available without storage. */ } }
 const coarsePointer = matchMedia('(pointer: coarse)');
+let usingPad = false;
+document.addEventListener('pointerdown',()=>{ usingPad = false; });
+document.addEventListener('keydown',()=>{ usingPad = false; });
 function renderControls() {
   let hint = G.status;
-  if (G.paused) hint = 'Paused · Select Resume to continue';
+  if (G.paused) hint = usingPad ? 'Paused · Press Start to resume' : 'Paused · Select Resume to continue';
   else if (G.drill) {
     if (canAimFollow()) {
       hint = G.queuedHit ? (volleying() ? 'Volley ready' : 'Next shot ready') : currentTarget().label + (coarsePointer.matches ? ' · Tap the new ring' : ' · Click the new ring or use arrows + Space');
@@ -1035,18 +1077,18 @@ function renderControls() {
   else if (G.match && G.phase === 'serve-wait') {
     const situation = pressure(G.match);
     const action = G.server ? (G.faults ? 'Rival’s second serve' : 'Rival to serve') :
-      (G.faults ? 'Second serve · ' : '') + (coarsePointer.matches ? 'Tap to serve' : 'Click or Space to serve');
+      (G.faults ? 'Second serve · ' : '') + (usingPad ? 'A / ✕ to serve' : coarsePointer.matches ? 'Tap to serve' : 'Click or Space to serve');
     hint = situation ? situation + ' · ' + action : action;
   } else if (G.match && G.phase === 'toss') {
     hint = G.server ? 'Get ready to return' : 'Hit again at the top for power';
   } else if (G.match && G.phase === 'rally') {
     hint = G.ball.by === 0 ? (G.rush ? 'Moving to the net' : 'Choose your next shot') :
       G.queuedHit ? (G.ball.volley ? 'Volley ready' : 'Return ready') :
-      (coarsePointer.matches ? 'Tap a target' : 'Aim and hit') + (G.ball.volley ? ' to volley' : ' to return');
+      (usingPad ? 'Aim and press A / ✕' : coarsePointer.matches ? 'Tap a target' : 'Aim and hit') + (G.ball.volley ? ' to volley' : ' to return');
   } else if (G.phase === 'serve-wait' && G.server === 0) {
     const action = coarsePointer.matches ? 'Tap the court' : 'Click the court or press Space';
     hint = G.faults ? 'Second serve · ' + action : action + ' to serve';
-  } else if (G.phase === 'over') hint += G.match ? ' · Match for stats · Tap for rematch' : ' · Select the court to play again';
+  } else if (G.phase === 'over') hint += G.match ? (usingPad ? ' · View for stats · A / ✕ to replay' : ' · Match for stats · Tap for rematch') : ' · Select the court to play again';
   else if (G.phase === 'rally' && G.rally === 1) hint = 'Aim on the far side to return the ball';
   if (nodes.status.textContent !== hint) nodes.status.textContent = hint;
 }
@@ -1094,6 +1136,7 @@ function showPanel(id) {
     if (panel.returnValue === 'new') {
       G.format = format.value;
       G.level = opponent.value;
+      G.venue = venue.value;
       G.classic = G.format === 'classic';
       G.aimPoint = null;
       restart();
@@ -1102,6 +1145,8 @@ function showPanel(id) {
     canvas.focus({preventScroll:true});
   }, {once:true});
   panel.showModal();
+  if (usingPad && id === 'setup') panel.querySelector('select:enabled')?.focus();
+  else panel.scrollTop = 0;
 }
 document.getElementById('help').addEventListener('click', () => showPanel('guide'));
 selectors.forEach(button => button.addEventListener('click', () => {
@@ -1117,10 +1162,12 @@ approach.addEventListener('click', () => {
 });
 function showFormat() {
   opponent.disabled = format.value === 'classic';
+  venue.disabled = opponent.disabled;
   document.querySelector('#setup button[value=new]').textContent = opponent.disabled ? 'Play archive' : 'Start match';
 }
 format.addEventListener('change',showFormat);
 document.getElementById('options').addEventListener('click', () => {
+  venue.value = G.venue;
   format.value = G.format;
   opponent.value = G.level;
   showFormat();
@@ -1178,6 +1225,31 @@ document.getElementById('restart').addEventListener('click', () => {
   else { restart(); canvas.focus({preventScroll:true}); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+if (withMatches) connectPad((pressed,x,y,dt) => {
+  usingPad = true;
+  if (pressed(9)) return pauseButton.click();
+  if (pressed(8) && !G.drill) return document.getElementById('options').click();
+  if (G.paused) {
+    if (pressed(0)) pauseButton.click();
+    return;
+  }
+  if (G.match) {
+    const current = choosingServe() ? G.serve : G.shot;
+    const pick = pressed(2) ? (current === 'topspin' ? 0 : 1) :
+      pressed(1) ? 2 : pressed(3) ? 3 : pressed(4) ? 4 : -1;
+    if (pick >= 0 && !selectors[pick].hidden) selectors[pick].click();
+    if (pressed(5)) approach.click();
+  }
+  const target = aim();
+  if (target && !G.queuedHit && (G.phase !== 'toss' || returning()) && (x || y)) {
+    G.aimPoint = pointerTarget({x:target.x+y*dt*(target.serve ? 4 : 9),y:target.y-x*dt*10},target.serve,G.side);
+  }
+  if (pressed(0)) tap();
+  if (manualClock) draw();
+}, () => {
+  if (usingPad && G.phase !== 'over') setPaused(true);
+  usingPad = false;
+});
 window.addEventListener('blur', () => {
   // Sizing the embedded court keeps play in the same page; leaving the page pauses it.
   try { if (window.parent !== window && window.parent.document.hasFocus()) return; } catch { /* Other origins cannot share focus state. */ }
@@ -1192,6 +1264,7 @@ window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from rival (-) to you (+), y is across court, z is height.',
   mode: G.drill ? challenge + '-drill' : G.match?.format ?? 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
   view: courtRenderer && !G.classic ? '3D' : 'pixel', match: G.match, opponent: G.level,
+  venue: stadium() ? G.venue : 'local', collection: G.collection && {...G.collection,elapsed:G.timer},
   shot: choosingServe() ? G.serve : G.shot, rush:G.rush, hint:nodes.status.textContent,
   drill: G.drill && { attempts: G.drill, landings: G.landings, focus: G.focus, total: targets.length, bounce: G.bounce, retry: activeRetry(), target: currentTarget(), follow: G.follow, radius: targetRadius },
   score: G.score, server: G.server === 0 ? 'you' : 'rival', faults: G.faults, rally: G.rally, returns: G.returns, best: G.best, status: G.status,

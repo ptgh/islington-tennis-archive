@@ -19,10 +19,11 @@ type MakePart = (parent: Object3D, piece: Piece, x: number, y: number, z: number
 
 /** Coordinates relative to the club's net, in metres. The runner carries the
  * actual rally ball. Both the ball and the arm use the same hand pivot. */
-export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, frame: Matrix4, make: MakePart) {
+export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, frame: Matrix4, make: MakePart, standing=false) {
   const home = body.position.clone(), yaw = body.rotation.y, side = Math.sign(home.x)
   const rig = new Object3D()
   body.add(rig)
+  rig.visible = false
   rig.scale.setScalar(0)
   const shirt = make(rig, 'shirt', 0, 0, 0)
   make(shirt, 'skin', 0, .422, 0, .052,.06,.052)
@@ -47,28 +48,41 @@ export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, f
   const stop = new Vector3(side*1.88,0,side*.9)
   const target = down.clone().multiplyScalar(body.scale.x).applyAxisAngle(new Vector3(0,1,0),-side*Math.PI/2).add(stop)
   let running = false
-  return (t: number, ball: Object3D, radius: number) => {
+  return (t: number, ball: Object3D, radius: number, pickup?:{from:Vector3; to:Vector3}) => {
+    let heading = -side*Math.PI/2
+    if (pickup) {
+      // Live match balls can finish anywhere along the baseline or net.
+      // Aim the shoulder towards the ball and stop one arm's reach short.
+      const {to} = pickup
+      const angle = Math.atan2(to.x-home.x,to.z-home.z)
+      heading = yaw + Math.atan2(Math.sin(angle-yaw),Math.cos(angle-yaw))
+      stop.copy(to).sub(target.copy(down).multiplyScalar(body.scale.x).applyAxisAngle(new Vector3(0,1,0),angle))
+      stop.y = 0
+    }
     const active = t > .28 && t < 4.02
     if (active !== running) {
       running = active
+      rig.visible = active
+      kneeling.visible = !active
       rig.scale.setScalar(active ? 1 : 0)
       kneeling.scale.setScalar(active ? 0 : 1)
       if (!active) {
         body.position.copy(home)
         body.rotation.y = yaw
-        head.position.set(0,.617,.222)
+        head.position.set(0,standing ? .891 : .617,standing ? 0 : .222)
+        head.rotation.x = 0
       }
     }
     if (active) {
       const outward = smoothstep(t,.48,1.94), inward = smoothstep(t,2.4,3.82)
-      const up = smoothstep(t,.28,.66) - smoothstep(t,1.7,2.09)
-        + smoothstep(t,2.22,2.63) - smoothstep(t,3.63,4.02)
+      const stance = standing ? 1 : smoothstep(t,.28,.66) - smoothstep(t,3.63,4.02)
+      const up = stance - smoothstep(t,1.7,2.09) + smoothstep(t,2.22,2.63)
       const turn = smoothstep(t,2.23,2.81) - smoothstep(t,3.54,4)
       const distance = home.distanceTo(stop)
       const stride = Math.sin((outward + inward)*distance*5.2)
       const speed = Math.sin(Math.PI*(outward-inward)) * up
       body.position.lerpVectors(home,stop,outward-inward)
-      body.rotation.y = lerp(yaw,-side*Math.PI/2,outward-inward) + side*Math.PI*turn
+      body.rotation.y = lerp(yaw,heading,outward-inward) + side*Math.PI*turn
       const lean = lerp(.56,.21,up)
       const hip = lerp(.248,.455,up) + .031*speed*stride*stride
       shirt.position.y = hip
@@ -101,7 +115,12 @@ export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, f
       const roll = 1 - Math.max(0,1-t/1.26)**2
       const bounce = t < .36 ? .78*(1-(t/.36)**2)
         : t < .76 ? .22*(1-((t-.56)/.2)**2) : t < 1 ? .067*(1-((t-.88)/.12)**2) : 0
-      ball.position.set(lerp(side*.92,target.x,roll),target.y+bounce,lerp(side*.16,target.z,roll))
+      if (pickup) {
+        const drop = Math.min(1,t/.46)
+        ball.position.lerpVectors(pickup.from,pickup.to,roll)
+        ball.position.y = lerp(pickup.from.y,pickup.to.y,drop*drop)
+          + (t>.46 && t<.92 ? .16*(1-((t-.69)/.23)**2) : 0)
+      } else ball.position.set(lerp(side*.92,target.x,roll),target.y+bounce,lerp(side*.16,target.z,roll))
     } else if (active) {
       // Transform up to, but not through, the club placement.
       ball.position.set(0,-.015,.04)

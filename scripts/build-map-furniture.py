@@ -2622,6 +2622,30 @@ def ball_crew_models():
 
 ball_crew_models()
 
+
+def match_board():
+    """Enamel scoreboard recessed into the show-court wall. Front faces -Y."""
+    casework = model("scoreEnamel", (.025, .105, .08), 270)
+    brass = model("scoreBeading", (.71, .49, .19), 270)
+    slats = model("scoreLouvres", (.105, .18, .15), 270)
+    board(casework, 0, 0, 4.62, 1.43, .17, bevel=.055)
+    # Weather hood, rolled lip, corner uprights and a narrow display rebate.
+    board(casework, 0, .73, 4.76, .09, .34, at=-.06, bevel=.024)
+    board(brass, 0, .712, 4.75, .028, .04, at=-.222)
+    for s in (-1, 1):
+        board(casework, 2.26*s, 0, .126, 1.4, .22, at=-.038)
+        board(brass, 1.835*s, 0, .04, 1.19, .06, at=-.11)
+        board(brass, 0, s*.6, 3.71, .034, .06, at=-.11)
+        for i in range(9):
+            board(slats, 2.025*s, .49-i*.121, .281, .061, .083, at=-.108)
+        for h in (-.58,.58):
+            bmesh.ops.create_cone(brass, cap_ends=True, cap_tris=False, segments=8,
+                radius1=.035, radius2=.029, depth=.024,
+                matrix=Matrix.Translation((s*2.26,-.152,h)) @ Matrix.Rotation(radians(90),4,"X"))
+
+
+match_board()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

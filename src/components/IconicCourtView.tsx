@@ -10,6 +10,8 @@ import {
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows'
 import { createStandSpectators, spectatorRow } from '../scene/standSpectators'
 import { MapViewControl } from './MapViewControl'
+import { MiniTennis } from './MiniTennis'
+import { createPortal } from 'react-dom'
 import { startWithMapDetails } from './useVisibleViewport'
 import { QualityControl } from './QualityControl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -664,9 +666,10 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
 
 export function IconicCourtView({ viewSettings, onViewSettings, active = true, clubId, event, diaryAction, onEvent, onIndoor, onSwitch, night, motionRunning, weather, windMph, naturalTime = false, onNight, onMotion, lightingTime, onLightingTime }: { viewSettings: ViewSettings; onViewSettings: (settings: ViewSettings) => void; active?: boolean; naturalTime?:boolean; clubId: IconicClubId; event?: Tournament; diaryAction?: ReactNode; onIndoor: () => void; onEvent: (id:string) => void; onSwitch: (id: IconicClubId) => void; night: boolean; lightingTime: number | null; onLightingTime: (time: number | null) => void; motionRunning: boolean; weather: WeatherSceneKind; windMph?: number; onNight: () => void; onMotion: () => void }) {
   const [preview,setPreview]=useState<WeatherSceneKind|''>('')
+  const [matchCourt,setMatchCourt]=useState<string>()
   const runtime = useRef({ viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime })
   // Dev builds only: window.__townOverride pins weather/time for render comparisons.
-  runtime.current = { viewSettings, active, night, motionRunning, weather, windMph, naturalTime, lightingTime,
+  runtime.current = { viewSettings, active:active && !matchCourt, night, motionRunning, weather, windMph, naturalTime, lightingTime,
     ...(import.meta.env.DEV ? (window as { __townOverride?: object }).__townOverride : undefined),
     ...(preview ? {weather:preview,windMph:undefined} : {}) }
   const [labelledCourt, setLabelledCourt] = useState<{ clubId: IconicClubId; courtId: string } | null>(null)
@@ -684,6 +687,11 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
   const club = iconicClubs.find(item => item.id === clubId) ?? iconicClubs[0]
   const courts = COURTS[clubId]
   const selected = courts.find(item => item.id === selectedId) ?? courts[0]
+  const playable = (clubId==='wimbledon' ? selected.id!=='outer' : selected.id==='arena') ? selected : courts[0]
+  const playButton = <button className="atlas-match" aria-haspopup="dialog" disabled={preparing || failed}
+    onClick={event=>{event.currentTarget.focus({preventScroll:true});setCard(null);setMatchCourt(playable.id)}}>
+    <Icon name="play" size={15}/> Play match <span>· {playable.name}</span>
+  </button>
 
   useEffect(() => {
     const element = host.current
@@ -1014,6 +1022,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       <span className="atlas-eyebrow">{club.area.toUpperCase()}</span>
       <h3>{club.name}</h3>
       <div className="atlas-court-choices" role="group" aria-label="Explore courts">{courts.map(court => <button key={court.id} disabled={preparing || failed} aria-pressed={labelledCourt?.clubId===clubId && selected.id===court.id} onClick={() => chooseCourt(court.id)}>{court.name}</button>)}</div>
+      {panelOpen&&playButton}
       <article className="atlas-court-selected" aria-live="polite">
         {labelledCourt?.clubId===clubId ? <><h4>{selected.name}</h4><p>{selected.note}</p></> : <p>{club.description}</p>}
       </article>
@@ -1042,6 +1051,8 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       {night && <p className="atlas-court-disclaimer">{clubId === 'wimbledon' ? 'Sports lighting is shown on Centre Court and No. 1 Court. Other courts rest after dark.' : 'The grass courts rest after dark; no tournament floodlighting is shown.'} An evening illustration, not live court use.</p>}
     </div>
     <button ref={detailsButton} className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}><Icon name={panelOpen ? 'layers' : 'court'} size={16}/>{panelOpen ? 'Explore map' : 'Club details'}</button>
+    {!panelOpen&&playButton}
+    {matchCourt&&createPortal(<MiniTennis clubCourt={matchCourt} onClose={()=>setMatchCourt(undefined)}/>,document.body)}
     <div className="atlas-court-switch" aria-label="Switch London venue"><button aria-pressed={clubId === 'wimbledon'} onClick={() => onSwitch('wimbledon')}>Wimbledon</button><button aria-pressed={clubId === 'queens'} onClick={() => onSwitch('queens')}>Queen’s</button></div>
     <div className="atlas-court-world" aria-label="Miniature atmosphere">
       <LightingControl night={night} time={lightingTime} onTime={onLightingTime} onNight={onNight} open={card === 'time'} onOpenChange={open => setCard(open ? 'time' : null)}/>

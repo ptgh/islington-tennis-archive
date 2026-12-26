@@ -470,6 +470,13 @@ export function createStringerBody(){
   }
 }
 
+export function createMatchBoard(club:'wimbledon'|'queens'){
+  return paintedModel('Enamel match board',[
+    [parts.scoreEnamel,club==='wimbledon'?'#174539':'#203558'],
+    [parts.scoreBeading,'#e2bf78'],[parts.scoreLouvres,'#345751'],
+  ])
+}
+
 export function createStandSeat(club:'wimbledon'|'queens'){
   const green=club==='wimbledon'
   const geometry=paintedModel('Folding seats',[

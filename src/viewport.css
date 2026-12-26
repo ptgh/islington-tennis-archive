@@ -1,6 +1,8 @@
 /* The visible viewport can be smaller than the CSS layout viewport when zoomed. */
 html,body,#root{width:100%;height:100%;overflow:hidden}
-.app{position:absolute;left:var(--app-visible-left,0px);top:var(--app-visible-top,0px);width:var(--app-visible-width,100%);height:var(--app-visible-height,100dvh);min-height:0}
+/* During phone rotation the last visual viewport can briefly be wider than
+   the layout. Cap it before Chrome scales the page to that stale width. */
+.app{position:absolute;left:var(--app-visible-left,0px);top:var(--app-visible-top,0px);width:var(--app-visible-width,100%);height:var(--app-visible-height,100dvh);max-width:100vw;max-height:100dvh;min-height:0}
 /* A single sheet scroll surface includes filters, every result and final actions. */
 .app .directory-panel{display:block;overflow-y:auto;overscroll-behavior-y:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;min-height:0;scrollbar-width:none}
 .app .directory-panel .court-list,.app .directory-panel .court-detail,.app .directory-panel .detail-scroll{overflow:visible;min-height:0}

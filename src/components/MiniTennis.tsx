@@ -6,28 +6,35 @@ import { CloseButton } from './CloseButton';
 import { Icon } from './Icon';
 import './MiniTennis.css';
 
-/** App's shared card state still owns the game. The dialog keeps keyboard
- * navigation on the court until the player returns to the map. */
-export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:PracticeDrill,focus:unknown)=>void;drill?:PracticeDrill;onClose:()=>void;pitch:MiniCourt;map:RefObject<TownMapHandle|null>}) {
+type Props = {onClose:()=>void} & (
+  {pitch:MiniCourt;map:RefObject<TownMapHandle|null>;drill?:PracticeDrill;onPlan:(drill:PracticeDrill,focus:unknown)=>void;clubCourt?:never}
+  | {clubCourt:string;pitch?:never;map?:never;drill?:never;onPlan?:never}
+);
+
+/** Town matches belong to App's map card. The Atlas can also launch a
+ * show court directly without moving the map behind its own dialog. */
+export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
   const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
   const [loaded,setLoaded]=useState(false);
+  const [venue,setVenue]=useState('');
+  const surface=pitch?.court.surface;
   useEffect(()=>{
     const iframe=frame.current;
     if(!loaded||!iframe)return;
     let disposed=false,detach:(()=>void)|undefined;
     import('../scene/miniTennisRenderer').then(({attachMiniCourt})=>{
-      if(!disposed)detach=attachMiniCourt(iframe,pitch.court.surface);
+      if(!disposed)detach=attachMiniCourt(iframe,surface,setVenue);
     }).catch(()=>{ /* The original game remains playable if 3D cannot load. */ });
     return ()=>{disposed=true;detach?.();};
-  },[loaded,pitch.court.surface]);
+  },[loaded,surface]);
   useEffect(()=>{
     frame.current?.contentDocument?.documentElement.classList.toggle('expanded',expanded);
   },[expanded,loaded]);
   useEffect(()=>{
     const iframe=frame.current,canvas=iframe?.contentDocument?.querySelector<HTMLCanvasElement>('#c');
     if(!loaded||!iframe||!canvas)return;
-    const town=map.current;
+    const town=map?.current;
     const reveal=()=>{
       if(!iframe.isConnected||iframe.classList.contains('ready'))return;
       iframe.classList.add('ready');
@@ -37,7 +44,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
     const place=()=>{
       const rect=canvas.getBoundingClientRect(),offset=iframe.getBoundingClientRect();
       if(!rect.width||!rect.height)return;
-      if(!town||!canvas.dataset.span){reveal();return;}
+      if(!town||!pitch||venue||!canvas.dataset.span){reveal();return;}
       town.miniView({pitch,x:offset.left+rect.left+rect.width/2,
         y:offset.top+rect.top+rect.height*Number(canvas.dataset.netY),
         span:rect.width*Number(canvas.dataset.span),baseline:canvas.dataset.baseline==='true',reveal});
@@ -46,14 +53,14 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
     observer.observe(canvas);
     observer.observe(iframe);
     return ()=>{observer.disconnect();town?.miniView(null);};
-  },[loaded,map,pitch]);
+  },[loaded,map,pitch,venue]);
   useEffect(()=>{
     const gameAction=(event:MessageEvent)=>{
       if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
       if(event.data?.type==='islington-tennis:close-game')onClose();
       if(event.data?.type==='islington-tennis:resize-game')setExpanded(value=>!value);
       if(event.data?.type==='islington-tennis:plan-practice'&&isPracticeDrill(event.data.drill)){
-        onPlan(event.data.drill,event.data.focus);
+        onPlan?.(event.data.drill,event.data.focus);
       }
     };
     window.addEventListener('message',gameAction);
@@ -75,10 +82,11 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
     };
   },[]);
   const sizeLabel=expanded?'Restore court size':'Enlarge court';
-  return <dialog ref={root} className={`mini-tennis ${expanded?'is-expanded':''}`} aria-label="Mini tennis"
-    onCancel={event=>{event.preventDefault();onClose();}}>
+  const source=pitch ? 'aspect='+pitch.length/pitch.width+(surface==='grass'?'&surface=grass':'') : 'aspect=1.57&venue='+clubCourt;
+  return <dialog ref={root} className={`mini-tennis ${expanded?'is-expanded':''}${venue?' is-stadium':''}${clubCourt?' from-atlas':''}`} aria-label="Mini tennis"
+    onCancel={event=>{event.preventDefault();event.stopPropagation();onClose();}}>
     <header className="mini-tennis__heading">
-      <div><Icon name="ball" size={24}/><div><strong>Mini tennis</strong><span>{pitch.name}{pitch.view&&' · View '+pitch.view}</span></div></div>
+      <div><Icon name="ball" size={24}/><div><strong>Mini tennis</strong><span>{venue||(pitch?pitch.name+(pitch.view?' · View '+pitch.view:''):'Tennis atlas')}</span></div></div>
       <button className="mini-tennis__size" onClick={()=>{
         setExpanded(value=>!value);
         frame.current?.contentDocument?.querySelector('canvas')?.focus({preventScroll:true});
@@ -88,8 +96,8 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
         </svg>
         <span>{expanded?'Restore':'Enlarge'}</span>
       </button>
-      <CloseButton label="Back to the map" onClick={onClose}/>
+      <CloseButton label={clubCourt?'Back to the atlas':'Back to the map'} onClick={onClose}/>
     </header>
-    <iframe ref={frame} src={`/games/tie-break/index.html?aspect=${pitch.length/pitch.width}&play=match${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
+    <iframe ref={frame} allow="gamepad" src={`/games/tie-break/index.html?${source}&play=match${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
   </dialog>;
 }

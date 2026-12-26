@@ -1,5 +1,5 @@
 // Singles scoring is independent of animation and of the six practice drills.
-import { matchWinner, serverForPoint } from './rules.js';
+import { serverForPoint } from './rules.js';
 
 export function newMatch(format, first) {
   return {
@@ -24,7 +24,8 @@ function wonSet(m, i) {
   return inTieBreak(m) || (m.games[i] >= 5 && m.games[i] > m.games[1-i]);
 }
 function wonMatch(m, i) {
-  return m.format !== 'three' || m.sets.some(pair => pair[i] > pair[1-i]);
+  const needed = m.format === 'five' ? 3 : m.format === 'three' ? 2 : 1;
+  return 1 + m.sets.filter(pair => pair[i] > pair[1-i]).length >= needed;
 }
 export function pressure(m) {
   const i = m.points[0] > m.points[1] ? 0 : 1;
@@ -78,3 +79,15 @@ export const shots = {
   drop: { time:1.03, bounce:.47, carry:.28 },
   volley: { time:.79, bounce:.58, carry:.55 },
 };
+
+// Keep one destination for the actual ball and the runner. A net ball stays
+// on the same side of the tape. Deep balls roll out towards a back stop.
+export function collectionPlan(ball) {
+  const end = Math.sign(ball.x) || (ball.by ? -1 : 1);
+  const net = Math.abs(ball.x) < 5.6;
+  const x = end * (net ? Math.max(.94,Math.abs(ball.x)) : Math.min(13.8,Math.abs(ball.x)+Math.abs(ball.vx)*.46));
+  const y = Math.max(-7.6,Math.min(7.6,ball.y+ball.vy*.43));
+  const side = net ? -end : (Math.sign(y) || -end);
+  const distance = Math.hypot(x-(net ? end*.62 : end*14.8),y-side*(net ? 6.84 : 5.2));
+  return { x,y,end,side,net, duration:2.45+.18*distance };
+}

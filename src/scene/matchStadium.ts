@@ -1,0 +1,232 @@
+import * as T from 'three'
+import { ballRunner } from './ballRun.ts'
+import { createBallCrewKit, createChangeoverShade, createCourtsideKit, createFlowerBorder,
+  createMatchBoard, createSpectatorKit, createStandSeat, createUmpireChair } from './mapFurniture.ts'
+import { createStandSpectators } from './standSpectators.ts'
+
+export type Collection = {x:number; y:number; side:number; end:number; net:boolean; duration:number}
+type Match = {sets:number[][]; games:number[]; winner:number|null; format:string}
+export type StadiumState = {
+  venue:string; timer:number; time:number; match:Match|null; labels:string[]
+  collection:Collection|null; server:number; ball:{x:number;y:number;z:number}
+}
+
+// Only the active game owns these resources. Never dispose the cached Atlas
+// worlds when changing match courts.
+export function disposeModels(root:T.Object3D) {
+  const assets=new Set<T.BufferGeometry|T.Material>()
+  root.traverse(node=>{
+    if(node instanceof T.InstancedMesh)node.dispose()
+    if(node instanceof T.Mesh || node instanceof T.Sprite) {
+      if(node instanceof T.Mesh)assets.add(node.geometry)
+      assets.add(node.material)
+    }
+  })
+  for(const asset of assets)asset.dispose()
+  root.removeFromParent()
+}
+
+// One texture for both match boards, updated only when a score changes.
+function scorePanel(title:string,green:boolean) {
+  const canvas=document.createElement('canvas')
+  canvas.width=768
+  canvas.height=244
+  const ctx=canvas.getContext('2d')!
+  const texture=new T.CanvasTexture(canvas)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  let last=''
+  function update({match:m,labels,server}:StadiumState) {
+    if(!m)return
+    const key=[server,...m.games,...m.sets,...labels,m.winner].join('/')
+    if(last===key)return
+    last=key
+    ctx.fillStyle=green?'#102a21':'#122139'
+    ctx.fillRect(0,0,768,244)
+    ctx.fillStyle=green?'#976ab0':'#ce6d5d'
+    ctx.fillRect(0,0,768,53)
+    ctx.fillStyle='#fff8de'
+    ctx.font='bold 38px Georgia'
+    ctx.textAlign='center'
+    ctx.fillText(title.toUpperCase(),384,40,734)
+    ctx.font=m.format==='five'?'bold 62px sans-serif':'bold 72px sans-serif'
+    const first=m.format==='five'?320:388, interval=m.format==='five'?62:76
+    for(const i of [0,1]) {
+      const y=128+i*92
+      ctx.fillStyle='#fff8de'
+      ctx.textAlign='left'
+      ctx.fillText(i?'RIVAL':'YOU',68,y)
+      ctx.textAlign='center'
+      if(m.format!=='set')m.sets.forEach((pair,j)=>ctx.fillText(String(pair[i]),first+interval*j,y))
+      if(m.winner===null && m.format!=='tie-break')ctx.fillText(String(m.games[i]),first+interval*m.sets.length,y)
+      ctx.fillStyle='#edfa8c'
+      ctx.fillText(labels[i],682,y,138)
+      if(i===server && m.winner===null) {
+        ctx.beginPath()
+        ctx.arc(34,y-26,13,0,2*Math.PI)
+        ctx.fill()
+      }
+    }
+    texture.needsUpdate=true
+  }
+  return {texture,update}
+}
+
+/** The same Blender figures as Court view, around a match-sized grass apron.
+ * The near tiers rise more slowly than either camera's sightline. */
+export function createMatchStadium(venue:string,title:string) {
+  const green=venue!=='arena', club=green?'wimbledon':'queens'
+  const root=new T.Group()
+  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
+  const tint=(color:string)=>new T.MeshStandardMaterial({color,roughness:.94})
+  const wall=green?'#174c38':'#203a68'
+  const dark=green?'#11342c':'#142640'
+  const trim=green?'#9674ad':'#eaceaf'
+  const seats:T.Matrix4[]=[],people:T.Matrix4[]=[]
+  const steps:T.Matrix4[]=[],paints:string[]=[]
+  function block(x:number,y:number,z:number,w:number,h:number,d:number,color:string) {
+    steps.push(new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z))
+    paints.push(color)
+  }
+  function batch(geo:T.BufferGeometry,mat:T.Material,positions:T.Matrix4[],colors?:string[]) {
+    const obj=new T.InstancedMesh(geo,mat,positions.length)
+    obj.receiveShadow=true
+    positions.forEach((matrix,i)=>{
+      obj.setMatrixAt(i,matrix)
+      if(colors)obj.setColorAt(i,new T.Color(colors[i]))
+    })
+    root.add(obj)
+  }
+  function mesh(parent:T.Object3D,geometry:T.BufferGeometry,material:T.Material=paint,x=0,y=0,z=0) {
+    const part=new T.Mesh(geometry,material)
+    parent.add(part)
+    part.position.set(x,y,z)
+    part.castShadow=part.receiveShadow=true
+    return part
+  }
+  function group(parent:T.Object3D,x:number,y:number,z:number,yaw:number) {
+    const node=new T.Group()
+    parent.add(node)
+    node.position.set(x,y,z)
+    node.rotation.y=yaw
+    return node
+  }
+  block(0,-.075,0,32.8,.13,20.1,'#50763f')
+  const rows=venue==='centre'?9:venue==='number-one'?8:venue==='arena'?7:6
+  let seed=rows*239
+  const random=()=>((seed=seed*16807%2147483647)/2147483647)
+  for(const side of [-1,1])for(const end of [false,true]) {
+    const depth=end?16.15:9.76, width=end?19.5:32.7
+    const yaw=end?side*Math.PI/2:side>0?0:Math.PI
+    function beam(offset:number,y:number,distance:number,length:number,height:number,size:number,color:string) {
+      const p=side*(depth+distance)
+      if(end)block(p,y,offset,size,height,length,color)
+      else block(offset,y,p,length,height,size,color)
+    }
+    beam(0,.55,0,width,1.13,.28,wall)
+    beam(0,1.15,0,width,.08,.31,trim)
+    beam(0,.09,0,width,.18,.32,dark)
+    for(let row=0;row<rows;row++) {
+      const h=.89+row*.325, d=.66+row*.91, p=side*(depth+d)
+      const span=width+row*1.82+(end?1.82:0)
+      beam(0,h*.5-.025,d,span,h+.05,.913,dark)
+      const n=Math.floor((span-.8)/1.44)
+      for(let i=-n;i<=n;i++) {
+        const offset=i*.72
+        if(Math.abs(i)%12===6) {
+          beam(offset,h+.04,d,.68,.08,.86,'#b9ad94')
+          continue
+        }
+        const seat=new T.Matrix4().makeRotationY(yaw).setPosition(end?p:offset,h,end?offset:p)
+        seats.push(seat)
+        if(random()<(green ? .79 : .73))people.push(seat)
+      }
+    }
+    beam(0,1+rows*.325,.28+rows*.91,width+rows*1.82+.8,1.84,.48,wall)
+    beam(0,1.95+rows*.325,.28+rows*.91,width+rows*1.82+.8,.09,.51,trim)
+  }
+  batch(new T.BoxGeometry(),tint('#ffffff'),steps,paints)
+  const shadePaint=paint.clone()
+  shadePaint.color.set('#c1c9ce')
+  batch(createStandSeat(club),shadePaint,seats)
+  const spectators=createStandSpectators(people,createSpectatorKit(),shadePaint)
+  root.add(spectators.root)
+
+  const board=createMatchBoard(club), screen=scorePanel(title,green)
+  const face=new T.MeshBasicMaterial({map:screen.texture,toneMapped:false})
+  const display=new T.PlaneGeometry(3.6,1.14)
+  for(const [x,z,yaw] of [[-8.2,-9.51,0],[-15.9,0,Math.PI/2]]) {
+    const base=group(root,x,1.02,z,yaw)
+    mesh(base,board)
+    mesh(base,display,face,0,0,.097).castShadow=false
+  }
+  const shade=createChangeoverShade(club), planter=createFlowerBorder(club)
+  for(const side of [-1,1]) {
+    mesh(root,shade,paint,side*2.65,0,-7.4).rotation.y=Math.PI/2
+    for(const z of [-9.1,9.1])mesh(root,planter,paint,side*12.7,0,z)
+  }
+  const seat=group(root,0,0,-8.27,Math.PI/2)
+  mesh(seat,createUmpireChair(club))
+  const official=createCourtsideKit(club)
+  mesh(seat,official.body)
+  mesh(seat,official.jacket,tint('#2f4755'))
+  const hat=mesh(seat,official.hat,paint,-.065,2.48,0)
+  const sphere=new T.IcosahedronGeometry(1,1)
+  const faceTint=tint('#b78259')
+  mesh(seat,sphere,faceTint,-.065,2.486,0).scale.set(.054,.06,.054)
+  mesh(hat,sphere,faceTint,0,.105,0).scale.set(.106,.108,.104)
+  mesh(hat,sphere,tint('#493e34'),.073,.118,0).scale.set(.045,.081,.094)
+  for(const side of [-1,1])mesh(seat,sphere,faceTint,-.268,2.27,side*.128).scale.setScalar(.064)
+
+  // Ball runners use local X across the court and Z towards the far end.
+  const crew=group(root,0,0,0,-Math.PI/2)
+  crew.updateMatrix()
+  const kit=createBallCrewKit(club)
+  const runners:{side:number; end:number; net:boolean; run:ReturnType<typeof ballRunner>}[]=[]
+  for(const side of [-1,1])for(const station of [0,-1,1]) {
+    const net=!station, end=station||-side
+    const x=side*(net?6.84:5.2), z=-end*(net ? .62 : 14.8)
+    const body=group(crew,x,0,z,Math.atan2(-x,-z))
+    body.scale.setScalar(1.33+.04*(runners.length%3))
+    const skin=tint(['#b87951','#885639','#edbf8c','#a37053'][runners.length%4])
+    const hair=tint(side===end?'#744732':'#412f27')
+    const uniform=mesh(body,net?kit.net:kit.back)
+    mesh(uniform,net?kit.netSkin:kit.backSkin,skin)
+    if(!net) {
+      const arms=mesh(uniform,kit.arms,skin)
+      if(side>0)arms.rotation.y=Math.PI
+      mesh(arms,kit.spare)
+    }
+    const head=mesh(body,kit.face,skin,0,net ? .617 : .891,net ? .222 : 0)
+    mesh(head,kit.cap)
+    mesh(head,kit.hair,hair)
+    if(net?side>0:side===end)mesh(head,kit.tail,hair)
+    const run=ballRunner(body,uniform,head,crew.matrix,(parent,key,a,b,c,w=1,h=1,d=1)=>{
+      const part=key==='skin'?mesh(parent,sphere,skin,a,b,c):mesh(parent,kit[key],paint,a,b,c)
+      part.scale.set(w,h,d)
+      return part
+    },!net)
+    runners.push({side,end,net,run})
+  }
+
+  const pickup={from:new T.Vector3(),to:new T.Vector3()}
+  let lastLook=-1
+  function update(state:StadiumState,ball:T.Object3D,ppm:number) {
+    const {collection:plan,ball:b}=state
+    for(const {side,end,net,run} of runners) {
+      if(plan && plan.side===side && plan.end===end && plan.net===net) {
+        pickup.from.set(b.y,b.z,-b.x)
+        pickup.to.set(plan.y,.12,-plan.x)
+        run(Math.min(4.08,4.08*state.timer/plan.duration),ball,.195,pickup)
+      } else run(-1,ball,.195)
+    }
+    screen.update(state)
+    spectators.setDetail(ppm)
+    if(Math.abs(state.time-lastLook)>.08) {
+      spectators.follow(ball.position)
+      hat.rotation.y=.74*Math.atan2(ball.position.x,ball.position.z+8.27)
+      lastLook=state.time
+    }
+  }
+  return {root,update,background:new T.Color(dark),dispose(){screen.texture.dispose();disposeModels(root)}}
+}
