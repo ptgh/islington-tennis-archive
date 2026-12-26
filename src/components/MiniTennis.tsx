@@ -13,10 +13,19 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
   const [expanded,setExpanded]=useState(false);
   const [loaded,setLoaded]=useState(false);
   useEffect(()=>{
+    const iframe=frame.current;
+    if(!loaded||!iframe)return;
+    let disposed=false,detach:(()=>void)|undefined;
+    import('../scene/miniTennisRenderer').then(({attachMiniCourt})=>{
+      if(!disposed)detach=attachMiniCourt(iframe,pitch.court.surface);
+    }).catch(()=>{ /* The original game remains playable if 3D cannot load. */ });
+    return ()=>{disposed=true;detach?.();};
+  },[loaded,pitch.court.surface]);
+  useEffect(()=>{
     frame.current?.contentDocument?.documentElement.classList.toggle('expanded',expanded);
   },[expanded,loaded]);
   useEffect(()=>{
-    const iframe=frame.current,canvas=iframe?.contentDocument?.querySelector('canvas');
+    const iframe=frame.current,canvas=iframe?.contentDocument?.querySelector<HTMLCanvasElement>('#c');
     if(!loaded||!iframe||!canvas)return;
     const town=map.current;
     const reveal=()=>{
@@ -31,7 +40,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
       if(!town||!canvas.dataset.span){reveal();return;}
       town.miniView({pitch,x:offset.left+rect.left+rect.width/2,
         y:offset.top+rect.top+rect.height*Number(canvas.dataset.netY),
-        span:rect.width*Number(canvas.dataset.span),reveal});
+        span:rect.width*Number(canvas.dataset.span),baseline:canvas.dataset.baseline==='true',reveal});
     };
     const observer=new ResizeObserver(place);
     observer.observe(canvas);
@@ -81,6 +90,6 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill}:{onPlan:(drill:Pract
       </button>
       <CloseButton label="Back to the map" onClick={onClose}/>
     </header>
-    <iframe ref={frame} src={`/games/tie-break/index.html?aspect=${pitch.length/pitch.width}${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
+    <iframe ref={frame} src={`/games/tie-break/index.html?aspect=${pitch.length/pitch.width}&play=match${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
   </dialog>;
 }

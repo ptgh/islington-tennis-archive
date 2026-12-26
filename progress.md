@@ -129,3 +129,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Checked the approach, volley contact, missed serves, missed volleys, late input, retries, pause, help, tie-break and return to Highbury Fields View 10. Also opened the drill at Clissold Park and replayed the US clay flow.
 - In Chromium and mobile WebKit emulation, checked player, coach and stringer drafts, tentative calendar and court link. Checked the Atlas at 11 sizes. No physical device, sends, bookings or payments.
 - All 404 tests and the production build passed. Guide regeneration was unchanged. The existing Zod annotation and bundle size warnings remain.
+
+## Show court ball collection and 3D match play
+- Modelled the articulated kit in Blender. Each show court now alternates net runners, with a net ball, two bounces, pickup and recovery driven by the rally clock. All 348 previous meshes compared equal.
+- Checked all five show courts in Chromium desktop and Android emulation, including crowd, pause, day and night visibility. Connected the Blender court and player kit to the existing game clock and practice markings.
+- Added a one-set default, best of three, quick tie-break and playable original Pixel archive in Match. The game includes three rival levels, service variations, timed power, five return styles, net approaches and live statistics. Portrait 3D matches share a baseline projection with the map.
+- Fixed a failing deciding-set test and the WebGL cleanup warning. In Chromium, checked a full two-set result, a kick serve and a slice volley, help, pause, restart, archive, tie-break, and exit. Also checked touch targeting and 3D to archive switching in Android and WebKit emulation.
+- Played each of the six drills in 3D and checked all five return choices, a first fault, second serve and double fault. Power serve accuracy varies with toss timing.
+- All 442 tests and the production build passed. Existing Zod annotation and bundle size warnings remain. Phone testing used browser emulation.

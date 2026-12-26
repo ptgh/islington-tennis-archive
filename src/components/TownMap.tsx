@@ -491,7 +491,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
       game.view=view
       const {pitch,x,y,span}=view
-      const {offset,zoom,lift}=miniCamera(pitch,game.offset,span,(camera.right-camera.left)/width)
+      const {offset,zoom,lift}=miniCamera(pitch,game.offset,span,(camera.right-camera.left)/width,view.baseline)
       controls.maxZoom=Math.max(mapMaxZoom(),zoom)
       const bounds=host.getBoundingClientRect()
       travel(new THREE.Vector3(pitch.court.x,0,pitch.court.z),zoom,!first,offset,

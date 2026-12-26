@@ -51,19 +51,21 @@ export type MiniView = {
   x: number
   y: number
   span: number
+  baseline?: boolean
   reveal: () => void
 }
 
 /** Tie-Break looks diagonally down at 30 degrees. Both ends are equivalent,
  * so take the shorter orbit. The artwork reports the clay's projected width
  * (excluding the transparent margin), in CSS pixels. */
-export function miniCamera(pitch: MiniCourt, from: Point, span: number, unitsPerPixel: number) {
-  const yaw = pitch.court.rotation - Math.PI/4
-  const offset = new Vector3().setFromSphericalCoords(700, Math.PI/3, yaw)
+export function miniCamera(pitch: MiniCourt, from: Point, span: number, unitsPerPixel: number, baseline=false) {
+  const yaw = pitch.court.rotation - (baseline ? 0 : Math.PI/4)
+  const polar = baseline ? Math.PI/4 : Math.PI/3
+  const offset = new Vector3().setFromSphericalCoords(700, polar, yaw)
   if (offset.x*from.x + offset.z*from.z < 0) {
     offset.x *= -1
     offset.z *= -1
   }
-  const pixelsPerUnit = span * Math.SQRT2 / (pitch.length+pitch.width)
-  return {offset, zoom:pixelsPerUnit * unitsPerPixel, lift:.016 * Math.cos(Math.PI/6) * pixelsPerUnit}
+  const pixelsPerUnit = baseline ? span / pitch.width : span * Math.SQRT2 / (pitch.length+pitch.width)
+  return {offset, zoom:pixelsPerUnit * unitsPerPixel, lift:.016 * Math.sin(polar) * pixelsPerUnit}
 }

@@ -2579,6 +2579,29 @@ def ball_crew_models():
             oval(arms, [(hand[2]+h,hand[1],w,d) for h,w,d in
                         [(-.044,.032,.043),(0,.052,.059),(.042,.038,.043)]], hand[0], 6)
 
+    # The runner's shirt pivots at the waist. A single pair of shorts,
+    # sleeves and striped trainers is mirrored by the animation rig.
+    polo = model("runnerShirt", navy, 265)
+    trim = model("runnerTrim", accent, 265)
+    collar = model("runnerCollar", ivory, 265)
+    oval(polo, [(0,0,.156,.114),(.1,0,.145,.106),(.326,0,.194,.122),(.408,0,.081,.078)])
+    oval(trim, [(.237,0,.178,.121),(.286,0,.19,.125)])
+    oval(collar, [(.285,0,.19,.125),(.30,0,.192,.125)])
+    oval(collar, [(.383,0,.112,.094),(.422,0,.08,.074)])
+    for s in (-1,1):
+        loft(collar, [[(s*x,-d,z) for x,z in ((.005,.397),(.089,.397),(.064,.335))]
+                      for d in (.063,.116)])
+    oval(model("runnerSleeve", navy, 266),
+         [(-.13,0,.071,.071),(-.033,0,.081,.081),(.02,0,.069,.069),(.043,0,.033,.033)])
+    oval(model("runnerCuff", ivory, 266), [(-.128,0,.074,.074),(-.111,0,.076,.076)])
+    oval(model("runnerShorts", navy, 267),
+         [(-.154,0,.088,.088),(-.08,0,.092,.093),(.044,0,.1,.102)])
+    shoe = model("runnerWhite", ivory, 268)
+    oval(shoe, [(-.084,.037,.07,.117),(-.055,.037,.072,.119),(-.017,.038,.068,.112),(.023,0,.055,.061)])
+    oval(model("runnerSole", navy, 268), [(-.084,.037,.071,.118),(-.06,.037,.074,.121)])
+    oval(shoe, [(0,0,.054,.054),(.088,0,.064,.064)])
+    oval(model("runnerSockBand", accent, 268), [(.057,0,.063,.063),(.074,0,.065,.065)])
+
     ball = model("crewSpare", (.8,.87,.12), 258)
     bmesh.ops.create_icosphere(ball, subdivisions=2, radius=.062,
                               matrix=Matrix.Translation((0,-.202,.56)))

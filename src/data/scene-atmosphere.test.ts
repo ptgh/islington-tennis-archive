@@ -156,6 +156,46 @@ test('ball crews clear the nets and backboards and follow their rally on each sh
     for (let i=0;i<6;i++) assert.equal(local('Ball crew heads',i).determinant() > 0,nightPlayable)
     life.setNight(false)
     assert.deepEqual(local('Ball crew heads',0),held)
+    let ball:THREE.InstancedMesh
+    life.root.traverse(n=>{if(n instanceof THREE.InstancedMesh && n.count===1 && n.geometry.type==='IcosahedronGeometry')ball=n})
+    const position = (m: THREE.Matrix4) => new THREE.Vector3().setFromMatrixPosition(m)
+    function currentBall() {
+      const m=new THREE.Matrix4()
+      ball.getMatrixAt(0,m)
+      return position(frame.clone().invert().multiply(m))
+    }
+    let time=1.6
+    const go=(next:number)=>{life.animate(next-time,true,false);time=next}
+    // A long step into the second point must not leave a second runner.
+    for(const i of [0,1]){
+      const net=7.2+i*11.9
+      go(net+1.2)
+      assert.ok(local('Runner polo',i).determinant()>0)
+      assert.equal(local('Runner polo',1-i).determinant(),0)
+      assert.equal(local('Kneeling net crew',i).determinant(),0)
+      assert.ok(local('Kneeling net crew',1-i).determinant()>0)
+      const moving=position(local('Runner polo',i))
+      assert.ok(Math.abs(moving.x)>2 && Math.abs(moving.x)<doubles+1.22)
+      assert.ok(moving.z*currentBall().z>0)
+      go(net+2.159)
+      const resting=currentBall()
+      go(net+2.161)
+      assert.ok(currentBall().distanceTo(resting)<.05)
+      go(net+3.2)
+      const collected=currentBall()
+      assert.ok(collected.y>.4 && Math.abs(collected.x)>Math.abs(resting.x)+1)
+      assert.ok(collected.distanceTo(position(local('Runner polo',i)))<.72)
+      life.animate(5,false,false)
+      assert.deepEqual(currentBall(),collected)
+      life.setNight(true)
+      assert.equal(local('Runner polo',i).determinant()>0,nightPlayable)
+      life.setNight(false)
+      assert.deepEqual(currentBall(),collected)
+      go(net+4.72)
+      assert.equal(local('Runner polo',i).determinant(),0)
+      assert.deepEqual(local('Kneeling net crew',0),stance)
+      assert.ok(Math.abs(currentBall().z)>5)
+    }
   }
 })
 

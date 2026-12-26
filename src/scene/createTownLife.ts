@@ -7,6 +7,7 @@ import { moveRoadTraffic,type TrafficSpace } from './trafficSpace.ts'
 import { inCourtArea, busRouteLine, type CourtArea } from './courtGeometry.ts'
 import { createMiniatureCyclist } from './miniatureCyclist.ts'
 import { createBallCrewKit, createBusBody, createCourtsideKit, createRallyKit } from './mapFurniture.ts'
+import { ballRunner, showCourtPoint } from './ballRun.ts'
 
 type Project = (lat: number, lng: number) => THREE.Vector3
 type Part = { node: THREE.Object3D; color: string }
@@ -171,20 +172,24 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
   function ballCrew({club,frame,doubles,fenceZ}: BallCrew, index: number) {
     const pieces = crews.get(club) ?? {
       back: [], backSkin: [], arms: [], spare: [], net: [], netSkin: [], face: [], cap: [], hair: [], tail: [],
+      shirt: [], shorts: [], sleeve: [], shoes: [],
     }
     crews.set(club, pieces)
     const base = new THREE.Group()
     frame.decompose(base.position, base.quaternion, base.scale)
     activity.add(base)
-    const heads: { head: THREE.Object3D; toBody: THREE.Matrix4 }[] = []
+    const heads: { head: THREE.Object3D; toBody: THREE.Matrix4; run?: ReturnType<typeof ballRunner>; side: number }[] = []
     function member(x: number, z: number, kneel: boolean, ponytail: boolean, behind = false) {
       const n = index + heads.length
       const skin = ['#a66f4c','#dbaf84','#815b43','#c58e68'][n%4]
       const hair = ['#493e34','#735041','#393638','#ac8153','#49342d'][n%5]
-      const body = part(base, kneel ? pieces.net : pieces.back, '#ffffff', x, 0, z)
+      const body = new THREE.Group()
+      base.add(body)
+      body.position.set(x,0,z)
       body.rotation.y = Math.atan2(-x, -z)
       body.scale.setScalar(1.04 + .035*(n%3))
-      part(body, kneel ? pieces.netSkin : pieces.backSkin, skin, 0, 0, 0)
+      const uniform = part(body, kneel ? pieces.net : pieces.back, '#ffffff', 0, 0, 0)
+      part(uniform, kneel ? pieces.netSkin : pieces.backSkin, skin, 0, 0, 0)
       if (!kneel) {
         const arms = part(body, pieces.arms, skin, 0, 0, 0)
         if (behind) arms.rotation.y = Math.PI
@@ -195,7 +200,9 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       part(head, pieces.hair, hair, 0, 0, 0)
       if (ponytail) part(head, pieces.tail, hair, 0, 0, 0)
       body.updateMatrix()
-      heads.push({ head, toBody: frame.clone().multiply(body.matrix).invert() })
+      const run = kneel ? ballRunner(body,uniform,head,frame,(parent,key,...args) =>
+        key === 'skin' ? part(parent,roundParts,skin,...args) : part(parent,pieces[key],'#ffffff',...args)) : undefined
+      heads.push({ head, toBody: frame.clone().multiply(body.matrix).invert(), run, side: Math.sign(x) })
     }
     for (const side of [-1,1]) {
       // Offset the kneeling pair on opposite sides of the tape. The four
@@ -305,8 +312,10 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     for (const match of matches) {
       const flight = match.flight
       const local = time + match.phase
-      const shot = Math.floor(local / flight)
-      const u = local / flight - shot
+      const point = match.crew && showCourtPoint(local,flight)
+      const strokes = point?.strokes ?? local / flight
+      const shot = Math.floor(strokes)
+      const u = strokes - shot
       const fromSide = baseline(shot)
       const c = Math.cos(match.rotation) * match.scale, s = Math.sin(match.rotation) * match.scale
       const at = (p: THREE.Vector3, x: number, height: number, z: number) =>
@@ -314,18 +323,18 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       match.players.forEach((player, i) => {
         const side = baseline(i)
         const lastHit = Math.floor((shot - i) / 2) * 2 + i
-        const progress = (local / flight - lastHit) / 2
+        const progress = (strokes - lastHit) / 2
         // Recover towards the centre, split-step, then set up for the next ball.
         const recovery = THREE.MathUtils.smoothstep(progress, .10, .42)
         const approach = THREE.MathUtils.smoothstep(progress, .52, .90)
         const x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(stanceX(lastHit), 0, recovery), stanceX(lastHit + 2), approach)
         const split = Math.max(0, 1 - Math.abs(progress - .5) / .07)
         const nextHit = progress < .5 ? lastHit : lastHit + 2
-        swing(player, strokeSide(nextHit), (local / flight - nextHit) / 2)
+        swing(player, strokeSide(nextHit), (strokes - nextHit) / 2)
         player.root.rotation.y += match.rotation + i * Math.PI
         at(player.root.position, x, split*.09, side*(match.halfLength-.18*Math.sin(progress*Math.PI)))
         const moving = Math.sin(recovery*Math.PI) + Math.sin(approach*Math.PI)
-        const footwork = Math.sin(local * 9 + player.phase) * moving * .38
+        const footwork = Math.sin(strokes * flight * 9 + player.phase) * moving * .38
         for (let leg = 0; leg < 2; leg++) {
           const stride = leg === 0 ? footwork : -footwork
           const bend = .12 + Math.max(0, stride)
@@ -343,14 +352,26 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         : (to.y - ballRadius) * t * (2 - t)
       at(match.ball.position, THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), u), height + ballRadius,
         fromSide * THREE.MathUtils.lerp(match.halfLength - from.z, to.z - match.halfLength, u))
-      if (match.spectators?.root.visible) match.spectators.follow(match.ball.position)
-      if (match.crew?.base.scale.x) {
-        for (const {head,toBody} of match.crew.heads) {
+      if (match.crew?.base.scale.x && point) {
+        const radius = ballRadius * match.scale
+        match.ball.scale.setScalar(radius)
+        if (point.dead >= -flight*.5 && point.dead < 0) {
+          const f = 2*u
+          at(match.ball.position, THREE.MathUtils.lerp(hitX(shot),point.side*.92/1.25,f),
+            THREE.MathUtils.lerp(from.y,.65,f)+.95*f*(1-f), fromSide*THREE.MathUtils.lerp(match.halfLength-from.z,.128,f))
+        } else if (point.dead >= 4.1) {
+          at(match.ball.position,hitX(shot+1),to.y,-fromSide*(match.halfLength-to.z))
+          match.ball.scale.setScalar(radius*THREE.MathUtils.smoothstep(point.dead,4.1,4.44))
+        }
+        for (const {run,side} of match.crew.heads) run?.(side === point.side ? point.dead : -1,match.ball,radius)
+        for (const {head,toBody,run,side} of match.crew.heads) {
+          if (run && side === point.side && point.dead > .28 && point.dead < 4.02) continue
           sight.copy(match.ball.position).applyMatrix4(toBody).sub(head.position)
           head.rotation.set(-.58*Math.atan2(sight.y,Math.hypot(sight.x,sight.z)),
             .74*Math.atan2(sight.x,sight.z),0,'YXZ')
         }
       }
+      if (match.spectators?.root.visible) match.spectators.follow(match.ball.position)
       if (match.watcher) {
         const { head, toSeat } = match.watcher
         sight.copy(match.ball.position).applyMatrix4(toSeat).sub(head.position)

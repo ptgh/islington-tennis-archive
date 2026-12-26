@@ -307,3 +307,97 @@ test('the game matches the inset corners of every selectable enclosure from eith
     }
   }
 });
+
+const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots} =
+  await import(new URL('../../public/games/tie-break/match.js',import.meta.url).href);
+function playGame(m: ReturnType<typeof newMatch>, winner:number) {
+  for(let i=0;i<4;i++)award(m,winner,'winner',0);
+}
+
+test('deuce, advantage, break points and second serves keep the server until a game ends',()=>{
+  const m=newMatch('set',0);
+  for(const i of [0,1,1,0,0,1])award(m,i,'winner',0);
+  assert.equal(pressure(m),'Deuce');
+  for(let n=0;n<4;n++){
+    award(m,1,'double fault',2);
+    assert.deepEqual(pointLabels(m),['40','Ad']);
+    assert.equal(pressure(m),'Break point · Rival');
+    assert.equal(server(m),0);
+    award(m,0,'ace',1);
+    assert.equal(pressure(m),'Deuce');
+  }
+  assert.deepEqual(m.stats.aces,[4,0]);
+  assert.deepEqual(m.stats.doubleFaults,[4,0]);
+  assert.deepEqual(m.stats.servicePoints,[14,0]);
+  assert.deepEqual(m.stats.firstServes,[6,0]);
+  award(m,1,'winner',0);
+  assert.equal(award(m,1,'winner',0),'Game');
+  assert.deepEqual(m.games,[0,1]);
+  assert.equal(server(m),1);
+  assert.deepEqual(pointLabels(m),['0','0']);
+});
+
+test('6–6 tie-break serve rotation, extended tie-break and three-set decider',()=>{
+  const m=newMatch('three',0);
+  for(let i=0;i<12;i++)playGame(m,i%2);
+  assert.ok(inTieBreak(m));
+  for(let i=0;i<16;i++){
+    assert.equal(server(m),[0,1,1,0][i%4]);
+    award(m,i%2,'winner',0);
+  }
+  award(m,0,'winner',0);
+  assert.equal(pressure(m),'Set point · You');
+  assert.equal(award(m,0,'winner',0),'Set');
+  assert.equal(server(m),1);
+  assert.ok(!inTieBreak(m));
+  for(let i=0;i<6;i++)playGame(m,1);
+  assert.equal(m.winner,null);
+  for(let i=0;i<10;i++)playGame(m,i%2);
+  playGame(m,0);
+  for(let i=0;i<3;i++)award(m,0,'winner',0);
+  assert.equal(pressure(m),'Match point · You');
+  assert.equal(award(m,0,'winner',0),'Match');
+  assert.equal(m.winner,0);
+  assert.deepEqual(m.sets,[[7,6],[0,6],[7,5]]);
+  const over=structuredClone(m);
+  award(m,1,'winner',0);
+  assert.deepEqual(m,over);
+});
+
+test('single set ends at six by two and quick mode still plays a standalone tie-break',()=>{
+  const m=newMatch('set',1);
+  for(const i of [0,1,0,1,0,1,0,1,0,0])playGame(m,i);
+  assert.equal(m.winner,0);
+  assert.deepEqual(m.sets,[[6,4]]);
+  const quick=newMatch('tie-break',1);
+  for(let i=0;i<12;i++)award(quick,i%2,'winner',0);
+  award(quick,1,'winner',0);
+  assert.equal(quick.winner,null);
+  award(quick,1,'winner',0);
+  assert.equal(quick.winner,1);
+  assert.deepEqual(quick.points,[6,8]);
+  assert.ok(shots.slice.bounce<shots.drive.bounce && shots.topspin.bounce>shots.drive.bounce);
+  assert.ok(shots.lob.time>shots.topspin.time && shots.drop.carry<shots.slice.carry);
+});
+
+test('portrait play fits the mapped court across the screen from either end',()=>{
+  const camera=new OrthographicCamera(-200,200,310,-310,.1,2000);
+  for(const court of boroughCourts){
+    const pitch=chooseMiniCourt(court,undefined,court.id)!;
+    for(const sign of [-1,1]){
+      const from={x:sign*275,z:sign*475};
+      const {offset,zoom,lift}=miniCamera(pitch,from,330,.5,true);
+      assert.ok(offset.x*from.x+offset.z*from.z>=0);
+      camera.position.copy(offset);
+      camera.lookAt(0,0,0);
+      camera.zoom=zoom;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      for(const {x,z} of miniCourtCorners(court)){
+        const v=new Vector3(x-court.x,.016,z-court.z).project(camera);
+        assert.ok(Math.abs(Math.abs(v.x*400)-165)<1e-7);
+        assert.ok(Math.abs(Math.abs(-v.y*620+lift)-165*pitch.length/pitch.width/Math.SQRT2)<1e-7);
+      }
+    }
+  }
+});
