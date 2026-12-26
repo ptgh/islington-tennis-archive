@@ -814,7 +814,10 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         // On show courts clear the crew behind the far baseline as well as the lines.
         const clearance = world.showCourts.some(p => Math.hypot(p.x-point.x,p.z-point.z) < 1) ? 17 : 14
         const y = (1 - projected.y) * element.clientHeight / 2 - clearance * camera.zoom * element.clientHeight / viewSpan - 10
-        label.style.display = Math.abs(projected.z)<1 && x>35 && x<element.clientWidth-35 && y>38 && y<element.clientHeight-45 ? '' : 'none'
+        // On phones the two control groups share the top row. Let the
+        // label disappear before the text slides underneath them at zoom.
+        const minLabelY = element.clientWidth <= 520 ? 92 : 38
+        label.style.display = Math.abs(projected.z)<1 && x>35 && x<element.clientWidth-35 && y>minLabelY && y<element.clientHeight-45 ? '' : 'none'
         label.style.transform = `translate3d(${x}px,${y}px,0)`
         label.style.setProperty('--label-x',`${x}px`)
         label.style.setProperty('--label-width',`${element.clientWidth}px`)
