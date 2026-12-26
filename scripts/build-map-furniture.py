@@ -2166,11 +2166,107 @@ def club_details():
 
 club_details()
 
+
+def rail_models():
+    # Reuse one coach three times at 12.8 m centres. Only the two outside
+    # coaches get a cab at -Y and bellows bridging the gap at +Y.
+    ivory = model("coachIvory", (.8, .73, .62), 551)
+    orange = model("coachOrange", (.62, .15, .04), 551)
+    roof = model("coachRoof", (.19, .23, .22), 551)
+    iron = model("coachIron", (.029, .048, .045), 551)
+    light = model("coachAluminium", (.49, .55, .52), 551)
+    windows = model("coachPanes", (.052, .11, .13), 551)
+
+    # Fold the waist in below the doors and roll the shoulders into the roof.
+    rail(orange, [(-1.12, .64), (1.12, .64), (1.28, .98), (1.28, 1.24),
+                  (-1.28, 1.24), (-1.28, .98)], 11.32)
+    rail(ivory, [(-1.28, 1.24), (1.28, 1.24), (1.28, 2.9), (1.245, 3.04),
+                 (-1.245, 3.04), (-1.28, 2.9)], 11.32)
+    rail(roof, [(-1.25, 3.04), (1.25, 3.04), (1.18, 3.18), (.96, 3.29),
+                (.65, 3.32), (-.65, 3.32), (-.96, 3.29), (-1.18, 3.18)], 11.34)
+    band(iron, 0, .49, 1.79, .49, 4.8)
+
+    # Flush faces against the side panels. The winding follows the outward normal.
+    def panel(mesh, side, depth, y, z, w, h, corner=0):
+        a, b, c = w/2, h/2, corner
+        outline = [(-a, -b), (a, -b), (a, b), (-a, b)] if not c else [
+            (-a+c, -b), (a-c, -b), (a, -b+c), (a, b-c),
+            (a-c, b), (-a+c, b), (-a, b-c), (-a, -b+c)]
+        mesh.faces.new([mesh.verts.new((side*depth, y+side*u, z+v)) for u, v in outline])
+
+    for s in (-1, 1):
+        panel(orange, s, 1.285, 0, 2.937, 11.32, .082)
+        panel(iron, s, 1.29, 0, 2.194, 11.32, 1.23)
+        for y in (-4.69, -1.14, 1.14, 4.69):
+            panel(windows, s, 1.313, y, 2.2, 1.54 if abs(y)>3 else 2.05, .974, .115)
+        for y in (-3.055, 3.055):
+            panel(orange, s, 1.316, y, 1.978, 1.407, 1.94)
+            panel(iron, s, 1.335, y, 1.949, .056, 1.88)
+            panel(light, s, 1.334, y, 1.036, 1.48, .094)
+            for half in (-.345, .345):
+                panel(windows, s, 1.34, y+half, 2.195, .446, 1.06)
+        # Two axles on each bogie. The tread meets the rail head at Z=0.
+        band(iron, 0, .499, 2.06, .443, 2.24, s*3.82)
+        for axle in (-.702, .702):
+            bmesh.ops.create_cone(iron, cap_ends=True, cap_tris=False, segments=8,
+                                  radius1=.399, radius2=.399, depth=1.8,
+                                  matrix=Matrix.Translation((0, s*3.82+axle, .399))
+                                  @ Matrix.Rotation(tau/4, 4, 'Y'))
+        # Rain channels, pressed access lids and a louvred air intake.
+        band(light, s*.866, 3.294, .088, .059, 10.93)
+        board(light, 0, 3.377, 1.396, .136, 2.48, at=s*2.84, bevel=.064)
+        for i in range(6):
+            y = s*(2.92+i*.196)
+            face_up(roof, [(-.552, y-.067), (.552, y-.067), (.552, y+.067), (-.552, y+.067)], 3.455)
+        y = s*1.879
+        face_up(roof, [(-.58, y-.083), (.58, y-.083), (.58, y+.083), (-.58, y+.083)], 3.455)
+
+    shell = model("railCab", (.84, .49, .12), 551)
+    mask = model("railMask", (.024, .047, .049), 551)
+    glass = model("railScreen", (.07, .155, .178), 551)
+    lamps = model("railLamps", (.94, .83, .58), 551)
+    for mesh, section, width in [
+        (shell, [(5.635, .67), (5.806, .67), (5.88, .982), (5.88, 1.61),
+                 (5.685, 3.039), (5.635, 3.039)], 2.484),
+        (mask, [(5.67, 1.63), (5.896, 1.63), (5.71, 3.047), (5.67, 3.047)], 2.353),
+    ]:
+        rail(mesh, section, width)
+        turn_recent(mesh, 0, -tau/4, 'Z')
+    for s in (-1, 1):
+        # A split windscreen, inset behind the brow.
+        glass.faces.new([glass.verts.new((s*.524+x, -5.889+.132*(z-1.841), z))
+                         for x, z in [(-.458, 1.841), (.458, 1.841), (.405, 2.71), (-.405, 2.71)]])
+        band(mask, s*.874, 1.329, .527, .336, .021, -5.878)
+        band(lamps, s*.874, 1.329, .329, .184, .02, -5.89)
+    band(shell, 0, 2.892, 1.035, .088, .031, -5.75)
+    band(mask, 0, .82, .738, .378, .146, -5.827)
+    # The two folded diaphragms share the cab's origin. Their end plates
+    # just enter the adjoining bulkheads.
+    board(mask, 0, 1.931, 1.964, 2.272, 1.54, at=6.4, bevel=.291)
+    for i in range(-2, 3):
+        board(mask, 0, 1.931, 2.124, 2.456, .113, at=6.4+i*.285, bevel=.291)
+
+    # Lineside relay cupboard. Fold the rain hood over the vented doors.
+    metal = model("relayCase", (.24, .32, .26), 556)
+    dark = model("relayFrame", (.073, .102, .085), 556)
+    plate = model("relayPlate", (.89, .64, .18), 556)
+    band(dark, 0, .907, 1.54, 1.814, .717)
+    board(metal, 0, 1.797, 1.629, .133, .855, bevel=.051)
+    for s in (-1, 1):
+        band(metal, s*.371, .946, .708, 1.481, .724, -.021)
+        band(dark, s*.089, .965, .049, .217, .069, -.402)
+        for i in range(3):
+            band(dark, s*.371, 1.568-i*.079, .454, .038, .06, -.38)
+    band(plate, -.371, 1.149, .227, .159, .019, -.389)
+
+
+rail_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if name in ("busPanes", "wigmoreName", "yorkName"):
+    if name in ("busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen"):
         # Single-sided glazing and lettering already face out.
         bm.normal_update()
     elif bm in (cord, hoop):
@@ -2182,6 +2278,19 @@ for name, (mesh, bm) in parts.items():
                     inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if name in ("railMask", "coachRoof", "coachIvory", "coachAluminium", "railLamps"):
+        # The folds interlock, and the lenses only need a front face. Keep
+        # the one-sided intake slats facing skywards after normal calculation.
+        bm.normal_update()
+        for face in list(bm.faces):
+            p = face.calc_center_median()
+            if name == "coachRoof" and abs(p.z-3.455) < .0001 and face.normal.z < -.99:
+                face.normal_flip()
+            if ((name == "railMask" and p.y > 0 and abs(face.normal.y) > .99) or
+                    (name == "coachIvory" and abs(face.normal.z) > .99) or
+                    (name == "coachAluminium" and face.normal.z < -.99) or
+                    (name == "railLamps" and face.normal.y > -.99)):
+                bm.faces.remove(face)
     if name == "hutJoinery":
         # The slats sit on a solid backing. Keep only their fronts and tops.
         bm.normal_update()

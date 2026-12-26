@@ -10,6 +10,7 @@ import { createBoroughLife,createBoroughLifeAssets } from '../scene/createBoroug
 import { inPolygon,lifePaths,lifePose,roadLifePose } from '../scene/boroughLifePaths.ts'
 import { boroughGeography,boroughCourts,type BoroughCell } from '../scene/boroughGeometry.ts'
 import { createBoroughMaterials,createBoroughTile } from '../scene/createBoroughTile.ts'
+import { canonburyRail } from '../scene/stationRail.ts'
 import { createTrafficSpace } from '../scene/trafficSpace.ts'
 const source=(id:string):BoroughCell=>JSON.parse(fs.readFileSync('public/'+boroughGeography.cells.find(c=>c.id===id)!.url,'utf8'))
 
@@ -24,6 +25,78 @@ test('local actors use bounded source paths and keep off buildings and courts',(
   }
  }
 })
+test('the shared train reverses in place with the lamps at opposite ends',()=>{
+ const assets=createBoroughLifeAssets()
+ try{
+  const train=assets.geometry.train,p=train.getAttribute('position'),light=train.getAttribute('stationLight')
+  train.computeBoundingBox()
+  const {min,max}=train.boundingBox!
+  assert.ok(min.x>=-.135&&max.x<=.135&&min.z>=-1.870001&&max.z<=1.870001)
+  assert.ok(min.y===0&&max.y<.353)
+  assert.ok(p.count/3<=1500,'exceeds the original three-car triangle budget')
+  const vertices=new Set<string>(),levels=new Set<string>()
+  // Export precision is one millimetre. Only the lights should change
+  // when the leading cab switches after a stop.
+  const key=(i:number,d:number)=>[d*p.getX(i),p.getY(i),d*p.getZ(i)].map(v=>Math.round(v*10000)).join()
+  for(let i=0;i<p.count;i++){
+   vertices.add(key(i,1))
+   if(light.getX(i)>1){assert.ok(p.getZ(i)>1.86);levels.add('head')}
+   if(light.getX(i)>0&&p.getZ(i)<-1.86){assert.ok(light.getX(i)<.1);levels.add('tail')}
+   if(light.getX(i)>.1&&Math.abs(p.getZ(i))<.56)levels.add('saloon')
+  }
+  assert.equal(levels.size,3)
+  for(let i=0;i<p.count;i++)assert.ok(vertices.has(key(i,-1)),'body changes shape on reversal')
+ }finally{assets.dispose()}
+})
+
+test('the Canonbury view frames a real run, with the train and its lights on one layer',()=>{
+ const materials=createBoroughMaterials(),data=source(canonburyRail.cell)
+ const tile=createBoroughTile(data,materials,undefined,canonburyRail.cell)
+ const {life}=tile,geometry=materials.lifeAssets.geometry.train
+ let releases=0
+ geometry.addEventListener('dispose',()=>releases++)
+ try{
+  const path=life.routes.train!
+  assert.ok(path&&data.railways.some(f=>f.id===canonburyRail.line))
+  const [ax,az]=path.a,[bx,bz]=path.b,dx=(bx-ax)/path.length,dz=(bz-az)/path.length
+  assert.ok(Math.hypot(canonburyRail.x-(ax+bx)/2,canonburyRail.z-(az+bz)/2)<.001)
+  const train=life.root.getObjectByName('Borough train') as THREE.InstancedMesh
+  assert.equal(train.count,1)
+  assert.equal(train.geometry,geometry)
+  assert.equal(train.material,materials.stationFront.material)
+  materials.setNight(true)
+  assert.ok(materials.stationFront.material.emissiveIntensity>0)
+  life.setTrains(false);assert.equal(train.visible,false)
+  life.setTrains(true);assert.equal(train.visible,true)
+  const matrix=train.instanceMatrix.array,before=matrix.slice()
+  life.animate(5,false,false);assert.deepEqual(matrix,before)
+  const directions=new Set<number>()
+  for(let i=0;i<100;i++){
+   life.animate(.2,false,true)
+   const x=matrix[12]-ax,z=matrix[14]-az,along=x*dx+z*dz
+   assert.ok(Math.abs(x*dz-z*dx)<.0001&&Math.abs(matrix[13]-.02)<.0001)
+   assert.ok(along>1.87&&along<path.length-1.87,'cab beyond the checked run')
+   directions.add(Math.round(matrix[8]*dx+matrix[10]*dz))
+  }
+  assert.deepEqual(directions,new Set([1,-1]))
+  for(const g of [materials.railwayDetails.relay,materials.railwayDetails.verge]){
+   const fixtures=tile.root.getObjectByName(g.name) as THREE.InstancedMesh
+   assert.equal(fixtures.geometry,g)
+   g.computeBoundingBox()
+   const pose=new THREE.Matrix4()
+   for(let i=0;i<fixtures.count;i++){
+    fixtures.getMatrixAt(i,pose)
+    for(const x of [g.boundingBox!.min.x,g.boundingBox!.max.x])for(const z of [g.boundingBox!.min.z,g.boundingBox!.max.z]){
+     const p=new THREE.Vector3(x,0,z).applyMatrix4(pose)
+     assert.ok((p.x-ax)*dz-(p.z-az)*dx>.15,'fitting crosses the ballast')
+     assert.ok(!data.buildings.some(f=>inPolygon(p.x,p.z,f)))
+    }
+   }
+  }
+ }finally{tile.dispose();assert.equal(releases,0);materials.dispose()}
+ assert.equal(releases,1)
+})
+
 test('narrowboat full hull stays in mapped water throughout its reversible run',()=>{
  const data=source('3_4'),paths=lifePaths(data);assert.equal(paths.boats.length,1)
  const assets=createBoroughLifeAssets()

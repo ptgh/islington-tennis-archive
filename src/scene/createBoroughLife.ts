@@ -1,5 +1,5 @@
 import {createStreetlightSpill} from './streetLighting.ts'
-import {createMapStreetlight,createNarrowboat} from './mapFurniture.ts'
+import {createMapStreetlight,createMapTrain,createNarrowboat} from './mapFurniture.ts'
 import {responderKind,type ResponderKind} from './boroughResponders.ts'
 import * as THREE from 'three'
 import {sampleRoadRun} from './connectedRoadRuns.ts'
@@ -10,7 +10,7 @@ import { createTrafficSpace,type TrafficSpace } from './trafficSpace.ts'
 
 type Model = ResponderKind|'car'|'cycle'|'motorbike'|'streetlight'|'streetBulb'|'person'|'leg'|'arm'|'fox'|'bird'|'wing'|'boat'|'train'|'signal'|'lamp'|'roadmark'|'cycleleg'|'spoke'|'taxi'|'officer'
 /** Small, shared coloured meshes: cells own only instance buffers, not finishes. */
-export function createBoroughLifeAssets() {
+export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial) {
  const geometry={} as Record<Model,THREE.BufferGeometry>
  function model(name:Model,build:(part:(color:string,x:number,y:number,z:number,w:number,h:number,d:number,round?:boolean,angle?:number)=>void)=>void){
   const pieces:THREE.BufferGeometry[]=[]
@@ -108,19 +108,13 @@ export function createBoroughLifeAssets() {
  model('wing',p=>p('#596661',.025,0,0,.055,.005,.027))
  // Blender metres to borough units. Keep the existing swept hull and motion.
  geometry.boat=createNarrowboat('Borough narrowboat','#43706b','#e3d5b2','#ad5139').scale(.1,.1,.1)
- model('train',p=>{
-  p('#e7ded0',0,.19,0,.25,.27,1.15);p('#ce6d37',0,.08,0,.26,.075,1.18)
-  p('#72827d',0,.335,0,.27,.035,1.18)
-  for(const side of [-1,1])for(const z of [-.38,-.13,.13,.38])p('#405e64',side*.128,.23,z,.006,.10,.18)
-  for(const x of [-.095,.095])for(const z of [-.4,.4])p('#34403b',x,.04,z,.045,.07,.08,true)
-  for(const z of [-.58,.58]){p('#405e64',0,.23,z,.20,.10,.009);p('#e3b56a',0,.12,z,.13,.025,.012)}
- })
+ geometry.train=createMapTrain()
  model('signal',p=>{p('#52635b',0,.20,0,.025,.4,.025);p('#303f36',0,.40,0,.075,.18,.055)})
  model('lamp',p=>p('#ffffff',0,0,0,.045,.045,.018,true))
  const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8})
  const lamps=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false})
  const {poolGeometry,poolMaterial}=createStreetlightSpill()
- return {geometry,material,lamps,poolGeometry,poolMaterial,dispose(){Object.values(geometry).forEach(g=>g.dispose());material.dispose();lamps.dispose();poolGeometry.dispose();poolMaterial.dispose()}}
+ return {geometry,material,trainMaterial:stationGlass??material,lamps,poolGeometry,poolMaterial,dispose(){Object.values(geometry).forEach(g=>g.dispose());material.dispose();lamps.dispose();poolGeometry.dispose();poolMaterial.dispose()}}
 }
 export type BoroughLifeAssets=ReturnType<typeof createBoroughLifeAssets>
 
@@ -134,7 +128,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  function batch(name:Model,count:number){
   if(!count)return null
   const luminous=name==='lamp'||name==='streetBulb'
-  const mesh=new THREE.InstancedMesh(assets.geometry[name],luminous?assets.lamps:assets.material,count)
+  const mesh=new THREE.InstancedMesh(assets.geometry[name],luminous?assets.lamps:name==='train'?assets.trainMaterial:assets.material,count)
   mesh.name=`Borough ${name}`;mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.instanceMatrix.array.fill(0)
   mesh.castShadow=['car','boat','train'].includes(name);mesh.receiveShadow=!luminous
@@ -142,7 +136,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   // initial tiny bounding sphere and disappear partway through their journey.
   mesh.frustumCulled=false;root.add(mesh);meshes.push(mesh);return mesh
  }
- const cars=batch('car',routes.cars.length),people=batch('person',routes.walkers.length),foxes=batch('fox',routes.foxes.length),birds=batch('bird',routes.birds.length),wings=batch('wing',routes.birds.length*2),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?3:0)
+ const cars=batch('car',routes.cars.length),people=batch('person',routes.walkers.length),foxes=batch('fox',routes.foxes.length),birds=batch('bird',routes.birds.length),wings=batch('wing',routes.birds.length*2),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?1:0)
  const responseKinds=routes.cars.map((r,i)=>responderKind(r.seed,i)),responseMeshes=new Map<ResponderKind,THREE.InstancedMesh>(),responsePose=new THREE.Matrix4()
  for(const kind of new Set(responseKinds))if(kind){const mesh=batch(kind,routes.cars.length);if(mesh)responseMeshes.set(kind,mesh)}
  const taxiKinds=routes.cars.map((r,i)=>!responseKinds[i]&&r.seed%4===0),taxis=batch('taxi',taxiKinds.some(Boolean)?routes.cars.length:0)
@@ -248,8 +242,10 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   if(routes.train){
    const r=routes.train,trim=2.05,dx=(r.b[0]-r.a[0])/r.length,dz=(r.b[1]-r.a[1])/r.length
    const safe={...r,a:[r.a[0]+dx*trim,r.a[1]+dz*trim],b:[r.b[0]-dx*trim,r.b[1]-dz*trim],length:r.length-trim*2}
-   const p=lifePose(safe,railTime,.9,4),angle=Math.atan2(dx,dz)
-   for(let i=0;i<3;i++){const offset=(i-1)*1.28;put(trains,i,p.x+dx*offset,.02,p.z+dz*offset,angle)}
+   const p=lifePose(safe,railTime,.9,4)
+   // The ends are identical except for the head and tail lamps. Switch
+   // the leading pair after the dwell without swinging across the track.
+   put(trains,0,p.x,.02,p.z,p.heading)
   }
   signalRoutes.forEach((r,i)=>{
    const carIndex=routes.cars.indexOf(r),p=roadLifePose(r,clocks.get('car'+carIndex)??0,.5,5)

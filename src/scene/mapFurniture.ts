@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import parts from './map-furniture.json' with {type:'json'}
 import {boroughCourts, boroughCourtDimensions} from './boroughGeometry.ts'
 import {cloneArchitecturalFinish} from './miniatureMaterials.ts'
@@ -487,6 +488,33 @@ function glazed(name:string,pieces:Parameters<typeof paintedModel>[1],glass:type
   return g
 }
 
+/** The mapped runs are straight. Assemble a single reversible unit once,
+ * sharing the station glazing finish and the original 12.8 m coach pitch. */
+export function createMapTrain(){
+  const coach=glazed('Passenger coach',[
+    [parts.coachIvory,'#e7ded0'],[parts.coachOrange,'#ce6d37'],[parts.coachRoof,'#72827d'],
+    [parts.coachIron,'#303f3d'],[parts.coachAluminium,'#bac3b5'],[parts.coachPanes,'#456971'],
+  ],parts.coachPanes)
+  // The ceiling lights catch the top of each pane. Keep the narrower
+  // door glazing a little darker than the seating bays.
+  const panes=coach.getAttribute('position'),light=coach.getAttribute('stationLight')
+  for(let i=0;i<panes.count;i++){
+    if(!light.getX(i))continue
+    const door=Math.abs(panes.getX(i))>1.33
+    light.setX(i,(panes.getY(i)-1.37)*(door?.42:.59))
+  }
+  const cab=(front:boolean)=>glazed('Cab and gangway',[
+    [parts.railCab,'#e3b56a'],[parts.railMask,'#293b3b'],[parts.railScreen,'#557880'],
+    [parts.railLamps,front?'#fff0c5':'#bb4132'],
+  ],parts.railLamps,front?1.3:.04)
+  const sections=[coach,coach.clone().translate(0,0,12.8),coach.clone().translate(0,0,-12.8),
+    cab(true).translate(0,0,12.8),cab(false).rotateY(Math.PI).translate(0,0,-12.8)]
+  const train=mergeGeometries(sections)!
+  sections.forEach(g=>g.dispose())
+  train.name='Three-car London train'
+  return train.scale(.1,.1,.1)
+}
+
 /** Enamel, cabin top and rubbing strake vary independently of the brasswork.
  * Only the panes glow when moored. Running boats use the traffic material. */
 export function createNarrowboat(name:string,cabin:string,roof:string,stripe:string,fit?:'solar'|'garden'){
@@ -566,7 +594,7 @@ export function createParkDetails(){
   }
 }
 
-/** Metre-sized, painted inserts shared by the two station cells. */
+/** Metre-sized, painted inserts for stations and the running lines. */
 export function createRailwayDetails(){
   const lancet = [[parts.lancetHood,'#e1c497'],[parts.lancetGlass,'#365055']] as const
   return {
@@ -581,6 +609,12 @@ export function createRailwayDetails(){
       [parts.towerSlate,'#405564'],[parts.towerRidges,'#829187'],[parts.towerFinial,'#c89d60'],
     ]),
     truss:paintedModel('Railway lattice girders',[[parts.railTruss,'#75837e']]),
+    relay:paintedModel('Lineside cabinets',[
+      [parts.relayCase,'#829688'],[parts.relayFrame,'#465449'],[parts.relayPlate,'#efbe5c'],
+    ]),
+    verge:paintedModel('Flowering railway banks',[
+      [parts.parkBank,'#435f36'],[parts.parkShoots,'#829641'],[parts.parkBlossom,'#af93bb'],
+    ]),
   }
 }
 export type RailwayModel=keyof ReturnType<typeof createRailwayDetails>

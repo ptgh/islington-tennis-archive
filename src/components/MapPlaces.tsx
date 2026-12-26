@@ -3,7 +3,7 @@ import {borough} from '../data/borough';
 import {BoroughDiscovery, type LocatedPlace} from './BoroughDiscovery';
 import {Icon} from './Icon';
 
-type Life = 'cycle' | 'fox' | 'emergency';
+type Life = 'cycle' | 'fox' | 'emergency' | 'train';
 type Props = {
   selected: LocatedPlace | null;
   onLocate: (lat:number, lng:number, zoom?:number, name?:string) => void;
@@ -20,7 +20,10 @@ export function MapPlaces({selected, onLocate, onFindLife, open, onOpenChange}: 
   const {tour} = borough;
 
   function findLife(kind:Life) {
-    setLifeStatus(onFindLife(kind) ? '' : {
+    const found = onFindLife(kind);
+    if (found && kind === 'train') trigger.current?.focus({preventScroll:true});
+    setLifeStatus(found ? '' : {
+      train:'The train view needs the 3D map. It’s unavailable right now.',
       cycle:'No cyclist is loaded nearby yet. Zoom into the streets and try again.',
       fox:'No fox habitat is loaded nearby. Explore closer to a park and try again.',
       emergency:'No emergency miniature is loaded nearby. Explore another neighbourhood and try again.',
@@ -66,6 +69,7 @@ export function MapPlaces({selected, onLocate, onFindLife, open, onOpenChange}: 
       <details className="places-note">
         <summary>Street life <Icon name="plus" size={16}/></summary>
         <p>Look for walkers and birds by day, foxes after dark and trains on the surface tracks.</p>
+        <button onClick={() => findLife('train')}>See a train near Canonbury <Icon name="arrow" size={16}/></button>
         <button onClick={() => findLife('cycle')}>Find cyclists by day <Icon name="arrow" size={16}/></button>
         <button onClick={() => findLife('fox')}>Find a fox after dark <Icon name="arrow" size={16}/></button>
         <button onClick={() => findLife('emergency')}>Find an emergency miniature <Icon name="arrow" size={16}/></button>

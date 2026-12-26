@@ -422,7 +422,24 @@ export default function App() {
         event.currentTarget.querySelector<HTMLButtonElement>('.pill[aria-expanded="true"]')?.focus({preventScroll:true});
       }}>
         <nav className="map-header-group" aria-label="Explore Islington">
-          <MapPlaces {...cardProps('places')} selected={locatedPlace} onFindLife={kind=>{const point=map.current?.lifeLocation(kind);if(!point)return false;setVisitId(null);setPracticeOpen(false);setServiceId(null);setRouteId(null);restoreSheet.current=false;setPanelOpen(false);if(isMobile)setCard(null);setLightingTime(null);setNight(kind==='fox');setMotionRunning(true);locateMap(point.lat,point.lng,60);setLocatedPlace({...point,name:kind==='fox'?'Fox habitat':kind==='emergency'?'Emergency miniature':'Cyclists nearby',wildlife:true});return true;}} onLocate={(lat,lng,zoom,name)=>{setVisitId(null);setPracticeOpen(false);setServiceId(null);setRouteId(null);restoreSheet.current=false;setPanelOpen(false);if(isMobile)setCard(null);setStations(true);const arrival=stationArrival(name,lat,lng,zoom);locateMap(arrival.lat,arrival.lng,arrival.zoom);if(name)setLocatedPlace({...arrival,name});}}/>
+          <MapPlaces {...cardProps('places')} selected={locatedPlace} onFindLife={kind=>{
+            if(!map.current?.centre())return false;
+            const point=kind==='train'?null:map.current.lifeLocation(kind);
+            if(kind!=='train'&&!point)return false;
+            setVisitId(null);setPracticeOpen(false);setServiceId(null);setRouteId(null);
+            restoreSheet.current=false;setPanelOpen(false);
+            if(!point){
+              setCard(null);setLocatedPlace(null);setShowTrains(true);
+              // Frame the whole route after Places closes, even while paused.
+              requestAnimationFrame(()=>map.current?.visitTrain());
+              return true;
+            }
+            if(isMobile)setCard(null);
+            setLightingTime(null);setNight(kind==='fox');setMotionRunning(true);
+            locateMap(point.lat,point.lng,60);
+            setLocatedPlace({...point,name:kind==='fox'?'Fox habitat':kind==='emergency'?'Emergency miniature':'Cyclists nearby',wildlife:true});
+            return true;
+          }} onLocate={(lat,lng,zoom,name)=>{setVisitId(null);setPracticeOpen(false);setServiceId(null);setRouteId(null);restoreSheet.current=false;setPanelOpen(false);if(isMobile)setCard(null);setStations(true);const arrival=stationArrival(name,lat,lng,zoom);locateMap(arrival.lat,arrival.lng,arrival.zoom);if(name)setLocatedPlace({...arrival,name});}}/>
           <button className="pill atlas-launch" onClick={event=>{event.currentTarget.focus({preventScroll:true});openAtlas();}} aria-haspopup="dialog"><Icon name="atlas" size={16}/>Atlas</button>
           <button className="pill ask-launch" onClick={()=>{if(askHash===undefined)window.location.hash='#/ask';setAskMinimized(false);}} aria-haspopup="dialog" aria-expanded={askHash!==undefined&&!askMinimized} aria-controls={askHash!==undefined?'ask-guide':undefined}><Icon name="chat" size={17}/>Ask</button>
         </nav>

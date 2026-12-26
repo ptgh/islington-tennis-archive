@@ -3,6 +3,54 @@ import type {GeoFeature} from './boroughGeometry.ts'
 import {pancrasAngle,stationPoint} from './stationRoofs.ts'
 import type {LandmarkParts} from './londonArchitecture.ts'
 
+// Centre of the straight surface run east of Canonbury. The camera can fly
+// here even when the cell has not streamed in yet.
+export const canonburyRail = {cell:'4_0',line:'188485678:1:0',x:168.3117,z:1.09615}
+
+/** Illustrative planting and masonry between the northern rail and the
+ * backs of the terraces. Offsets in metres, measured from the source line. */
+export function addCanonburyVerge(rails:GeoFeature[],api:LandmarkParts){
+  const line=rails.find(r=>r.id===canonburyRail.line)
+  if(!line||line.points.length!==2)return []
+  const [a,b]=line.points,angle=-Math.atan2(b[1]-a[1],b[0]-a[0])
+  const dx=Math.cos(angle)*.1,dz=-Math.sin(angle)*.1
+  const at=(u:number,v:number)=>[canonburyRail.x+u*dx+v*dz,canonburyRail.z+u*dz-v*dx]
+  const {polygon,part,insert,brick,concrete,metal,planting}=api
+  // Stop the wall short of the end garden. The turf narrows around its corner.
+  const edge=[[-47,6],[-46,4.5],[-43,3.7],[-27,3.6],[-9,4.3],[15,3.5],[39,3.7],[67,3.1],
+    [82,3.4],[87,6],[89,10],[85,14],[-20,14],[-28,12.5],[-34,9],[-42,8.6],[-46,7.5],[-47,6]]
+  polygon({id:line.id,points:edge.map(([u,v])=>at(u,v))},planting,-.004)
+  const [x,z]=at(28,12)
+  part(brick,x,.069,z,10.8,.14,.045,angle)
+  part(concrete,x,.143,z,10.8,.014,.056,angle)
+  for(const height of [.196,.235])part(metal,x,height,z,10.8,.009,.009,angle)
+  for(let i=0;i<=27;i++){
+    const [px,pz]=at(i*4-26,12)
+    part(metal,px,.19,pz,.012,.10,.012,angle)
+    if(i%2===0||i===27){
+      part(brick,px,.08,pz,.076,.164,.072,angle)
+      part(concrete,px,.166,pz,.087,.015,.083,angle)
+    }
+  }
+  // Breaks in the scrub reveal the brickwork and the relay cabinets.
+  const scrub:number[][]=[]
+  for(const [start,count] of [[-27,5],[-12,9],[12,4],[24,8],[47,3],[58,10]]){
+    for(let i=0;i<count;i++){
+      const u=start+i*2.05
+      scrub.push([...at(u,8.7+1.2*Math.sin(u*1.7)),u*.74])
+    }
+  }
+  for(const u of [-42,-36,-22,-17,-8,1,5,19,26,36,41,56,67,72,79]){
+    const [fx,fz]=at(u,5.9+.54*Math.cos(u))
+    insert('verge',fx,-.004,fz,angle+.35*Math.sin(u),1.1,1.2+.4*Math.cos(u*2),1)
+  }
+  for(const [u,scale] of [[-40,1],[-38.3,.74],[14,1],[51,.83]]){
+    const [cx,cz]=at(u,3.8)
+    insert('relay',cx,0,cz,angle,scale)
+  }
+  return scrub
+}
+
 // Illustrative cross sections. Footings are in the clear gaps between the
 // source tracks, including the turnouts. Use one owning cell per span.
 const spans=[

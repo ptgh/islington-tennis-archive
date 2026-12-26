@@ -17,7 +17,7 @@ import type { TrafficSpace } from './trafficSpace.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { boroughSlate, createMiniatureMaterials, cloneArchitecturalFinish, cloneWorldArchitecturalFinish, SHADOW_PROXY_LAYER } from './miniatureMaterials.ts'
 import { createFootprintGables, createFootprintRoof, setFlatRoofUVs } from './footprintRoof.ts'
-import { addRailDeck, addRailwayGantries } from './stationRail.ts'
+import { addCanonburyVerge, addRailDeck, addRailwayGantries, canonburyRail } from './stationRail.ts'
 import { addLondonArchitecture } from './londonArchitecture.ts'
 import { addLondonStreetDetails, createStreetSignMaterials } from './londonStreetDetails.ts'
 import {addStationEntrance,addStationCanopy,createStationSignMaterials} from './stationEntrances.ts'
@@ -234,7 +234,7 @@ export function createBoroughMaterials() {
  // Coverage fades at subpixel sizes while the instance batches keep depth writes.
  fineTrim.alphaHash=true
  const {material:water,animate:animateSurfaces}=createWaterFinish('#608d85',.1)
- const lifeAssets=createBoroughLifeAssets()
+ const lifeAssets=createBoroughLifeAssets(stationFront.material)
  const bench=createMapBench(finishes.timber,metal),windowFrame=createMapWindow(),surround=createMapSurround()
  const busStop=createMapBusStop(),stem=createMapStem(),kerb=createMapKerb(),doorcase=createMapDoorcase()
  // Keep small gaps between leaf sprays without pinholes in the sunlit faces.
@@ -827,7 +827,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  // Low, uneven thickets use the leafy crown mesh and its proxy. Keep the
  // colours close within each bank, with less height towards the edges.
- for(const [x,z,angle] of park.scrub??[]){
+ const scrub=cellId===canonburyRail.cell?[...park.scrub??[],...addCanonburyVerge(data.railways,architecture)]:park.scrub??[]
+ for(const [x,z,angle] of scrub){
   const seed=houseSeed(Math.round(angle*10000))
   const r=(park.wood?.274:.20)*(.71+(seed%30)*.01)
   const height=r*(.43+.33*Math.sin(3*angle)**2)
@@ -976,7 +977,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const proxies=batch(finishes.foliageShadowGeometry,finishes.foliageShadowProxy,crowns.concat(gardenShadows),true);if(proxies){if(proxies.boundingSphere)proxies.boundingSphere.radius+=.05;proxies.layers.set(SHADOW_PROXY_LAYER);proxies.customDepthMaterial=finishes.foliageShadowDepth}
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
- const decorativePlanting=planted+parkTrees+(park.scrub?.length??0)
+ const decorativePlanting=planted+parkTrees+scrub.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
   courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,gardenTables:tables.length,recordedBusStops:stops.length}
  return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}

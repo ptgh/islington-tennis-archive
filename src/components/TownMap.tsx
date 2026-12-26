@@ -3,6 +3,7 @@ import { parkGuide } from '../data/parkGuides'
 import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
+import {canonburyRail} from '../scene/stationRail'
 import { attachMapOrbitGesture, flightPlan, flightZoom, orbitMapCamera, stationLabelLayout, type MapLabelBox, wheelBelongsToMap } from '../scene/mapNavigation';
 import { CloseButton } from './CloseButton';
 import { destinationLabelHeight } from '../scene/destinationHighlight';
@@ -48,6 +49,7 @@ export interface TownMapHandle {
   locate: (lat: number, lng: number, zoom?: number) => void
   lifeLocation: (kind:'cycle'|'fox'|'emergency') => {lat:number;lng:number}|null
   visitVan: () => void
+  visitTrain: () => void
   followRoute: (id: string) => boolean
 }
 
@@ -110,7 +112,7 @@ interface SceneHandle {
   fitHomeToHub: () => void
   frame: () => void
   focus: (point: THREE.Vector3) => void
-  travel: (point: THREE.Vector3, zoom: number, immediate?:boolean, offset?:THREE.Vector3) => void
+  travel: (point: THREE.Vector3, zoom: number, immediate?:boolean, offset?:THREE.Vector3, aim?:{x:number;y:number}) => void
   cancelTravel: () => void
   followRoute: (id: string) => boolean
   visitCourt: (id: string) => void
@@ -176,6 +178,21 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     },
     lifeLocation(kind){const e=engineRef.current;if(!e)return null;const point=e.world.lifeLocation(kind,e.controls.target);return point?{lat:51.549-point.z/11100,lng:point.x/6900-.115}:null},
     visitVan(){const e=engineRef.current;if(e)e.travel(e.world.vanPosition.clone(),55);},
+    visitTrain() {
+      const engine=engineRef.current,host=hostRef.current
+      if(!engine||!host)return
+      // Look along the line on tall phones. Fit the full sweep between
+      // the left margin and zoom controls, including both stopping points.
+      const {clientWidth:w,clientHeight:h}=host
+      const portrait=w<=760&&w<h
+      const offset=portrait?new THREE.Vector3(626,315,253):new THREE.Vector3(416,374,532)
+      const unitsPerPixel=mapViewHeight(w)/h
+      const span=(w-(w<=760?100:160))*unitsPerPixel
+      const zoom=Math.min(60,span/(portrait?3.8:6.4))
+      // The phone's transport row sits below the header, above the rails.
+      const aim=portrait?{x:w/2-20,y:h/2+50}:undefined
+      engine.travel(new THREE.Vector3(canonburyRail.x,0,canonburyRail.z),zoom,false,offset,aim)
+    },
     zoomIn() {
       const engine = engineRef.current
       if (!engine) return
