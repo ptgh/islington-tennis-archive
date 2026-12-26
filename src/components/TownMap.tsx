@@ -1,4 +1,4 @@
-import { miniCamera, miniCourtCorners, type MiniView } from '../scene/miniCourt'
+import { miniCamera, miniCourtCorners, rallyCorners, rallyOffset, type MiniView } from '../scene/miniCourt'
 import { parkGuide } from '../data/parkGuides'
 import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
@@ -123,7 +123,7 @@ const majorStation = (name:string) => name === 'Highbury & Islington' || name ==
 const STATIONS = mapStations.map(s=>({...s,network:stationNetwork(s.lines)}))
 const CAMERA_OFFSET = new THREE.Vector3(275, 480, 475)
 // Clear the near fence and foreground foliage when following a single rally.
-const COURT_OFFSET = new THREE.Vector3(343, 618, 182)
+const MAP_MIN_POLAR = Math.PI / 7
 const landmarkViews=new Map([
   ['union-chapel',{offset:new THREE.Vector3(-800,530,445),height:2.34,desktop:42,phone:28}],
   ['clock-tower',{offset:new THREE.Vector3(130,480,835),height:2.53,desktop:51,phone:37}],
@@ -324,7 +324,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     controls.enableDamping = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     controls.dampingFactor = .1
     controls.screenSpacePanning = false
-    controls.minPolarAngle = Math.PI / 7
+    controls.minPolarAngle = MAP_MIN_POLAR
     controls.maxPolarAngle = Math.PI / 2.65
     controls.minZoom = .1
     // Allow a closer manual view during rallies. Leave 25 metres of court
@@ -400,7 +400,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     let lastRideUpdate=0
     const followedPosition = new THREE.Vector3(), followedPrevious = new THREE.Vector3(), followedDelta = new THREE.Vector3()
     let game: {view:MiniView; target:THREE.Vector3; offset:THREE.Vector3; zoom:number; width:number; height:number} | null = null
-    const cancelTravel=()=>{if(!game)controls.maxZoom=mapMaxZoom();journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
+    const restoreMapLimits=()=>{controls.maxZoom=mapMaxZoom();controls.minPolarAngle=MAP_MIN_POLAR}
+    const cancelTravel=()=>{if(!game)restoreMapLimits();journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
     const visibleMapFrame=(home=false)=>{
       const mobile=width<=760, bounds=host.getBoundingClientRect()
       const sheet=host.parentElement?.querySelector<HTMLElement>('.directory-panel')
@@ -496,6 +497,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const {pitch,x,y,span}=view
       const {offset,zoom,lift}=miniCamera(pitch,game.offset,span,(camera.right-camera.left)/width,view.baseline,view.elevation)
       controls.maxZoom=Math.max(mapMaxZoom(),zoom)
+      // The inset can look down between buildings more steeply than manual orbit.
+      controls.minPolarAngle=Math.min(MAP_MIN_POLAR,offset.angleTo(camera.up))
       const bounds=host.getBoundingClientRect()
       travel(new THREE.Vector3(pitch.court.x,0,pitch.court.z),zoom,!first,offset,
         {x:x-bounds.left,y:y-bounds.top+lift})
@@ -519,13 +522,16 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       // A direct tap follows the exact enclosure. Directory visits still frame the site.
       const {activeVisitId,activeCourtId}=runtimeRef.current
       const focus=activeVisitId===id?sourceCourts.find(c=>c.id===activeCourtId):undefined
-      for(const court of focus?[focus]:sourceCourts)for(const [x,z] of court.points)for(const y of [0,1.2])points.push(new THREE.Vector3(x,y,z))
+      if(focus){
+        for(const {x,z} of rallyCorners(focus))for(const y of [0,focus.lit?1.2:.27])points.push(new THREE.Vector3(x,y,z))
+      }else{
+        for(const court of sourceCourts)for(const [x,z] of court.points)for(const y of [0,1.2])points.push(new THREE.Vector3(x,y,z))
+      }
       if(!points.length){const point=geoPosition(venue!.lat,venue!.lng);for(const x of [-5,5])for(const z of [-5,5])points.push(point.clone().add(new THREE.Vector3(x,0,z)))}
-      frameCourts(points,immediate,!!focus)
+      frameCourts(points,immediate,!!focus,rallyOffset(id,!!focus))
     }
-    const frameCourts=(points:THREE.Vector3[],immediate:boolean,single:boolean)=>{
+    const frameCourts=(points:THREE.Vector3[],immediate:boolean,single:boolean,offset:THREE.Vector3)=>{
       if(!points.length)return
-      const offset=single?COURT_OFFSET:CAMERA_OFFSET
       const center=new THREE.Box3().setFromPoints(points).getCenter(new THREE.Vector3()).setY(0)
       const preview=camera.clone();preview.position.copy(center).add(offset);preview.lookAt(center);preview.zoom=1
       preview.updateProjectionMatrix();preview.updateMatrixWorld()
@@ -840,7 +846,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
       // Let a flight finish before restoring the normal cap. An immediate
       // reset can also finish before React clears the visit on the next frame.
-      if(!journey&&!game)controls.maxZoom=mapMaxZoom()
+      if(!journey&&!game)restoreMapLimits()
       // Panning stops at the surveyed map, so nobody can drift off into empty ground.
       const heldX=THREE.MathUtils.clamp(controls.target.x,westernLimit(controls.target.z),boroughBounds.maxX)-controls.target.x
       const heldZ=THREE.MathUtils.clamp(controls.target.z,boroughBounds.minZ,boroughBounds.maxZ)-controls.target.z

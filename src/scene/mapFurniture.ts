@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {mergeGeometries, toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
 import parts from './map-furniture.json' with {type:'json'}
 import {boroughCourts, boroughCourtDimensions} from './boroughGeometry.ts'
 import {cloneArchitecturalFinish} from './miniatureMaterials.ts'
@@ -389,17 +389,26 @@ function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber
   return geometry
 }
 
-// The shirt takes its colour per player. The collar, shorts and visor share
-// the torso transform, while the shoes and racquet follow separate joints.
-export function createRallyKit(){
+// Map figures keep the visor in the shirt batch. The two match players
+// turn their heads independently, carrying the visor with them.
+export function createRallyKit(movingHead=false){
   return {
     shirt:model(parts.rallyPolo),
-    whites:paintedModel('Rally whites',[[parts.rallyWhites,'#f6efd9']]),
+    whites:paintedModel('Rally whites',movingHead ? [[parts.rallyWhites,'#f6efd9']] :
+      [[parts.rallyWhites,'#f6efd9'],[parts.rallyVisor,'#f6efd9']]),
     shoe:paintedModel('Court shoe',[[parts.rallyShoe,'#f5efda'],[parts.rallySole,'#395851']]),
     racket:paintedModel('Rally racquet',[
       [parts.rallyFrame,'#d9db9b'],[parts.rallyGrip,'#324e46'],[parts.rallyStrings,'#fff2cb'],
     ]),
   }
+}
+
+export function createRallyHead(skin:string,hair:string,cap:boolean){
+  return paintedModel('Rally head',[
+    [parts.rallyFace,skin],[parts.rallyFeatures,cap?'#805043':'#5a352e'],
+    [parts.rallyEyes,cap?'#d5b89e':'#c39d80'],[parts.rallyIris,'#493329'],
+    [parts.rallyHair,hair],[parts.rallyCrown,cap?'#f7efd8':hair],[parts.rallyVisor,'#f7efd8'],
+  ])
 }
 
 /** The seated kit uses the bench or chair's own metre frame. Keep the
@@ -499,17 +508,21 @@ export function createStandAisle(club:'wimbledon'|'queens'){
 }
 
 // White parts take an instance colour. One kit is shared by all the bowls
-// at a club, including the three silhouettes that turn with the head.
+// at a club. Soften the knit and skin without rounding the brims or glasses.
 export function createSpectatorKit(){
+  const soft=(...args:Parameters<typeof paintedModel>)=>toCreasedNormals(paintedModel(...args),1.38)
   return {
-    knit:paintedModel('Spectator knits',[[parts.fanKnit,'#ffffff']]),
-    lap:paintedModel('Spectator chinos and collars',[[parts.fanChinos,'#495f68'],[parts.fanIvory,'#fff4dc']]),
-    hands:paintedModel('Spectator hands',[[parts.fanHands,'#ffffff']]),
+    knit:soft('Spectator knits',[[parts.fanKnit,'#ffffff'],[parts.fanCollar,'#ccd4d2']]),
+    lap:soft('Spectator chinos and shoes',[[parts.fanChinos,'#809499'],[parts.fanIvory,'#fff4dc']]),
+    left:soft('Spectator left forearms',[[parts.fanForearmLeft,'#ffffff']]),
+    right:soft('Spectator right forearms',[[parts.fanForearmRight,'#ffffff']]),
     programme:paintedModel('Programmes',[[parts.fanCover,'#24574e'],[parts.fanPages,'#ffedc6']]),
-    head:paintedModel('Spectator heads',[[parts.fanHead,'#ffffff']]),
+    head:soft('Spectator heads',[[parts.fanHead,'#ffffff'],[parts.fanFeatures,'#564139']]),
+    glasses:paintedModel('Sunglasses',[[parts.fanGlasses,'#283b3d']]),
     straw:paintedModel('Straw hats',[[parts.fanStraw,'#f8dfaa'],[parts.fanRibbon,'#243f51']]),
     cap:paintedModel('Peaked caps',[[parts.fanCap,'#ffffff']]),
-    hair:paintedModel('Swept hair',[[parts.fanHair,'#ffffff']]),
+    hair:soft('Swept hair',[[parts.fanHair,'#ffffff']]),
+    crop:soft('Cropped hair',[[parts.fanCrop,'#ffffff']]),
     distantBody:paintedModel('Distant spectators',[[parts.fanDistantKnit,'#ffffff'],[parts.fanDistantLap,'#66757a']]),
     distantHead:paintedModel('Distant headwear',[[parts.fanDistantHead,'#ffffff']]),
   }

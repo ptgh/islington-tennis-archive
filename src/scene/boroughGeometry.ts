@@ -84,10 +84,16 @@ export function courtPicker(venues:{id:string;name:string;lat:number;lng:number}
   return closest
  }
 }
+/** Limit only the illustrated run-off on unusually long courts. At Lewis
+ * Street a proportional extension would put the fence inside Lorraine Court. */
+export function courtRunOffLength(d:number,width:number,preferred:number){
+ return Math.min(preferred,Math.max(d+.5,width*2.4))
+}
 export function boroughCourtDimensions(c:{width:number;depth:number}){
  const sourceW=c.width*10,sourceD=c.depth*10,enclosure=sourceW>13&&sourceD>28
  const w=enclosure?10.97:sourceW,d=enclosure?23.77:sourceD
- return {w,d,ow:enclosure?sourceW:w*1.45,od:enclosure?sourceD:d*1.32}
+ const ow=enclosure?sourceW:w*1.45
+ return {w,d,ow,od:enclosure?sourceD:courtRunOffLength(d,ow,d*1.32)}
 }
 /** Footprint area in world units squared (1 unit = 10 m). */
 export function footprintArea(points:number[][]){

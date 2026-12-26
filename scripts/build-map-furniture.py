@@ -2306,6 +2306,13 @@ def rally_models():
     frame = model("rallyFrame", (.69, .77, .32), 245)
     handle = model("rallyGrip", (.04, .12, .1), 245)
     strings = model("rallyStrings", (.93, .87, .68), 245)
+    face = model("rallyFace", (.63, .31, .17), 246)
+    features = model("rallyFeatures", (.19, .09, .055), 246)
+    eyes = model("rallyEyes", (.68, .48, .33), 246)
+    iris = model("rallyIris", (.07, .035, .02), 246)
+    hair = model("rallyHair", (.1, .06, .035), 246)
+    crown = model("rallyCrown", (.94, .87, .65), 246)
+    visor = model("rallyVisor", (.94, .87, .65), 246)
 
     def oval(mesh, rows, sides=10):
         loft(mesh, [[(w*cos(a), d*sin(a)-forward, z) for a in (tau*i/sides for i in range(sides))]
@@ -2330,10 +2337,41 @@ def rally_models():
         loft(whites, [[(s*x, y, z) for x, y in ((seam, -.096), (.114, -.108), (w-.018, -.082),
                                               (w, 0), (w-.018, .082), (.114, .108), (seam, .096))]
                       for z, w, seam in ((.326, .187, .019), (.395, .182, 0), (.486, .164, 0))])
-    sweep(whites, [(0, 1.066, .111, 0), (0, 1.098, .114, 0)], 10)
-    # Dropped visor nose and a curved lip that shades the face on the toss.
-    loft(whites, [[(.116*cos(a), -.098-.094*sin(a), z-.023*sin(a))
-                   for a in (tau*i/10 for i in range(10))] for z in (1.062, 1.078)])
+    # The neck is the pivot. Shape the jaw, cheekbones and brow in
+    # profile, leaving a little room under the brim to look up on serve.
+    oval(face, [(.932, .033, .039, .036), (.946, .059, .061, .024),
+                (.976, .078, .083, .011), (1.008, .088, .092, .005),
+                (1.032, .089, .09, .002), (1.049, .09, .094, .002),
+                (1.086, .089, .088, -.003), (1.117, .066, .068, -.007)], 16)
+    oval(face, [(.989, .007, .006, .094), (.995, .015, .01, .097),
+                (1.001, .012, .013, .099), (1.014, .008, .011, .096),
+                (1.044, .006, .006, .091)], 8)
+    for s in (-1, 1):
+        loft(face, [[(s*(.087+w*cos(a)), .006+d*sin(a), z) for a in (tau*j/6 for j in range(6))]
+                    for z, w, d in ((.983, .006, .006), (1.007, .014, .016), (1.029, .008, .01))])
+        # Set the eye into the curve of the cheek, with a shaded upper lid
+        # and the iris tucked just underneath the crease.
+        for mesh, profile in (
+            (eyes, ((.018, .092, .001), (.03, .09, .005), (.04, .086, .005), (.055, .076, .001))),
+            (iris, ((.029, .091, .003), (.032, .091, .005), (.038, .089, .005), (.041, .087, .003)))):
+            loft(mesh, [[(s*x, -d+back, 1.021+up*h) for back, up in
+                         ((0, 1), (-.001, -1), (.004, -1), (.004, 1))] for x, d, h in profile])
+        # A small reflection from the same side of both eyes.
+        x = s*.035-.002
+        rail(eyes, [(x-.0015, 1.022), (x+.0015, 1.021), (x, 1.024)], .004, -.09-s*.001)
+        for arc in (((.017, .094, 1.04), (.041, .09, 1.043), (.061, .074, 1.038)),
+                    ((.018, .093, 1.023), (.035, .09, 1.027), (.055, .077, 1.023)),
+                    ((0, .095, .967), (.012, .094, .967), (.026, .09, .97))):
+            loft(features, [[(s*x, -d+back, z+up*t) for back, up in ((0, -1), (0, 1), (.011, 0))]
+                            for (x, d, z), t in zip(arc, (.002, .003, .001))])
+    oval(hair, [(.969, .054, .025, -.046), (1.007, .084, .051, -.04),
+                (1.059, .095, .067, -.033), (1.086, .089, .068, -.025)], 12)
+    oval(crown, [(1.064, .099, .103, -.003), (1.105, .095, .1, -.005),
+                 (1.136, .076, .082, -.009), (1.155, .045, .049, -.012),
+                 (1.16, .012, .014, -.012)], 12)
+    sweep(visor, [(0, 1.061, .109, -4), (0, 1.084, .107, -4)], 14)
+    loft(visor, [[(.101*cos(a), -.082-.086*sin(a), z-.012*sin(a))
+                  for a in (tau*j/14 for j in range(14))] for z in (1.068, 1.079)])
 
     # Low heel, longer toe box and a contrasting outsole. +Z in Three faces the net.
     oval(sole, [(-.04, .053, .103, .041), (-.027, .058, .112, .044)])
@@ -2347,29 +2385,32 @@ def rally_models():
     for i in range(3):
         band(sole, 0, .039-i*.007, .054-i*.004, .006, .007, -.065-i*.016)
 
-    # Closed rim and crossed strings read from both baselines. The string
-    # centre is 430 mm from the player's hand, along the local X axis.
+    # Slim graphite beam with a protective head guard. Keep the centre
+    # 430 mm along X in kit space so both rigs can aim the strings.
     rim = []
-    for i in range(14):
-        a = tau*i/14
+    for i in range(20):
+        a = tau*i/20
         rim.append([frame.verts.new((.43 + w*cos(a), y, h*sin(a)))
-                    for w, h, y in ((.188, .152, -.016), (.16, .127, -.016),
-                                    (.16, .127, .016), (.188, .152, .016))])
+                    for w, h, y in ((.174, .145, -.011), (.157, .129, -.011),
+                                    (.157, .129, .011), (.174, .145, .011))])
     for i, row in enumerate(rim):
         prev = rim[i-1]
         for j in range(4):
             frame.faces.new((prev[j-1], prev[j], row[j], row[j-1]))
+    loft(handle, [[(.43+w*cos(a), y, h*sin(a)) for w, h, y in
+                   ((.172, .143, -.009), (.178, .149, -.009), (.178, .149, .009), (.172, .143, .009))]
+                  for a in (tau*i/20 for i in range(-4, 5))])
     for s in (-1, 1):
-        rail(frame, [(.094, 0), (.094, s*.021), (.304, s*.109), (.304, s*.083)], .03)
-    band(handle, .021, 0, .19, .046, .046)
-    band(frame, -.073, 0, .022, .058, .058)
-    for i in range(3):
-        band(frame, -.041+.032*i, 0, .007, .049, .049)
-    # Cut each string to the chord of the oval, ending just inside the rim.
-    for k in range(-2, 3):
-        chord = (1-(k/3)**2)**.5
-        band(strings, .43+k*.053, 0, .007, .262*chord, .006, -.0035)
-        band(strings, .43, k*.042, .331*chord, .007, .006, .0035)
+        rail(frame, [(.098, 0), (.098, s*.018), (.181, s*.04), (.305, s*.101),
+                     (.298, s*.079), (.19, s*.024)], .022)
+    # Bevelled handle, flared butt and a contrasting finishing tape.
+    for mesh, rows in ((handle, ((-.08, .024), (-.066, .024), (-.057, .019), (.122, .019))),
+                       (frame, ((.097, .021), (.111, .021)))):
+        loft(mesh, [[(x, r*cos(a), r*sin(a)) for a in (tau*i/8 for i in range(8))] for x, r in rows])
+    for k in range(-3, 4):
+        chord = (1-(k/4)**2)**.5
+        band(strings, .43+k*.039, 0, .004, .264*chord, .003, -.002)
+        band(strings, .43, k*.032, .32*chord, .004, .003, .002)
 
 
 rally_models()
@@ -2463,16 +2504,21 @@ courtside_models(True)
 def spectator_models():
     """Fit the folding pan at 34 cm, facing +Y. The head turns above the collar."""
     knit = model("fanKnit", (.21, .44, .39), 251)
+    collar = model("fanCollar", (.13, .32, .25), 251)
     trousers = model("fanChinos", (.22, .29, .32), 251)
     trim = model("fanIvory", (.89, .84, .68), 251)
-    hands = model("fanHands", (.59, .31, .18), 251)
+    arms = [model(name, (.59, .31, .18), 251)
+            for name in ("fanForearmLeft", "fanForearmRight")]
     book = model("fanPages", (.89, .84, .68), 251)
     cover = model("fanCover", (.03, .14, .11), 251)
     head = model("fanHead", (.59, .31, .18), 252)
+    features = model("fanFeatures", (.06, .04, .027), 252)
+    frames = model("fanGlasses", (.045, .069, .075), 252)
     straw = model("fanStraw", (.86, .73, .42), 253)
     tape = model("fanRibbon", (.04, .07, .11), 253)
     cap = model("fanCap", (.95, .9, .75), 254)
     hair = model("fanHair", (.19, .085, .042), 255)
+    crop = model("fanCrop", (.35, .19, .08), 257)
     jumper = model("fanDistantKnit", (.21, .44, .39), 256)
     lap = model("fanDistantLap", (.10, .14, .16), 256)
     crown = model("fanDistantHead", (.89, .84, .68), 256)
@@ -2485,25 +2531,26 @@ def spectator_models():
     # inside the shortest tread and clear of Centre Court's front screen.
     oval(knit, [(.397, .025, .176, .146), (.514, .04, .163, .13),
                 (.741, .078, .222, .146), (.81, .09, .097, .095)], 8)
-    oval(trim, [(.79, .086, .139, .116), (.828, .09, .094, .088)], 8)
-    for side in (-1, 1):
+    oval(collar, [(.79, .086, .139, .116), (.828, .09, .094, .088)], 8)
+    for side, arm in zip((-1, 1), arms):
         x = .108*side
         loft(trousers, [[(x+w*cos(i*tau/6), at, .422+r*sin(i*tau/6)) for i in range(6)]
                         for at,w,r in [(-.089,.087,.102),(.318,.089,.088),(.378,.071,.066)]])
         oval(trousers, [(.086,.234,.057,.059), (.43,.304,.081,.087)], x=x)
         oval(trim, [(0,.267,.071,.133), (.067,.271,.069,.121), (.115,.23,.059,.063)], x=x)
-        # Turn the cross section round the elbow so the sleeves keep their
-        # thickness across the lap, with a contrasting cuff at each wrist.
+        # Short sleeves finish just above the elbow. Keep the two
+        # forearms independent so applause pivots at the rolled hem.
         def sleeve(a, y, z, r, angle, tilt):
             u = Vector((cos(angle),sin(angle),0))
             v = Vector((-sin(angle)*cos(tilt),cos(angle)*cos(tilt),sin(tilt)))
             return [(side*(a+p.x),y+p.y,z+p.z) for p in
                     [r*(u*cos(i*tau/6)+v*sin(i*tau/6)) for i in range(6)]]
 
-        loft(knit, [sleeve(.158,.067,.765,.051,0,0), sleeve(.194,.08,.713,.087,0,0),
-                    sleeve(.226,.172,.539,.085,.56,.93), sleeve(.093,.286,.584,.057,.81,1.79)])
-        loft(trim, [sleeve(.114,.268,.577,.061,.81,1.79), sleeve(.085,.294,.587,.057,.81,1.79)])
-        oval(hands, [(.546,.292,.037,.042), (.59,.302,.062,.054), (.623,.305,.033,.041)], 5, x*.48)
+        loft(knit, [sleeve(.161,.067,.765,.05,0,0), sleeve(.193,.08,.706,.079,0,0),
+                    sleeve(.203,.168,.564,.065,.56,.78)])
+        loft(arm, [sleeve(.203,.151,.571,.055,.56,.78), sleeve(.198,.185,.566,.059,.72,1.26),
+                   sleeve(.077,.313,.598,.036,.81,1.79)])
+        oval(arm, [(.562,.328,.029,.037), (.605,.333,.048,.05), (.649,.337,.023,.036)], 5, side*.05)
         # An open programme rests between the thumbs. Two sloping leaves
         # sit inside a narrow forest-green cover.
         for mesh, width, h, thick in [(cover,.126,.57,.011),(book,.117,.581,.009)]:
@@ -2511,9 +2558,31 @@ def spectator_models():
                         for x,dz in [(0,0),(width,0),(width,thick),(0,thick)]]
                         for y in ((.254,.394) if mesh is cover else (.26,.389))])
 
-    # Shared pivot, with a ribboned straw hat, a peaked cap or hair in a bun.
-    oval(head, [(-.042,0,.054,.058),(.037,.012,.084,.088),
-                (.132,0,.112,.115),(.195,0,.084,.088)], 8)
+    # Define a jaw and cheekbones below the brim. A low bridge, eyes and
+    # lip line sit against the front two facets of the eight-sided face.
+    oval(head, [(-.042,0,.054,.058),(.023,.026,.069,.071),
+                (.11,.004,.104,.108),(.196,-.01,.085,.084)], 8)
+    def patch(mesh, points):
+        face = mesh.faces.new([mesh.verts.new(p) for p in points])
+        face.normal_update()
+        side_arm = mesh is frames and abs(face.normal.x) > .8
+        if (face.normal.x * face.calc_center_median().x if side_arm else face.normal.y) < 0:
+            face.normal_flip()
+
+    for side in (-1, 1):
+        patch(head, [(0,.109,.114),(side*.017,.098,.066),(0,.131,.067)])
+        patch(features, [(side*x,y,z) for x,y,z in
+                         [(.026,.104,.094),(.055,.092,.095),(.052,.093,.106),(.027,.105,.105)]])
+        patch(frames, [(side*x,y,z) for x,y,z in
+                       [(.008,.121,.114),(.087,.085,.112),(.076,.09,.073),
+                        (.026,.112,.07),(.012,.119,.082)]])
+        patch(frames, [(side*x,y,z) for x,y,z in
+                       [(.079,.088,.111),(.108,-.013,.108),(.108,-.013,.099),(.079,.088,.101)]])
+    patch(head, [(-.017,.098,.066),(.017,.098,.066),(0,.131,.067)])
+    patch(features, [(-.022,.092,.046),(0,.104,.036),(.022,.092,.046),(0,.104,.042)])
+    patch(frames, [(-.012,.121,.105),(.012,.121,.105),(.012,.121,.095),(-.012,.121,.095)])
+    # Keep the crown tucked into the hats and give the two uncovered
+    # hairstyles distinct profiles when seen from the rear tiers.
     oval(straw, [(.126,.012,.191,.199),(.147,.012,.184,.187),
                  (.153,0,.119,.123),(.232,0,.097,.096)], 10)
     oval(tape, [(.15,0,.123,.127),(.177,0,.116,.119)], 10)
@@ -2521,6 +2590,8 @@ def spectator_models():
     oval(cap, [(.122,.103,.108,.105),(.143,.103,.11,.104)], 8)
     oval(hair, [(.069,-.06,.099,.068),(.155,-.014,.124,.13),(.235,-.022,.081,.087)], 8)
     oval(hair, [(.128,-.127,.046,.05),(.191,-.139,.076,.07),(.246,-.135,.045,.047)])
+    oval(crop, [(.062,-.053,.084,.052),(.127,-.008,.112,.12),
+                (.186,.001,.109,.117),(.221,-.001,.068,.077)], 8)
 
     # At the scale of the entire grounds only the three colour blocks read.
     oval(jumper, [(.419,.069,.231,.164),(.745,.084,.29,.178),(.81,.09,.127,.119)], 5)
@@ -2677,8 +2748,9 @@ match_board()
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if name in ("busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord"):
-        # Single-sided glazing and lettering already face out.
+    if name in ("busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
+                "fanFeatures", "fanGlasses"):
+        # Single-sided glazing, lettering and facial details already face out.
         bm.normal_update()
     elif bm in (cord, hoop):
         bm.normal_update()

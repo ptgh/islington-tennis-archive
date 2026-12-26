@@ -25,7 +25,7 @@ type BallCrew = { club: 'wimbledon' | 'queens'; frame: THREE.Matrix4; doubles: n
 export type RallyCourt = {
   center: THREE.Vector3; rotation: number; scale: number; halfLength?: number; groundY?: number
   nightPlayable?: boolean; courtside?: Courtside; crew?: BallCrew
-  spectators?: {root: THREE.Group; follow: (ball: THREE.Vector3) => void}
+  spectators?: {root: THREE.Group; follow: (ball: THREE.Vector3,time:number,dead?:number) => void}
 }
 // Still deliberately oversized so a return reads at neighbourhood zoom.
 const ballRadius = .11
@@ -371,7 +371,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
             .74*Math.atan2(sight.x,sight.z),0,'YXZ')
         }
       }
-      if (match.spectators?.root.visible) match.spectators.follow(match.ball.position)
+      if (match.spectators?.root.visible) match.spectators.follow(match.ball.position,time,point?.dead)
       if (match.watcher) {
         const { head, toSeat } = match.watcher
         sight.copy(match.ball.position).applyMatrix4(toSeat).sub(head.position)

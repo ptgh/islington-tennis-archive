@@ -1,21 +1,22 @@
 import * as T from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails, createParkGate, createRallyKit } from './mapFurniture.ts'
+import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails, createParkGate, createRallyHead, createRallyKit } from './mapFurniture.ts'
 import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
-import { fullBallRadius, fullCourtLens } from './miniCourt.ts'
-import { applySceneGrade, SCENE_TONE_MAPPING } from './renderQuality.ts'
+import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
+import { SCENE_TONE_MAPPING } from './renderQuality.ts'
+import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
 
 type Point = { x:number; y:number; z:number }
 type Player = { x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string }
 type State = StadiumState & {
-  who:Player[]; manual:boolean; queuedHit:boolean; phase:string
+  who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean }
 }
 type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
 type Draw = (state:State, aim:Point|null, classic:boolean)=>void
-type Game = Window & { attachCourt?:(draw:Draw|null,elevation?:number)=>Projection }
+type Game = Window & { attachCourt?:(draw:Draw|null,elevation?:number,portrait?:number)=>Projection }
 const { smoothstep } = T.MathUtils
 const V = T.Vector3
 
@@ -307,7 +308,7 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
 
 // The game clock and all input stay in the original iframe. A second, inert
 // canvas shares its grid cell underneath the transparent drill markings.
-export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(name:string)=>void,elevation=Math.PI/6) {
+export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(name:string)=>void,elevation=Math.PI/6,portrait=Math.PI/4) {
   const game=frame.contentWindow as Game
   const input=frame.contentDocument?.querySelector<HTMLCanvasElement>('#c')
   if(!input||!game.attachCourt)return
@@ -318,11 +319,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   if(!context)return // The existing standalone game also works without WebGL.
   const renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:true})
   renderer.toneMapping=SCENE_TONE_MAPPING
-  applySceneGrade(renderer,{saturation:{value:1}},false)
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene()
-  scene.add(new T.HemisphereLight('#fff9ec','#b9cabe',1.56))
+  const sky=new T.HemisphereLight('#fff9ec','#b9cabe',1.56)
+  scene.add(sky)
   const sun=new T.DirectionalLight('#fff1d7',1.88)
   sun.position.set(-7,15,6)
   sun.castShadow=true
@@ -345,6 +346,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   scene.add(ground)
   const texture=paintCourt(surface)
   const courtMaterial=new T.MeshStandardMaterial({map:texture,transparent:true})
+  const weather=matchWeather(renderer,scene,sky,sun,courtMaterial)
   const floor=mesh(ground,new T.PlaneGeometry(26.4,16.8),courtMaterial)
   floor.renderOrder=-1
   floor.rotation.x=-Math.PI/2
@@ -385,7 +387,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     screen.castShadow=false
   }
   mesh(ground,cube,ivory,0,.47).scale.set(.07,.94,.064)
-  const kit=createRallyKit()
+  const kit=createRallyKit(true)
   // Smooth only the curved panels of this game's non-indexed kit, in
   // place. The map retains its own faceted instances and sharp hems.
   for(const piece of [kit.shirt,kit.whites,kit.shoe])toCreasedNormals(piece,.98)
@@ -398,20 +400,19 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   const upperShape=profile([[0,.04],[.54,.043],[.95,.032],[1.13,.026],[1.18,0]])
   const forearmShape=profile([[-.14,0],[.05,.035],[.34,.037],[.8,.026],[1,.024]])
   const cuffShape=new T.CylinderGeometry(.034,.036,.041,10)
-  const crown=new T.SphereGeometry(1,12,6)
+  const racketScale=.82, stringCentre=.43*racketScale
+  const soleShade=new T.CircleGeometry(1,16)
   function player(i:number) {
     const body=new T.Group()
     scene.add(body)
-    const skin=solid(i?'#9e6347':'#cd9268'), polo=solid(i?'#d7785b':'#5b9589')
-    const hair=solid(i?'#3f3431':'#684633')
-    const size=1.82
-    body.scale.setScalar(size)
+    const complexion=i?'#9e6347':'#cd9268'
+    const skin=solid(complexion), polo=solid(i?'#d7785b':'#5b9589')
     const torso=new T.Group()
     body.add(torso)
     // A higher hip and narrower shoulders on the active players keep
     // their original height while leaving room for a longer stride.
     const hipHeight=.52
-    torso.scale.set(.76,.84,.83)
+    torso.scale.set(.73,.84,.8)
     function oval(mat:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,parent=body){
       const node=mesh(parent,sphere,mat,x,y,z)
       node.scale.set(w,h,d)
@@ -423,11 +424,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     placket.scale.set(.016,.079,.012)
     placket.rotation.x=-.54
     oval(skin,0,.935,0,.052,.055,.052,torso)
-    oval(skin,0,1.035,.006,.098,.105,.098,torso)
-    mesh(torso,crown,i?hair:ivory,0,1.095,-.008).scale.set(.109,.069,.106)
-    oval(hair,0,1.04,-.068,.09,.078,.043,torso)
-    if(i)oval(hair,0,1.026,-.117,.048,.071,.05,torso)
+    const head=new T.Group()
+    torso.add(head)
+    head.position.y=.943
+    const face=createRallyHead(complexion,i?'#3f3431':'#684633',!i)
+    mesh(head,toCreasedNormals(face,.84),paint,0,-head.position.y,0)
     const racket=mesh(body,kit.racket)
+    racket.scale.setScalar(racketScale)
     const up=new V(0,1,0),direction=new V(),basis=new T.Matrix4()
     const joint=(x:number,y:number)=>new V(x,y,0).multiply(torso.scale).applyQuaternion(torso.quaternion).add(torso.position)
     function segment(mat:T.Material,shape:T.BufferGeometry){
@@ -438,23 +441,40 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         part.quaternion.setFromUnitVectors(up,direction.subVectors(b,a).normalize())
       }
     }
+    function contactShade(){
+      const shade=new T.Mesh(soleShade,new T.MeshBasicMaterial({color:'#152c20',transparent:true,depthWrite:false}))
+      shade.rotation.x=-Math.PI/2
+      shade.scale.set(.061,.12,1)
+      body.add(shade)
+      return shade
+    }
     const limbs=[-1,1].map(side=>({
       side,thigh:segment(skin,thighShape), calf:segment(skin,calfShape), foot:mesh(body,kit.shoe),
       sleeve:segment(polo,sleeveShape), upper:segment(skin,upperShape), lower:segment(skin,forearmShape),
-      wrist:mesh(body,cuffShape,ivory), hand:oval(skin,0,0,0,.037,.043,.042)
+      wrist:mesh(body,cuffShape,ivory), hand:oval(skin,0,0,0,.034,.042,.034),shade:contactShade()
     }))
-    let contact:Point|undefined, impact=new V()
+    let contact:Point|undefined, impact=new V(), previous=0, stride=i*.5
     return (state:State,p:Projection)=>{
       const person=state.who[i],b=state.ball,s=i?1:-1
-      // Both players face local +Z. Reverse the stride when backing up and
-      // let a lateral run widen the stance without crossing the ankles.
-      const running=Math.min(1,person.moved/6), stride=state.time*17+i*1.6
-      const step=Math.sin(stride)*running
+      // The kit is 1.16 units tall. Preserve the map silhouette and use
+      // an approximately 1.81 m player behind the baseline camera.
+      const size=p.immersive?1.565:1.82
+      body.scale.setScalar(size)
+      const dt=T.MathUtils.clamp(state.time-previous,0,.08)
+      previous=state.time
+      const running=Math.min(1,person.moved/6)
+      const cadence=1.4+person.moved*.19
+      if(running)stride=(stride+cadence*dt)%1
+      const step=Math.sin(stride*Math.PI*2)*running
       const sideways=-s*(person.vy??0)/Math.max(1,person.moved)
       const forward=s*(person.vx??0)/Math.max(1,person.moved)
       body.position.set(person.x*p.x,.002,person.y*p.y)
       body.rotation.y=s*Math.PI/2
-      const local=(q:Point)=>new V(-s*(q.y-person.y)*p.y/size,(q.z-body.position.y)/size,s*(q.x-person.x)*p.x/size)
+      function local(q:Point){
+        const v=new V(q.x*p.x,q.z,q.y*p.y)
+        if(q.z<.9)v.y-=(p.ballRadius-matchBallRadius(pixelsPerUnit(v),p.immersive))*(1-smoothstep(q.z,p.ballRadius,.9))
+        return v.set(-s*(v.z-body.position.z),v.y-body.position.y,s*(v.x-body.position.x)).divideScalar(size)
+      }
       const ball=local(b), stroke=person.stroke
       const service=person.serving && (state.phase==='toss'||state.phase==='serve-wait')
       const toss=service&&!b.held?smoothstep(b.t,0,.34):0
@@ -467,33 +487,46 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // the old contact point mustn't switch wings mid-follow-through.
       if(swing && person.contact && contact!==person.contact){
         contact=person.contact
-        impact=local(contact)
+        impact=local(contact).multiplyScalar(size)
       }
-      const hit=swing && person.contact ? impact.clone() : null
+      const hit=swing && person.contact ? impact.clone().divideScalar(size) : null
       const wing=person.serving || (!prepare && !hit) || (hit??ball).x>-.08 ? 1 : -1
       const overhead=person.serving||stroke==='smash'
       const wind=service?toss*(1-rise):prepare*smoothstep(ball.z,.73,1.67)*(stroke==='volley' ? .38 : 1)
       const release=person.serving?swing*(1-through):0
-      const lift=.067*(rise+release)
+      const meet=service?rise:hit?swing*(1-through):prepare*(1-smoothstep(ball.z,.77,1.45))
+      const target=hit??ball
+      const lift=meet*T.MathUtils.clamp((target.y-1.52)*.54,0,.205)
+      const low=meet*(1-smoothstep(target.y,.19,.68))
       // Stagger the server's feet. The receiver waits with knees flexed
       // and a hand on the throat until committing to a side.
       const stance=service?1-toss:0
       const ready=service?0:(1-running)*(1-prepare)*(1-swing)
-      const load=.047*wind+.017*running+.012*Math.sin(stride*2)*running+.028*ready
-      torso.rotation.set(.092+.09*ready+.1*running*forward-.23*(toss+release)+.16*swing*through,
-        .24*stance+wing*(.52*wind-.42*swing*through),-.14*running*sideways-.12*wing*wind)
-      torso.position.set(.025*wing*wind,hipHeight+lift-load,0).sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
+      const load=.067*wind+.09*low+.02*running+.012*step*step+.03*ready
+      torso.rotation.set(.092+.09*ready+.1*running*forward-.23*(toss+release)+.16*swing*through+.3*low,
+        .24*stance+wing*(.66*wind-.59*swing*through),-.14*running*sideways-.12*wing*wind+(overhead?.29*meet:0))
+      const transfer=T.MathUtils.clamp(target.x*.35,-.14,.14)*meet
+      torso.position.set(.025*wing*wind+transfer,hipHeight+lift-load,.093*meet)
+        .sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
+
+      // Watch the toss and incoming ball while the shoulders coil beneath
+      // the head. Use game time so a pause also freezes the player's gaze.
+      const look=T.MathUtils.clamp(Math.atan2(ball.x,Math.max(.38,ball.z)),-.84,.84)
+      const tilt=T.MathUtils.clamp(Math.atan2(ball.y-1.04,Math.max(.52,Math.hypot(ball.x,ball.z))),-.49,.91)
+      const track=1-Math.exp(-dt*18)
+      head.rotation.set(T.MathUtils.lerp(head.rotation.x,-.69*tilt-.55*torso.rotation.x,track),
+        T.MathUtils.lerp(head.rotation.y,.73*look-.68*torso.rotation.y,track),-.72*torso.rotation.z,'YXZ')
 
       // Wind up on the incoming side. Let the string bed meet the ball,
       // then finish across the body, high on spin and short for a volley.
       const strings=new V(.43-.13*ready,.91+.09*ready+.026*Math.sin(state.time*4+i),.53+.06*ready)
       if(service){
-        strings.set(.54-.19*toss,.66+.67*toss,.16-.51*toss).lerp(ball,rise)
+        strings.set(.49-.14*toss,.64+.63*toss,.24-.51*toss).lerp(ball,rise)
       } else if(prepare){
         const high=stroke==='slice'||stroke==='drop'
         const set=stroke==='smash'?new V(.4,1.53,-.15):
           stroke==='volley'?new V(.47*wing,.96,.42):new V(.72*wing,high?1.11:.54,wing<0 ? .21 : -.13)
-        strings.lerp(set,prepare).lerp(ball,.86*prepare*(1-smoothstep(ball.z,.8,1.68)))
+        strings.lerp(set,prepare).lerp(ball,meet)
       }
       if(hit){
         const finish=overhead?new V(person.serving && stroke==='topspin' ? .37 : -.39,.54,.48):
@@ -503,44 +536,73 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           stroke==='lob'?new V(.16*wing,1.3,.56):new V(-.43*wing,stroke==='topspin'?1.24:1,.43)
         hit.lerp(finish,through)
         hit.z+=.14*Math.sin(Math.PI*through)
+        hit.y+=(stroke==='topspin'?.15:stroke==='slice'?-.07:.04)*Math.sin(Math.PI*through)
         strings.lerp(hit,swing)
       }
       const shoulderPivot=joint(.205,.78)
-      // Keep some wrist angle at contact. A sprint can carry the shoulder
-      // past the ball during follow-through, so cap the reach of the arm.
-      const axis=strings.clone().sub(shoulderPivot)
-      axis.x+=.13*(wing<0?1-2*Math.max(prepare,swing):1)
-      axis.z-=.15
-      axis.normalize()
-      const hold=strings.addScaledVector(axis,-.43).sub(shoulderPivot).clampLength(0,.55).add(shoulderPivot)
+      // Bend the wrist to present the strings. On a wide ball straighten
+      // the arm and lean into the stroke before extending past the feet.
+      const reach=strings.clone().sub(shoulderPivot)
+      const axis=reach.clone()
+      axis.x+=.18*(wing<0?1-2*Math.max(prepare,swing):1)
+      axis.z-=.18+.11*meet
+      const stretch=smoothstep(reach.length(),.52,.89)
+      axis.normalize().lerp(reach.normalize(),stretch).normalize()
+      const hold=strings.addScaledVector(axis,-stringCentre)
+      const lean=direction.subVectors(hold,shoulderPivot)
+      lean.setLength(T.MathUtils.clamp(lean.length()-.48,0,.19)*meet)
+      torso.position.add(lean)
+      shoulderPivot.add(lean)
+      hold.sub(shoulderPivot).clampLength(0,.51+.18*meet).add(shoulderPivot)
       racket.position.copy(hold)
       const open=stroke==='slice'||stroke==='lob'||stroke==='drop'
       const facing=new V(0,(open ? .32 : stroke==='topspin'?-.16:0)*(prepare+swing),1)
-      const across=facing.clone().cross(axis).normalize()
+      const across=facing.clone().cross(axis)
+      if(across.lengthSq()<1e-6)across.crossVectors(up,axis)
+      across.normalize()
       racket.quaternion.setFromRotationMatrix(basis.makeBasis(axis,across,direction.crossVectors(axis,across)))
-      for(const {side,thigh,calf,foot,sleeve,upper,lower,wrist,hand} of limbs){
-        const toe=Math.max(0,Math.cos(stride)*side)*running
-        const ankle=new V(side*(.21-.046*running+step*sideways*.117),.04+toe*.12+lift,
-          side*(step*forward*.21-.074*wind*wing-.074*stance))
+      for(const {side,thigh,calf,foot,sleeve,upper,lower,wrist,hand,shade} of limbs){
+        // A linear plant cancels the body's travel, then the trailing shoe
+        // rolls over the toe and swings through. Brake into contact.
+        const gait=(stride+(side<0?.5:0))%1
+        const drive=running*(1-.8*meet)
+        const toe=Math.max(0,-Math.sin(gait*2*Math.PI))*drive
+        const phase=gait<.5?1-4*gait:2*smoothstep(gait,.5,1)-1
+        const travel=phase*person.moved*(1-.8*meet)/(4*size*cadence)
+        const ankle=new V(side*(.194-.023*drive+.028*low)+T.MathUtils.clamp(travel*sideways,-.13,.13),
+          .04+toe*.131+lift,T.MathUtils.clamp(travel*forward,-.275,.275)-side*(.074*wind*wing+.074*stance))
+        ankle.x+=transfer*(side===wing?.89:.27)
+        ankle.z+=meet*(side===-wing?.118:.018)
         const hip=joint(.095*side,.4)
         const knee=hip.clone().lerp(ankle,.5)
-        knee.z+=.069+toe*.076+load
+        const bend=Math.sqrt(Math.max(.002,.263**2-.25*hip.distanceToSquared(ankle)))
+        knee.z+=bend
+        knee.x+=bend*(side*.17+.46*drive*sideways)
         thigh(hip,knee);calf(knee,ankle);foot.position.copy(ankle)
-        foot.rotation.set(toe*.52,side*.1+.52*sideways*running,0)
+        foot.rotation.set(toe*.58,side*.13+.52*sideways*drive+.17*wind*wing,0)
+        shade.position.set(ankle.x,.002,ankle.z+.04)
+        shade.material.opacity=.24*(1-toe)*(1-smoothstep(lift,0,.05))
         const shoulder=side===1?shoulderPivot:joint(-.205,.78)
-        const palm=side===1?hold:service && b.held?ball:
-          new V(-.23-.16*wind,.59+.17*wind,.25+step*.14)
-        if(side<0 && toss)palm.lerp(new V(-.21,1.18,.21),wind)
+        const palm=side===1?hold:new V(-.23-.16*wind,.59+.17*wind,.25+step*.14)
+        if(side<0 && service){
+          // Cradle the ball above the fingers, then release it on the toss.
+          palm.lerp(new V(ball.x,1.15/size-.052,ball.z),1-toss)
+          palm.lerp(new V(-.21,1.18,.21),wind)
+        }
         const support=wing<0 && !overhead?prepare+swing*(1-through):0
-        if(side<0 && (ready||support))palm.lerp(hold.clone().addScaledVector(axis,.083),Math.min(1,ready+support))
+        if(side<0 && (ready||support))palm.lerp(hold.clone().addScaledVector(axis,.085*racketScale),Math.min(1,ready+support))
         const elbow=shoulder.clone().lerp(palm,.5)
-        elbow.y-=Math.max(0,.15-shoulder.distanceTo(palm)*.31)
-        elbow.x+=.047*side
+        const arm=direction.subVectors(palm,shoulder)
+        const flex=Math.sqrt(Math.max(.0006,.216**2-.25*arm.lengthSq()))
+        const hinge=new V(side*.64,-1,-.41)
+        arm.normalize()
+        elbow.add(hinge.addScaledVector(arm,-hinge.dot(arm)).setLength(flex))
         upper(shoulder,elbow);sleeve(shoulder,elbow)
         lower(elbow,palm)
         wrist.quaternion.setFromUnitVectors(up,direction.subVectors(elbow,palm).normalize())
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
+        hand.quaternion.setFromUnitVectors(up,side===1||support?axis:direction)
       }
     }
   }
@@ -619,6 +681,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     return game.innerHeight*baselineCam.projectionMatrix.elements[5]/(2*depth)
   }
   let stadium:ReturnType<typeof createMatchStadium>|undefined
+  let hall:ReturnType<typeof indoorHall>|undefined,acrylic:T.CanvasTexture|undefined
   function draw(state:State,target:Point|null,classic:boolean){
     if(canvas.hidden!==classic)canvas.hidden=classic
     const venue=state.match?state.venue:'local'
@@ -634,15 +697,26 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         current=venue
         stadium?.dispose()
         const label=venue==='local'?'':Array.from(game.document.querySelectorAll<HTMLOptionElement>('#venue option')).find(o=>o.value===venue)?.textContent||''
-        stadium=label?createMatchStadium(venue,label.split(' · ').pop()!):undefined
+        const indoor=venue==='indoor'
+        if(indoor&&!hall){
+          hall=indoorHall()
+          scene.add(hall.root)
+        }
+        if(hall)hall.root.visible=indoor
+        stadium=label&&!indoor?createMatchStadium(venue,label.split(' · ').pop()!):undefined
         if(stadium)scene.add(stadium.root)
-        courtMaterial.map=stadium?(grass??=paintCourt('grass')):texture
+        courtMaterial.map=stadium?(grass??=paintCourt('grass')):indoor?(acrylic??=paintCourt('acrylic')):texture
         onVenue?.(label)
       }
-      scene.background=stadium?.background??(immersive?backdrop:null)
+      scene.background=stadium?.background??(hall?.root.visible?hall.background:immersive?backdrop:null)
       resize()
     }
     if(classic || !projection)return
+    weather(state.match?state.conditions:'clear',state.time,immersive)
+    if(hall?.root.visible){
+      hall.side.visible=projection.baseline
+      hall.board.update(state)
+    }
     const b=state.ball
     players.forEach(update=>update(state,projection))
     feet.forEach((ring,i)=>{
@@ -654,15 +728,15 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       ring.material.opacity=ready?1:.82
     })
     ball.position.set(b.x*projection.x,b.z,b.y*projection.y)
-    const radius=immersive?fullBallRadius(pixelsPerUnit(ball.position)):.195
+    const radius=matchBallRadius(pixelsPerUnit(ball.position),immersive)
     ball.scale.setScalar(radius)
     // Ground the smaller ball at the bounce without changing shot physics.
-    if(immersive)ball.position.y-=(projection.ballRadius-radius)*(1-smoothstep(b.z,projection.ballRadius,.9))
+    ball.position.y-=(projection.ballRadius-radius)*(1-smoothstep(b.z,projection.ballRadius,.9))
     if(park?.root.visible)park.board.update(state)
     stadium?.update(state,ball,ppm)
     shadow.visible=!state.collection && !b.held
     shadow.position.set(ball.position.x,.009,ball.position.z)
-    shadow.scale.setScalar(immersive?radius*2.75+b.z*.13:.55+b.z*.19)
+    shadow.scale.setScalar(radius*2.75+b.z*.13)
     shadow.material.opacity=.68/(1+b.z*.95)
     const size=T.MathUtils.clamp(.86*ppm,21,33)
     const markerScale=(sprite:T.Sprite)=>size/pixelsPerUnit(sprite.position)
@@ -679,7 +753,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     renderer.render(scene,immersive?baselineCam:camera)
   }
   input.after(canvas)
-  projection=game.attachCourt(draw,elevation)
+  projection=game.attachCourt(draw,elevation,portrait)
   projection.pick=pick
   function resize(){
     const rect=input!.getBoundingClientRect()
@@ -688,13 +762,14 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     ground.scale.set(projection.x,1,projection.y)
     // The input canvas remains the projection reference. Extend the same
     // camera beyond it to show the stands behind the HUD, including on resize.
-    const wide=stadium||immersive
+    const show=stadium||hall?.root.visible
+    const wide=show||immersive
     const w=wide?game.innerWidth:rect.width,h=wide?game.innerHeight:rect.height
-    const cx=(stadium?rect.left:0)+ox*rect.width/width
-    const cy=(stadium?rect.top:0)+oy*rect.height/height
+    const cx=(show?rect.left:0)+ox*rect.width/width
+    const cy=(show?rect.top:0)+oy*rect.height/height
     ppm=rect.width*scale/width
     renderedElevation=projection.elevation
-    camera.position.set(20,baseline?20:20*Math.SQRT2*Math.tan(projection.elevation),baseline?0:20)
+    camera.position.setFromSphericalCoords(40,Math.PI/2-projection.elevation,baseline?Math.PI/2:Math.PI/4)
     camera.lookAt(0,0,0)
     Object.assign(camera,{left:-cx/ppm,right:(w-cx)/ppm,top:cy/ppm,bottom:(cy-h)/ppm,near:.1,far:90})
     camera.updateProjectionMatrix()
@@ -728,6 +803,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     stadium?.dispose()
     disposeModels(scene)
     grass?.dispose()
+    acrylic?.dispose()
+    hall?.board.texture.dispose()
     park?.board.texture.dispose()
     shadow.material.map?.dispose()
     aim.material.map?.dispose()

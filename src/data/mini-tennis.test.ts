@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
+import { readFileSync } from 'node:fs';
+import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
-import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts } from '../scene/boroughGeometry.ts';
-import { chooseMiniCourt, fullBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation } from '../scene/miniCourt.ts';
+import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
+import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
 const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
@@ -260,6 +261,13 @@ test('the inset covers its own lines and leaves every neighbouring tramline clea
   for (const court of boroughCourts) {
     const pitch=chooseMiniCourt(court,undefined,court.id)!;
     const {w,d,ow,od}=boroughCourtDimensions(court);
+    if(pitch.id==='lewis-street'){
+      assert.equal(w,court.width*10);
+      assert.equal(d,court.depth*10);
+    }
+    const [a,b,c]=rallyCorners(court);
+    assert.ok(Math.abs(Math.hypot(b.x-a.x,b.z-a.z)*10-ow)<1e-6);
+    assert.ok(Math.abs(Math.hypot(c.x-b.x,c.z-b.z)*10-od)<1e-6);
     const width=pitch.width*10, length=pitch.length*10;
     assert.ok(width>=w*1.14-1e-6 && length>d, String(court.id));
     assert.ok(width*MAP_EDGE<ow && length*MAP_EDGE<od, String(court.id));
@@ -291,7 +299,6 @@ test('the game matches the inset corners of every selectable enclosure from eith
       const from={x:sign*275,z:sign*475};
       const span=620;
       const {offset,zoom,lift}=miniCamera(pitch,from,span,.5,false,elevation);
-      assert.ok(offset.x*from.x+offset.z*from.z>=0);
       camera.position.copy(offset);
       camera.lookAt(0,0,0);
       camera.zoom=zoom;
@@ -309,12 +316,61 @@ test('the game matches the inset corners of every selectable enclosure from eith
   }
 });
 
-test('the Market Road angle clears the roofs without moving Highbury Fields',()=>{
-  const centre=boroughCourts.map(court=>chooseMiniCourt(court,undefined,court.id)!)
-    .filter(pitch=>pitch.id==='islington-tennis-centre');
-  assert.equal(centre.length,2);
-  for(const pitch of centre)assert.ok(miniElevation(pitch)>=41*Math.PI/180);
-  assert.equal(miniElevation(chooseMiniCourt(highburyNorthCourts[0],'highbury-fields')!),Math.PI/6);
+test('every match and watched rally clears the local building footprints from either approach',()=>{
+  const cache=new Map<string,BoroughCell['buildings']>();
+  const up=new Vector3(0,1,0);
+  for(const court of boroughCourts){
+    const pitch=chooseMiniCourt(court,undefined,court.id)!;
+    const {x,z,rotation}=court;
+    // Full pixel grass edge plus 30 cm facade relief. At 30° even a 90 m
+    // building casts less than 17 map units of projection onto the court.
+    const half=new Vector3(pitch.width*MAP_EDGE/2+.03,1,pitch.length*MAP_EDGE/2+.03);
+    const inset=new Box3(half.clone().negate(),half);
+    const walls:{a:Vector3;b:Vector3;height:number;id:string|number}[]=[];
+    for(const {url,bounds} of boroughGeography.cells){
+      if(x<bounds[0]-20||x>bounds[2]+20||z<bounds[1]-20||z>bounds[3]+20)continue;
+      if(!cache.has(url))cache.set(url,JSON.parse(readFileSync(new URL('../../public/'+url,import.meta.url),'utf8')).buildings);
+      for(const building of cache.get(url)!){
+        const {points,holes=[],id}=building;
+        const height=buildingHeight(building.tags,points)+.31; // include the tallest pitched ridge
+        const limit=half.length()+height*Math.sqrt(3);
+        if(points.every(p=>p[0]<x-limit)||points.every(p=>p[0]>x+limit)||
+           points.every(p=>p[1]<z-limit)||points.every(p=>p[1]>z+limit))continue;
+        assert.ok(!containsPoint(x,z,points)||holes.some(h=>containsPoint(x,z,h)),String(id));
+        for(const ring of [points,...holes]){
+          const local=ring.map(([u,v])=>new Vector3(u-x,0,v-z).applyAxisAngle(up,-rotation));
+          for(let i=1;i<local.length;i++)walls.push({a:local[i-1],b:local[i],height,id});
+        }
+      }
+    }
+    // Project each wall down the sightline. Check both triangles of its
+    // swept rectangle so even a sliver at a corner or a courtyard counts.
+    const obstruction=(offset:Vector3,area=inset)=>{
+      const ray=offset.clone().applyAxisAngle(up,-rotation).setY(0).divideScalar(-offset.y);
+      return walls.find(({a,b,height})=>{
+        const c=a.clone().addScaledVector(ray,height),d=b.clone().addScaledVector(ray,height);
+        return area.intersectsTriangle(new Triangle(a,b,c))||area.intersectsTriangle(new Triangle(b,c,d));
+      });
+    };
+    // The concrete lip extends 14 cm beyond each edge of the fence.
+    const {ow,od}=boroughCourtDimensions(court);
+    const slab=new Vector3(ow*.05+.014,1,od*.05+.014);
+    const atGround=obstruction(up,new Box3(slab.clone().negate(),slab));
+    assert.ok(!atGround,`Enclosure ${court.id} enters building ${atGround?.id}`);
+    for(const single of [true,false]){
+      const hit=obstruction(rallyOffset(pitch.id,single));
+      assert.ok(!hit,`Watch ${court.id}, single ${single}, building ${hit?.id}`);
+    }
+    for(const baseline of [true,false])for(const sign of [1,-1]){
+      const from={x:sign*275,z:sign*475};
+      const {offset}=miniCamera(pitch,from,330,.5,baseline);
+      const hit=obstruction(offset);
+      assert.ok(!hit,`Play ${court.id}, baseline ${baseline}, building ${hit?.id}`);
+      if(offset.x*from.x+offset.z*from.z<0){
+        assert.ok(obstruction(new Vector3(-offset.x,offset.y,-offset.z)),`Unnecessary turn at ${court.id}`);
+      }
+    }
+  }
 });
 
 test('Full view frames the near baseline and the far toss in solo and shared play',()=>{
@@ -335,17 +391,50 @@ test('Full view frames the near baseline and the far toss in solo and shared pla
   }
 });
 
-test('Full view keeps a small visible ball through changes in depth and viewport size',()=>{
-  for(const ppm of [18,25,42,55,85,120,200]){
-    const diameter=fullBallRadius(ppm)*2*ppm;
-    assert.ok(diameter>=7-1e-8 && diameter<=14+1e-8);
+test('Both cameras keep a smaller visible ball through changes in depth and viewport size',()=>{
+  for(const full of [false,true])for(const ppm of [18,25,42,55,85,120,200]){
+    const diameter=matchBallRadius(ppm,full)*2*ppm;
+    assert.ok(diameter>=5-1e-8 && diameter<=(full?9.6:7)+1e-8);
   }
-  assert.ok(fullBallRadius(85)<.1);
-  assert.ok(fullBallRadius(10)<=.195);
+  assert.ok(matchBallRadius(85,true)<.05);
+  assert.ok(matchBallRadius(32,false)<.1);
+  assert.ok(matchBallRadius(10,false)<=.155);
 });
 
-const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots, collectionPlan} =
+const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet} =
   await import(new URL('../../public/games/tie-break/match.js',import.meta.url).href);
+
+test('evening play follows the individual map court and indoor play is sheltered',()=>{
+  for(const court of boroughCourts){
+    assert.equal(matchConditions('local',court.lit,'lights'),court.lit?'lights':'clear');
+  }
+  assert.equal(matchConditions('centre',true,'lights'),'clear');
+  for(const kind of ['cloud','breeze','rain','delay','lights']){
+    assert.equal(matchConditions('indoor',true,kind),'indoor');
+    assert.equal(matchConditions('local',true,kind),kind);
+  }
+  assert.equal(matchConditions('local',true,'indoor'),'clear');
+});
+
+test('a low shot clears the centre strap but catches the higher tape near the posts',()=>{
+  assert.equal(hitsMatchNet(0,1.06),false);
+  for(const side of [-1,1]){
+    assert.equal(hitsMatchNet(side*4.5,1.06),true);
+    assert.equal(hitsMatchNet(side*5.8,1.2),false);
+    assert.equal(hitsMatchNet(side*6.3,.6),false);
+  }
+});
+
+test('crosswind agrees with predicted landing, favours lobs and stays mild on serve',()=>{
+  for(const t of [.7,1,1.6,2.3])for(const serve of [true,false]){
+    const {acceleration,drift}=shotWeather('breeze',t,serve);
+    assert.ok(drift<0 && Math.abs(drift)<=(serve?.1:.45));
+    assert.ok(Math.abs(.5*acceleration*t*t-drift)<1e-9);
+  }
+  assert.ok(shotWeather('breeze',1.6,false).drift<shotWeather('breeze',1,false).drift);
+  assert.ok(shotWeather('rain',1,false).bounce<1);
+  for(const kind of ['indoor','clear','cloud','lights'])assert.deepEqual(shotWeather(kind,1,false),{drift:0,acceleration:0,bounce:1});
+});
 const {stick,assignPads} = await import(new URL('../../public/games/tie-break/gamepad.js',import.meta.url).href);
 
 test('controller aim ignores drift, respects diagonals and lets the D-pad take over',()=>{
@@ -490,7 +579,7 @@ test('portrait play fits the mapped court across the screen from either end',()=
     for(const sign of [-1,1]){
       const from={x:sign*275,z:sign*475};
       const {offset,zoom,lift}=miniCamera(pitch,from,330,.5,true);
-      assert.ok(offset.x*from.x+offset.z*from.z>=0);
+      const elevation=miniElevation(pitch,true);
       camera.position.copy(offset);
       camera.lookAt(0,0,0);
       camera.zoom=zoom;
@@ -499,7 +588,7 @@ test('portrait play fits the mapped court across the screen from either end',()=
       for(const {x,z} of miniCourtCorners(court)){
         const v=new Vector3(x-court.x,.016,z-court.z).project(camera);
         assert.ok(Math.abs(Math.abs(v.x*400)-165)<1e-7);
-        assert.ok(Math.abs(Math.abs(-v.y*620+lift)-165*pitch.length/pitch.width/Math.SQRT2)<1e-7);
+        assert.ok(Math.abs(Math.abs(-v.y*620+lift)-165*pitch.length/pitch.width*Math.sin(elevation))<1e-7);
       }
     }
   }

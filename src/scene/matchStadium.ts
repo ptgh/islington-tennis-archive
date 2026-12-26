@@ -9,7 +9,7 @@ export type Collection = {x:number; y:number; side:number; end:number; net:boole
 type Match = {sets:number[][]; games:number[]; winner:number|null; format:string}
 export type StadiumState = {
   venue:string; timer:number; time:number; match:Match|null; labels:string[]; twoPlayer?:boolean
-  collection:Collection|null; server:number; ball:{x:number;y:number;z:number}
+  collection:Collection|null; clap?:number; server:number; ball:{x:number;y:number;z:number}
 }
 
 // Only the active game owns these resources. Never dispose the cached Atlas
@@ -258,8 +258,8 @@ export function createMatchStadium(venue:string,title:string) {
     }
     screen.update(state)
     spectators.setDetail(ppm)
+    spectators.follow(ball.position,state.time,plan?state.timer:-1,state.clap)
     if(Math.abs(state.time-lastLook)>.08) {
-      spectators.follow(ball.position)
       hat.rotation.y=.74*Math.atan2(ball.position.x,ball.position.z+8.27)
       lastLook=state.time
     }

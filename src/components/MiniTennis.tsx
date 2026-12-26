@@ -1,19 +1,20 @@
 import { isPracticeDrill, type PracticeDrill } from '../data/localWeek';
 import { miniElevation, type MiniCourt } from '../scene/miniCourt';
+import type { WeatherSceneKind } from '../scene/createWeather';
 import type { TownMapHandle } from './TownMap';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { CloseButton } from './CloseButton';
 import { Icon } from './Icon';
 import './MiniTennis.css';
 
-type Props = {onClose:()=>void} & (
+type Props = {onClose:()=>void;weather:WeatherSceneKind;windMph?:number;night?:boolean} & (
   {pitch:MiniCourt;map:RefObject<TownMapHandle|null>;drill?:PracticeDrill;onPlan:(drill:PracticeDrill,focus:unknown)=>void;clubCourt?:never}
   | {clubCourt:string;pitch?:never;map?:never;drill?:never;onPlan?:never}
 );
 
 /** Town matches belong to App's map card. The Atlas can also launch a
  * show court directly without moving the map behind its own dialog. */
-export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
+export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,windMph,night}:Props) {
   const root=useRef<HTMLDialogElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [expanded,setExpanded]=useState(false);
   const ownsScreen=useRef(false);
@@ -50,15 +51,24 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
   const [venue,setVenue]=useState('');
   const surface=pitch?.court.surface;
   const elevation=pitch?miniElevation(pitch):Math.PI/6;
+  const portraitElevation=pitch?miniElevation(pitch,true):Math.PI/4;
+  // Snapshot the map when play opens. A forecast refresh or sunset must
+  // never reload the iframe and lose the current match.
+  const [conditions]=useState(()=>{
+    if(night&&pitch?.court.lit)return 'lights';
+    if(weather==='rain')return 'rain';
+    if((windMph??0)>=12)return 'breeze';
+    return weather==='clear'?'clear':'cloud';
+  });
   useEffect(()=>{
     const iframe=frame.current;
     if(!loaded||!iframe)return;
     let disposed=false,detach:(()=>void)|undefined;
     import('../scene/miniTennisRenderer').then(({attachMiniCourt})=>{
-      if(!disposed)detach=attachMiniCourt(iframe,surface,setVenue,elevation);
+      if(!disposed)detach=attachMiniCourt(iframe,surface,setVenue,elevation,portraitElevation);
     }).catch(()=>{ /* The original game remains playable if 3D cannot load. */ });
     return ()=>{disposed=true;detach?.();};
-  },[loaded,surface,elevation]);
+  },[loaded,surface,elevation,portraitElevation]);
   useEffect(()=>{
     const game=frame.current?.contentDocument;
     game?.documentElement.classList.toggle('expanded',expanded);
@@ -133,6 +143,6 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
       </button>
       <CloseButton label={clubCourt?'Back to the atlas':'Back to the map'} onClick={onClose}/>
     </header>
-    <iframe ref={frame} allow="gamepad" src={`/games/tie-break/index.html?${source}&play=match${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
+    <iframe ref={frame} allow="gamepad" src={`/games/tie-break/index.html?${source}&play=match&conditions=${conditions}${pitch?.court.lit?'&lit=1':''}${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
   </dialog>;
 }

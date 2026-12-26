@@ -1,6 +1,27 @@
 // Singles scoring is independent of animation and of the six practice drills.
 import { serverForPoint } from './rules.js';
 
+// The indoor hall is a separate illustration. Local games stay attached
+// to the selected outdoor pitch, including its own recorded lighting flag.
+export function matchConditions(venue, lit, value) {
+  if (venue === 'indoor') return 'indoor';
+  if (value === 'lights' && venue === 'local' && lit) return value;
+  return ['cloud','breeze','rain','delay'].includes(value) ? value : 'clear';
+}
+
+// Pick the wind at contact so the landing marker and both receivers read
+// the same flight. Longer, higher shots carry further in the crosswind.
+export function shotWeather(conditions, duration, serve) {
+  const drift = conditions === 'breeze' ? -Math.min(serve ? .1 : .45, .145*duration**2) : 0;
+  return {drift, acceleration:2*drift/(duration*duration), bounce:conditions === 'rain' ? .93 : 1};
+}
+
+// The tape sags at the centre and rises towards each post. Judge the
+// same ball in both cameras, regardless of the small-screen visibility aid.
+export function hitsMatchNet(y, height) {
+  return Math.abs(y) <= 6.12 && height < .96 + .022*Math.abs(y) + .047;
+}
+
 export function newMatch(format, first) {
   return {
     format, first, sets: [], games: [0,0], points: [0,0], winner: null,

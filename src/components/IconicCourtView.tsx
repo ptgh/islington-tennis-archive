@@ -1057,7 +1057,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     </div>
     <button ref={detailsButton} className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}><Icon name={panelOpen ? 'layers' : 'court'} size={16}/>{panelOpen ? 'Explore map' : 'Club details'}</button>
     {!panelOpen&&playButton}
-    {matchCourt&&createPortal(<MiniTennis clubCourt={matchCourt} onClose={()=>setMatchCourt(undefined)}/>,document.body)}
+    {matchCourt&&createPortal(<MiniTennis clubCourt={matchCourt} weather={preview||weather} windMph={preview?undefined:windMph} onClose={()=>setMatchCourt(undefined)}/>,document.body)}
     <div className="atlas-court-switch" aria-label="Switch London venue"><button aria-pressed={clubId === 'wimbledon'} onClick={() => onSwitch('wimbledon')}>Wimbledon</button><button aria-pressed={clubId === 'queens'} onClick={() => onSwitch('queens')}>Queen’s</button></div>
     <div className="atlas-court-world" aria-label="Miniature atmosphere">
       <LightingControl night={night} time={lightingTime} onTime={onLightingTime} onNight={onNight} open={card === 'time'} onOpenChange={open => setCard(open ? 'time' : null)}/>
