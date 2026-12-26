@@ -141,6 +141,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   return finish
  }
  const detailMeshes:THREE.InstancedMesh[]=[]
+ const courtDetails=new Map<number,{net:THREE.Mesh;tape:THREE.Mesh;paint:THREE.Material;firstLine:number;lineCount:number;firstPost:number}>()
  const tapeHeight=.055,courtNets=createCourtNetGeometries(1.07,tapeHeight)
  const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post,kit,gate]
  const fenceEdges:{a:THREE.Vector3;b:THREE.Vector3}[]=[]
@@ -157,6 +158,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   let needsGate=publicCourts.has(c)
   const postOffset=w*.57,binding=c.lit?litBinding:materials.white
   const playing=surfaces[townCourtSurface(c.surface)],paint=c.lit?litLine:line
+  const firstLine=batches.get(paint)?.length??0,firstPost=posts.length
   part(g,surfaces.concrete,0,.06,0,ow+.28,.08,od+.28)
   part(g,c.lit?withLights(outer):outer,0,.12,0,ow,.04,od)
   part(g,c.lit?withLights(playing):playing,0,.15,0,w,.02,d)
@@ -195,6 +197,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   const net=new THREE.Mesh(courtNets.net,materials.finishes.net);net.position.set(0,.685,0);net.scale.set(postOffset*2,1.07,1);net.updateMatrix();net.applyMatrix4(g.matrixWorld);root.add(net)
   const tape=new THREE.Mesh(courtNets.tape,binding);tape.name='Mapped court net tape';tape.position.set(0,1.22,0);tape.scale.set(postOffset*2,tapeHeight,.04);tape.updateMatrix();tape.applyMatrix4(g.matrixWorld);root.add(tape)
   const strapBase=.16,strapTop=1.22-courtNets.sag
+  courtDetails.set(c.id,{net,tape,paint,firstLine,lineCount:batches.get(paint)!.length-firstLine,firstPost})
   part(g,binding,0,(strapBase+strapTop)/2,0,.045,strapTop-strapBase,.065)
   // Only seat a waiting player where a public court already has a safe bench.
   let courtside:RallyCourt['courtside']
@@ -232,7 +235,36 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  owned.push(glow.geometry);root.add(glow)
  let close=true
  const life=createTownLife(animated,[],()=>new THREE.Vector3(),[],false);root.add(life.root)
- return {root,setView(camera:THREE.OrthographicCamera,zoom:number,cssWidth:number){
+ // Mini tennis supplies its own lines and net. Temporarily fill the selected
+ // range with the last court's instances, keeping the existing draw calls.
+ function omit(material:THREE.Material,first:number,count:number){
+  const mesh=detailMeshes.find(m=>m.material===material)!
+  const {array,itemSize}=mesh.instanceMatrix
+  const start=first*itemSize,end=start+count*itemSize
+  const saved=array.slice(start,end)
+  mesh.count-=count
+  array.copyWithin(start,mesh.count*itemSize,(mesh.count+count)*itemSize)
+  mesh.instanceMatrix.needsUpdate=true
+  return ()=>{
+   array.set(saved,start)
+   mesh.count+=count
+   mesh.instanceMatrix.needsUpdate=true
+  }
+ }
+ let active:number|undefined,restore:(()=>void)|undefined
+ return {root,setView(camera:THREE.OrthographicCamera,zoom:number,cssWidth:number,playingId?:number){
+  if(playingId!==active){
+   restore?.()
+   restore=undefined
+   active=playingId
+   const selected=active===undefined?undefined:courtDetails.get(active)
+   if(selected){
+    const {net,tape,paint,firstLine,lineCount,firstPost}=selected
+    const lines=omit(paint,firstLine,lineCount),uprights=omit(postFinish,firstPost,2)
+    net.visible=tape.visible=false
+    restore=()=>{lines();uprights();net.visible=tape.visible=true}
+   }
+  }
   lineWidth.value=courtLineWidth((camera.right-camera.left)/zoom/cssWidth)
   close=courtLinesVisible(zoom)
   for(const mesh of detailMeshes)mesh.visible=close

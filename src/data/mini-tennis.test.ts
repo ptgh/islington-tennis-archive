@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Matrix4, Object3D, OrthographicCamera, Vector3 } from 'three';
+import { Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { boroughCourtDimensions, boroughCourts, courtPicker, highburyNorthCourts } from '../scene/boroughGeometry.ts';
-import { chooseMiniCourt, miniCamera, miniCourtCorners } from '../scene/miniCourt.ts';
+import { chooseMiniCourt, fullBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
 const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
@@ -287,10 +287,10 @@ test('the game matches the inset corners of every selectable enclosure from eith
     assert.equal(pitch.court.id,court.id);
     const aspect=pitch.length/pitch.width;
     assert.ok(aspect>=1&&aspect<=3);
-    for(const sign of [-1,1]){
+    for(const elevation of new Set([Math.PI/6,miniElevation(pitch)]))for(const sign of [-1,1]){
       const from={x:sign*275,z:sign*475};
       const span=620;
-      const {offset,zoom,lift}=miniCamera(pitch,from,span,.5);
+      const {offset,zoom,lift}=miniCamera(pitch,from,span,.5,false,elevation);
       assert.ok(offset.x*from.x+offset.z*from.z>=0);
       camera.position.copy(offset);
       camera.lookAt(0,0,0);
@@ -303,10 +303,45 @@ test('the game matches the inset corners of every selectable enclosure from eith
       for(const a of [-1,1])for(const b of [-1,1]){
         const v=new Vector3(0,.016,0).addScaledVector(long,a*pitch.length/2).addScaledVector(across,b*pitch.width/2).project(camera);
         assert.ok(Math.abs(v.x*600-span/2*(a*aspect-b)/(aspect+1))<1e-7);
-        assert.ok(Math.abs(-v.y*420+lift-span/4*(a*aspect+b)/(aspect+1))<1e-7);
+        assert.ok(Math.abs(-v.y*420+lift-span/2*Math.sin(elevation)*(a*aspect+b)/(aspect+1))<1e-7);
       }
     }
   }
+});
+
+test('the Market Road angle clears the roofs without moving Highbury Fields',()=>{
+  const centre=boroughCourts.map(court=>chooseMiniCourt(court,undefined,court.id)!)
+    .filter(pitch=>pitch.id==='islington-tennis-centre');
+  assert.equal(centre.length,2);
+  for(const pitch of centre)assert.ok(miniElevation(pitch)>=41*Math.PI/180);
+  assert.equal(miniElevation(chooseMiniCourt(highburyNorthCourts[0],'highbury-fields')!),Math.PI/6);
+});
+
+test('Full view frames the near baseline and the far toss in solo and shared play',()=>{
+  for(const ratio of [.45,.65,1,1.25,1.6,2,3.6])for(const paired of [true,false]){
+    const {distance,rise,angle,half}=fullCourtLens(ratio,paired);
+    const camera=new PerspectiveCamera(2*half*180/Math.PI,ratio,.1,180);
+    camera.position.set(distance,rise,0);
+    camera.lookAt(distance-Math.cos(angle),rise-Math.sin(angle),0);
+    camera.updateMatrixWorld();
+    for(const [x,h] of [[13.3,0],[12.65,2.2],[-12.2,3.5],[-11,0]])for(const z of [-6.12,6.12]){
+      const v=new Vector3(x,h,z).project(camera);
+      assert.ok(Math.abs(v.x)<1 && Math.abs(v.y)<=1+1e-8);
+    }
+    if(ratio>=1.5){
+      const corner=new Vector3(11,0,5.68).project(camera);
+      assert.ok(Math.abs(corner.x)<.75 && Math.abs(corner.y)<.72);
+    }
+  }
+});
+
+test('Full view keeps a small visible ball through changes in depth and viewport size',()=>{
+  for(const ppm of [18,25,42,55,85,120,200]){
+    const diameter=fullBallRadius(ppm)*2*ppm;
+    assert.ok(diameter>=7-1e-8 && diameter<=14+1e-8);
+  }
+  assert.ok(fullBallRadius(85)<.1);
+  assert.ok(fullBallRadius(10)<=.195);
 });
 
 const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots, collectionPlan} =

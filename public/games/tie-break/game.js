@@ -893,8 +893,9 @@ function makeRing(target) {
 }
 let rings = targets.map(makeRing);
 let courtRenderer;
+let localElevation = Math.PI/6;
 const stage = document.getElementById('stage');
-const projection = { width:W, height:H, ox:OX, oy:OY, scale:S, ...courtScale, baseline:false, redraw:draw };
+const projection = { width:W, height:H, ox:OX, oy:OY, scale:S, ...courtScale, ballRadius:BALL_R, baseline:false, redraw:draw };
 function fitCourt() {
   const immersive = !!(courtRenderer && G.match && document.documentElement.classList.contains('expanded'));
   document.documentElement.classList.toggle('immersive',immersive);
@@ -911,6 +912,9 @@ function fitCourt() {
   G.baseline = baseline;
   // Bring the court forward while leaving room for the far toss.
   const diagonalScale = show ? S*1.42 : S;
+  // Keep pixel artwork, practice targets and stadiums on the original grid.
+  projection.elevation = courtRenderer && G.match && !show && !baseline ? localElevation : Math.PI/6;
+  if (canvas.dataset.elevation !== String(projection.elevation)) canvas.dataset.elevation = String(projection.elevation);
   Object.assign(projection,{...courtScale,baseline,width,height,ox:width/2,oy:baseline ? height/2+.8 : OY,scale:baseline ? 1 : diagonalScale});
   canvas.dataset.baseline = String(baseline);
   canvas.dataset.span = baseline ? 2*APRON_Y*courtScale.y/width : diagonalSpan;
@@ -924,8 +928,9 @@ function fitCourt() {
   canvas.style.width = width*scale+'px';
   canvas.style.height = height*scale+'px';
 }
-window.attachCourt = drawCourt => {
+window.attachCourt = (drawCourt, elevation = Math.PI/6) => {
   courtRenderer = drawCourt;
+  localElevation = elevation;
   document.documentElement.classList.toggle('has-models', !!drawCourt);
   fitCourt();
   return projection;
@@ -1050,7 +1055,7 @@ function pointAt(event) {
   const sy = (event.clientY-rect.top)*projection.height/rect.height;
   G.who[0].aimPoint = projection.baseline
     ? { x:(sy-projection.oy)*Math.SQRT2/courtScale.x, y:(projection.ox-sx)/courtScale.y }
-    : unproject(OX+(sx-OX)*S/projection.scale,OY+(sy-OY)*S/projection.scale);
+    : unproject(OX+(sx-OX)*S/projection.scale,OY+(sy-OY)*S/projection.scale*SIN/Math.sin(projection.elevation));
 }
 canvas.addEventListener('pointermove', event => { if (!event.isPrimary && !touchRun) return; pointAt(event); if (G.paused || manualClock) draw(); });
 canvas.addEventListener('pointerleave', () => { if (!G.twoPlayer) G.who[0].aimPoint = null; });

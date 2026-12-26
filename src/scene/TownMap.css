@@ -3,6 +3,8 @@
 .town-map__canvas:focus-visible{outline:none}
 .town-map--moving .town-map__canvas{cursor:grabbing}
 .town-map__labels{position:absolute;inset:0;pointer-events:none;z-index:2}
+/* A selected or focused pin explicitly restores its label's visibility. */
+.app.mini-tennis-open .town-map__labels{display:none}
 .town-map__vignette{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 60% 46%,transparent 62%,rgba(35,43,35,.10));}
 .town-map--night .town-map__vignette{background:radial-gradient(ellipse at 65% 45%,transparent 30%,#12283170)}
 .town-pin{position:absolute;top:0;left:0;pointer-events:auto;display:flex;align-items:center;border:0;background:none;color:#fff;cursor:pointer;padding:0;width:0;height:0;z-index:3;font-family:inherit;filter:drop-shadow(0 3px 5px #14352235);outline:none}

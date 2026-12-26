@@ -26,7 +26,7 @@ const BUILD_MS_WITH_3D=6,BUILD_MS_FLAT=14,BUILD_MS_NO_FRAMES=60
 /** Browsers build cells across frames; tests and tools have no frames to wait for. */
 const buildInSlices=typeof window!=='undefined'
 export type BusRideStatus={id:string;progress:number;destinationId:string;walkMetres:number}
-export type IslingtonWorld=TownWorld & { ready:Promise<void>; updateView:(camera:THREE.OrthographicCamera,zoom:number,target:THREE.Vector3,cssWidth?:number)=>void; setTrains:(value:boolean)=>void; setDestination:(point:THREE.Vector3|null,park?:boolean)=>void; prepareFlight:(camera:THREE.OrthographicCamera,target:THREE.Vector3,cssWidth:number,hold:boolean)=>void; endFlight:()=>void; lifeLocation:(kind:'cycle'|'fox'|'emergency',near:THREE.Vector3)=>THREE.Vector3|null; busPosition:(id:string,target:THREE.Vector3)=>boolean; startBusRide:(id:string)=>boolean; busRideStatus:()=>BusRideStatus|null; retry:()=>void; status:{loading:number;failed:number;loaded:number} }
+export type IslingtonWorld=TownWorld & { ready:Promise<void>; updateView:(camera:THREE.OrthographicCamera,zoom:number,target:THREE.Vector3,cssWidth?:number,playingId?:number)=>void; setTrains:(value:boolean)=>void; setDestination:(point:THREE.Vector3|null,park?:boolean)=>void; prepareFlight:(camera:THREE.OrthographicCamera,target:THREE.Vector3,cssWidth:number,hold:boolean)=>void; endFlight:()=>void; lifeLocation:(kind:'cycle'|'fox'|'emergency',near:THREE.Vector3)=>THREE.Vector3|null; busPosition:(id:string,target:THREE.Vector3)=>boolean; startBusRide:(id:string)=>boolean; busRideStatus:()=>BusRideStatus|null; retry:()=>void; status:{loading:number;failed:number;loaded:number} }
 
 /** One continuous source map. Stream/cull local detail in shared world coordinates;
  * the borough-wide overview remains present during loading and across cell seams. */
@@ -157,9 +157,9 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
   queue.splice(0,queue.length,...wanted.filter(c=>!loaded.has(c.id)&&!loading.has(c.id)&&!building.has(c.id)&&!failed.has(c.id)));for(const [id,c] of loading)if(!desired.has(id))c.abort();pump();evict()
  }
  const frustum=new THREE.Frustum(),matrix=new THREE.Matrix4()
- function updateView(camera:THREE.OrthographicCamera,zoom:number,target:THREE.Vector3,cssWidth=1440){
+ function updateView(camera:THREE.OrthographicCamera,zoom:number,target:THREE.Vector3,cssWidth=1440,playingId?:number){
   if(disposed)return
-  boundary.setView(camera,zoom,cssWidth);courts.setView(camera,zoom,cssWidth)
+  boundary.setView(camera,zoom,cssWidth);courts.setView(camera,zoom,cssWidth,playingId)
   // Sills are 12 cm in the model. Fade them and the glazing bars in as they
   // approach a CSS pixel, independent of viewport size and render resolution.
   const sillPixels=BOROUGH_SILL_THICKNESS*zoom*cssWidth/(camera.right-camera.left)

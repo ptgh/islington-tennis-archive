@@ -946,6 +946,20 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   assert.equal(posts.count,boroughCourts.length*2)
   assert.equal(tapes.length,boroughCourts.length)
   assert.equal(nets.length,boroughCourts.length)
+  const details=[posts,...lines].map(mesh=>({mesh,count:mesh.count,data:mesh.instanceMatrix.array.slice()}))
+  for(const i of [0,0,Math.floor(boroughCourts.length/2),boroughCourts.length-1]){
+   courts.setView(camera,50,1024,boroughCourts[i].id)
+   assert.equal(posts.count,boroughCourts.length*2-2)
+   assert.equal(lines.reduce((n,m)=>n+m.count,0),11*(boroughCourts.length-1))
+   assert.deepEqual(nets.filter(n=>!n.visible).map(n=>n.id),[nets[i].id])
+   assert.deepEqual(tapes.filter(n=>!n.visible).map(n=>n.id),[tapes[i].id])
+  }
+  courts.setView(camera,50,1024)
+  assert.ok([...tapes,...nets].every(m=>m.visible))
+  for(const {mesh,count,data} of details){
+   assert.equal(mesh.count,count)
+   assert.deepEqual(mesh.instanceMatrix.array,data)
+  }
   assert.equal(glow.visible,false)
   for(const mesh of furniture){
    mesh.geometry.addEventListener('dispose',()=>disposed++)

@@ -248,12 +248,13 @@ export function createMatchStadium(venue:string,title:string) {
   let lastLook=-1
   function update(state:StadiumState,ball:T.Object3D,ppm:number) {
     const {collection:plan,ball:b}=state
+    const radius=ball.scale.x
     for(const {side,end,net,run} of runners) {
       if(plan && plan.side===side && plan.end===end && plan.net===net) {
-        pickup.from.set(b.y,b.z,-b.x)
-        pickup.to.set(plan.y,.12,-plan.x)
-        run(Math.min(4.08,4.08*state.timer/plan.duration),ball,.195,pickup)
-      } else run(-1,ball,.195)
+        pickup.from.set(b.y,ball.position.y,-b.x)
+        pickup.to.set(plan.y,radius*.58,-plan.x)
+        run(Math.min(4.08,4.08*state.timer/plan.duration),ball,radius,pickup)
+      } else run(-1,ball,radius)
     }
     screen.update(state)
     spectators.setDetail(ppm)

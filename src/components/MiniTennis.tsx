@@ -1,5 +1,5 @@
 import { isPracticeDrill, type PracticeDrill } from '../data/localWeek';
-import type { MiniCourt } from '../scene/miniCourt';
+import { miniElevation, type MiniCourt } from '../scene/miniCourt';
 import type { TownMapHandle } from './TownMap';
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { CloseButton } from './CloseButton';
@@ -49,15 +49,16 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
   const [loaded,setLoaded]=useState(false);
   const [venue,setVenue]=useState('');
   const surface=pitch?.court.surface;
+  const elevation=pitch?miniElevation(pitch):Math.PI/6;
   useEffect(()=>{
     const iframe=frame.current;
     if(!loaded||!iframe)return;
     let disposed=false,detach:(()=>void)|undefined;
     import('../scene/miniTennisRenderer').then(({attachMiniCourt})=>{
-      if(!disposed)detach=attachMiniCourt(iframe,surface,setVenue);
+      if(!disposed)detach=attachMiniCourt(iframe,surface,setVenue,elevation);
     }).catch(()=>{ /* The original game remains playable if 3D cannot load. */ });
     return ()=>{disposed=true;detach?.();};
-  },[loaded,surface]);
+  },[loaded,surface,elevation]);
   useEffect(()=>{
     const game=frame.current?.contentDocument;
     game?.documentElement.classList.toggle('expanded',expanded);
@@ -79,12 +80,17 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt}:Props) {
       if(!town||!pitch||venue||canvas.dataset.immersive==='true'||!canvas.dataset.span){reveal();return;}
       town.miniView({pitch,x:offset.left+rect.left+rect.width/2,
         y:offset.top+rect.top+rect.height*Number(canvas.dataset.netY),
-        span:rect.width*Number(canvas.dataset.span),baseline:canvas.dataset.baseline==='true',reveal});
+        span:rect.width*Number(canvas.dataset.span),baseline:canvas.dataset.baseline==='true',
+        elevation:Number(canvas.dataset.elevation),reveal});
     };
     const observer=new ResizeObserver(place);
     observer.observe(canvas);
     observer.observe(iframe);
-    return ()=>{observer.disconnect();town?.miniView(null);};
+    // Loading the 3D court or returning to the archive can change the
+    // angle without a size change, so also follow its projection.
+    const angleObserver=new MutationObserver(place);
+    angleObserver.observe(canvas,{attributes:true,attributeFilter:['data-elevation']});
+    return ()=>{observer.disconnect();angleObserver.disconnect();town?.miniView(null);};
   },[loaded,map,pitch,venue,expanded]);
   useEffect(()=>{
     const gameAction=(event:MessageEvent)=>{

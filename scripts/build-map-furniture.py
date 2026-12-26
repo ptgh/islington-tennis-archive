@@ -2307,40 +2307,45 @@ def rally_models():
     handle = model("rallyGrip", (.04, .12, .1), 245)
     strings = model("rallyStrings", (.93, .87, .68), 245)
 
-    def oval(mesh, rows):
-        loft(mesh, [[(w*cos(a), d*sin(a)-forward, z) for a in (tau*i/8 for i in range(8))]
+    def oval(mesh, rows, sides=10):
+        loft(mesh, [[(w*cos(a), d*sin(a)-forward, z) for a in (tau*i/sides for i in range(sides))]
                     for z, w, d, forward in rows])
 
-    # Tapered shoulders, turned collar, split shorts and a curved visor.
-    oval(polo, [(.473, .171, .115, 0), (.544, .154, .104, 0),
-                (.581, .168, .112, .004), (.802, .226, .135, .012),
-                (.834, .201, .124, .012), (.89, .087, .08, .01)])
-    # A knitted waist band and cream piping across the back yoke.
-    oval(whites, [(.49, .174, .118, 0), (.505, .169, .115, 0)])
-    oval(whites, [(.763, .222, .137, .01), (.777, .225, .139, .011)])
-    oval(whites, [(.86, .143, .11, .012), (.886, .098, .082, .015),
-                  (.913, .088, .076, .015)])
+    # Keep the shared shoulder and hip anchors. Ease the fabric over the
+    # ribs and slope it into the sleeve instead of ending on a flat shelf.
+    oval(polo, [(.473, .163, .112, 0), (.535, .149, .102, 0),
+                (.592, .155, .108, .002), (.728, .196, .129, .008),
+                (.786, .211, .131, .01), (.824, .199, .115, .009),
+                (.855, .154, .098, .006), (.889, .082, .068, .005)], 12)
+    oval(whites, [(.476, .169, .117, 0), (.496, .165, .114, 0)], 12)
+    oval(whites, [(.755, .206, .133, .009), (.767, .209, .134, .01)], 12)
+    oval(whites, [(.857, .156, .103, .006), (.886, .099, .079, .007),
+                  (.911, .079, .07, .009)], 12)
     for s in (-1, 1):
-        rail(whites, [(s*.01, .88), (s*.088, .891), (s*.071, .816)], .041, -.113)
-        loft(whites, [[(s*x, y, z) for x, y in ((seam, -.096), (.123, -.108), (w, -.062),
-                                              (w, .062), (.123, .108), (seam, .096))]
-                      for z, w, seam in ((.326, .195, .026), (.395, .182, 0), (.486, .163, 0))])
+        # Roll each collar tip down the front of the shirt.
+        loft(whites, [[(s*x, y+dy, z) for x, y, z in
+                       ((.005, -.1, .87), (.081, -.061, .893), (.064, -.13, .812))]
+                      for dy in (-.007, .007)])
+        # Slight flare at the hem and a curved seam around each hip.
+        loft(whites, [[(s*x, y, z) for x, y in ((seam, -.096), (.114, -.108), (w-.018, -.082),
+                                              (w, 0), (w-.018, .082), (.114, .108), (seam, .096))]
+                      for z, w, seam in ((.326, .187, .019), (.395, .182, 0), (.486, .164, 0))])
     sweep(whites, [(0, 1.066, .111, 0), (0, 1.098, .114, 0)], 10)
     # Dropped visor nose and a curved lip that shades the face on the toss.
     loft(whites, [[(.116*cos(a), -.098-.094*sin(a), z-.023*sin(a))
                    for a in (tau*i/10 for i in range(10))] for z in (1.062, 1.078)])
 
     # Low heel, longer toe box and a contrasting outsole. +Z in Three faces the net.
-    oval(sole, [(-.04, .068, .114, .041), (-.024, .074, .125, .046)])
-    oval(shoe, [(-.024, .073, .124, .046), (.009, .068, .12, .046),
-                (.03, .062, .087, .026), (.057, .056, .058, 0)])
-    sweep(shoe, [(0, .05, .053, 0), (0, .108, .053, 0)], 6)
+    oval(sole, [(-.04, .053, .103, .041), (-.027, .058, .112, .044)])
+    oval(shoe, [(-.027, .057, .112, .044), (-.008, .056, .11, .044),
+                (.01, .053, .096, .035), (.044, .047, .054, -.002)])
+    sweep(shoe, [(0, .035, .042, 0), (0, .094, .046, 0)], 8)
 
     # Heel tabs, striped crew socks and three raised lace bars.
-    sweep(sole, [(0, .087, .054, 0), (0, .097, .054, 0)], 6)
-    board(sole, 0, .018, .061, .049, .019, at=.06, bevel=.005)
+    sweep(sole, [(0, .071, .047, 0), (0, .081, .047, 0)], 8)
+    board(sole, 0, .012, .042, .029, .014, at=.059, bevel=.005)
     for i in range(3):
-        board(sole, 0, .053-i*.007, .073-i*.005, .008, .009, at=-.069-i*.017, bevel=.002)
+        band(sole, 0, .039-i*.007, .054-i*.004, .006, .007, -.065-i*.016)
 
     # Closed rim and crossed strings read from both baselines. The string
     # centre is 430 mm from the player's hand, along the local X axis.

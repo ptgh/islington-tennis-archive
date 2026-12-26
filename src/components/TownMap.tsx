@@ -484,6 +484,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
       const first=!game
       if(!game){
+        hideCourtHover()
         const target=(journey?.toTarget??controls.target).clone()
         const offset=(journey?.toPosition??camera.position).clone().sub(target)
         game={view,target,offset,zoom:journey?.toZoom??camera.zoom,width,height}
@@ -493,7 +494,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
       game.view=view
       const {pitch,x,y,span}=view
-      const {offset,zoom,lift}=miniCamera(pitch,game.offset,span,(camera.right-camera.left)/width,view.baseline)
+      const {offset,zoom,lift}=miniCamera(pitch,game.offset,span,(camera.right-camera.left)/width,view.baseline,view.elevation)
       controls.maxZoom=Math.max(mapMaxZoom(),zoom)
       const bounds=host.getBoundingClientRect()
       travel(new THREE.Vector3(pitch.court.x,0,pitch.court.z),zoom,!first,offset,
@@ -724,7 +725,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       occlusion.blendIntensity=runtimeRef.current.night?.16:.44
       applySceneGrade(renderer,lens.uniforms,runtimeRef.current.night)
       renderer.shadowMap.needsUpdate=true
-      world.updateView(camera,camera.zoom,controls.target,width)
+      world.updateView(camera,camera.zoom,controls.target,width,journey?undefined:game?.view.pitch.court.id)
       const mapMessage=world.status.failed?'Street detail unavailable':''
       setMapStatus(previous=>previous===mapMessage?previous:mapMessage)
       composer.render()

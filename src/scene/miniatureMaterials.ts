@@ -360,7 +360,7 @@ function createBough(piece:typeof furniture.bough) {
   return geometry.scale(.001,.001,.001)
 }
 
-function createFoliageGeometry(shadow = false) {
+export function createFoliageGeometry(shadow = false) {
   // Five overlapping branch masses leave deep silhouette breaks instead of a
   // single solid ball. The total stays below the former 336 triangles per crown.
   const clusters = [
