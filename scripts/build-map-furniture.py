@@ -2432,6 +2432,77 @@ def courtside_models(official):
 courtside_models(False)
 courtside_models(True)
 
+
+def spectator_models():
+    """Fit the folding pan at 34 cm, facing +Y. The head turns above the collar."""
+    knit = model("fanKnit", (.21, .44, .39), 251)
+    trousers = model("fanChinos", (.22, .29, .32), 251)
+    trim = model("fanIvory", (.89, .84, .68), 251)
+    hands = model("fanHands", (.59, .31, .18), 251)
+    book = model("fanPages", (.89, .84, .68), 251)
+    cover = model("fanCover", (.03, .14, .11), 251)
+    head = model("fanHead", (.59, .31, .18), 252)
+    straw = model("fanStraw", (.86, .73, .42), 253)
+    tape = model("fanRibbon", (.04, .07, .11), 253)
+    cap = model("fanCap", (.95, .9, .75), 254)
+    hair = model("fanHair", (.19, .085, .042), 255)
+    jumper = model("fanDistantKnit", (.21, .44, .39), 256)
+    lap = model("fanDistantLap", (.10, .14, .16), 256)
+    crown = model("fanDistantHead", (.89, .84, .68), 256)
+
+    def oval(mesh, rows, sides=6, x=0):
+        loft(mesh, [[(x+w*cos(i*tau/sides), at+d*sin(i*tau/sides), z)
+                     for i in range(sides)] for z, at, w, d in rows])
+
+    # Raglan sleeves come forward over the thighs. Keep the toes tucked
+    # inside the shortest tread and clear of Centre Court's front screen.
+    oval(knit, [(.397, .025, .176, .146), (.514, .04, .163, .13),
+                (.741, .078, .222, .146), (.81, .09, .097, .095)], 8)
+    oval(trim, [(.79, .086, .139, .116), (.828, .09, .094, .088)], 8)
+    for side in (-1, 1):
+        x = .108*side
+        loft(trousers, [[(x+w*cos(i*tau/6), at, .422+r*sin(i*tau/6)) for i in range(6)]
+                        for at,w,r in [(-.089,.087,.102),(.318,.089,.088),(.378,.071,.066)]])
+        oval(trousers, [(.086,.234,.057,.059), (.43,.304,.081,.087)], x=x)
+        oval(trim, [(0,.267,.071,.133), (.067,.271,.069,.121), (.115,.23,.059,.063)], x=x)
+        # Turn the cross section round the elbow so the sleeves keep their
+        # thickness across the lap, with a contrasting cuff at each wrist.
+        def sleeve(a, y, z, r, angle, tilt):
+            u = Vector((cos(angle),sin(angle),0))
+            v = Vector((-sin(angle)*cos(tilt),cos(angle)*cos(tilt),sin(tilt)))
+            return [(side*(a+p.x),y+p.y,z+p.z) for p in
+                    [r*(u*cos(i*tau/6)+v*sin(i*tau/6)) for i in range(6)]]
+
+        loft(knit, [sleeve(.158,.067,.765,.051,0,0), sleeve(.194,.08,.713,.087,0,0),
+                    sleeve(.226,.172,.539,.085,.56,.93), sleeve(.093,.286,.584,.057,.81,1.79)])
+        loft(trim, [sleeve(.114,.268,.577,.061,.81,1.79), sleeve(.085,.294,.587,.057,.81,1.79)])
+        oval(hands, [(.546,.292,.037,.042), (.59,.302,.062,.054), (.623,.305,.033,.041)], 5, x*.48)
+        # An open programme rests between the thumbs. Two sloping leaves
+        # sit inside a narrow forest-green cover.
+        for mesh, width, h, thick in [(cover,.126,.57,.011),(book,.117,.581,.009)]:
+            loft(mesh, [[(side*x, y, h+x*.21+(y-.263)*.69+dz)
+                        for x,dz in [(0,0),(width,0),(width,thick),(0,thick)]]
+                        for y in ((.254,.394) if mesh is cover else (.26,.389))])
+
+    # Shared pivot, with a ribboned straw hat, a peaked cap or hair in a bun.
+    oval(head, [(-.042,0,.054,.058),(.037,.012,.084,.088),
+                (.132,0,.112,.115),(.195,0,.084,.088)], 8)
+    oval(straw, [(.126,.012,.191,.199),(.147,.012,.184,.187),
+                 (.153,0,.119,.123),(.232,0,.097,.096)], 10)
+    oval(tape, [(.15,0,.123,.127),(.177,0,.116,.119)], 10)
+    oval(cap, [(.133,0,.12,.123),(.206,-.005,.096,.097),(.233,-.009,.049,.051)], 8)
+    oval(cap, [(.122,.103,.108,.105),(.143,.103,.11,.104)], 8)
+    oval(hair, [(.069,-.06,.099,.068),(.155,-.014,.124,.13),(.235,-.022,.081,.087)], 8)
+    oval(hair, [(.128,-.127,.046,.05),(.191,-.139,.076,.07),(.246,-.135,.045,.047)])
+
+    # At the scale of the entire grounds only the three colour blocks read.
+    oval(jumper, [(.419,.069,.231,.164),(.745,.084,.29,.178),(.81,.09,.127,.119)], 5)
+    oval(lap, [(.09,.256,.203,.115),(.449,.215,.235,.212)], 5)
+    oval(crown, [(.85,.09,.128,.137),(1.04,.09,.158,.17)], 6)
+
+
+spectator_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

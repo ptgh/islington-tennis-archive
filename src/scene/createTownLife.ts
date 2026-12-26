@@ -23,6 +23,7 @@ type Courtside = { seat: THREE.Matrix4; role: 'park' | 'wimbledon' | 'queens' }
 export type RallyCourt = {
   center: THREE.Vector3; rotation: number; scale: number; halfLength?: number; groundY?: number
   nightPlayable?: boolean; courtside?: Courtside
+  spectators?: {root: THREE.Group; follow: (ball: THREE.Vector3) => void}
 }
 // Still deliberately oversized so a return reads at neighbourhood zoom.
 const ballRadius = .11
@@ -165,7 +166,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
   const forehand = new THREE.Vector3(), backhand = new THREE.Vector3()
   const contact = (shot: number) => strokeSide(shot) > 0 ? forehand : backhand
   const stanceX = (shot: number) => hitX(shot) + baseline(shot) * contact(shot).x
-  const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true,courtside}, index) => {
+  const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true,courtside,spectators}, index) => {
     const players = [player(index % 2 ? '#cf7458' : '#638e82', index), player('#eee2ad', index + 1)]
     // Measure both contacts once on the unscaled skeleton. The Blender
     // string bed is 430 mm from the fist, and the ball touches its front.
@@ -175,7 +176,8 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     }
     const ball = part(activity, ballParts, '#e3ed78', center.x, 1.7, center.z, ballRadius, ballRadius, ballRadius)
     players.forEach(p=>p.root.scale.setScalar(scale));ball.scale.multiplyScalar(scale);
-    return { center, rotation, scale, halfLength, groundY, nightPlayable, players, ball, watcher: courtside && observer(courtside),
+    if (spectators) activity.add(spectators.root)
+    return { center, rotation, scale, halfLength, groundY, nightPlayable, players, ball, spectators, watcher: courtside && observer(courtside),
       phase: index * .83, flight: 1.6 + index % 4 * .12 }
   })
 
@@ -293,6 +295,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         : (to.y - ballRadius) * t * (2 - t)
       at(match.ball.position, THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), u), height + ballRadius,
         fromSide * THREE.MathUtils.lerp(match.halfLength - from.z, to.z - match.halfLength, u))
+      if (match.spectators?.root.visible) match.spectators.follow(match.ball.position)
       if (match.watcher) {
         const { head, toSeat } = match.watcher
         sight.copy(match.ball.position).applyMatrix4(toSeat).sub(head.position)
@@ -360,6 +363,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         match.players.forEach(player => player.root.scale.setScalar(scale))
         match.ball.scale.setScalar(ballRadius * scale)
         if (match.watcher) match.watcher.base.scale.setScalar(scale ? match.watcher.scale : 0)
+        if (match.spectators) match.spectators.root.visible = scale > 0
       }
       updateActivity(activityTime)
     },

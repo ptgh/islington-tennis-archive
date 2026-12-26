@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
 import { createTownLife } from '../scene/createTownLife.ts'
+import { createSpectatorKit } from '../scene/mapFurniture.ts'
+import { curvedRow, straightRow } from '../scene/standRows.ts'
+import { createStandSpectators, spectatorRow } from '../scene/standSpectators.ts'
 import { lightCycle, skyPosition, updateSceneLight } from '../scene/sceneAtmosphere.ts'
 
 test('venue-only life animates players and balls, pauses, and never projects transport', () => {
@@ -94,6 +97,72 @@ test('courtside characters stay seated and follow the ball on rotated courts, in
     life.setNight(false)
     assert.deepEqual(local(head), end)
   }
+})
+
+test('spectator groups leave seats open and never occupy stairs on straight or oval tiers', () => {
+  const layout = (oval: boolean) => {
+    const seated: number[] = []
+    let seats = 0
+    for (let row = 0; row < 7; row++) {
+      const take = spectatorRow(9917 * (row + 1))
+      const place = (_x:number, _z:number, _angle:number, aisle:boolean) => {
+        if (take(aisle)) {
+          assert.equal(aisle, false)
+          seated.push(seats)
+        }
+        if (!aisle) seats++
+      }
+      if (oval) curvedRow(13 + row, 21 + row, place)
+      else straightRow(19 + row, 25 + row, Math.PI / 2, 9, place)
+    }
+    assert.ok(seated.length > seats * .08 && seated.length < seats * .3)
+    assert.ok(seated.some((seat, i) => seat === seated[i - 1] + 1))
+    return seated
+  }
+  for (const oval of [false,true]) assert.deepEqual(layout(oval), layout(oval))
+})
+
+test('spectators track their own rally through pause, changes in detail and night lighting', () => {
+  const kit = createSpectatorKit(), paint = new THREE.MeshStandardMaterial({vertexColors:true})
+  for (const [scale,lit] of [[.78,false],[1.45,true]] as const) {
+    const center = new THREE.Vector3(-32, 0, 8), rotation = .76
+    const stand = new THREE.Matrix4().makeRotationY(rotation).setPosition(center).scale(new THREE.Vector3().setScalar(scale))
+    const seat = stand.clone().multiply(new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(19,1,0))
+    const crowd = createStandSpectators([seat],kit,paint)
+    const life = createTownLife([{ center, rotation, scale:1.25, halfLength:8, nightPlayable:lit, spectators:crowd }],
+      [], () => new THREE.Vector3(), [], false)
+    const head = crowd.root.getObjectByName(kit.head.name) as THREE.InstancedMesh
+    const lap = crowd.root.getObjectByName(kit.lap.name) as THREE.InstancedMesh
+    const local = (mesh:THREE.InstancedMesh) => {
+      const matrix = new THREE.Matrix4()
+      mesh.getMatrixAt(0,matrix)
+      return seat.clone().invert().multiply(matrix)
+    }
+    const facing = () => new THREE.Vector3(0,0,-1).transformDirection(local(head))
+    const start = facing()
+    crowd.setDetail(2)
+    const visible: THREE.InstancedMesh[] = []
+    crowd.root.traverseVisible(n => { if (n instanceof THREE.InstancedMesh) visible.push(n) })
+    assert.equal(visible.length,2)
+    assert.ok(visible.reduce((n,m) => n+m.geometry.getAttribute('position').count/3,0) <= 64)
+    life.animate(1.6,true,false)
+    assert.deepEqual(facing(),start)
+    crowd.setDetail(20)
+    assert.ok(facing().x * start.x < 0 && facing().z < -.7)
+    const held = local(head)
+    life.animate(1,false,false)
+    assert.deepEqual(local(head),held)
+    life.setNight(true)
+    assert.equal(crowd.root.visible,lit)
+    life.setNight(false)
+    assert.equal(crowd.root.visible,true)
+    assert.deepEqual(local(head),held)
+    const identity = new THREE.Matrix4()
+    assert.ok(local(lap).elements.every((v,i) => Math.abs(v-identity.elements[i])<.0001))
+    life.root.traverse(n => { if (n instanceof THREE.InstancedMesh) n.dispose() })
+  }
+  Object.values(kit).forEach(g => g.dispose())
+  paint.dispose()
 })
 
 test('clock-led lighting changes direction across a London day and softens in rain', () => {

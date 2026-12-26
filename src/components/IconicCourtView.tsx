@@ -4,10 +4,11 @@ import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
   createCourtClockCase, createRoofLantern,
   createDormer, createFlowerBorder, createLandmarkClock, createMapBench, createMapCourtKit,
-  createMapDoorcase, createMapNetPost, createRoofExtractor, createStandAisle, createStandSeat,
+  createMapDoorcase, createMapNetPost, createRoofExtractor, createSpectatorKit, createStandAisle, createStandSeat,
   createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture'
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows'
+import { createStandSpectators, spectatorRow } from '../scene/standSpectators'
 import { MapViewControl } from './MapViewControl'
 import { startWithMapDetails } from './useVisibleViewport'
 import { QualityControl } from './QualityControl'
@@ -120,7 +121,9 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     transform.updateMatrix()
     const key = `${geometry.uuid}-${mat.uuid}-${castShadow}`
     if (!batches.has(key)) batches.set(key, { material: mat, geometry, castShadow, matrices: [] })
-    batches.get(key)?.matrices.push(placement.clone().multiply(transform.matrix))
+    const matrix=placement.clone().multiply(transform.matrix)
+    batches.get(key)?.matrices.push(matrix)
+    return matrix
   }
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, colour: string, shadow = true) => {
     transform.position.set(x, y, z)
@@ -380,16 +383,28 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     }
   }
   const seat=createStandSeat(id), stairs=createStandAisle(id)
-  const rowAt=(cx:number,y:number,cz:number,run:number,rise:number,last:boolean)=>
-    (x:number,z:number,angle:number,aisle:boolean)=>{
+  const occupied=new Map<RallyCourt,THREE.Matrix4[]>()
+  const rowAt=(cx:number,y:number,cz:number,run:number,rise:number,last:boolean)=>{
+    // Each stand and its rally share the same mapped centre. Fill the lower
+    // tiers only, leaving the high rows under the Wimbledon roofs empty.
+    const centre=new THREE.Vector3(cx,0,cz).applyMatrix4(placement)
+    const match=y<=5.5 && matches.find(m=>m.courtside && m.center.distanceTo(centre)<.01)
+    const take=spectatorRow(Math.round(centre.x*7919+centre.z*1741+y*104729))
+    return (x:number,z:number,angle:number,aisle:boolean)=>{
+      const seated=take(aisle)
       // The final landing has no uphill neighbour.
       if(aisle&&last)return
       transform.position.set(cx+x,y,cz+z)
       transform.rotation.set(0,angle,0)
       if(aisle)transform.scale.set(1.14,rise,run)
       else transform.scale.set(1,1,1)
-      instance(paintKit,true,aisle?stairs:seat)
+      const matrix=instance(paintKit,true,aisle?stairs:seat)
+      if(match && seated){
+        if(!occupied.has(match))occupied.set(match,[])
+        occupied.get(match)!.push(matrix)
+      }
     }
+  }
   const ovalRows = (cx:number,cz:number,rows:number,kind:keyof typeof ovalStands) => {
     const {x,z,run,rise,first,sides}=ovalStands[kind]
     const colours=kind==='numberOne'?['#315b4c','#416e59']:['#385d4d','#52705a']
@@ -546,6 +561,12 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     })
   }
   const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, rooflight, dormer, border, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
+  const spectatorKit=createSpectatorKit()
+  const stands=Array.from(occupied,([match,seats])=>{
+    const crowd=createStandSpectators(seats,spectatorKit,paintKit)
+    match.spectators=crowd
+    return crowd
+  })
   const lamps = createClubStreetlights(mapped.lampSites)
   scene.add(lamps.posts, lamps.bulbs, lamps.pools)
 
@@ -597,6 +618,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   const lightTarget = new THREE.Vector3(0, 0, id === 'wimbledon' ? 15 : 0)
   const fitShadows = createViewShadowFitter()
   return { scene, haze, occlusionExclusions: collectOcclusionExclusions(scene), weatherClearance: matches.map(match => match.center),
+    setStandDetail(pixelsPerMetre:number) { for(const stand of stands)stand.setDetail(pixelsPerMetre) },
     fitShadows(camera: THREE.OrthographicCamera) { fitShadows(sun, camera) },
     animate(delta: number, running: boolean, night: boolean, weather: WeatherSceneKind, lightingTime: number | null, windMph?:number, naturalTime=false) {
       life.setNight(night)
@@ -737,6 +759,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     const updateProjection = () => {
       projectedZoom = camera.zoom
       const units = viewSpan / Math.max(1,element.clientHeight)
+      world.setStandDetail(camera.zoom/units)
       const shift = sideInset * units / (2 * camera.zoom)
       const lift = bottomInset * units / (2 * camera.zoom)
       camera.left = -units * element.clientWidth / 2 - shift

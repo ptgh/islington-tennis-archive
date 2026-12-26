@@ -464,6 +464,23 @@ export function createStandAisle(club:'wimbledon'|'queens'){
   ])
 }
 
+// White parts take an instance colour. One kit is shared by all the bowls
+// at a club, including the three silhouettes that turn with the head.
+export function createSpectatorKit(){
+  return {
+    knit:paintedModel('Spectator knits',[[parts.fanKnit,'#ffffff']]),
+    lap:paintedModel('Spectator chinos and collars',[[parts.fanChinos,'#495f68'],[parts.fanIvory,'#fff4dc']]),
+    hands:paintedModel('Spectator hands',[[parts.fanHands,'#ffffff']]),
+    programme:paintedModel('Programmes',[[parts.fanCover,'#24574e'],[parts.fanPages,'#ffedc6']]),
+    head:paintedModel('Spectator heads',[[parts.fanHead,'#ffffff']]),
+    straw:paintedModel('Straw hats',[[parts.fanStraw,'#f8dfaa'],[parts.fanRibbon,'#243f51']]),
+    cap:paintedModel('Peaked caps',[[parts.fanCap,'#ffffff']]),
+    hair:paintedModel('Swept hair',[[parts.fanHair,'#ffffff']]),
+    distantBody:paintedModel('Distant spectators',[[parts.fanDistantKnit,'#ffffff'],[parts.fanDistantLap,'#66757a']]),
+    distantHead:paintedModel('Distant headwear',[[parts.fanDistantHead,'#ffffff']]),
+  }
+}
+
 export function createWimbledonRoof(){
   return {
     truss:paintedModel('Retractable roof trusses',[
