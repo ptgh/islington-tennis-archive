@@ -25,6 +25,40 @@ test('venue-only life animates players and balls, pauses, and never projects tra
   }
 })
 
+test('rotated town and club rallies meet the strings, clear the net and bounce on the surface', () => {
+  for (const court of [
+    { scale: .1, groundY: .016, halfLength: 11.8, rotation: -.77 },
+    { scale: 1.25, groundY: .23, halfLength: 9.5, rotation: 2.1 },
+  ]) {
+    const life = createTownLife([{ ...court, center: new THREE.Vector3(12, 0, -7) }], [], () => new THREE.Vector3(), [], false)
+    const meshes: THREE.InstancedMesh[] = []
+    life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
+    const rackets = meshes.find(mesh => mesh.geometry.name === 'Rally racquet')!
+    const ball = meshes.find(mesh => mesh.count === 1)!
+    assert.equal(rackets.count, 2)
+    const matrix = new THREE.Matrix4()
+    const position = () => {
+      ball.getMatrixAt(0, matrix)
+      return new THREE.Vector3().setFromMatrixPosition(matrix)
+    }
+    ball.getMatrixAt(0, matrix)
+    const radius = new THREE.Vector3().setFromMatrixScale(matrix).x
+    const flight = 1.6
+    for (let shot = 0; shot < 8; shot++) {
+      // The Blender frame points along local X with the strings facing +Z.
+      const centre = position()
+      rackets.getMatrixAt(shot % 2, matrix)
+      const local = centre.applyMatrix4(matrix.invert())
+      assert.ok(local.distanceTo(new THREE.Vector3(.43, 0, radius / court.scale)) < .0001)
+      life.animate(flight * .5, true, false)
+      assert.ok(position().y - radius > court.groundY + 1.07 * court.scale)
+      life.animate(flight * .26, true, false)
+      assert.ok(Math.abs(position().y - radius - court.groundY) < .00001)
+      life.animate(flight * .24, true, false)
+    }
+  }
+})
+
 test('clock-led lighting changes direction across a London day and softens in rain', () => {
   const morning = lightCycle(new Date('2026-10-05T07:00:00Z'), false, 'clear')
   const evening = lightCycle(new Date('2026-10-05T16:00:00Z'), false, 'clear')

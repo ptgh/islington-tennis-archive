@@ -2262,6 +2262,69 @@ def rail_models():
 
 rail_models()
 
+
+def rally_models():
+    """Fitted to the miniature skeleton. The shoe and frame pivot at ankle and fist."""
+    polo = model("rallyPolo", (.125, .28, .21), 243)
+    whites = model("rallyWhites", (.89, .83, .66), 243)
+    shoe = model("rallyShoe", (.92, .87, .72), 244)
+    sole = model("rallySole", (.09, .18, .15), 244)
+    frame = model("rallyFrame", (.69, .77, .32), 245)
+    handle = model("rallyGrip", (.04, .12, .1), 245)
+    strings = model("rallyStrings", (.93, .87, .68), 245)
+
+    def loft(mesh, profiles):
+        rings = [[mesh.verts.new(p) for p in profile] for profile in profiles]
+        for low, high in zip(rings, rings[1:]):
+            for j in range(len(low)):
+                mesh.faces.new((low[j-1], low[j], high[j], high[j-1]))
+        for end in (rings[0], rings[-1]):
+            mesh.faces.new(end)
+
+    def oval(mesh, rows):
+        loft(mesh, [[(w*cos(a), d*sin(a)-forward, z) for a in (tau*i/8 for i in range(8))]
+                    for z, w, d, forward in rows])
+
+    # Tapered shoulders, turned collar, split shorts and a curved visor.
+    oval(polo, [(.473, .173, .117, 0), (.54, .152, .102, 0),
+                (.802, .226, .135, .012), (.89, .087, .08, .01)])
+    oval(whites, [(.86, .116, .09, .015), (.913, .081, .074, .015)])
+    for s in (-1, 1):
+        rail(whites, [(s*.01, .88), (s*.088, .891), (s*.071, .816)], .041, -.113)
+        loft(whites, [[(s*x, y, z) for x, y in ((seam, -.096), (.123, -.108), (w, -.062),
+                                              (w, .062), (.123, .108), (seam, .096))]
+                      for z, w, seam in ((.326, .195, .026), (.395, .182, 0), (.486, .163, 0))])
+    sweep(whites, [(0, 1.066, .111, 0), (0, 1.098, .114, 0)], 10)
+    oval(whites, [(1.062, .116, .087, .099), (1.081, .115, .085, .098)])
+
+    # Low heel, longer toe box and a contrasting outsole. +Z in Three faces the net.
+    oval(sole, [(-.04, .072, .12, .045), (-.019, .072, .12, .045)])
+    oval(shoe, [(-.021, .07, .118, .045), (.02, .067, .111, .04), (.057, .056, .058, 0)])
+    sweep(shoe, [(0, .05, .053, 0), (0, .108, .053, 0)], 6)
+
+    # Closed rim and crossed strings read from both baselines. The string
+    # centre is 430 mm from the player's hand, along the local X axis.
+    rim = []
+    for i in range(14):
+        a = tau*i/14
+        rim.append([frame.verts.new((.43 + w*cos(a), y, h*sin(a)))
+                    for w, h, y in ((.188, .152, -.016), (.16, .127, -.016),
+                                    (.16, .127, .016), (.188, .152, .016))])
+    for i, row in enumerate(rim):
+        prev = rim[i-1]
+        for j in range(4):
+            frame.faces.new((prev[j-1], prev[j], row[j], row[j-1]))
+    for s in (-1, 1):
+        rail(frame, [(.094, 0), (.094, s*.021), (.304, s*.109), (.304, s*.083)], .03)
+    band(handle, .021, 0, .19, .046, .046)
+    band(frame, -.073, 0, .022, .058, .058)
+    for k in (-1, 0, 1):
+        band(strings, .43+k*.071, 0, .009, .234 if k else .26, .006, -.0035)
+        band(strings, .43, k*.056, .29 if k else .331, .009, .006, .0035)
+
+
+rally_models()
+
 # Triangulate in Blender. Store shared corners in millimetres, with Y up for
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}

@@ -325,8 +325,12 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     controls.minPolarAngle = Math.PI / 7
     controls.maxPolarAngle = Math.PI / 2.65
     controls.minZoom = .1
-    const mapMaxZoom = 60
-    controls.maxZoom = mapMaxZoom
+    // Allow a closer manual view during rallies. Leave 25 metres of court
+    // width on portrait screens so the far player doesn't disappear off-edge.
+    const mapMaxZoom = () => runtimeRef.current.activeVisitId
+      ? THREE.MathUtils.clamp((camera.right - camera.left) / 2.5, 60, 132)
+      : 60
+    controls.maxZoom = mapMaxZoom()
     controls.panSpeed = 1
     controls.rotateSpeed = .5
     controls.zoomSpeed = .65
@@ -394,7 +398,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     let lastRideUpdate=0
     const followedPosition = new THREE.Vector3(), followedPrevious = new THREE.Vector3(), followedDelta = new THREE.Vector3()
     let game: {view:MiniView; target:THREE.Vector3; offset:THREE.Vector3; zoom:number; width:number; height:number} | null = null
-    const cancelTravel=()=>{if(!game)controls.maxZoom=mapMaxZoom;journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
+    const cancelTravel=()=>{if(!game)controls.maxZoom=mapMaxZoom();journey=null;world.endFlight();followedRoute=null;setBusRide(null)}
     const visibleMapFrame=(home=false)=>{
       const mobile=width<=760, bounds=host.getBoundingClientRect()
       const sheet=host.parentElement?.querySelector<HTMLElement>('.directory-panel')
@@ -488,7 +492,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       game.view=view
       const {pitch,x,y,span}=view
       const {offset,zoom,lift}=miniCamera(pitch,game.offset,span,(camera.right-camera.left)/width)
-      controls.maxZoom=Math.max(mapMaxZoom,zoom)
+      controls.maxZoom=Math.max(mapMaxZoom(),zoom)
       const bounds=host.getBoundingClientRect()
       travel(new THREE.Vector3(pitch.court.x,0,pitch.court.z),zoom,!first,offset,
         {x:x-bounds.left,y:y-bounds.top+lift})
@@ -828,8 +832,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         controls.target.lerpVectors(journey.fromTarget,journey.toTarget,eased)
         camera.zoom=flightZoom(journey.fromZoom,journey.toZoom,journey.cruise,eased)
         camera.updateProjectionMatrix();needsFrame=true
-        if(progress===1){journey=null;world.endFlight();if(!game)controls.maxZoom=mapMaxZoom}
+        if(progress===1){journey=null;world.endFlight()}
       }
+      // Let a flight finish before restoring the normal cap. An immediate
+      // reset can also finish before React clears the visit on the next frame.
+      if(!journey&&!game)controls.maxZoom=mapMaxZoom()
       // Panning stops at the surveyed map, so nobody can drift off into empty ground.
       const heldX=THREE.MathUtils.clamp(controls.target.x,westernLimit(controls.target.z),boroughBounds.maxX)-controls.target.x
       const heldZ=THREE.MathUtils.clamp(controls.target.z,boroughBounds.minZ,boroughBounds.maxZ)-controls.target.z

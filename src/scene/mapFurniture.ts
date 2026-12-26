@@ -389,6 +389,19 @@ function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber
   return geometry
 }
 
+// The shirt takes its colour per player. The collar, shorts and visor share
+// the torso transform, while the shoes and racquet follow separate joints.
+export function createRallyKit(){
+  return {
+    shirt:model(parts.rallyPolo),
+    whites:paintedModel('Rally whites',[[parts.rallyWhites,'#f6efd9']]),
+    shoe:paintedModel('Court shoe',[[parts.rallyShoe,'#f5efda'],[parts.rallySole,'#395851']]),
+    racket:paintedModel('Rally racquet',[
+      [parts.rallyFrame,'#d9db9b'],[parts.rallyGrip,'#324e46'],[parts.rallyStrings,'#fff2cb'],
+    ]),
+  }
+}
+
 // Separate the windows so every route can share the same dusk lighting.
 export function createBusBody(){
   return {

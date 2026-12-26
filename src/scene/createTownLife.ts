@@ -6,7 +6,7 @@ import roadRoutes from '../data/borough-transport.json' with {type:'json'}
 import { moveRoadTraffic,type TrafficSpace } from './trafficSpace.ts'
 import { inCourtArea, busRouteLine, type CourtArea } from './courtGeometry.ts'
 import { createMiniatureCyclist } from './miniatureCyclist.ts'
-import { createBusBody } from './mapFurniture.ts'
+import { createBusBody, createRallyKit } from './mapFurniture.ts'
 
 type Project = (lat: number, lng: number) => THREE.Vector3
 type Part = { node: THREE.Object3D; color: string }
@@ -17,6 +17,30 @@ type Figure = {
   elbows: THREE.Group[]
   knees: THREE.Group[]
   phase: number
+}
+type Player = Figure & { grip: THREE.Object3D; feet: THREE.Object3D[] }
+// Still deliberately oversized so a return reads at neighbourhood zoom.
+const ballRadius = .11
+const hitX = (shot: number) => Math.sin(shot * .93) * 1.15
+const baseline = (shot: number) => shot % 2 === 0 ? -1 : 1
+const strokeSide = (shot: number) => hitX(shot) * baseline(shot) > .2 ? -1 : 1
+
+// A right-handed player faces local +Z. Both strokes pass through the same
+// ready pose between returns, so a change of side never snaps the racquet.
+function swing(player: Player, side: number, t: number) {
+  const stroke = THREE.MathUtils.smoothstep(t, -.22, -.10) - THREE.MathUtils.smoothstep(t, .10, .25)
+  const sweep = stroke * (2 * THREE.MathUtils.smoothstep(t, -.10, .10) - 1)
+  const turn = (side > 0 ? .22 : -.83) * stroke - side * .53 * sweep
+  player.root.rotation.y = turn
+  const arm = player.arms[1], elbow = player.elbows[1]
+  arm.rotation.set(-.78 - .62 * stroke - .45 * sweep, -.52 + (side > 0 ? .56 : .17) * stroke, 0, 'YXZ')
+  elbow.rotation.x = -.98 + .64 * stroke
+  player.arms[0].rotation.set(-.92 + .66 * stroke, .78 - 1.25 * stroke, 0, 'YXZ')
+  player.elbows[0].rotation.x = -.82 + .63 * stroke
+  // Compensate for the forearm and shoulder turn. At impact the strings
+  // face the net, then the frame sweeps forwards and up over the shoulder.
+  const roll = Math.PI / 2 - .42 * (1 - stroke) - side * (1.42 * stroke - 1.1 * Math.max(0, sweep))
+  player.grip.rotation.set(-arm.rotation.x - elbow.rotation.x, -arm.rotation.y - turn - side * 1.25 * sweep, roll)
 }
 
 /** Decorative, deterministic miniatures. These never represent live court use or vehicles. */
@@ -29,6 +53,9 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
   root.add(activity, buses)
   const blockParts: Part[] = []
   const roundParts: Part[] = []
+  const shirtParts: Part[] = []
+  const whitesParts: Part[] = []
+  const shoeParts: Part[] = []
   const racketParts: Part[] = []
   const ballParts: Part[] = []
   const figures: Figure[] = []
@@ -36,7 +63,7 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
   const sphere = new THREE.IcosahedronGeometry(1, 1)
   const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .95 })
 
-  function part(parent: THREE.Object3D, collection: Part[], color: string, x: number, y: number, z: number, sx: number, sy: number, sz: number) {
+  function part(parent: THREE.Object3D, collection: Part[], color: string, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1) {
     const node = new THREE.Object3D()
     node.position.set(x, y, z)
     node.scale.set(sx, sy, sz)
@@ -54,50 +81,63 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
     part(body, roundParts, skin, 0, 1.035, 0, .105, .105, .105)
     // Opaque hair masses share the existing batch; no face textures or extra
     // draw calls. Different cuts break up the repeated bare-head silhouette.
-    part(body, roundParts, hair, -.006, 1.105, -.010, .106, .055, .103)
+    const cap = racket && figures.length % 2 === 0
+    part(body, roundParts, cap ? '#f6efd9' : hair, -.006, 1.105, -.010, .106, .055, .103)
     if(figures.length%3!==1)part(body, roundParts, hair, 0, 1.04, -.075, .090, .080, .040)
     if(figures.length%3===2)part(body, roundParts, hair, 0, 1.015, -.125, .045, .065, .050)
-    part(body, roundParts, shirt, 0, .67, 0, .20, .245, .13)
-    const trousers=racket?'#536154':['#536154','#455c69','#736653'][figures.length%3]
-    part(body, blockParts, racket?'#eee7ce':trousers, 0, .42, 0, .31, .17, .22)
+    const legColour = racket ? skin : ['#536154','#455c69','#736653'][figures.length%3]
+    if (racket) {
+      part(body, shirtParts, shirt, 0, 0, 0)
+      part(body, whitesParts, '#ffffff', 0, 0, 0)
+      part(body, blockParts, '#f6efd9', 0, .824, .136, .022, .075, .013).rotation.x = -.53
+    } else {
+      part(body, roundParts, shirt, 0, .67, 0, .20, .245, .13)
+      part(body, blockParts, legColour, 0, .42, 0, .31, .17, .22)
+    }
     const arms: THREE.Group[] = [], legs: THREE.Group[] = [], elbows: THREE.Group[] = [], knees: THREE.Group[] = []
     for (const side of [-1, 1]) {
       const arm = new THREE.Group()
-      arm.position.set(side * .23, .78, 0)
+      arm.position.set(side * (racket ? .205 : .23), .78, 0)
       body.add(arm)
       part(arm, roundParts, shirt, 0, -.065, 0, .075, .085, .075)
-      part(arm, roundParts, skin, 0, -.14, 0, .058, .065, .062)
+      part(arm, roundParts, skin, 0, -.14, 0, .058, racket ? .087 : .065, .062)
       const elbow=new THREE.Group();elbow.position.y=-.19;arm.add(elbow)
-      part(elbow, roundParts, skin, 0, -.07, 0, .055, .09, .06)
+      part(elbow, roundParts, skin, 0, -.07, 0, .055, racket ? .11 : .09, .06)
       part(elbow, roundParts, skin, 0, -.16, .005, .050, .055, .055)
+      if (racket) part(elbow, roundParts, '#f6efd9', 0, -.118, 0, .06, .033, .065)
       const leg = new THREE.Group()
       leg.position.set(side * .095, .4, 0)
       body.add(leg)
-      part(leg, roundParts, trousers, 0, -.09, 0, .065, .10, .07)
+      part(leg, roundParts, legColour, 0, -.09, 0, .065, racket ? .128 : .10, .07)
       const knee=new THREE.Group();knee.position.y=-.18;leg.add(knee)
-      part(knee, roundParts, trousers, 0, -.065, 0, .06, .085, .065)
-      part(knee, blockParts, '#efecd9', 0, -.15, .045, .135, .09, .23)
+      part(knee, roundParts, legColour, 0, -.065, 0, .06, racket ? .106 : .085, .065)
+      if (!racket) part(knee, blockParts, '#efecd9', 0, -.15, .045, .135, .09, .23)
       arms.push(arm); legs.push(leg);elbows.push(elbow);knees.push(knee)
-    }
-    if (racket) {
-      const grip = new THREE.Group()
-      grip.position.set(0, -.29, 0)
-      grip.rotation.z = -.3
-      arms[1].add(grip)
-      part(grip, blockParts, '#3d514d', 0, -.14, 0, .04, .28, .04)
-      part(grip, racketParts, '#d9db9b', 0, -.42, 0, .84, 1.08, 1)
-      // A pair of pale strings keeps the miniature racket readable without a texture.
-      part(grip, blockParts, '#e6e5c7', 0, -.42, 0, .018, .38, .018)
-      part(grip, blockParts, '#e6e5c7', 0, -.42, 0, .27, .018, .018)
     }
     const result = { root: body, arms, legs, elbows, knees, phase }
     figures.push(result)
     return result
   }
 
+  function player(shirt: string, phase: number): Player {
+    const person = figure(shirt, phase, true)
+    const grip = part(person.elbows[1], racketParts, '#ffffff', 0, -.16, .005)
+    const feet = person.knees.map(knee => part(knee, shoeParts, '#ffffff', 0, -.176, 0))
+    return { ...person, grip, feet }
+  }
+
+  const forehand = new THREE.Vector3(), backhand = new THREE.Vector3()
+  const contact = (shot: number) => strokeSide(shot) > 0 ? forehand : backhand
+  const stanceX = (shot: number) => hitX(shot) + baseline(shot) * contact(shot).x
   const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true}, index) => {
-    const players = [figure(index % 2 ? '#cf7458' : '#638e82', index, true), figure('#eee2ad', index + 1, true)]
-    const ball = part(activity, ballParts, '#e3ed78', center.x, 1.7, center.z, .14, .14, .14)
+    const players = [player(index % 2 ? '#cf7458' : '#638e82', index), player('#eee2ad', index + 1)]
+    // Measure both contacts once on the unscaled skeleton. The Blender
+    // string bed is 430 mm from the fist, and the ball touches its front.
+    if (index === 0) for (const offset of [forehand, backhand]) {
+      swing(players[0], offset === forehand ? 1 : -1, 0)
+      players[0].grip.localToWorld(offset.set(.43, 0, ballRadius))
+    }
+    const ball = part(activity, ballParts, '#e3ed78', center.x, 1.7, center.z, ballRadius, ballRadius, ballRadius)
     players.forEach(p=>p.root.scale.setScalar(scale));ball.scale.multiplyScalar(scale);
     return { center, rotation, scale, halfLength, groundY, nightPlayable, players, ball, phase: index * .83, flight: 1.6 + index % 4 * .12 }
   })
@@ -131,12 +171,28 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
     material.customProgramCacheKey = () => 'mapped-rally-light-v1'
   }
   const ballMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .8, emissive: '#b2b842', emissiveIntensity: .15 })
+  const kit = matches.length ? createRallyKit() : null
   const batches = [
     { parts: blockParts, geometry: box, material },
-    { parts: roundParts, geometry: sphere, material },
-    { parts: racketParts, geometry: new THREE.TorusGeometry(.19, .025, 4, 12), material },
+    // Spend fewer triangles on individual joints to pay for the fitted kit.
+    { parts: roundParts, geometry: courtOnly ? new THREE.SphereGeometry(1, 8, 4) : sphere, material },
     { parts: ballParts, geometry: sphere, material: ballMaterial },
+    ...kit ? [
+      { parts: shirtParts, geometry: kit.shirt, material },
+      { parts: whitesParts, geometry: kit.whites, material },
+      { parts: shoeParts, geometry: kit.shoe, material },
+      { parts: racketParts, geometry: kit.racket, material },
+    ] : [],
   ].map((batch) => {
+    // Combine per-instance colours with the painted kit in one shared
+    // day/night material. Unpainted parts use the instance colour alone.
+    if (kit && batch.material === material) {
+      material.vertexColors = true
+      if (!batch.geometry.hasAttribute('color')) {
+        const size = batch.geometry.getAttribute('position').count * 3
+        batch.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(size).fill(1), 3))
+      }
+    }
     const mesh = new THREE.InstancedMesh(batch.geometry, batch.material, batch.parts.length)
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
     mesh.frustumCulled = false
@@ -155,37 +211,42 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
       const local = time + match.phase
       const shot = Math.floor(local / flight)
       const u = local / flight - shot
-      const fromSide = shot % 2 === 0 ? -1 : 1
-      const hitX = (n: number) => Math.sin(n * .93) * 1.15
-      const at=(x:number,y:number,z:number)=>new THREE.Vector3(x*match.scale,y*match.scale,z*match.scale).applyAxisAngle(new THREE.Vector3(0,1,0),match.rotation).add(match.center).setY(match.groundY+(y-.39)*match.scale);
+      const fromSide = baseline(shot)
+      const c = Math.cos(match.rotation) * match.scale, s = Math.sin(match.rotation) * match.scale
+      const at = (p: THREE.Vector3, x: number, height: number, z: number) =>
+        p.set(match.center.x + x*c + z*s, match.groundY + height*match.scale, match.center.z + z*c - x*s)
       match.players.forEach((player, i) => {
-        const side = i === 0 ? -1 : 1
+        const side = baseline(i)
         const lastHit = Math.floor((shot - i) / 2) * 2 + i
         const progress = (local / flight - lastHit) / 2
         // Recover towards the centre, split-step, then set up for the next ball.
         const recovery = THREE.MathUtils.smoothstep(progress, .10, .42)
         const approach = THREE.MathUtils.smoothstep(progress, .52, .90)
-        const x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(hitX(lastHit), 0, recovery), hitX(lastHit + 2), approach)
+        const x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(stanceX(lastHit), 0, recovery), stanceX(lastHit + 2), approach)
         const split = Math.max(0, 1 - Math.abs(progress - .5) / .07)
         const nextHit = progress < .5 ? lastHit : lastHit + 2
-        const backhand = hitX(nextHit) * side > .2
-        player.root.position.copy(at(x+side*.26,.39+split*.09,side*(match.halfLength-.18*Math.sin(progress*Math.PI))))
-        const nearHit = progress < .15 ? progress : progress - 1
-        const swing = Math.exp(-Math.pow(nearHit / .10, 2))
-        player.root.rotation.y = match.rotation+(side === 1 ? Math.PI : 0)+(backhand ? -.35 : .3)*swing
-        player.arms[1].rotation.set(-.25 - swing * 1.55, (backhand ? -.7 : .25)*swing, -.2 + swing * (backhand ? .8 : -.65))
-        player.arms[0].rotation.set(-.35 - (backhand ? .9 : .25)*swing, 0, .22 + swing*.25)
+        swing(player, strokeSide(nextHit), (local / flight - nextHit) / 2)
+        player.root.rotation.y += match.rotation + i * Math.PI
+        at(player.root.position, x, split*.09, side*(match.halfLength-.18*Math.sin(progress*Math.PI)))
         const moving = Math.sin(recovery*Math.PI) + Math.sin(approach*Math.PI)
         const footwork = Math.sin(local * 9 + player.phase) * moving * .38
-        player.legs[0].rotation.x = footwork
-        player.legs[1].rotation.x = -footwork
+        for (let leg = 0; leg < 2; leg++) {
+          const stride = leg === 0 ? footwork : -footwork
+          const bend = .12 + Math.max(0, stride)
+          player.legs[leg].rotation.set(stride - bend, 0, (leg ? 1 : -1) * (.19 + split * .22))
+          player.knees[leg].rotation.x = 2 * bend
+          player.feet[leg].rotation.x = -stride - bend
+        }
       })
-      // Each flight clears the net, bounces once, then reaches the opposite racket.
+      // Two parabolic arcs share a single bounce, one ball radius off the court.
+      const from = contact(shot), to = contact(shot + 1)
       const bounce = .76
+      const t = u < bounce ? u / bounce : (u - bounce) / (1 - bounce)
       const height = u < bounce
-        ? .52 + .66 * (1 - u / bounce) + 1.45 * Math.sin(Math.PI * u / bounce)
-        : .52 + .66 * Math.sin((u - bounce) / (1 - bounce) * Math.PI / 2)
-      match.ball.position.copy(at(THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), u),height,fromSide*(match.halfLength-.6)*(1-u*2)))
+        ? (from.y - ballRadius) * (1 - t) + 5.8 * t * (1 - t)
+        : (to.y - ballRadius) * t * (2 - t)
+      at(match.ball.position, THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), u), height + ballRadius,
+        fromSide * THREE.MathUtils.lerp(match.halfLength - from.z, to.z - match.halfLength, u))
     }
     const walkingDelta=Math.min(.08,Math.max(0,time-previousActivityTime))
     previousActivityTime=time
@@ -243,7 +304,7 @@ export function createTownLife(courts: {center:THREE.Vector3;rotation:number;sca
       for (const match of matches) {
         const scale = night && !match.nightPlayable ? 0 : match.scale
         match.players.forEach(player => player.root.scale.setScalar(scale))
-        match.ball.scale.setScalar(.14 * scale)
+        match.ball.scale.setScalar(ballRadius * scale)
       }
       updateActivity(activityTime)
     },
