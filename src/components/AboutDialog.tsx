@@ -53,6 +53,7 @@ export function AboutDialog({onClose}:{onClose:()=>void}) {
         <p>Islington, Wimbledon and Queen’s Club geometry © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>, available under the Open Database Licence.</p>
         <p>Powered by <a href="https://tfl.gov.uk/info-for/open-data-users/" target="_blank" rel="noreferrer">TfL Open Data</a>. Contains OS data © Crown copyright and database rights 2016. Geomni UK Map data © and database rights [2019].</p>
         <p>Inspired by <a href="https://avon.town/" target="_blank" rel="noreferrer">Avon’s miniature world</a>. Built as an independent local guide, with no affiliation to venues, the LTA or TfL.</p>
+        <p>Designed and built by <a href="https://www.pixelprismdesign.com" target="_blank" rel="noopener">Pixel Prism Design</a>.</p>
       </footer>
     </div>
   </dialog>;
