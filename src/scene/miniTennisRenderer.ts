@@ -16,7 +16,7 @@ type State = StadiumState & {
   who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Point & {at:number}; strikeAt:number }
 }
-type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
+type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; focus:0|1|null; replay:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
 type Draw = (state:State, aim:Point|null, classic:boolean)=>void
 type Game = Window & { attachCourt?:(draw:Draw|null,elevation?:number,portrait?:number)=>Projection }
 const { smoothstep } = T.MathUtils
@@ -496,6 +496,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // an approximately 1.81 m player behind the baseline camera.
       const size=p.immersive?1.565:1.82
       body.scale.setScalar(size)
+      // Recompute contact in the replay camera's court scale after a rewind.
+      if(state.time<previous){contact=undefined;crouch=0}
       const dt=T.MathUtils.clamp(state.time-previous,0,.08)
       previous=state.time
       const sideways=person.moved?-s*(person.vy??0)/Math.max(1,person.moved):0
@@ -504,7 +506,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       body.rotation.y=s*Math.PI/2
       function local(q:Point){
         const v=new V(q.x*p.x,q.z,q.y*p.y)
-        if(q.z<.9)v.y-=(p.ballRadius-matchBallRadius(pixelsPerUnit(v),p.immersive))*(1-smoothstep(q.z,p.ballRadius,.9))
+        if(q.z<.9)v.y-=(p.ballRadius-ballRadiusAt(v))*(1-smoothstep(q.z,p.ballRadius,.9))
         return v.set(-s*(v.z-body.position.z),v.y-body.position.y,s*(v.x-body.position.x)).divideScalar(size)
       }
       const ball=local(b)
@@ -642,7 +644,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const square=overhead?new V(.13,1,-pitch):new V(wing,slope,.08-slope*pitch)
       axis.lerp(square.normalize(),meet).normalize()
       // Allow the felt to compress against the near face of the strings.
-      const radius=matchBallRadius(pixelsPerUnit(new V(b.x*p.x,b.z,b.y*p.y)),p.immersive)
+      const radius=ballRadiusAt(new V(b.x*p.x,b.z,b.y*p.y))
       strings.addScaledVector(facing,-.85*radius*meet/size)
       const hold=strings.addScaledVector(axis,-stringCentre)
       const lean=direction.subVectors(hold,shoulderPivot)
@@ -778,6 +780,28 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   const aim=marker(false),landing=marker(true)
   const camera=new T.OrthographicCamera()
   const baselineCam=new T.PerspectiveCamera(35,1,.1,180)
+  const courtside=new T.PerspectiveCamera(24,1,.05,90)
+  let lastFocus:number|null=null, lastTime=-1, along=0, across=0
+  function track(state:State,focus:0|1){
+    const p=state.who[focus], end=focus?-1:1
+    const dt=state.time-lastTime
+    // Damp the pan in game time so replays, pauses and frame rate changes
+    // all use the same path. Cut cleanly on rewinds and changes of end.
+    const snap=lastFocus!==focus || dt<0 || dt>.15 ||
+      Math.hypot(p.x-along,p.y-across)>2 || state.phase==='serve-wait' && !p.moved
+    const ease=snap?1:1-Math.exp(-dt*13)
+    along+=(p.x-along)*ease
+    across+=(p.y-across)*ease
+    lastFocus=focus
+    lastTime=state.time
+    // Stay inside the sideline furniture. Near the net, raise the eye
+    // so that the tape does not run through the player's torso.
+    const z=T.MathUtils.clamp(across-4.2*end,-5.65,5.65)
+    const distance=Math.sqrt(8.45**2-(across-z)**2)
+    courtside.position.set(along-end*distance,2.5+1.5*(1-smoothstep(Math.abs(along),1,5)),z)
+    courtside.lookAt(along-end*.22,1.29,across)
+    courtside.updateMatrixWorld()
+  }
   const ray=new T.Vector3()
   const backdrop=new T.Color('#396342')
   let park:ReturnType<typeof parkSurround>|undefined, immersive=false, paired=false
@@ -791,6 +815,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     if(!immersive)return ppm
     const depth=-ray.copy(position).applyMatrix4(baselineCam.matrixWorldInverse).z
     return game.innerHeight*baselineCam.projectionMatrix.elements[5]/(2*depth)
+  }
+  function ballRadiusAt(position:T.Vector3){
+    // No screen-space enlargement or cap when the camera is right by the player.
+    return projection.focus!=null ? .04 : matchBallRadius(pixelsPerUnit(position),immersive)
   }
   let stadium:ReturnType<typeof createMatchStadium>|undefined
   let hall:ReturnType<typeof indoorHall>|undefined,acrylic:T.CanvasTexture|undefined
@@ -824,6 +852,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       resize()
     }
     if(classic || !projection)return
+    const focus=projection.focus
+    if(focus!=null)track(state,focus)
+    else lastFocus=null
+    // These cutaway sets have only one back wall. Put it behind the
+    // player being filmed, leaving the regular overhead views intact.
+    if(park)park.root.rotation.y=focus===0?Math.PI:0
+    if(hall)hall.root.rotation.y=focus===0?Math.PI:0
     weather(state.match?state.conditions:'clear',state.time,immersive)
     if(hall?.root.visible){
       hall.side.visible=projection.baseline
@@ -832,7 +867,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const b=state.ball
     players.forEach(update=>update(state,projection))
     feet.forEach((ring,i)=>{
-      ring.visible=state.manual && (!i||paired) && (state.phase==='serve-wait'||state.phase==='rally'||state.phase==='toss')
+      ring.visible=!projection.replay && focus==null && state.manual && (!i||paired) && (state.phase==='serve-wait'||state.phase==='rally'||state.phase==='toss')
       if(!ring.visible)return
       ring.position.set(state.who[i].x*projection.x,.015,state.who[i].y*projection.y)
       const ready=state.queuedHit && b.by!==i
@@ -840,7 +875,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       ring.material.opacity=ready?1:.82
     })
     ball.position.set(b.x*projection.x,b.z,b.y*projection.y)
-    const radius=matchBallRadius(pixelsPerUnit(ball.position),immersive)
+    const radius=ballRadiusAt(ball.position)
     ball.scale.setScalar(radius)
     // Ground the smaller ball at the bounce without changing shot physics.
     ball.position.y-=(projection.ballRadius-radius)*(1-smoothstep(b.z,projection.ballRadius,.9))
@@ -852,17 +887,17 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     shadow.material.opacity=.68/(1+b.z*.95)
     const size=T.MathUtils.clamp(.86*ppm,21,33)
     const markerScale=(sprite:T.Sprite)=>size/pixelsPerUnit(sprite.position)
-    aim.visible=!!target && (paired || state.phase!=='rally' || b.by===1)
-    if(target) {
+    aim.visible=focus==null && !!target && (paired || state.phase!=='rally' || b.by===1)
+    if(aim.visible && target) {
       aim.position.set(target.x*projection.x,.012,target.y*projection.y)
       aim.scale.setScalar(markerScale(aim)*(state.queuedHit ? .8 : 1))
     }
-    landing.visible=state.phase==='rally' && (paired||b.by===1) && !b.volley && !b.landed && !!b.land
+    landing.visible=!projection.replay && focus==null && state.phase==='rally' && (paired||b.by===1) && !b.volley && !b.landed && !!b.land
     if(landing.visible && b.land) {
       landing.position.set(b.land.x*projection.x,.012,b.land.y*projection.y)
       landing.scale.setScalar(markerScale(landing)*(1.24-.62*smoothstep(b.t,0,b.T)))
     }
-    renderer.render(scene,immersive?baselineCam:camera)
+    renderer.render(scene,focus!=null?courtside:immersive?baselineCam:camera)
   }
   input.after(canvas)
   projection=game.attachCourt(draw,elevation,portrait)
@@ -894,6 +929,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       baselineCam.fov=T.MathUtils.radToDeg(2*half)
       baselineCam.setViewOffset(rect.width,rect.height,-rect.left,-rect.top,w,h)
       baselineCam.updateMatrixWorld()
+      // Leave room for the racquet on portrait screens, and frame the
+      // feet and toss between the score and the shot controls.
+      courtside.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(1.88,1.94*rect.height/rect.width)/8.25))
+      courtside.setViewOffset(rect.width,rect.height,-rect.left,-rect.top,w,h)
       ppm=rect.height/(2*Math.tan(half)*Math.hypot(distance,rise))
     }
     const budget=wide && w>=1000 && h>550 ? 2_800_000 : 1_900_000

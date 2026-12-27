@@ -11,6 +11,62 @@ import { venues } from './venues.ts';
 
 const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
+const {pointReplay}=await import(new URL('../../public/games/tie-break/replay.js',import.meta.url).href);
+
+test('a long point replays the last stroke at half speed with the original contact, then shows the landing',()=>{
+  const replay=pointReplay();
+  const contact={x:10,y:2,z:1};
+  const live={who:[{x:0,contact},{x:-11}],ball:{by:1,t:0,x:0},time:0,phase:'rally',score:[0,0]};
+  for(let i=0;i<=900;i++){
+    live.time=i/150;
+    live.ball.by=i<750?1:0;
+    live.ball.t=live.time-(i<750?3:5);
+    live.ball.x=i;
+    live.who[0].x=i/100;
+    replay.record(live);
+  }
+  live.score[0]++;
+  live.ball.x=live.who[0].x=0;
+  assert.ok(replay.begin());
+  const start=replay.sample();
+  assert.equal(start.focus,0);
+  assert.ok(Math.abs(start.frame.time-4.48)<.007);
+  assert.equal(start.progress,0);
+  // Cross the contact between display frames.
+  assert.ok(replay.advance(1.06));
+  const impact=replay.sample();
+  assert.equal(impact.focus,0);
+  assert.equal(impact.frame.ball.x,750);
+  assert.equal(impact.frame.who[0].x,7.5);
+  assert.equal(impact.frame.who[0].contact,contact);
+  assert.ok(replay.advance(.5));
+  assert.equal(replay.sample().focus,null);
+  assert.equal(replay.advance(2),false);
+  assert.equal(replay.sample().progress,1);
+  assert.equal(replay.sample().frame.ball.x,900);
+  assert.equal(replay.sample().frame.score,undefined);
+  assert.deepEqual(live.score,[1,0]);
+});
+
+test('a replay cannot repeat or carry a previous serve across a reset',()=>{
+  const replay=pointReplay();
+  const record=(time:number,t:number)=>replay.record({who:[{},{}],ball:{by:1,t},time,phase:'rally'});
+  record(1,0);
+  record(1.3,.3);
+  assert.ok(replay.begin());
+  assert.equal(replay.sample().focus,1);
+  replay.reset();
+  assert.equal(replay.active,false);
+  assert.equal(replay.begin(),false);
+  record(4,0);
+  assert.equal(replay.begin(),false);
+  record(4.2,.2);
+  assert.ok(replay.begin());
+  assert.equal(replay.sample().frame.time,4);
+  replay.advance(.21);
+  assert.equal(replay.sample().focus,null);
+});
+
 test('practice focus favours repeated misses, breaking ties in order of play',()=>{
   assert.equal(practiceFocus([]),undefined);
   assert.equal(practiceFocus(['Down the T','Deep corner']),'Down the T');

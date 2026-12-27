@@ -198,6 +198,9 @@ html:not(.has-models) :is(.model-guide,#venue-choice){display:none}
 #setup label{font-size:12px;font-weight:600}
 #setup select{display:block;appearance:none;text-overflow:ellipsis;cursor:pointer;background:#fffdf6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23365d4a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 13px center/16px no-repeat;width:100%;font:normal 14px system-ui;color:inherit;padding:9px 35px 9px 12px;border:1px solid #becdbc;border-radius:9px;min-height:44px;margin-top:3px}
 #setup form>div{display:flex;gap:6px}
+#setup #views label{flex:1;min-width:0}
+#setup #views[hidden]{display:none}
+@media(max-width:340px){#setup #views{flex-direction:column}}
 #setup button[value=cancel]{background:#e2eadb;color:var(--ink)}
 #setup button:disabled{opacity:.5;cursor:default}
 #players{padding:4px;background:#e2eadb;border-radius:12px}
@@ -301,4 +304,30 @@ html:not(.paired) #ends,.paired :is(#shots,#run){display:none}
   #run{width:74px;bottom:40px}
   .manual.on-map:not(.standalone) #game{grid-template-rows:auto minmax(0,1fr) 26px}
   .manual.on-map #status{margin:0;max-width:100%}
+}
+
+/* The overhead view shares the input canvas. A tap goes through to the
+   same handler whether it is on the inset or in the main picture. */
+#locator{display:none;grid-area:1/1;place-self:start end;z-index:2;pointer-events:none;
+  height:min(41%,225px,29vw);width:auto;aspect-ratio:16/29;margin:6px;
+  background:#163c32ed;border-radius:12px;box-shadow:0 2px 14px #051d2266}
+.close-up:not(.replaying) #locator{display:block}
+.close-up #c{cursor:crosshair}
+#replay-bar{display:none;align-items:center;width:100%;gap:14px;grid-column:1/-1;padding:0 0 0 10px}
+#replay-bar strong{font-size:13px;white-space:nowrap}
+#replay-bar>span{min-width:20px;flex:1;height:4px;border-radius:2px;background:#d6e1d4;overflow:hidden}
+#replay-bar i{display:block;height:100%;background:#367761;transform-origin:left}
+#replay-bar #skip{flex:none;padding:0 14px;background:var(--ink);color:var(--paper);min-height:42px;flex-direction:row}
+#skip:focus-visible{outline-color:var(--ball)}
+.replaying #replay-bar{display:flex}
+.replaying.full :is(#shots,#ends,#run){display:none}
+.replaying #c{cursor:pointer}
+@media(max-height:460px) and (min-width:465px){
+  #locator{height:min(48%,140px);margin:2px}
+  #replay-bar{flex-wrap:wrap;gap:6px;padding:6px}
+  #replay-bar #skip{min-height:34px}
+}
+@media(max-width:540px){
+  #replay-bar{padding-left:6px;gap:9px}
+  #replay-bar #skip{padding:0 9px}
 }

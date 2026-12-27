@@ -488,6 +488,17 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
    assert.ok(group[0].count>0&&group[0].count<=limit)
    assert.equal(group[0].material,materials.detailPaint)
    assert.equal(geometry.getAttribute('position').count,geometry.getAttribute('color').count)
+   if(geometry===materials.dormer){
+    // These eligible Highbury houses follow more than a full batch of distant roofs in source order.
+    const houses=data.buildings.filter(f=>[32116777,32116800,32116803].includes(Number(f.id)))
+    assert.equal(houses.length,3)
+    const matrix=new THREE.Matrix4()
+    const sites=Array.from({length:group[0].count},(_,i)=>{
+     group[0].getMatrixAt(i,matrix)
+     return new THREE.Vector3().setFromMatrixPosition(matrix)
+    })
+    for(const f of houses)assert.ok(sites.some(p=>containsPoint(p.x,p.z,f.points)),`missing courtside dormer on ${f.id}`)
+   }
   }
   const shade=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.treeShade) as THREE.InstancedMesh[]
   const {trees,decorativePlanting,avenuePlanting,gardenPlanting}=tile.root.userData.coverage

@@ -375,7 +375,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  yield
  const doorTints=new Map<number,THREE.Color>()
- const dormers:THREE.Matrix4[]=[],metre=new THREE.Vector3(.1,.1,.1)
+ const dormerLimit=24,courtDormers:THREE.Matrix4[]=[],otherDormers:THREE.Matrix4[]=[],metre=new THREE.Vector3(.1,.1,.1)
  // Include neighbouring cells in the 50 m courtside detail radius.
  const cellBounds=boroughGeography.cells.find(cell=>cell.id===cellId)?.bounds
  const nearbyCourts=cellBounds?boroughCourts.filter(c=>c.x>cellBounds[0]-5&&c.z>cellBounds[1]-5&&c.x<cellBounds[2]+5&&c.z<cellBounds[3]+5):boroughCourts
@@ -434,10 +434,13 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      part(materials.rooflight.material,site.x,eaves+site.lift+.001,site.z,.1,.1,.1,bounds.angle,instances,site.tilt)
      rooflights++
     }
-   }else if(dormers.length<24&&floors>=2&&floors<=4&&(seed>>>13)%3===1){
-    for(const site of dormerSites(f,bounds,rise,stacks,seed>>>19)){
-     dormers.push(new THREE.Matrix4().makeRotationY(site.angle).scale(metre).setPosition(site.x,eaves+site.lift,site.z))
-     if(dormers.length===24)break
+   }else if(floors>=2&&floors<=4&&(seed>>>13)%3===1){
+    // In dense cells the first 24 sites can all be several streets from the court.
+    // Prioritise close roofs without reordering the mapped buildings or other details.
+    const candidates=nearCourt(bounds.x,bounds.z)?courtDormers:otherDormers
+    if(candidates.length<dormerLimit)for(const site of dormerSites(f,bounds,rise,stacks,seed>>>19)){
+     candidates.push(new THREE.Matrix4().makeRotationY(site.angle).scale(metre).setPosition(site.x,eaves+site.lift,site.z))
+     if(candidates.length===dormerLimit)break
     }
    }
    for(const {x,z} of stacks)part(wall,x,ridge-.045,z,.1,.1,.1,bounds.angle,stacksByTint)
@@ -915,6 +918,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   if(mesh)mesh.name=geometry.name
  }
  const beds=borders.map(([x,z,angle])=>new THREE.Matrix4().makeRotationY(angle).scale(metre).setPosition(x,-.004,z))
+ const dormers=courtDormers.concat(otherDormers.slice(0,dormerLimit-courtDormers.length))
  for(const [geometry,matrices] of [[materials.dormer,dormers],[materials.flowers,beds]] as const){
   const mesh=batch(geometry,materials.detailPaint,matrices)
   if(mesh)mesh.name=geometry.name

@@ -117,12 +117,9 @@ export function createMapBusStop() {
 
 // Preserve the existing warm night bulb and its pool at the centre of the glass.
 export function createMapStreetlight() {
-  const post=model(parts.streetPost,parts.streetGlass).scale(.1,.1,.1)
-  const count=post.getAttribute('position').count
-  const paint=new THREE.Color('#455b52'),glass=new THREE.Color('#e6d9b3')
-  const colors=new Float32Array(count*3)
-  for(let i=0;i<count;i++) (i<parts.streetPost.indices.length?paint:glass).toArray(colors,i*3)
-  post.setAttribute('color',new THREE.BufferAttribute(colors,3))
+  const post=paintedModel('Swan-neck streetlight',[
+    [parts.streetPost,'#455b52'],[parts.streetRim,'#b99962'],[parts.streetGlass,'#e6d9b3'],
+  ]).scale(.1,.1,.1)
   // A slightly larger lit shell avoids coplanar faces with the daytime glass.
   const bulb=model(parts.streetGlass).translate(0,-4.8,-1).scale(.105,.105,.105)
   const white=new Float32Array(bulb.getAttribute('position').count*3).fill(1)
@@ -742,6 +739,7 @@ export function createParkDetails(){
     ]),
     pergola:paintedModel('Rose pergola',[
       [parts.rosePergola,'#836241'],[parts.roseVines,'#527738'],[parts.roseClusters,'#eb948b'],
+      [parts.roseHearts,'#ffd4a7'],
     ]),
   }
 }

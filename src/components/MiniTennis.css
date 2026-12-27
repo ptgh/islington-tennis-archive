@@ -24,8 +24,8 @@
 .mini-tennis iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:transparent;visibility:hidden}
 .mini-tennis iframe.ready{visibility:visible;animation:clay-arrival .48s ease-out}
 .mini-tennis:is(.is-stadium,.from-atlas){background:#173f35}
-.mini-tennis:is(.is-stadium,.is-expanded) iframe{position:absolute;inset:0;height:100%}
-.mini-tennis:is(.is-stadium,.is-expanded) .mini-tennis__heading{margin-bottom:0}
+.mini-tennis:is(.is-stadium,.is-expanded,[data-broadcast]) iframe{position:absolute;inset:0;height:100%}
+.mini-tennis:is(.is-stadium,.is-expanded,[data-broadcast]) .mini-tennis__heading{margin-bottom:0}
 @keyframes clay-arrival{from{opacity:0;filter:brightness(1.35)}to{opacity:1;filter:brightness(1)}}
 @media(prefers-reduced-motion:reduce){.mini-tennis iframe.ready{animation:none}}
 @container mini (min-width:1000px) and (min-height:520px){

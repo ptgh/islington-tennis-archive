@@ -76,6 +76,7 @@ for y in (-.355, .355):
 # towards the street, 4.8 m above the foot, matching the map's light pools.
 post = model("streetPost", (.07, .12, .1), 2.5)
 diffuser = model("streetGlass", (.87, .8, .58), 2.5)
+rim = model("streetRim", (.45, .3, .125), 2.5)
 
 
 def sweep(bm, profile, sides=8):
@@ -99,7 +100,12 @@ sweep(post, [(0, 0, .16, 0), (0, .12, .16, 0), (0, .19, .125, 0),
              (.064, 4.91, .052, 30), (.24, 5.1, .051, 60),
              (.52, 5.17, .05, 90), (.82, 5.12, .05, 115),
              (1, 4.99, .048, 145)], 6)
-sweep(post, [(1, 4.908, .32, 0), (1, 4.96, .32, 0), (1, 5.06, .09, 0)])
+# A curved stay below the crook and a stepped enamel shade. The rolled
+# brass lip clears the slightly larger night shell around the diffuser.
+sweep(post, [(.024, 4.42, .03, 58), (.258, 4.58, .026, 42),
+             (.401, 4.785, .025, 29), (.52, 5.16, .024, 17)], 4)
+sweep(rim, [(1, 4.908, .32, 0), (1, 4.945, .32, 0)])
+sweep(post, [(1, 4.945, .314, 0), (1, 5.014, .244, 0), (1, 5.06, .09, 0)])
 sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
 
 # The bus flag faces the carriageway on both sides. Centre the red
@@ -1310,17 +1316,34 @@ def park_models():
     post = model("parkStandard", (.042, .082, .065), 248)
     pane = model("parkOpal", (.98, .85, .55), 248)
     collar = model("parkBrass", (.55, .34, .125), 248)
+    # Turned foot, tapered socket and a vented, peaked rain cap. The six
+    # original opal panels stay centred on the light pool below the post.
     sweep(post, [(0, z, r, 0) for z, r in [
-        (0, .18), (.19, .18), (.25, .143), (.86, .106), (.99, .077),
-        (3.5, .056), (3.63, .117), (3.74, .222)]])
-    sweep(collar, [(0, .84, .13, 0), (0, .94, .13, 0)])
+        (0, .18), (.125, .18), (.19, .144), (.84, .112), (.99, .077),
+        (3.46, .056), (3.56, .098), (3.66, .103), (3.74, .236)]])
+    sweep(collar, [(0, .82, .121, 0), (0, .875, .14, 0), (0, .94, .102, 0)])
     sweep(pane, [(0, 3.74, .206, 0), (0, 4.31, .32, 0)], 6)
-    sweep(post, [(0, 4.31, .385, 0), (0, 4.37, .385, 0),
-                 (0, 4.57, .09, 0), (0, 4.68, .059, 0)], 6)
+    sweep(post, [(0, 4.31, .385, 0), (0, 4.36, .385, 0),
+                 (0, 4.39, .307, 0), (0, 4.522, .102, 0),
+                 (0, 4.565, .102, 0), (0, 4.593, .076, 0)], 6)
+    sweep(collar, [(0, 4.582, .049, 0), (0, 4.629, .075, 0), (0, 4.68, .029, 0)], 6)
     for i in range(6):
         first = len(post.verts)
         sweep(post, [(.207, 3.73, .026, 0), (.32, 4.32, .026, 0)], 4)
         turn_recent(post, first, tau*i/6+tau/4, 'Z')
+
+    def bloom(petals, centre, x, y, z, radius, phase):
+        # A scalloped, upward-facing flower with a raised centre. The
+        # lower edges sit in the leaves, so the underside can stay open.
+        middle = petals.verts.new((x, y, z+.22*radius))
+        ring = []
+        for j in range(10):
+            a = phase+j*tau/10
+            r = radius*(.62 if j % 2 else 1)
+            ring.append(petals.verts.new((x+r*cos(a), y+r*sin(a), z-.24*r)))
+        for j in range(10):
+            petals.faces.new((ring[j-1], ring[j], middle))
+        mound(centre, x, y, z+.112*radius, .33*radius, .33*radius, .31*radius, phase, 5)
 
     # Three short bays of cleft timber. Vary the rails and split the post heads.
     pale = model("chestnutRails", (.43, .29, .15), 253)
@@ -1347,8 +1370,10 @@ def park_models():
         mound(leaf if i % 4 else seed, x, y, -.03, .81, .56, h, a, 5)
         if i % 3:
             mound(seed, x, y, .10, .18, .114, h+.17, a, 3)
-        if i % 4 != 3:
-            mound(white if i % 2 else gold, x+.07, y-.012, h*.815, .11, .102, .108, a, 4)
+        if i % 4 == 1:
+            bloom(white, gold, x+.18*cos(a), y+.122*sin(a), h-.016, .152, a)
+        elif i % 2 == 0:
+            mound(gold, x+.07, y-.012, h*.815, .11, .102, .108, a, 4)
 
     # Timber sleepers, staggered vegetable rows and a strip of calendulas.
     bed = model("raisedTimber", (.37, .229, .116), 268)
@@ -1372,24 +1397,43 @@ def park_models():
     oak = model("rosePergola", (.25, .18, .091), 274)
     vine = model("roseVines", (.104, .24, .06), 274)
     rose = model("roseClusters", (.86, .27, .293), 274)
+    heart = model("roseHearts", (.95, .59, .41), 274)
     for side in (-1, 1):
         y = 1.08*side
         board(oak, 0, 2.58, 4.92, .222, .174, at=y)
         for x in (-2, 0, 2):
             band(oak, x, 1.26, .162, 2.52, .162, y)
+            if x:
+                # Knee braces on the outside columns leave the middle bay open.
+                rail(oak, [(x-x*.5*dx, z) for dx,z in
+                           ((.054,1.926), (.054,2.08), (.513,2.51), (.664,2.51))], .118, y)
             for i in range(5):
                 u = x+.16*cos(i*3+side)
                 mound(vine, u, y, .43*i, .27, .30, .96, i, 5)
                 if i % 2:
-                    mound(rose, u, y+.166*side, .43*i+.34, .163, .194, .275, i, 5)
+                    bloom(rose, heart, u, y+.269*side, .43*i+.521, .18, i)
     for i in range(9):
         x = (i-4)*.561
-        board(oak, x, 2.755, .123, .167, 2.935)
+        # Cut the underside of the projecting rafter tails on the slope.
+        first = len(oak.verts)
+        rail(oak, [(-1.468,2.84), (-1.468,2.774), (-1.277,2.672),
+                   (1.277,2.672), (1.468,2.774), (1.468,2.84)], .123, -x)
+        turn_recent(oak, first, tau/4, 'Z')
         for s in (-1, 1):
-            y = s*(.94+.235*sin(i*s))
-            mound(vine, x, y, 2.625, .595, .735, .654+.22*sin(i*s), i, 6)
+            # Train the climbers along the beams, with broad crowns just
+            # inside the cut ends so the silhouette of each rafter reads.
+            y = s*(.853+.122*sin(i*s))
+            z = 3.082+.099*sin(i*s)
+            crown, skirt = [], []
+            for j in range(5):
+                a = i+tau*j/5
+                crown.append(vine.verts.new((x+.224*cos(a), y+.217*sin(a), z+.013*cos(a-i))))
+                skirt.append(vine.verts.new((x+.59*cos(a), y+.548*sin(a), 2.625)))
+            vine.faces.new(crown)
+            for j in range(5):
+                vine.faces.new((skirt[j-1], skirt[j], crown[j], crown[j-1]))
             if (i+s) % 3:
-                mound(rose, x, y, 2.987+.12*sin(i*s), .203, .231, .229, i, 5)
+                bloom(rose, heart, x+.034*cos(i), y+.034*sin(i), z+.06, .242, i)
     # Undulating leaves with small sprays of cream flowers above purple
     # spires. Staggered rows make a soft edge against the adjacent grass.
     bank = model("pollinatorBank", (.075, .195, .065), 281)
@@ -1410,7 +1454,7 @@ def park_models():
                 else:
                     mound(pearl, x+.164*j, dy, h*.79, .213, .235, .228, i, 6)
 
-    return leaf, seed, white, gold, sage, kale, blooms, vine, rose, bank, shoots, violet, pearl
+    return leaf, seed, white, gold, sage, kale, blooms, vine, rose, heart, bank, shoots, violet, pearl
 
 
 park_fans = park_models()

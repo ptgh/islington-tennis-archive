@@ -98,8 +98,13 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,win
     observer.observe(iframe);
     // Loading the 3D court or returning to the archive can change the
     // angle without a size change, so also follow its projection.
-    const angleObserver=new MutationObserver(place);
-    angleObserver.observe(canvas,{attributes:true,attributeFilter:['data-elevation']});
+    const syncCamera=()=>{
+      root.current?.toggleAttribute('data-broadcast',canvas.dataset.broadcast==='true');
+      place();
+    };
+    syncCamera();
+    const angleObserver=new MutationObserver(syncCamera);
+    angleObserver.observe(canvas,{attributes:true,attributeFilter:['data-elevation','data-broadcast']});
     return ()=>{observer.disconnect();angleObserver.disconnect();town?.miniView(null);};
   },[loaded,map,pitch,venue,expanded]);
   useEffect(()=>{

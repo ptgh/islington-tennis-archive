@@ -5,6 +5,7 @@ import { newMatch, server, award, pointLabels, inTieBreak, pressure, opponents, 
 import { movePlayer, inReach, contactDepth, receivingStance } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
+import { pointReplay } from './replay.js';
 
 const COURT_X = 11, COURT_Y = 4.6, SERVICE_X = 6, APRON_X = 13.2, APRON_Y = 8.4;
 // Match the actual mapped enclosure while keeping the same canvas and
@@ -156,6 +157,10 @@ let challenge = new URLSearchParams(location.search).get('drill');
 const withMatches = new URLSearchParams(location.search).get('play') === 'match';
 const venue = document.getElementById('venue');
 const conditions = document.getElementById('conditions');
+const camera = document.getElementById('camera'), replays = document.getElementById('replays');
+const locator = document.getElementById('locator'), replayBar = document.querySelector('#replay-bar i');
+const replay = pointReplay();
+let closeUp = false, autoReplay = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const query = new URLSearchParams(location.search);
 const floodlit = query.get('lit') === '1';
 const home = new URLSearchParams(location.search).get('venue');
@@ -340,6 +345,7 @@ function startPoint() {
   renderHud();
 }
 function readyServe() {
+  replay.reset();
   for (const p of G.who) p.vx = p.vy = p.moved = 0;
   const srv = G.who[G.server], rcv = G.who[1 - G.server], sign = G.server === 0 ? 1 : -1;
   srv.x = sign * (COURT_X + .4); srv.y = G.side * 1.6; srv.swing = -1; srv.serving = true;
@@ -535,6 +541,7 @@ function returnShot(target,by=0) {
 }
 function tap(point,i=0) {
   if (G.paused) { setPaused(false); return; }
+  if (replay.active) return finishReplay(true);
   ensureAudio();
   if (G.phase === 'over') {
     if (G.timer > .5) resetMatch(G.drill ? retryRing(G.misses, point) : undefined);
@@ -648,6 +655,7 @@ function fault(text) {
   if (G.classic) sound('net', .5);
 }
 function resetMatch(round) {
+  replay.reset();
   effects?.clear();
   if (G.drill) {
     targets = round ?? drillTargets(challenge);
@@ -943,12 +951,17 @@ let portraitElevation = Math.PI/4;
 const stage = document.getElementById('stage');
 const projection = { width:W, height:H, ox:OX, oy:OY, scale:S, ...courtScale, ballRadius:BALL_R, baseline:false, redraw:draw };
 function fitCourt() {
-  const immersive = !!(courtRenderer && G.match && document.documentElement.classList.contains('expanded'));
+  const tracking = !!(courtRenderer && G.match && closeUp);
+  const broadcast = tracking || replay.active;
+  const immersive = broadcast || !!(courtRenderer && G.match && document.documentElement.classList.contains('expanded'));
+  document.documentElement.classList.toggle('close-up',tracking);
+  document.documentElement.classList.toggle('replaying',replay.active);
+  if (canvas.dataset.broadcast !== String(broadcast)) canvas.dataset.broadcast = String(broadcast);
   document.documentElement.classList.toggle('immersive',immersive);
   canvas.dataset.immersive = String(immersive);
   projection.immersive = immersive;
   const show = !!courtRenderer && showCourt();
-  document.documentElement.classList.toggle('stadium',show);
+  document.documentElement.classList.toggle('stadium',show || broadcast);
   Object.assign(courtScale,show || immersive ? {x:1,y:1} : localScale);
   // In portrait, look straight down the court. Keep the archive and drills
   // on their original diagonal grid, including the hand-painted markers.
@@ -978,6 +991,7 @@ function fitCourt() {
   canvas.style.height = height*scale+'px';
 }
 window.attachCourt = (drawCourt, elevation = Math.PI/6, portrait = Math.PI/4) => {
+  if (!drawCourt) replay.reset();
   courtRenderer = drawCourt;
   localElevation = elevation;
   portraitElevation = portrait;
@@ -985,11 +999,33 @@ window.attachCourt = (drawCourt, elevation = Math.PI/6, portrait = Math.PI/4) =>
   fitCourt();
   return projection;
 };
+function drawLocator(target) {
+  function place(id,point) {
+    const el = document.getElementById(id);
+    el.style.display = point ? '' : 'none';
+    if (point) el.setAttribute('transform','translate('+(-point.y*10)+' '+(point.x*10)+')');
+  }
+  place('near',G.who[0]);
+  place('far',G.who[1]);
+  place('flight',G.ball);
+  place('sight',target);
+  place('bounce',G.phase==='rally' && !G.ball.landed && !G.ball.volley && G.ball.land);
+}
 let drawnBall;
 function draw() {
   drawnBall = G.ball;
   const models = courtRenderer && !G.classic;
-  if (courtRenderer) courtRenderer(G, G.drill ? null : aim(), !!G.classic);
+  if (courtRenderer) {
+    const clip = replay.active ? replay.sample() : null;
+    const target = G.drill || clip ? null : aim();
+    projection.focus = clip ? clip.focus : G.match && closeUp ? 0 : null;
+    projection.replay = !!clip;
+    if (clip) replayBar.style.transform = 'scaleX('+clip.progress+')';
+    else if (projection.focus !== null) drawLocator(target);
+    // Display the recorded motion with the awarded score. No second
+    // physics update, crowd cue, ball collection or scoring event.
+    courtRenderer(clip ? {...G,...clip.frame,collection:null,clap:0,timer:0} : G, target, !!G.classic);
+  }
   if (models && !G.drill) {
     // The pixel surface is now just the input target. Clear it once on
     // entry, without uploading a second image on every 3D frame.
@@ -1089,7 +1125,7 @@ function steer(event) {
   run.firstElementChild.style.transform = 'translate('+touchRun.mx*rect.width*.27+'px,'+touchRun.my*rect.width*.27+'px)';
 }
 run.addEventListener('pointerdown',event=>{
-  if (G.paused) return;
+  if (G.paused || replay.active) return;
   run.setPointerCapture(event.pointerId);
   steer(event);
 });
@@ -1097,8 +1133,16 @@ run.addEventListener('pointermove',event=>{if(run.hasPointerCapture(event.pointe
 run.addEventListener('lostpointercapture',()=>{touchRun=null;run.firstElementChild.style.transform='';});
 document.addEventListener('keyup',event=>heldKeys.delete(event.code));
 function pointAt(event) {
-  if (G.twoPlayer) return;
+  if (G.twoPlayer || replay.active) return;
   const rect = canvas.getBoundingClientRect();
+  if (closeUp && G.match && courtRenderer) {
+    const box = locator.getBoundingClientRect();
+    const u = (event.clientX-box.left)/box.width, v = (event.clientY-box.top)/box.height;
+    G.who[0].aimPoint = u>=0 && u<=1 && v>=0 && v<=1
+      ? {x:(v-.5)*29,y:(.5-u)*16}
+      : {x:-11+11*(event.clientY-rect.top)/rect.height,y:4.6-9.2*(event.clientX-rect.left)/rect.width};
+    return;
+  }
   if (projection.immersive && projection.pick) {
     G.who[0].aimPoint = projection.pick(event.clientX,event.clientY);
     return;
@@ -1128,6 +1172,19 @@ document.addEventListener('keydown', e => {
   if (e.target.closest('select, input')) return;
   if (e.key.toLowerCase() === 'p' && !e.repeat) { e.preventDefault(); setPaused(!G.paused); }
   if (e.key.toLowerCase() === 'f' && !e.repeat) { e.preventDefault(); fullscreen(); }
+  if (replay.active) {
+    if (!e.target.closest('button, a') && (e.key === ' ' || e.key === 'Enter')) {
+      e.preventDefault();
+      if (!e.repeat) { tap(); draw(); }
+    }
+    return;
+  }
+  if (e.key.toLowerCase() === 'c' && !e.repeat && G.match && courtRenderer) {
+    e.preventDefault();
+    closeUp = !closeUp;
+    fitCourt();
+    draw();
+  }
   if (G.twoPlayer || e.target.closest('button, a')) return;
   if (G.manual && !G.paused && /^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(e.code)) {
     e.preventDefault();
@@ -1227,6 +1284,7 @@ function renderControls() {
   if (G.paused && G.twoPlayer && !hasBoth()) hint = 'Paused · Reconnect ' + playerNames().filter((_,i)=>pads[i]===null).join(' and ') + ' to play';
   else if (G.paused && G.conditions === 'delay') hint = usingPad || G.twoPlayer ? 'Rain delay · Press Start for dry play' : 'Rain delay · Resume for dry play';
   else if (G.paused) hint = usingPad || G.twoPlayer ? 'Paused · Press Start to resume' : 'Paused · Select Resume to continue';
+  else if (replay.active) hint = G.status;
   else if (G.drill) {
     if (canAimFollow()) {
       hint = G.queuedHit ? (volleying() ? 'Volley ready' : 'Next shot ready') : currentTarget().label + (coarsePointer.matches ? ' · Tap the new ring' : ' · Click the new ring or use arrows + Space');
@@ -1293,13 +1351,43 @@ function setPaused(value) {
   if (raf) cancelAnimationFrame(raf); raf = 0; accumulator = 0; renderControls();
   if (value) audio?.suspend(); else { if (!muted) ensureAudio(); schedule(); }
 }
-function tick(dt) { update(dt * .8); }
+function finishReplay(skip) {
+  replay.reset();
+  if (skip && G.phase === 'point-end') {
+    effects?.clear();
+    startPoint();
+  }
+  fitCourt();
+}
+document.getElementById('skip').addEventListener('click',()=>{
+  if (!replay.active) return;
+  finishReplay(true);
+  canvas.focus({preventScroll:true});
+  draw();
+});
+function tick(dt) {
+  const step = dt*.8;
+  if (replay.active) {
+    if (!replay.advance(step)) finishReplay(false);
+    return;
+  }
+  const playing = G.phase === 'toss' || G.phase === 'rally';
+  update(step);
+  if (!courtRenderer || !G.match || !autoReplay) return;
+  if (playing || G.phase === 'toss') replay.record(G);
+  // Give the point call a beat before cutting to the final shot.
+  if ((G.phase === 'point-end' || G.phase === 'over') &&
+      G.timer >= .32 && replay.begin()) {
+    releaseFeet();
+    fitCourt();
+  }
+}
 function frame(now) {
   raf = 0;
   if (document.hidden || G.paused || manualClock) return;
   accumulator += Math.min(.05, (now - last) / 1000); last = now;
   // Keep the original map cadence. Full view draws live rallies at up to 60 Hz.
-  const active = projection.immersive && (G.phase === 'rally' || G.phase === 'toss' || G.manual);
+  const active = replay.active || projection.immersive && (G.phase === 'rally' || G.phase === 'toss' || G.manual);
   if (accumulator >= 1 / (active ? 60 : 30)) {
     // Present the contact frame even if a strike falls between displays.
     // The next frame consumes the remaining time at the same tick rate.
@@ -1337,7 +1425,14 @@ function showPanel(id) {
     if (id === 'setup') document.getElementById('options').setAttribute('aria-expanded','false');
     const apply = panel.returnValue === 'new';
     const keepScore = apply && settingsOnly();
-    if (apply) G.conditions = format.value === 'classic' ? 'clear' : matchConditions(venue.value,floodlit,conditions.value);
+    if (apply) {
+      G.conditions = format.value === 'classic' ? 'clear' : matchConditions(venue.value,floodlit,conditions.value);
+      if (!camera.disabled) {
+        closeUp = camera.value === 'close';
+        autoReplay = replays.value === 'slow';
+        if (!autoReplay) replay.reset();
+      }
+    }
     if (apply && !keepScore) {
       G.twoPlayer = pairing;
       G.manual = G.twoPlayer || (!movement.disabled && movement.value === 'manual');
@@ -1357,7 +1452,7 @@ function showPanel(id) {
         if (G.ball.by === 1) G.ball.volley = false;
         renderShots();
       }
-      if (keepScore) draw();
+      if (keepScore) { fitCourt(); draw(); }
       if (G.conditions === 'delay') setPaused(true);
       else if (!padLost && !wasPaused && !document.hidden && document.hasFocus()) setPaused(false);
       else renderControls();
@@ -1382,8 +1477,10 @@ approach.addEventListener('click', () => {
   canvas.focus({preventScroll:true});
 });
 function settingsOnly() {
-  return G.twoPlayer === pairing && !!G.match && G.phase !== 'over' && format.value === G.format && opponent.value === G.level &&
-    venue.value === G.venue && (conditions.value !== G.conditions || (!pairing && (movement.value === 'manual') !== G.manual));
+  const viewChange = (camera.value === 'close') !== closeUp || (replays.value === 'slow') !== autoReplay;
+  return G.twoPlayer === pairing && !!G.match && format.value === G.format && opponent.value === G.level &&
+    venue.value === G.venue && (viewChange || G.phase !== 'over' &&
+      (conditions.value !== G.conditions || (!pairing && (movement.value === 'manual') !== G.manual)));
 }
 const players = document.querySelectorAll('#players button');
 players.forEach((button,i)=>button.addEventListener('click',()=>{
@@ -1394,6 +1491,8 @@ function showFormat() {
   const classic = format.value === 'classic';
   if (classic) pairing = false;
   venue.disabled = classic;
+  camera.disabled = replays.disabled = classic || !courtRenderer;
+  document.getElementById('views').hidden = camera.disabled;
   const indoor = venue.value === 'indoor';
   conditions.disabled = classic || indoor || !courtRenderer;
   conditions.closest('label').hidden = classic || !courtRenderer;
@@ -1423,13 +1522,15 @@ function showFormat() {
   start.disabled = pairing && !hasBoth();
   start.textContent = classic ? 'Play archive' : settingsOnly() ? 'Apply changes' : 'Start match';
 }
-for (const field of [format,venue,opponent,movement,conditions]) field.addEventListener('change',showFormat);
+for (const field of [format,venue,opponent,movement,conditions,camera,replays]) field.addEventListener('change',showFormat);
 document.getElementById('options').addEventListener('click', () => {
   document.getElementById('options').setAttribute('aria-expanded','true');
   pairing = G.twoPlayer;
   if (!G.twoPlayer) movement.value = G.manual ? 'manual' : 'assisted';
   venue.value = G.venue;
   conditions.value = G.conditions;
+  camera.value = closeUp ? 'close' : 'court';
+  replays.value = autoReplay ? 'slow' : 'off';
   format.value = G.format;
   opponent.value = G.level;
   showFormat();
@@ -1496,6 +1597,10 @@ if (withMatches) connectPad((i,pressed,x,y,dt,sticks) => {
     if (pressed(0)) { pauseButton.click(); return true; }
     return;
   }
+  if (replay.active) {
+    if (pressed(0) || pressed(7)) { tap(); draw(); return true; }
+    return;
+  }
   const active = !G.twoPlayer || (G.phase === 'rally' ? G.ball.by !== i : G.server === i);
   if (G.match) {
     const pick = pressed(2) ? (currentShot(i)==='topspin' ? 'drive' : 'topspin') :
@@ -1540,17 +1645,23 @@ window.addEventListener('blur', () => {
   releaseFeet();
   // Sizing the embedded court keeps play in the same page; leaving the page pauses it.
   try { if (window.parent !== window && window.parent.document.hasFocus()) return; } catch { /* Other origins cannot share focus state. */ }
-  if (G.phase !== 'over') setPaused(true);
+  if (G.phase !== 'over' || replay.active) setPaused(true);
 });
 window.addEventListener('pagehide', () => { cancelAnimationFrame(raf); audio?.close(); });
 document.addEventListener('courtviewchange',()=>{fitCourt();draw();});
-new ResizeObserver(fitCourt).observe(stage);
+// Switching back to a local pitch can resize the iframe but leave the
+// stage the same size once the broadcast padding has gone.
+const courtSize = new ResizeObserver(fitCourt);
+courtSize.observe(stage);
+courtSize.observe(document.documentElement);
 document.addEventListener('fullscreenchange', fitCourt);
 if (!G.drill && !G.classic) G.match = newMatch(G.format,G.first);
 fit(); bake(); startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from far (-) to near (+), y is across court, z is height.',
   mode: G.drill ? challenge + '-drill' : G.match?.format ?? 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
+  camera: projection.focus == null ? 'court' : 'close', autoReplay:!!(courtRenderer && G.match && autoReplay),
+  replay: replay.active ? {speed:.5,progress:replay.sample().progress,focus:projection.focus,ball:replay.sample().frame.ball} : null,
   manual:G.manual, twoPlayer:G.twoPlayer, pads, shots:[currentShot(0),currentShot(1)], immersive:!!projection.immersive, speed:+G.who[0].moved.toFixed(2),
   view: courtRenderer && !G.classic ? '3D' : 'pixel', match: G.match, opponent: G.twoPlayer ? 'local' : G.level,
   venue: showCourt() ? G.venue : 'local', conditions:G.match ? G.conditions : null, collection: G.collection && {...G.collection,elapsed:G.timer},
