@@ -48,6 +48,13 @@ export function groundSet(stroke:string|undefined,height:number,prepare:number,d
   return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*Math.sin(Math.PI*drive)
 }
 
+// At the top of a backhand take-back the guide shoulder can follow the
+// handle a little. Ease the constraint out before the forward swing so
+// the ball, even on a stretched return, still dictates impact.
+export function guideRetraction(distance:number,armSpan:number,wind:number) {
+  return Math.max(0,distance-armSpan-.034)*smoothstep(wind,.25,.76)
+}
+
 // Cubic Hermite offset for the racquet head. The set and finish ease to
 // rest, but the incoming and outgoing curves share a velocity at impact.
 export function strokeOffset(u:number,seconds:number,after:boolean){
@@ -136,7 +143,9 @@ export function racquetArc(wing:number,slope:number,stroke:string|undefined,serv
     const kick=serving && stroke==='topspin'
     return lerp(1.44,kick?-.72:serving && stroke==='slice'?3.26:3.73,through)
   }
-  const finish=stroke==='volley'?.31:stroke==='slice'?-.43:stroke==='drop'?.03:
+  // Carry the cut out towards the target. A drop absorbs the pace
+  // with the head still above the hands, a slice skims just below.
+  const finish=stroke==='volley'?.31:stroke==='slice'?-.18:stroke==='drop'?.28:
     stroke==='lob'?1.25:stroke==='topspin'?2.7:2.36
   const start=stroke==='volley'?Math.max(.18,Math.atan(slope)):Math.atan(slope)
   const angle=lerp(start,finish,through)
@@ -254,12 +263,18 @@ export function createSteps(){
         // Finish the more advanced stride in 50 ms to take the weight.
         const landing=moving && feet[0].air && feet[1].air
           ? (feet[0].air>feet[1].air ? feet[0] : feet[1]) : null
-        for(const foot of feet){
+        // When both feet need to move, open the stance in the direction
+        // of travel first. Keep the rig's left and right indices stable.
+        const leadX=.06*dx/dt,leadZ=.06*dz/dt
+        for(let i=0;i<2;i++){
+          const foot=feet[leadX>0 ? 1-i : i]
           // On a volley the opposite foot steps into the shot. Offset the
           // whole stance so the other foot can keep its existing foothold.
-          const tx=foot.side*.194+.06*dx/dt,tz=advance-foot.side*stance+.06*dz/dt
+          const tx=foot.side*.194+leadX,tz=advance-foot.side*stance+leadZ
           const yaw=foot.side*.15+stance*3
-          const narrow=plant && foot.x*foot.side<.14
+          // The trailing foot lands ahead of its mark on purpose. Judge
+          // width once the hips catch up or it can lift again immediately.
+          const narrow=plant && (foot.x-leadX)*foot.side<.14
           // A chase can end exactly on the stance marks with a shoe
           // pointing down the sideline. Turn it on the next free step.
           const twisted=!plant && speed<.1 && Math.abs(foot.yaw-yaw)>.35

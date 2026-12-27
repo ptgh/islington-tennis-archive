@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, groundSet, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -285,6 +285,21 @@ test('arrow taps fine-tune serves and queued returns without changing the stroke
   assert.equal(moveAim(lob,'ArrowDown',1,true).x,-7.5);
   assert.equal(moveAim(lob,'ArrowLeft',1,true).y,1.2);
   assert.deepEqual(lob,{x:-7.5,y:1,serve:false,style:'lob',queuedAt:.3});
+});
+
+test('the arrow keys follow the screen on a diagonal match court, even for fine adjustments',()=>{
+  for(const camera of [{x:1,y:1,elevation:Math.PI/6},{x:.81,y:1.22,elevation:1}]){
+    for(const serve of [false,true])for(const fine of [true,false]){
+      const start={x:-4.3,y:-2,serve};
+      for(const [key,x,y] of [['ArrowUp',0,-1],['ArrowRight',1,0],['ArrowDown',0,1],['ArrowLeft',-1,0]] as const){
+        const aim=moveAim(start,key,1,fine,camera);
+        const dx=aim.x-start.x,dy=aim.y-start.y;
+        const right=dx*camera.x-dy*camera.y,down=(dx*camera.x+dy*camera.y)*Math.sin(camera.elevation);
+        assert.ok(right*x+down*y>0 && Math.abs(right*y-down*x)<1e-10,key);
+        assert.ok(Math.abs(Math.hypot(dx,dy)-(fine?.2:.6))<1e-10);
+      }
+    }
+  }
 });
 
 test('diagonal pad aim follows screen axes at both ends and retains analog precision on stretched courts',()=>{
@@ -1061,6 +1076,20 @@ test('small weight shifts stay grounded and a moving plant takes short adjustmen
   }
 });
 
+test('a short shuffle through contact leads with the outside shoe on either wing',()=>{
+  for(const fps of [30,60,120])for(const side of [-1,1])for(const speed of [.88,1.42,1.55]){
+    const step=createSteps(), lifted=new Set<number>();
+    for(let i=0;i<=fps*.3;i++){
+      const time=Math.floor(i*150/fps)/150;
+      const {feet}=step(time,side*speed*time,0,side*.095,true);
+      assert.ok(feet.some(f=>f.lift<1e-8),'keep a support foot down');
+      for(const foot of feet)if(foot.lift>.001)lifted.add(foot.side);
+      assert.ok(feet[1].x-feet[0].x>.2,'maintain an open stance');
+    }
+    assert.deepEqual([...lifted],[side,-side],'lead, then bring the trailing foot across');
+  }
+});
+
 test('a final adjustment step braces the outside leg before a wide return',()=>{
   for(const side of [-1,1])for(const fps of [30,60,120]){
     const update=createSteps();
@@ -1116,6 +1145,28 @@ test('groundstrokes prepare for ball height and a drop has a shorter cut than a 
   }
   for(const style of ['drive','slice','drop','topspin','lob']){
     assert.ok(groundSet(style,1.1,1,0)>groundSet(style,.36,1,0));
+  }
+});
+
+test('a high backhand keeps the guide hand in reach and releases the constraint before impact',()=>{
+  const span=.428;
+  for(const distance of [.36,.432,.51,.56]){
+    const set=guideRetraction(distance,span,1);
+    assert.ok(distance-set<=span+.048,'the guide shoulder can reach the handle');
+    assert.ok(set>=0 && (distance>span || set===0));
+    let previous=set;
+    for(let step=1;step<=30;step++){
+      const correction=guideRetraction(distance,span,1-step/30);
+      assert.ok(correction<=previous);
+      previous=correction;
+    }
+    assert.equal(guideRetraction(distance,span,.2),0,'contact is independent of the guide arm');
+  }
+  for(const wing of [-1,1]){
+    const rise=(shot:string,u:number)=>Math.sin(racquetArc(wing,.25,shot,false,u));
+    assert.equal(rise('slice',0),rise('drop',0));
+    assert.ok(rise('slice',1)<0 && rise('slice',1)>-.25);
+    assert.ok(rise('drop',1)>.2);
   }
 });
 

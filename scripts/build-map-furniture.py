@@ -1472,21 +1472,31 @@ def park_models():
     post = model("parkStandard", (.042, .082, .065), 248)
     pane = model("parkOpal", (.98, .85, .55), 248)
     collar = model("parkBrass", (.55, .34, .125), 248)
-    # Turned foot, tapered socket and a vented, peaked rain cap. The six
-    # original opal panels stay centred on the light pool below the post.
+    # Flared cast shoe and a stepped socket under the six original panes.
+    # Match the shaft to the hexagonal lantern and keep the post centred
+    # over its existing pool of light.
     sweep(post, [(0, z, r, 0) for z, r in [
-        (0, .18), (.125, .18), (.19, .144), (.84, .112), (.99, .077),
-        (3.46, .056), (3.56, .098), (3.66, .103), (3.74, .236)]])
-    sweep(collar, [(0, .82, .121, 0), (0, .875, .14, 0), (0, .94, .102, 0)])
+        (0, .18), (.094, .18), (.15, .153), (.23, .139), (.87, .112),
+        (.99, .077), (3.43, .056), (3.52, .114), (3.61, .087),
+        (3.70, .247), (3.757, .247)]], 6)
+    sweep(collar, [(0, .812, .113, 0), (0, .86, .143, 0), (0, .93, .094, 0)], 6)
     sweep(pane, [(0, 3.74, .206, 0), (0, 4.31, .32, 0)], 6)
-    sweep(post, [(0, 4.31, .385, 0), (0, 4.36, .385, 0),
-                 (0, 4.39, .307, 0), (0, 4.522, .102, 0),
-                 (0, 4.565, .102, 0), (0, 4.593, .076, 0)], 6)
-    sweep(collar, [(0, 4.582, .049, 0), (0, 4.629, .075, 0), (0, 4.68, .029, 0)], 6)
+    sweep(post, [(0, 4.296, .385, 0), (0, 4.354, .385, 0),
+                 (0, 4.404, .258, 0), (0, 4.51, .113, 0),
+                 (0, 4.565, .13, 0), (0, 4.598, .062, 0)], 6)
+    sweep(collar, [(0, 4.587, .036, 0), (0, 4.624, .079, 0), (0, 4.68, .021, 0)], 6)
+    sweep(collar, [(0, 4.265, .314, 0), (0, 4.299, .37, 0)], 6)
     for i in range(6):
         first = len(post.verts)
-        sweep(post, [(.207, 3.73, .026, 0), (.32, 4.32, .026, 0)], 4)
+        sweep(post, [(.207, 3.74, .026, 0), (.32, 4.31, .023, 0)], 4)
         turn_recent(post, first, tau*i/6+tau/4, 'Z')
+    # Fit a shallow arch over each sloping pane, 9 mm proud of the opal.
+    arch = [(-.155, 4.30), (-.142, 4.155), (-.113, 4.224), (-.055, 4.26),
+            (.055, 4.26), (.113, 4.224), (.142, 4.155), (.155, 4.30)]
+    for i in range(6):
+        turn = Matrix.Rotation((i+.5)*tau/6, 3, 'Z')
+        post.faces.new([post.verts.new(turn @ Vector((.009+cos(tau/12)*(.32+.2*(z-4.31)), y, z)))
+                        for y, z in arch])
 
     def bloom(petals, centre, x, y, z, radius, phase):
         # A scalloped, upward-facing flower with a raised centre. The
@@ -3082,6 +3092,13 @@ for name, (mesh, bm) in parts.items():
             if any(v.co.y > 0 or v.co.y < -.3 for v in face.verts):
                 continue
             if face.normal.y > -.99 and face.normal.z < .99:
+                bm.faces.remove(face)
+    if name in ("parkStandard", "parkBrass"):
+        # Orient the closed glazing bars and brass lip before removing
+        # the ends hidden in the socket, roof and paving.
+        hidden = (0, 3.74, 4.31) if name == "parkStandard" else (4.265, 4.299)
+        for face in list(bm.faces):
+            if any(all(abs(v.co.z-z) < .001 for v in face.verts) for z in hidden):
                 bm.faces.remove(face)
     if name in ("parkCanvas", "parkPiping"):
         # Adjacent stripes meet along the entire folded edge.

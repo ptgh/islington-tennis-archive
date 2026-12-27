@@ -240,6 +240,8 @@ function footwork(dt,i=0) {
   if (side) G.ball.y = p.y-endOf(i)*.42;
 }
 const choosingServe = (i=0) => G.phase === 'serve-wait' && G.server === i;
+const receivingServe = () => embeddedCourt && G.match && !G.twoPlayer && G.server === 1 &&
+  (G.phase === 'serve-wait' || G.phase === 'toss');
 const currentShot = i => choosingServe(i) ? G.serve : G.who[i].shot;
 const shotLabel = (key,serve) => serve && key === 'drive' ? 'Flat' : serve && key === 'topspin' ? 'Kick' : key[0].toUpperCase()+key.slice(1);
 const showCourt = () => !!G.match && G.venue !== 'local';
@@ -513,6 +515,9 @@ function selectedTarget(serve = false, i = 0) {
 }
 function aim() {
   if (G.match && G.phase === 'rally' && G.ball.hit) return null;
+  // A receiver can line up the return before the serve, but only an
+  // intentional movement shows a target. The hit still waits for play.
+  if (receivingServe()) return G.who[0].aimPoint ? selectedTarget() : null;
   if (canAimFollow()) return G.queuedHit ? G.shotTarget : selectedTarget();
   if (returning() && (G.phase === 'serve-wait' || G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
     return G.queuedHit ? G.shotTarget : selectedTarget();
@@ -524,7 +529,9 @@ function aim() {
   return null;
 }
 function adjustableTarget(i, adjustReturn) {
-  if (aimDrag || (G.phase === 'toss' && !returning())) return;
+  if (aimDrag) return;
+  if (receivingServe()) return selectedTarget();
+  if (G.phase === 'toss' && !returning()) return;
   if (G.queuedHit && !(adjustReturn && G.match && G.phase === 'rally' && G.ball.by !== i)) return;
   return aim();
 }
@@ -1040,7 +1047,7 @@ function drawLocator(target) {
   place('far',G.who[1]);
   place('flight',G.ball);
   place('sight',target);
-  place('service-box',target && G.phase==='serve-wait' && {x:3*Math.sign(target.x),y:2.3*Math.sign(target.y)});
+  place('service-box',target?.serve && G.phase==='serve-wait' && {x:3*Math.sign(target.x),y:2.3*Math.sign(target.y)});
   place('bounce',G.phase==='rally' && !G.ball.landed && !G.ball.volley && G.ball.land);
 }
 let drawnBall;
@@ -1290,7 +1297,7 @@ document.addEventListener('keydown', e => {
     if (target) {
       e.preventDefault();
       const fine = G.match && !e.repeat && (target.serve || G.queuedHit);
-      setAim(0,moveAim(target,e.key,G.side,fine));
+      setAim(0,moveAim(target,e.key,G.side,fine,courtRenderer && G.match && !G.baseline && projection));
       draw();
     }
   }
@@ -1401,7 +1408,7 @@ function renderControls() {
     hint = sameServer ? situation + (G.faults ? ' · Second serve' : '') + ' · A / ✕ to serve' :
       situation ? situation + ' · ' + action : action;
   } else if (G.match && G.phase === 'toss') {
-    hint = G.twoPlayer ? playerNames()[G.server] + ' · Hit again for power' : G.server ? 'Get ready to return' : 'Hit again at the top for power';
+    hint = G.twoPlayer ? playerNames()[G.server] + ' · Hit again for power' : G.server ? 'Aim now · Hit after the serve' : 'Hit again at the top for power';
   } else if (G.match && G.phase === 'rally') {
     hint = G.ball.by === 0 ? (G.rush ? 'Moving to the net' : 'Choose your next shot') :
       G.queuedHit ? (G.ball.volley ? 'Volley ready' : shotLabel(G.shotTarget.style) + ' queued') :
