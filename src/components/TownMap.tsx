@@ -418,15 +418,22 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const top=(layers?.height?layers.bottom-bounds.top:122)+32
         return {left:24,right:width-24,top,bottom:Math.max(top+12,sheet.offsetTop-68)}
       }
-      // Short landscape places the zoom strip beside the visit bar. Frame a
-      // selected court in the clear space above it, away from the booking menu.
-      if(mobile&&height<540&&runtimeRef.current.activeVisitId){
+      // Short phones have a horizontal zoom strip. Use the open space
+      // beside the visit bar in landscape, or above/below the strip in portrait.
+      if(mobile&&runtimeRef.current.activeVisitId){
         const bar=host.parentElement?.querySelector('.visit-bar')?.getBoundingClientRect()
         const tools=host.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect()
-        if(bar&&tools&&bounds.right-bar.right>180){
-          const top=68, bottom=bar.top-bounds.top-5
-          if(bottom-top<135)return {left:bar.right-bounds.left+5,right:width-12,top,bottom:Math.max(top+60,tools.top-bounds.top-6)}
-          return {left:90,right:width-24,top,bottom}
+        if(bar&&tools&&tools.width>tools.height){
+          const layers=host.parentElement?.querySelector('.layer-controls')?.getBoundingClientRect()
+          const top=layers?.height?layers.bottom-bounds.top+5:68
+          const bottom=bar.top-bounds.top-5
+          const aboveTools=tools.top-bounds.top-5, belowTools=tools.bottom-bounds.top+5
+          if(bounds.right-bar.right>180){
+            if(bottom-top<135)return {left:bar.right-bounds.left+5,right:width-12,top,bottom:Math.max(top+60,aboveTools)}
+            return {left:90,right:width-24,top,bottom}
+          }
+          const [start,end]=aboveTools-top>bottom-belowTools?[top,aboveTools]:[belowTools,bottom]
+          return {left:24,right:width-24,top:start,bottom:Math.max(start+60,end)}
         }
       }
       const panel=sheet?.getBoundingClientRect()
@@ -513,6 +520,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       setBusRide(world.busRideStatus())
       return true
     }
+    let arrivingCourt:number|undefined
     const visitCourt=(id:string,immediate=false)=>{
       if(game)return
       const venue=venues.find(item=>item.id===id),site=otherCourtPins.find(item=>item.id===id)
@@ -522,6 +530,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       // A single-court site has the same enclosure from the list or a tap.
       // Multi-court visits still frame the whole site unless a court was picked.
       const {activeVisitId,activeCourtId}=runtimeRef.current
+      arrivingCourt=activeVisitId===id?activeCourtId:undefined
       const focus=sourceCourts.length===1 ? sourceCourts[0] :
         activeVisitId===id ? sourceCourts.find(c=>c.id===activeCourtId) : undefined
       if(focus){
@@ -703,6 +712,12 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         if(!court)outline.removeAttribute('points')
       }
       if(!corners.length)return
+      // Start once the flight has landed. The polygon belongs to the picked
+      // view, so zoom, hover and pausing the world never restart its fade.
+      if(arrivingCourt!==undefined&&id===arrivingCourt&&id===activeCourtId){
+        outline.classList.add('court-arrival')
+        arrivingCourt=undefined
+      }
       const points=corners.map(({x,z})=>{
         projection.set(x,.016,z).project(camera)
         return ((1+projection.x)*width/2).toFixed(1)+','+((1-projection.y)*height/2).toFixed(1)
@@ -1119,7 +1134,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       </section>}
       {busRide&&<div ref={busPinRef} className="bus-tour-marker" aria-hidden="true" style={{display:'none'}}><span><Icon name="bus" size={14}/> {busRide.id}</span></div>}
       {BOROUGH_NEIGHBOURS.map(place=><div className="borough-neighbour" aria-hidden="true" key={place.name} ref={element=>{if(element)neighbourRefs.current.set(place.name,element);else neighbourRefs.current.delete(place.name)}} style={{display:'none'}}><span>{place.name}</span></div>)}
-      <svg className="court-outline" aria-hidden="true"><polygon ref={courtOutlineRef}/></svg>
+      <svg className="court-outline" aria-hidden="true"><polygon key={activeVisitId?activeCourtId:undefined} ref={courtOutlineRef}/></svg>
       {visitViews?.map(({id,x,z},i)=><span className="court-view-number" key={id} aria-hidden="true" style={{display:'none'}}
         ref={label=>{
           if(label)viewRefs.current.set(id,{position:new THREE.Vector3(x,.03,z),label})

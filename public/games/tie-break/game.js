@@ -1,7 +1,7 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
-import { newMatch, server, award, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
+import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, receivingStance } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
@@ -615,7 +615,7 @@ function pointEnd(winner, text) {
     setStatus(victory(winner));
   } else {
     G.phase = 'point-end';
-    setStatus(G.match ? result + ' · ' + playerNames()[winner] + ' · ' + text : text);
+    setStatus(G.match ? pointCall(result, winner, text, playerNames()) : text);
   }
   renderHud();
 }
@@ -706,8 +706,8 @@ function land(b) {
     return;
   }
   if ((returning() || G.follow) && b.by === 0) return scoreBounce(b, far && Math.abs(b.x) <= COURT_X && Math.abs(b.y) <= COURT_Y);
-  if (!far) return pointEnd(1 - b.by, G.twoPlayer || b.by === 0 ? 'net' : 'rival netted it');
-  if (Math.abs(b.x) > COURT_X || Math.abs(b.y) > COURT_Y) pointEnd(1 - b.by, G.twoPlayer || b.by === 0 ? 'out' : 'rival hit it out');
+  if (!far) return pointEnd(1 - b.by, G.match || b.by === 0 ? 'net' : 'rival netted it');
+  if (Math.abs(b.x) > COURT_X || Math.abs(b.y) > COURT_Y) pointEnd(1 - b.by, G.match || b.by === 0 ? 'out' : 'rival hit it out');
 }
 function stepBall(b, dt) {
   if (b.held) return;
@@ -728,7 +728,7 @@ function stepBall(b, dt) {
     if (G.phase === 'rally') {
       b.judged = true;
       if (b.kind === 'serve') fault('net');
-      else pointEnd(1 - b.by, G.twoPlayer || b.by === 0 ? 'net' : 'rival netted it');
+      else pointEnd(1 - b.by, G.match || b.by === 0 ? 'net' : 'rival netted it');
     }
   }
   if (G.manual && G.phase === 'rally' && (G.twoPlayer || b.by === 1) && b.landed &&
@@ -1323,7 +1323,7 @@ function renderControls() {
   } else if (G.phase === 'serve-wait' && G.server === 0) {
     const action = coarsePointer.matches ? 'Tap the court' : 'Click the court or press Space';
     hint = G.faults ? 'Second serve · ' + action : action + ' to serve';
-  } else if (G.phase === 'over') hint += G.match ? (usingPad || G.twoPlayer ? ' · View for stats · A / ✕ to replay' : ' · Match for stats · Tap for rematch') : ' · Select the court to play again';
+  } else if (G.phase === 'over') hint += G.match ? (usingPad || G.twoPlayer ? ' · View for stats · A / ✕ for rematch' : ' · Match for stats · Tap for rematch') : ' · Select the court to play again';
   else if (G.phase === 'rally' && G.rally === 1) hint = 'Aim on the far side to return the ball';
   if (G.manual && !G.paused && G.phase === 'rally') {
     if (G.twoPlayer) {
@@ -1517,7 +1517,7 @@ function showFormat() {
     el.textContent = 'P' + (i+1) + (ready ? ' connected' : ' waiting');
   });
   document.getElementById('movement-guide').hidden = movement.disabled || movement.value !== 'manual';
-  document.getElementById('reset-note').textContent = settingsOnly() ? 'Apply changes and keep the current score.' : 'A new match resets the score. Your best rally stays saved.';
+  document.getElementById('reset-note').textContent = settingsOnly() ? 'Apply changes and keep the current score.' : 'New matches reset the score and keep your best rally.';
   const start = document.querySelector('#setup button[value=new]');
   start.disabled = pairing && !hasBoth();
   start.textContent = classic ? 'Play archive' : settingsOnly() ? 'Apply changes' : 'Start match';

@@ -61,7 +61,7 @@
     <button id="plan" type="button" aria-label="Plan this drill locally" aria-haspopup="dialog">Plan locally</button>
   </nav>
   <dialog id="setup" aria-labelledby="setup-heading">
-    <h2 id="setup-heading">Match centre</h2>
+    <h2 id="setup-heading" tabindex="-1" autofocus>Match centre</h2>
     <p id="summary"></p>
     <table aria-label="Match statistics">
       <thead><tr><th>Current match</th><th>You</th><th>Rival</th></tr></thead>
@@ -136,8 +136,10 @@
         Left stick to move, RB / R1 to sprint. Aim with the right stick and hit with A / ✕ or RT / R2.
       </section>
       <p id="movement-guide" hidden>Move with the left stick, WASD or touch pad. Aim with the right stick, arrows or a tap. Hold RB or Shift to sprint.</p>
-      <p id="reset-note">Starting a new match clears this score. Your best rally stays saved.</p>
-      <div><button value="cancel" autofocus>Back to court</button><button value="new">Start match</button></div>
+      <div id="match-actions">
+        <p id="reset-note"></p>
+        <button value="cancel">Back to court</button><button value="new">Start match</button>
+      </div>
     </form>
   </dialog>
   <dialog id="guide" aria-labelledby="guide-heading">

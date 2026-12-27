@@ -176,6 +176,7 @@ html:not(.has-models) :is(.model-guide,#venue-choice){display:none}
 #setup{font-variant-numeric:tabular-nums;width:min(676px,calc(100% - 18px));box-shadow:0 18px 54px #091f2259}
 #setup[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:26px;align-items:start}
 #setup h2{font-size:29px;letter-spacing:-.025em}
+html:not([data-keyboard]) #setup-heading:focus{outline:none}
 #setup :is(h2,#summary){grid-column:1/-1}
 #setup #summary{margin:5px 0 15px;color:#526654;font-size:13px}
 #setup thead th{padding-block:6px}
@@ -184,11 +185,6 @@ html:not(.has-models) :is(.model-guide,#venue-choice){display:none}
 #setup select:disabled{opacity:.55}
 #setup button:hover{filter:brightness(.95)}
 #setup #movement-guide{font-size:12px;color:#375743;padding:10px 12px;background:#e9efe1;border-radius:9px;margin:0}
-@media(max-width:625px){
-  #setup[open]{grid-template-columns:minmax(0,1fr)}
-  #setup table{order:1;margin-top:12px}
-  #setup tbody :is(th,td){padding-block:2px}
-}
 #setup p{margin:7px 0}
 #summary{font-size:14px}
 #setup table{width:100%;font-size:13px;line-height:1.6;border-block:1px solid #d3dccf;padding-block:6px}
@@ -215,7 +211,25 @@ html:not(.paired) #ends,.paired :is(#shots,#run){display:none}
 #ends{width:100%;padding:3px 0;font-size:13px;grid-column:1/-1}
 #ends b{padding:3px 7px;border-radius:6px;background:#216455;color:white}
 #ends>span+span b{background:#ab4c31}
-#setup #reset-note{font-size:12px;margin:0;color:#526654}
+#setup #reset-note{font-size:12px;margin:0;color:#526654;width:100%}
+#setup #match-actions{flex-wrap:wrap;gap:10px 8px}
+/* Let the settings and stats scroll together above the match actions. */
+@media(max-width:625px),(max-height:540px){
+  #setup[open]{padding-bottom:0;scroll-padding-bottom:112px}
+  #setup #match-actions{position:sticky;bottom:0;padding:8px 0 12px;border-top:1px solid #d3dccf;background:var(--paper);font-size:14px;row-gap:7px;box-shadow:0 -6px 6px var(--paper)}
+  #setup select{font-size:16px}
+}
+@media(max-width:625px){
+  #setup[open]{grid-template-columns:minmax(0,1fr);row-gap:6px}
+  #setup h2{font-size:26px}
+  #setup #summary{margin:0 0 3px}
+  #setup form{display:contents}
+  #setup label{font-size:13px}
+  #setup table{order:1;border:0;padding:0}
+  #setup thead th{padding-block:3px}
+  #setup tbody :is(th,td){padding-block:3px}
+  #setup #match-actions{order:2}
+}
 .full .court-tools{width:min(100%,604px);flex-wrap:wrap}
 #shots{width:100%;display:flex;gap:3px;border-bottom:1px solid #d8dece;padding-bottom:5px}
 #shots button{padding:6px 3px;min-height:42px}
@@ -237,7 +251,6 @@ html:not(.paired) #ends,.paired :is(#shots,#run){display:none}
   #options{font-size:12px;padding:0 7px}
   #shots{gap:1px}
   #shots button{font-size:clamp(10px,3.35vw,12px);min-height:44px;padding:4px 1px}
-  #setup select{font-size:16px}
   #sets{font-size:11px}
 }
 @media(max-width:330px){
@@ -330,4 +343,8 @@ html:not(.paired) #ends,.paired :is(#shots,#run){display:none}
 @media(max-width:540px){
   #replay-bar{padding-left:6px;gap:9px}
   #replay-bar #skip{padding:0 9px}
+}
+@media(max-width:759px) and (min-height:461px){
+  #replay-bar{padding-bottom:5px;border-bottom:1px solid #d8dece}
+  #replay-bar #skip{min-height:44px}
 }

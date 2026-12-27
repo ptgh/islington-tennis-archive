@@ -148,8 +148,8 @@
   }
 
   /* The existing phone layers sit below the new navigation row. */
-  .app .map-footer { top: 132px; }
-  .app .traffic-cameras { top: 180px; }
+  .app { --map-panel-top: 132px; }
+  .app .map-footer { top: var(--map-panel-top); }
 }
 
 @media(max-width:499px) {
@@ -264,7 +264,7 @@
   html[data-map-short] .app .map-stations__panel {
     max-height: calc(var(--app-visible-height) - 152px - env(safe-area-inset-bottom));
   }
-  .app.panel-closed:not(.court-visit) .map-footer .layer-controls { display: flex; }
+  .app.panel-closed .map-footer .layer-controls { display: flex; }
 }
 /* Without WebGL, leave the directory available and keep its status clear of
    the phone sheet and the two navigation rows. */
@@ -316,40 +316,52 @@
 @media(max-width:499px), (min-height:540px) and (max-width:760px){
   .app.panel-closed:not(.court-visit) .map-toolbar { bottom: calc(145px + env(safe-area-inset-bottom)); }
 }
-@media(max-width:760px) and (max-height:610px){
-  .app.panel-closed .traffic-cameras { left: 19px; right: auto; }
-}
 /* Keep all five phone layer controls on one line, clear of the court pins. */
 .traffic-cameras > .pill svg { display: none; }
-@media(min-width:320px) and (max-width:499px) and (min-height:540px){
-  .app.panel-closed:not(.court-visit) {
-    --camera-width: clamp(54px, 16vw, 70px);
+@media(max-width:760px){
+  .app.panel-closed {
+    --camera-width: 88px;
     --layer-inset: 19px;
+    --layer-top: var(--map-panel-top);
   }
-  .app.panel-closed:not(.court-visit) .map-footer {
+  .app.panel-closed .map-footer {
+    top: var(--layer-top);
     left: var(--layer-inset);
     right: calc(var(--layer-inset) + var(--camera-width) + 7px);
   }
-  .app.panel-closed:not(.court-visit) .traffic-cameras {
-    top: 132px;
+  .app.panel-closed .traffic-cameras {
+    top: var(--layer-top);
     left: auto;
     right: var(--layer-inset);
   }
+  .app.panel-closed .map-footer .layer-controls { gap: 2px; }
+  .app.panel-closed .map-footer .layer-controls .pill { min-height: 44px; }
+  .app .traffic-cameras > .pill {
+    width: var(--camera-width);
+    min-height: 48px;
+    padding: 0 6px;
+    gap: 5px;
+    border-radius: 12px;
+  }
+  .app .traffic-cameras > .pill svg { display: block; }
+}
+@media(max-width:499px){
+  .app.panel-closed { --camera-width: clamp(54px, 16vw, 70px); }
   .app .map-footer .layer-controls { flex: 1; }
   .app .map-footer .layer-controls .pill, .app .traffic-cameras > .pill {
     flex: 1 0 auto;
     flex-direction: column;
     padding: 0 2px;
     min-width: 44px;
-    min-height: 44px;
     gap: 3px;
     font-size: clamp(10px, 2.85vw, 11px);
   }
-  .app .traffic-cameras > .pill { width: var(--camera-width); min-height: 48px; border-radius: 12px; }
-  .app .traffic-cameras > .pill svg { display: block; }
 }
 @media(max-width:360px){
-  .app.panel-closed:not(.court-visit) { --layer-inset: 12px; }
+  .app.panel-closed { --layer-inset: 12px; }
+}
+@media(max-width:499px) and (max-height:354px){
+  .app.panel-closed:not(.court-visit) { --layer-top: 105px; }
 }
 @media(min-width:500px) and (max-width:760px) and (max-height:539px){
   .app .app-header { display: flex; top: 8px; left: 12px; right: 12px; gap: 6px; }
@@ -357,8 +369,7 @@
   .app .app-header .brand span { display: none; }
   .app .app-header .map-header-tools { width: auto; }
   .app .app-header .map-header-group .pill { padding-inline: 3px; font-size: 11px; }
-  .app.panel-closed:not(.court-visit) .traffic-cameras { left: auto; right: 19px; }
-  .app.panel-closed .map-footer { top: 73px; left: 17px; right: auto; }
+  .app { --map-panel-top: 70px; }
 }
 
 .app-header :is(.lighting-popover,.weather-panel) { padding: 14px 18px; color: var(--ink); font-size: 13px; }
@@ -404,7 +415,7 @@
 @media(max-width:760px){
   .app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) {
     transform: none;
-    top: calc(var(--app-visible-top,0px) + 132px);
+    top: calc(var(--app-visible-top,0px) + var(--map-panel-top));
     right: calc(100vw - var(--app-visible-left,0px) - var(--app-visible-width,100vw) + 19px);
     width: min(352px,calc(var(--app-visible-width,100vw) - 38px));
     max-height: calc(var(--app-visible-height,100dvh) - 158px - env(safe-area-inset-bottom));
@@ -415,7 +426,14 @@
   .app .camera-search input { font-size: 16px; }
 }
 @media(min-width:500px) and (max-width:760px) and (max-height:539px){
-  .app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) { top: calc(var(--app-visible-top,0px) + 70px); max-height: calc(var(--app-visible-height,100dvh) - 92px); }
+  .app :is(.traffic-cameras-panel,.map-toolbar .quality-panel) { max-height: calc(var(--app-visible-height,100dvh) - 92px); }
+}
+@media(max-width:760px){
+  /* Keep the visit actions available while the active map card scrolls. */
+  .app.court-visit :is(.app-header .places-panel,.app-header .weather-panel,.app-header .lighting-popover,
+    .traffic-cameras-panel,.map-toolbar .quality-panel) {
+    max-height: calc(var(--app-visible-height,100dvh) - var(--map-panel-top) - var(--visit-clearance));
+  }
 }
 @media(max-width:1000px) and (max-height:600px) {
   .app:has(.map-view-panel) .map-bottom-actions { visibility: hidden; }

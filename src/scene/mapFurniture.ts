@@ -355,8 +355,8 @@ export function createParkGate(){
 
 /** One accessory mesh per existing court seat, in the same local frame.
  * The paving, holdall and racquet share one instanced draw. */
-export function createMapCourtKit(club?:'wimbledon'|'queens'){
-  const pieces = [[parts.benchFlags,'#afa797'],[parts.courtBag,'#c25a36'],
+export function createMapCourtKit(club?:'wimbledon'|'queens',bagColour='#c25a36'){
+  const pieces = [[parts.benchFlags,'#afa797'],[parts.courtBag,bagColour],
     [parts.bagStraps,'#243a42'],[parts.bagPiping,'#f0d8ac'],
     [parts.courtFlask,'#318f91'],[parts.courtBalls,'#e4f74b'],
     [club?parts.racquetHoop:parts.parkHoop,'#135442'],[club?parts.racquetCord:parts.parkCord,'#fff2cb'],

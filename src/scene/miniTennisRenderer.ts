@@ -127,6 +127,29 @@ function paintCourt(surface:string) {
   return texture
 }
 
+// One continuous seam wraps the felt. Mipmaps blend it back into the
+// yellow at map scale, where keeping the ball in sight matters most.
+function ballFelt(){
+  const canvas=document.createElement('canvas')
+  canvas.width=256
+  canvas.height=128
+  const ctx=canvas.getContext('2d')!
+  ctx.fillStyle='#e1ed59'
+  ctx.fillRect(0,0,256,128)
+  ctx.beginPath()
+  for(let x=-4;x<=260;x++)ctx.lineTo(x,64+32*Math.cos(x*Math.PI/64))
+  ctx.strokeStyle='#b8c839'
+  ctx.lineWidth=5
+  ctx.stroke()
+  ctx.strokeStyle='#fffde7'
+  ctx.lineWidth=3
+  ctx.stroke()
+  const map=new T.CanvasTexture(canvas)
+  map.wrapS=T.RepeatWrapping
+  map.colorSpace=T.SRGBColorSpace
+  return map
+}
+
 // A separate illustrated surround for local matches in Full view. The map
 // keeps its original camera and geometry. Build only on first use.
 function parkSurround(bench:ReturnType<typeof createMapBench>){
@@ -241,6 +264,13 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
   // A smaller timber-framed scoreboard on the park windscreen. It uses
   // the same match data as the show courts and stays out of the map.
   const board=scorePanel('Islington Tennis',true,'#396b58')
+  for(const s of [-1,1]){
+    block(-15.32,1.25,s*1.86,.13,1.61,.095,fence)
+    // Low timber troughs hold planting clear of the baseline run-off.
+    block(-14.91,.1,s*6.86,.71,.2,3.94,'#865c40')
+    block(-14.91,.21,s*6.86,.76,.05,4,'#b28b60')
+    block(-14.91,.24,s*6.86,.64,.02,3.87,'#443b2e')
+  }
   block(-15.23,1.26,0,.14,1.46,4.27,'#ac7b4a')
   block(-15.13,2.01,0,.27,.07,4.38,'#e3c994')
   const face=new T.Mesh(new T.PlaneGeometry(4.12,1.32),new T.MeshBasicMaterial({map:board.texture,toneMapped:false}))
@@ -306,16 +336,16 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
   // Broken planting around the two corners leaves a quiet backdrop
   // behind the returner. Keep the path and its furniture outside the fence.
   const grassTufts:T.Matrix4[]=[],borders:T.Matrix4[]=[],rails:T.Matrix4[]=[],seats:T.Matrix4[]=[]
-  function shrub(x:number,z:number,width:number,height:number){
-    crowns.push(place(x,height*.35,z,random()*Math.PI,width,height,width*.75))
+  function shrub(x:number,z:number,width:number,height:number,base=0){
+    crowns.push(place(x,base+height*.35,z,random()*Math.PI,width,height,width*.75))
     leaves.push(new T.Color(shades[Math.floor(random()*shades.length)]))
     wash(x,z,width*1.5,'#16312499')
   }
   for(let i=0;i<23;i++)shrub(-26-random()*4,2.34*i-26,1.4+random(),.6+random()*1.61)
   for(const s of [-1,1]){
-    borders.push(place(-14.76,0,s*7.12,s*Math.PI/2,.58,.43,.37))
-    borders.push(place(-14.87,0,s*5.25,-s*Math.PI/2,.28,.32,.36))
-    for(let j=0;j<6;j++)shrub(-14.89+random()*.22,s*(8.56-j*.61),.34+random()*.18,.18+random()*.24)
+    borders.push(place(-14.94,.24,s*7.22,s*Math.PI/2,.48,.24,.24))
+    grassTufts.push(place(-14.92,.24,s*5.92,-s*Math.PI/2,.3,.42,.18))
+    for(let j=0;j<6;j++)shrub(-14.99+random()*.16,s*(8.46-j*.64),.22+random()*.09,.105+random()*.09,.24)
     for(let i=0;i<7;i++){
       const x=-14+i*3.7
       grassTufts.push(place(x,0,s*(10.5+random()*.9),random()*.35,.42,.42+random()*.24,.4))
@@ -326,6 +356,11 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
     seats.push(place(-20.45,-.02,s*13.13,Math.PI))
     wash(-16.4,s*11.3,.68,'#162820ad')
     for(const i of [-1,0,1])wash(-20.3,s*13.13+i*.55,.85,'#192c2399')
+  }
+  // A distant hedge breaks up the horizon under the boughs in close-ups.
+  for(let i=-7;i<=7;i++){
+    shrub(-35+random()*2,4.7*i,4.6,2.7+random()*1.6)
+    if(i<=2)for(const s of [-1,1])shrub(4.7*i,s*22,4.4,2.2+random()*1.3)
   }
   batch(createFoliageGeometry(),crowns,{tints:leaves,material:canopy})
   batch(bench.geometry,seats,{material:bench.material})
@@ -383,7 +418,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   floor.castShadow=false
   const posts=createMapNetPost()
   const wood=solid('#af7852'),iron=solid('#28493e')
-  const bench=createMapBench(wood,iron), accessories=createMapCourtKit()
+  const bench=createMapBench(wood,iron)
   wood.dispose()
   // Mipmapped weave stays legible close up and softens in the map view.
   const weave=document.createElement('canvas')
@@ -405,7 +440,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     seat.position.set(2.65*s,.012,-7.4)
     seat.rotation.y=Math.PI/2
     mesh(seat,bench.geometry,bench.material)
-    mesh(seat,accessories)
+    // Each player's holdall sits at the outer end of their bench.
+    mesh(seat,createMapCourtKit(undefined,s>0?'#287977':'#c25a36')).scale.z=s
     const tape=mesh(ground,cube,ivory,0,.99,s*3.06)
     tape.scale.set(.068,.081,6.13)
     tape.rotation.x=-s*.022
@@ -741,7 +777,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   }))
   shadow.rotation.x=-Math.PI/2
   scene.add(shadow)
-  const ball=mesh(scene,new T.SphereGeometry(1,24,16),new T.MeshStandardMaterial({color:'#e1ed59',emissive:'#515510',roughness:1}))
+  const felt=ballFelt()
+  const ball=mesh(scene,new T.SphereGeometry(1,24,16),new T.MeshStandardMaterial({map:felt,emissive:'#515510',roughness:1}))
   // A screen-facing sight stays round regardless of court aspect or camera.
   // A pin marks the precise contact, even across white service lines.
   function marker(incoming:boolean) {
@@ -803,7 +840,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     courtside.updateMatrixWorld()
   }
   const ray=new T.Vector3()
-  const backdrop=new T.Color('#396342')
+  const parkHaze=new T.Fog('#b5d8e2',17,56)
   let park:ReturnType<typeof parkSurround>|undefined, immersive=false, paired=false
   function pick(x:number,y:number){
     ray.set(2*x/game.innerWidth-1,1-2*y/game.innerHeight,.5).unproject(baselineCam).sub(baselineCam.position)
@@ -848,7 +885,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         courtMaterial.map=stadium?(grass??=paintCourt('grass')):indoor?(acrylic??=paintCourt('acrylic')):texture
         onVenue?.(label)
       }
-      scene.background=stadium?.background??(hall?.root.visible?hall.background:immersive?backdrop:null)
+      scene.fog=park?.root.visible?parkHaze:null
+      scene.background=stadium?.background??(hall?.root.visible?hall.background:scene.fog?.color??null)
       resize()
     }
     if(classic || !projection)return
@@ -857,7 +895,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     else lastFocus=null
     // These cutaway sets have only one back wall. Put it behind the
     // player being filmed, leaving the regular overhead views intact.
-    if(park)park.root.rotation.y=focus===0?Math.PI:0
+    if(park?.root.visible){
+      park.root.rotation.y=focus===0?Math.PI:0
+      // Soften only the distant trees, even with the camera pulled back.
+      parkHaze.near=focus==null?baselineCam.position.length()+16:17
+      parkHaze.far=parkHaze.near+39
+      parkHaze.color.set(state.conditions==='lights'?'#1b3048':state.conditions==='clear'||state.conditions==='breeze'?'#b5d8e2':'#c6d1d2')
+    }
     if(hall)hall.root.rotation.y=focus===0?Math.PI:0
     weather(state.match?state.conditions:'clear',state.time,immersive)
     if(hall?.root.visible){
@@ -875,6 +919,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       ring.material.opacity=ready?1:.82
     })
     ball.position.set(b.x*projection.x,b.z,b.y*projection.y)
+    // Use the recorded flight clock so pausing and slow motion stay in sync.
+    const spin=state.phase==='toss'?3:state.who[b.by].stroke==='slice'?-12:17
+    ball.rotation.set(.38,.57,(b.t??0)*spin*(b.by?1:-1))
     const radius=ballRadiusAt(ball.position)
     ball.scale.setScalar(radius)
     // Ground the smaller ball at the bounce without changing shot physics.
@@ -962,6 +1009,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     landing.material.map?.dispose()
     netting.dispose()
     texture.dispose()
+    felt.dispose()
     sun.shadow.dispose()
     renderer.dispose()
     if(!context.isContextLost())context.getExtension('WEBGL_lose_context')?.loseContext()

@@ -58,6 +58,15 @@ export function pressure(m, names = ['You','Rival']) {
   return '';
 }
 
+// The score belongs to the winner, but a missed return or fault belongs to the other player.
+export function pointCall(result, winner, reason, names = ['You','Rival']) {
+  const name = names[winner];
+  const call = name + (name === 'You' ? ' win' : ' wins') + ' the ' + result.toLowerCase();
+  if (reason === 'ace') return call + ' · Ace';
+  const error = {missed:'missed', net:'hit the net', out:'hit it out', 'double fault':'double-faulted'}[reason];
+  return error ? call + ' · ' + names[1-winner] + ' ' + error : call;
+}
+
 // The first tie-break server receives in the first game of the next set.
 export function award(m, winner, reason, faults) {
   if (m.winner !== null) return;

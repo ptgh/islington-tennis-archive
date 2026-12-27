@@ -460,8 +460,22 @@ test('Both cameras keep a smaller visible ball through changes in depth and view
   assert.ok(matchBallRadius(10,false)<=.155);
 });
 
-const {newMatch, server, pointLabels, inTieBreak, pressure, award, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet} =
+const {newMatch, server, pointCall, pointLabels, inTieBreak, pressure, award, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet} =
   await import(new URL('../../public/games/tie-break/match.js',import.meta.url).href);
+
+test('point and replay calls distinguish the scorer from the player who missed',()=>{
+  const match=newMatch('set',0);
+  for(const result of ['point','point','point','game']){
+    assert.equal(pointCall(award(match,1,'missed',0),1,'missed'),'Rival wins the '+result+' · You missed');
+  }
+  assert.deepEqual(match.games,[0,1]);
+  assert.equal(pointCall('Point',0,'net'),'You win the point · Rival hit the net');
+  assert.equal(pointCall('Point',1,'out'),'Rival wins the point · You hit it out');
+  const names=['P1','P2'];
+  assert.equal(pointCall('Set',1,'double fault',names),'P2 wins the set · P1 double-faulted');
+  assert.equal(pointCall('Game',0,'ace',names),'P1 wins the game · Ace');
+  assert.equal(pointCall('Point',1,'winner',names),'P2 wins the point');
+});
 
 test('evening play follows the individual map court and indoor play is sheltered',()=>{
   for(const court of boroughCourts){
