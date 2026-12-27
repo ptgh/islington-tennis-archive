@@ -14,6 +14,40 @@ export const courtLineWidth=(worldPerPixel:number)=>Math.min(worldPerPixel*COURT
 /** Below this the court is a few pixels across and reads best as plain colour. */
 export const courtLinesVisible=(zoom:number)=>zoom>=COURT_LINE_MIN_ZOOM
 
+// Where parallel courts share run-off, meet at the midpoint of each pair
+// of facing corners. Keep the surveyed playing lines and outer edges fixed.
+function courtSide(court:typeof boroughCourts[number],side:number){
+ const {ow,od}=boroughCourtDimensions(court)
+ const start=new THREE.Vector3(side*ow/2,0,-od/2),end=new THREE.Vector3(side*ow/2,0,od/2)
+ const sin=Math.sin(court.rotation),cos=Math.cos(court.rotation)
+ let lampOffset=.45
+ for(const other of boroughCourts){
+  if(other===court)continue
+  const dx=(other.x-court.x)*10,dz=(other.z-court.z)*10
+  const x=dx*cos-dz*sin,z=dx*sin+dz*cos
+  if(side*x<=0||Math.abs(z)>3)continue
+  const {ow:width,od:depth}=boroughCourtDimensions(other)
+  const angle=other.rotation-court.rotation,alignment=Math.cos(angle),skew=Math.sin(angle)
+  if(Math.abs(alignment)<.9998)continue
+  if(Math.hypot(dx,dz)>=(ow+width)/2||Math.max(Math.abs(z),Math.abs(x*skew+z*alignment))>.5){
+   // Distinct fences can be too close for two lamps outside. Tuck the
+   // poles just inside where a pair would intersect, as at Finsbury Park.
+   const gap=Math.abs(x)-(ow+width*Math.abs(alignment)+depth*Math.abs(skew))/2
+   lampOffset=Math.min(lampOffset,gap<.8?-.18:(gap-.45)/2)
+   continue
+  }
+  // The source can trace the next court in the opposite direction.
+  const sign=Math.sign(alignment),across=-sign*side*width/2
+  for(const point of [start,end]){
+   const along=sign*Math.sign(point.z)*depth/2
+   point.x=(point.x+x+across*alignment+along*skew)/2
+   point.z=(point.z+z+along*alignment-across*skew)/2
+  }
+  return {start,end,shared:true,lampOffset:-.26}
+ }
+ return {start,end,shared:false,lampOffset}
+}
+
 // The downward-facing lenses disappear at steep viewing angles. Draw their
 // soft spill as one depth-tested batch, using the actual Blender lens centres.
 function floodlightGlow(lens:THREE.BufferGeometry,masts:THREE.Matrix4[]){
@@ -90,6 +124,12 @@ function courtPaint(material:THREE.MeshStandardMaterial,aggregate:THREE.Texture,
   shader.vertexShader='varying vec2 paintMetres;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
    #include <uv_vertex>
    paintMetres=(uv-.5)*10.0*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[2].xyz));`)
+  // The two green aprons meet edge to edge. An angled join needs four
+  // corners rather than shifting or scaling the entire playing rectangle.
+  if(apron)shader.vertexShader='attribute vec4 apronLeft,apronRight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   vec4 ends=position.x<0.0?apronLeft:apronRight;
+   transformed.xz=position.z<0.0?ends.xy:ends.zw;`)
   shader.fragmentShader='uniform sampler2D courtAggregate; varying vec2 paintMetres;\n'+shader.fragmentShader.replace('#include <alphamap_fragment>',`
    #include <alphamap_fragment>
    float grit=texture2D(courtAggregate,paintMetres/16.0).r-.65;
@@ -160,10 +200,11 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  const tapeHeight=.055,courtNets=createCourtNetGeometries(1.07,tapeHeight)
  const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post,kit,gate]
  const fenceEdges:{a:THREE.Vector3;b:THREE.Vector3}[]=[]
+ const apronCorners=new Map<THREE.Material,{left:number[];right:number[]}>()
  const animated:RallyCourt[]=[]
  const batches=new Map<THREE.Material,THREE.Matrix4[]>(),transform=new THREE.Object3D()
- function part(g:THREE.Group,material:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number){
-  transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,0,0);transform.updateMatrix()
+ function part(g:THREE.Group,material:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,yaw=0){
+  transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,yaw,0);transform.updateMatrix()
   const matrix=g.matrixWorld.clone().multiply(transform.matrix),list=batches.get(material)??[]
   list.push(matrix);batches.set(material,list)
  }
@@ -175,7 +216,14 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   const playing=surfaces[townCourtSurface(c.surface)],paint=c.lit?litLine:line
   const firstLine=batches.get(paint)?.length??0,firstPost=posts.length
   part(g,surfaces.concrete,0,.06,0,ow+.28,.08,od+.28)
-  part(g,c.lit?withLights(outer):outer,0,.12,0,ow,.04,od)
+  const left=courtSide(c,-1),right=courtSide(c,1),apron=c.lit?withLights(outer):outer
+  const corners=apronCorners.get(apron)??{left:[],right:[]}
+  for(const edge of [left,right]){
+   const points=edge===left?corners.left:corners.right
+   points.push(edge.start.x/ow,edge.start.z/od,edge.end.x/ow,edge.end.z/od)
+  }
+  apronCorners.set(apron,corners)
+  part(g,apron,0,.12,0,ow,.04,od)
   part(g,c.lit?withLights(playing):playing,0,.15,0,w,.02,d)
   for(const side of [-1,1]){
    part(g,paint,side*w/2,.19,0,.08,.012,d)
@@ -185,14 +233,21 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
    part(g,paint,0,.19,side*d*.27,w*.75,.012,.08)
    posts.push(new THREE.Matrix4().makeTranslation(side*postOffset,.16,0).premultiply(g.matrixWorld))
    for(const along of [false,true]){
-    const a=new THREE.Vector3(along?side*ow/2:-ow/2,0,along?-od/2:side*od/2).applyMatrix4(g.matrixWorld),b=new THREE.Vector3(along?side*ow/2:ow/2,0,along?od/2:side*od/2).applyMatrix4(g.matrixWorld)
+    const edge=side<0?left:right,tip=side<0?'start':'end'
+    if(along&&edge.shared)continue
+    const from=along?edge.start:left[tip],to=along?edge.end:right[tip]
+    const a=from.clone().applyMatrix4(g.matrixWorld),b=to.clone().applyMatrix4(g.matrixWorld)
     if(fenceEdges.some(edge=>(edge.a.distanceTo(a)<.02&&edge.b.distanceTo(b)<.02)||(edge.a.distanceTo(b)<.02&&edge.b.distanceTo(a)<.02)))continue
     fenceEdges.push({a,b})
-    const width=along?od:ow,fg=courtFenceGeometry(width,2.4);owned.push(fg)
-    const fence=new THREE.Mesh(fg,along?surfaces.fence:windbreak);fence.name='Mapped court fence';fence.position.set(along?side*ow/2:0,1.35,along?0:side*od/2);fence.rotation.y=along?Math.PI/2:0;fence.updateMatrix();fence.applyMatrix4(g.matrixWorld);fence.receiveShadow=true;root.add(fence)
+    const width=from.distanceTo(to),yaw=Math.atan2(from.z-to.z,to.x-from.x)
+    const centre=from.clone().lerp(to,.5),fg=courtFenceGeometry(width,2.4);owned.push(fg)
+    const fence=new THREE.Mesh(fg,along?surfaces.fence:windbreak);fence.name='Mapped court fence';fence.position.set(centre.x,1.35,centre.z);fence.rotation.y=yaw;fence.updateMatrix();fence.applyMatrix4(g.matrixWorld);fence.receiveShadow=true;root.add(fence)
     const spans=Math.ceil(width/3.6),pitch=width/spans
-    for(let at=-width/2;at<=width/2+.001;at+=pitch)part(g,surfaces.steel,along?side*ow/2:at,1.35,along?at:side*od/2,.055,2.4,.055)
-    part(g,surfaces.steel,along?side*ow/2:0,2.55,along?0:side*od/2,along?.05:width,.05,along?width:.05)
+    for(let i=0;i<=spans;i++){
+     const post=from.clone().lerp(to,i/spans)
+     part(g,surfaces.steel,post.x,1.35,post.z,.055,2.4,.055)
+    }
+    part(g,surfaces.steel,centre.x,2.55,centre.z,width,.05,.05,yaw)
     // An illustrative gate, never a surveyed entrance. Fit one frame between
     // uprights, away from the bench, only on a side with clear space outside.
     if(along&&needsGate&&pitch>1.8){
@@ -226,8 +281,11 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
    break
   }
   if(c.lit)for(const side of [-1,1])for(const end of [-1,1]){
+   const edge=side<0?left:right,corner=end<0?edge.start:edge.end
+   // Pair inward-facing lamps at a shared end instead of putting each
+   // mast inside its neighbour's run-off.
    masts.push(new THREE.Matrix4().makeRotationY(side===1?0:Math.PI)
-    .setPosition(side*(ow/2+.45),0,end*(od/2-.7)).premultiply(g.matrixWorld))
+    .setPosition(corner.x+side*edge.lampOffset,0,corner.z-end*.7).premultiply(g.matrixWorld))
   }
   if(w>7&&w<20&&d>16&&d<34)animated.push({center:new THREE.Vector3(c.x,0,c.z),rotation:c.rotation,scale:.1,halfLength:d*.5*.9,groundY:.016,nightPlayable:c.lit,courtside})
  }
@@ -237,9 +295,17 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
   mesh.receiveShadow=true;mesh.castShadow=material===materials.bench.material||material===surfaces.steel||material===postFinish||material===kitFinish
   mesh.computeBoundingSphere();root.add(mesh)
-  if(material===line||material===litLine||geometry!==materials.box)detailMeshes.push(mesh)
+  if(material===line||material===litLine||geometry!==materials.box&&!apronCorners.has(material))detailMeshes.push(mesh)
  }
- for(const [material,matrices] of batches)batch(materials.box,material,matrices)
+ for(const [material,matrices] of batches){
+  const corners=apronCorners.get(material)
+  if(!corners){batch(materials.box,material,matrices);continue}
+  const geometry=materials.box.clone()
+  geometry.setAttribute('apronLeft',new THREE.InstancedBufferAttribute(new Float32Array(corners.left),4))
+  geometry.setAttribute('apronRight',new THREE.InstancedBufferAttribute(new Float32Array(corners.right),4))
+  owned.push(geometry)
+  batch(geometry,material,matrices)
+ }
  batch(materials.bench.geometry,materials.bench.material,seats)
  batch(kit,kitFinish,seats)
  batch(gate,kitFinish,gates)

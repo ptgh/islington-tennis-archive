@@ -389,17 +389,31 @@ function paintedModel(name:string,pieces:readonly (readonly [typeof parts.timber
   return geometry
 }
 
-// Map figures keep the visor in the shirt batch. The two match players
-// turn their heads independently, carrying the visor with them.
-export function createRallyKit(movingHead=false){
-  return {
+type RallyKit=Record<'shirt'|'whites'|'shoe'|'racket',THREE.BufferGeometry>
+
+// Maps retain four batches. During a match the shorts follow the thighs
+// and the socks follow the shins as the shoes roll onto their toes.
+export function createRallyKit(active:true):RallyKit & Record<'sock'|'shorts',THREE.BufferGeometry>
+export function createRallyKit(active?:boolean):RallyKit
+export function createRallyKit(active=false){
+  const kit={
     shirt:model(parts.rallyPolo),
-    whites:paintedModel('Rally whites',movingHead ? [[parts.rallyWhites,'#f6efd9']] :
-      [[parts.rallyWhites,'#f6efd9'],[parts.rallyVisor,'#f6efd9'],[parts.rallyPeak,'#f6efd9']]),
-    shoe:paintedModel('Court shoe',[[parts.rallyShoe,'#f5efda'],[parts.rallySole,'#395851']]),
+    whites:paintedModel('Rally whites',active ?
+      [[parts.rallyWhites,'#f6efd9'],[parts.rallyYoke,'#f6efd9']] :
+      [[parts.rallyWhites,'#f6efd9'],[parts.rallyMapShorts,'#f6efd9'],
+       [parts.rallyVisor,'#f6efd9'],[parts.rallyPeak,'#f6efd9']]),
+    shoe:paintedModel('Court shoe',active ?
+      [[parts.rallyUpper,'#f5efda'],[parts.rallyTread,'#395851']] :
+      [[parts.rallyShoe,'#f5efda'],[parts.rallySole,'#395851']]),
     racket:paintedModel('Rally racquet',[
       [parts.rallyFrame,'#d9db9b'],[parts.rallyGrip,'#324e46'],[parts.rallyStrings,'#fff2cb'],
     ]),
+  }
+  if(!active)return kit
+  return {
+    ...kit,
+    sock:paintedModel('Court sock',[[parts.rallySock,'#f5efda'],[parts.rallyStripe,'#395851']]),
+    shorts:paintedModel('Shorts leg',[[parts.rallyShorts,'#f6efd9']]),
   }
 }
 

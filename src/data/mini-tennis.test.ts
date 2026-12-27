@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
-import { createRallyHand, orientRallyGrip } from '../scene/mapFurniture.ts';
+import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
+import { createSteps, soleHeight, strokeOffset } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -263,8 +264,9 @@ test('the inset covers its own lines and leaves every neighbouring tramline clea
     const pitch=chooseMiniCourt(court,undefined,court.id)!;
     const {w,d,ow,od}=boroughCourtDimensions(court);
     if(pitch.id==='lewis-street'){
-      assert.equal(w,court.width*10);
-      assert.equal(d,court.depth*10);
+      assert.equal(w,10.97);
+      assert.equal(d,23.77);
+      assert.ok(Math.abs(ow-18.67)<.01&&Math.abs(od-31.19)<.01);
     }
     const [a,b,c]=rallyCorners(court);
     assert.ok(Math.abs(Math.hypot(b.x-a.x,b.z-a.z)*10-ow)<1e-6);
@@ -711,4 +713,71 @@ test('manual contact must reach the live ball and respect the service bounce',()
   for(const missed of [{z:2.8},{y:2},{x:4.6},{x:-1},{z:.22}])
     assert.equal(inReach(player,{...volley,...missed}),false);
   assert.equal(inReach({x:11,y:0},{...volley,x:10.7}),false,'let a long drive pass');
+});
+
+test('planted feet hold their court positions through a chase, brake and recovery',()=>{
+  for(const fps of [30,60,120])for(const [vx,vz] of [[6,0],[-8.6,0],[0,6],[2,-2],[4,4]]){
+    const update=createSteps(),previous=[new Vector3(),new Vector3()];
+    const locked=[0,0],lifted=[0,0];
+    let x=0,z=0;
+    for(let frame=0;frame<=fps*2;frame++){
+      const time=frame/fps, step=Math.max(0,Math.min(1,(1.3-time)*5))/(fps*1.565);
+      x+=vx*step;z+=vz*step;
+      const {feet}=update(time,x,z,0,time>=1.3 && time<1.55);
+      for(const [i,foot] of feet.entries()){
+        const pos=new Vector3(x+foot.x,foot.lift,z+foot.z);
+        if(foot.lift>.025)lifted[i]++;
+        if(frame && foot.lift<1e-8 && previous[i].y<1e-8){
+          assert.ok(previous[i].distanceTo(pos)<1e-6,'no sliding on the tread');
+          if(frame<fps)locked[i]++;
+        }
+        previous[i].copy(pos);
+      }
+      if(frame===2*fps)assert.ok(feet.every(f=>f.lift<1e-8 && f.side*f.x>.12));
+    }
+    assert.ok([...lifted,...locked].every(n=>n>0),'both shoes lift and support the player');
+    const frozen=JSON.stringify(update(2,x,z,0,false));
+    assert.equal(JSON.stringify(update(2,x,z,0,false)),frozen);
+    const reset=update(0,12,-3,.085,false);
+    assert.ok(reset.feet.every(f=>!f.lift && f.z===-f.side*.085));
+  }
+});
+
+test('a final adjustment step braces the outside leg before a wide return',()=>{
+  for(const side of [-1,1])for(const fps of [30,60,120]){
+    const update=createSteps();
+    for(let frame=0;frame<=fps;frame++){
+      const time=frame/fps, remaining=Math.max(0,1-time-.04);
+      const x=-side*3.8*(remaining>.25?remaining-.125:2*remaining**2)/1.565;
+      const {feet}=update(time,x,0,.095*side,time>=.88);
+      if(frame===fps){
+        const loaded=feet.find(foot=>foot.side===side)!;
+        assert.ok(loaded.x*side>.11,'foot braced outside the hip');
+        assert.ok(loaded.lift<1e-8,'complete the last step by impact');
+      }
+    }
+  }
+});
+
+test('the Blender tread stays on the ground from heel strike to toe push-off',()=>{
+  const kit=createRallyKit(true), vertices=kit.shoe.getAttribute('position');
+  try{
+    for(let i=-12;i<=35;i++){
+      const a=i/50;
+      let lowest=Infinity;
+      for(let j=0;j<vertices.count;j++)
+        lowest=Math.min(lowest,soleHeight(a)+vertices.getY(j)*Math.cos(a)-vertices.getZ(j)*Math.sin(a));
+      assert.ok(Math.abs(lowest)<1e-6,'tread contact at pitch '+a);
+    }
+  }finally{Object.values(kit).forEach(g=>g.dispose())}
+});
+
+test('the racquet drives through impact without stopping or jumping at the ball',()=>{
+  const dt=.00001;
+  for(const before of [.096,.155,.19])for(const after of [.12,.2]){
+    assert.ok(strokeOffset(1,before,false)===0 && strokeOffset(0,after,true)===0);
+    const approach=-strokeOffset(1-dt/before,before,false)/dt;
+    const finish=strokeOffset(dt/after,after,true)/dt;
+    assert.ok(approach>.999 && Math.abs(approach-finish)<.001);
+  }
 });

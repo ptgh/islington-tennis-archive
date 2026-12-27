@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { venues } from '../data/venues.ts'
-import { boroughCourtDimensions, boroughCourts, courtRunOffLength, courtSites } from './boroughGeometry.ts'
+import { boroughCourtDimensions, boroughCourts, courtSites } from './boroughGeometry.ts'
 
 type Point = { x: number; z: number }
 
@@ -32,7 +32,7 @@ function miniSize(court: typeof boroughCourts[number]) {
   }
   // The existing net posts sit at ±0.57 of the white-line width.
   width = Math.max(w*1.14,width)
-  const length = courtRunOffLength(d,width,(d + od) / 2)
+  const length = (d + od) / 2
   return {width:width/10, length:length/10}
 }
 
@@ -80,7 +80,7 @@ const clearance: Partial<Record<number,Clearance>> = {
   1417528881:{end:-1}, 1417528882:{end:1,degrees:41}, 371353113:{end:-1,degrees:46}, // Parliament Hill School
   1377238738:{end:1}, // Stationers Park
   26980315:{end:1,baselineEnd:1}, // Aske Gardens
-  416095810:{end:-1,degrees:78,baselineEnd:-1,baselineDegrees:84}, // Lewis Street
+  416095810:{degrees:78,baselineDegrees:82}, // Lewis Street
   1423690318:{degrees:41}, // Maria Fidelis
 }
 export function miniElevation(pitch: MiniCourt, baseline=false) {

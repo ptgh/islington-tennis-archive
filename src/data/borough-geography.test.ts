@@ -26,6 +26,28 @@ import { venues } from './venues.ts'
 import { places } from './places.ts'
 
 const dir=path.resolve('public')
+test('the Lewis Street enclosure fits every mapped vertex including the split long edge',()=>{
+ const court=boroughCourts.find(c=>c.id===416095810)!
+ const {ow,od}=boroughCourtDimensions(court)
+ const local=new THREE.Matrix4().makeRotationY(court.rotation).setPosition(court.x,0,court.z).invert()
+ const points=court.points.map(([x,z])=>new THREE.Vector3(x,0,z).applyMatrix4(local))
+ const bounds=new THREE.Box3().setFromPoints(points)
+ assert.ok(bounds.getCenter(new THREE.Vector3()).length()<1e-6)
+ assert.ok(Math.abs(bounds.max.x-ow/20)<1e-6&&Math.abs(bounds.max.z-od/20)<1e-6)
+})
+
+test('Stationers Park keeps the surveyed lines and the concrete edge clear of the tree trunk',()=>{
+ const court=boroughCourts.find(c=>c.id===1377238738)!
+ const cell=boroughGeography.cells.find(c=>c.id==='0_-9')!
+ const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
+ const [x,z]=data.trees.find(t=>t.id===12363283926)!.points[0]
+ const {w,d,ow}=boroughCourtDimensions(court)
+ const across=Math.abs((x-court.x)*Math.cos(court.rotation)-(z-court.z)*Math.sin(court.rotation))*10
+ assert.equal(w,court.width*10)
+ assert.equal(d,court.depth*10)
+ assert.ok(across-ow/2>.14+.28,'allow 14 cm of concrete and the rotated trunk radius')
+})
+
 test('Tufnell run-off polygons retain their footprint around regulation-sized playing rectangles',()=>{
  const venue=venues.find(v=>v.id==='tufnell-park')!,courts=courtsNearVenue(venue.lat,venue.lng)
  assert.equal(courts.length,2)
@@ -945,13 +967,57 @@ test('every court drawn on the map can be picked, across its whole enclosure and
  assert.equal(pick(boroughBounds.minX,boroughBounds.minZ),null)
 })
 
+test('side-by-side courts share continuous run-off with no fences crossing the playing lines',()=>{
+ const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{},venues)
+ const matrix=new THREE.Matrix4(),tips:THREE.Vector3[]=[],joins:THREE.Line3[]=[]
+ const fences=courts.root.children.filter(o=>o.name==='Mapped court fence') as THREE.Mesh<THREE.PlaneGeometry>[]
+ const aprons=courts.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry.hasAttribute('apronLeft')) as THREE.InstancedMesh[]
+ let disposed=0
+ try{
+  for(const panel of fences){
+   const half=panel.geometry.parameters.width/2
+   for(const x of [-half,half])tips.push(new THREE.Vector3(x,0,0).applyMatrix4(panel.matrix).setY(0))
+  }
+  const meets=(a:THREE.Vector3,b:THREE.Vector3)=>a.distanceTo(b)<.001 // 1 cm
+  assert.ok(tips.every((a,i)=>tips.some((b,j)=>i!==j&&meets(a,b))),'all screen ends meet')
+  for(const court of boroughCourts){
+   const {w,d}=boroughCourtDimensions(court)
+   const local=new THREE.Matrix4().makeRotationY(court.rotation).setPosition(court.x,0,court.z).invert()
+   const half=new THREE.Vector3(w*.05+.05,1,d*.05+.05)
+   const lines=new THREE.Box3(half.clone().negate(),half)
+   for(let i=0;i<tips.length;i+=2){
+    const a=tips[i].clone().applyMatrix4(local),b=tips[i+1].clone().applyMatrix4(local)
+    assert.ok(!lines.intersectsTriangle(new THREE.Triangle(a,b,a.clone().setY(.24))),String(court.id))
+   }
+  }
+  for(const mesh of aprons){
+   mesh.geometry.addEventListener('dispose',()=>disposed++)
+   for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix)
+    for(const name of ['apronLeft','apronRight']){
+     const edge=mesh.geometry.getAttribute(name)
+     const a=new THREE.Vector3(edge.getX(i),0,edge.getY(i)).applyMatrix4(matrix).setY(0)
+     const b=new THREE.Vector3(edge.getZ(i),0,edge.getW(i)).applyMatrix4(matrix).setY(0)
+     assert.ok(tips.some(t=>meets(t,a))&&tips.some(t=>meets(t,b)),'paint reaches end screens')
+     joins.push(new THREE.Line3(a,b))
+    }
+   }
+  }
+  assert.equal(joins.length,boroughCourts.length*2)
+  const shared=joins.filter(({start:a,end:b},i)=>joins.some(({start:c,end:d},j)=>
+   i!==j&&((meets(a,c)&&meets(b,d))||(meets(a,d)&&meets(b,c)))))
+  assert.equal(shared.length,54*2,'both edges coincide on each shared strip')
+ }finally{courts.dispose();materials.dispose()}
+ assert.equal(disposed,2,'lit and unlit apron buffers released')
+})
+
 test('all mapped surfaces follow their source centres and only recorded floodlights illuminate them',()=>{
  const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{},venues)
  const batches=courts.root.children.filter(o=>o instanceof THREE.InstancedMesh) as THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]
  const camera=new THREE.OrthographicCamera(),matrix=new THREE.Matrix4()
  const lines=batches.filter(m=>m.material.customProgramCacheKey()==='borough-court-line-v1')
  const lit=boroughCourts.filter(c=>c.lit)
- const furniture=batches.filter(m=>m.geometry!==materials.box)
+ const furniture=batches.filter(m=>!(m.geometry instanceof THREE.BoxGeometry))
  const bench=furniture.find(m=>m.geometry===materials.bench.geometry)!
  const kit=furniture.find(m=>m.geometry.name==='Mapped courtside kit')!
  const gates=furniture.find(m=>m.geometry.name==='Park court gates')!
@@ -987,6 +1053,14 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
    assert.deepEqual(mesh.instanceMatrix.array,data)
   }
   assert.equal(glow.visible,false)
+  const masts=furniture.find(m=>m!==glow&&m.count===lit.length*4)!
+  const poles:THREE.Vector3[]=[]
+  for(let i=0;i<masts.count;i++){
+   masts.getMatrixAt(i,matrix)
+   const pole=new THREE.Vector3().setFromMatrixPosition(matrix)
+   assert.ok(poles.every(p=>p.distanceTo(pole)>.05),'paired floodlights are at least half a metre apart')
+   poles.push(pole)
+  }
   for(const mesh of furniture){
    mesh.geometry.addEventListener('dispose',()=>disposed++)
    assert.ok(Array.from(mesh.geometry.getAttribute('normal').array).every(Number.isFinite))

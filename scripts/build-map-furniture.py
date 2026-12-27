@@ -2292,8 +2292,16 @@ def rally_models():
     """Fitted to the miniature skeleton. The shoe and frame pivot at ankle and fist."""
     polo = model("rallyPolo", (.125, .28, .21), 243)
     whites = model("rallyWhites", (.89, .83, .66), 243)
+    fixed = model("rallyMapShorts", (.89, .83, .66), 243)
+    yoke = model("rallyYoke", (.89, .83, .66), 243.5)
+    shorts = model("rallyShorts", (.89, .83, .66), 243.5)
+    bpy.data.objects["rallyShorts"].location.z = .4
     shoe = model("rallyShoe", (.92, .87, .72), 244)
     sole = model("rallySole", (.09, .18, .15), 244)
+    upper = model("rallyUpper", (.92, .87, .72), 244.32)
+    tread = model("rallyTread", (.09, .18, .15), 244.32)
+    sock = model("rallySock", (.92, .87, .72), 244.32)
+    stripe = model("rallyStripe", (.09, .18, .15), 244.32)
     frame = model("rallyFrame", (.69, .77, .32), 245)
     handle = model("rallyGrip", (.04, .12, .1), 245)
     hand = model("rallyHand", (.63, .31, .17), 245)
@@ -2331,10 +2339,19 @@ def rally_models():
         loft(whites, [[(s*x, y+dy, z) for x, y, z in
                        ((.005, -.1, .87), (.081, -.061, .893), (.064, -.13, .812))]
                       for dy in (-.007, .007)])
-        # Slight flare at the hem and a curved seam around each hip.
-        loft(whites, [[(s*x, y, z) for x, y in ((seam, -.096), (.114, -.108), (w-.018, -.082),
-                                              (w, 0), (w-.018, .082), (.114, .108), (seam, .096))]
-                      for z, w, seam in ((.326, .187, .019), (.395, .182, 0), (.486, .164, 0))])
+        # The map keeps these fixed trouser legs in its whites batch.
+        loft(fixed, [[(s*x, y, z) for x, y in ((seam, -.096), (.114, -.108), (w-.018, -.082),
+                                             (w, 0), (w-.018, .082), (.114, .108), (seam, .096))]
+                     for z, w, seam in ((.326, .187, .019), (.395, .182, 0), (.486, .164, 0))])
+
+    # The match waist overlaps separate, hip-centred legs. The small roll
+    # at each hem travels with the thigh through the split step and lunge.
+    oval(yoke, [(.359, .102, .062, .001), (.39, .169, .097, .001),
+                (.436, .178, .105, 0), (.486, .164, .102, 0)], 12)
+    oval(shorts, [(-.102, .074, .076, .001), (-.096, .075, .077, .001),
+                  (-.069, .071, .074, .001), (-.015, .071, .076, 0),
+                  (.028, .062, .067, 0)], 10)
+
     # The neck is the pivot. Shape the jaw, cheekbones and brow in
     # profile, leaving a little room under the brim to look up on serve.
     oval(face, [(.929, .026, .032, .045), (.941, .052, .054, .031),
@@ -2393,6 +2410,33 @@ def rally_models():
     board(sole, 0, .012, .042, .029, .014, at=.059, bevel=.005)
     for i in range(3):
         band(sole, 0, .039-i*.007, .054-i*.004, .006, .007, -.065-i*.016)
+
+    # Match trainer, ankle at the origin. The flat heel and forefoot touch
+    # at -52 and +120 mm along the shoe, 40 mm below the ankle. The raised
+    # ends clear the ground as the player rolls over either contact point.
+    shoe_sections = [
+        # forward, half width, outsole, midsole, upper
+        (-.058, .014, -.029, -.021, .017), (-.052, .029, -.04, -.027, .032),
+        (-.019, .037, -.04, -.028, .035), (.026, .036, -.036, -.026, .036),
+        (.067, .043, -.04, -.03, .02), (.096, .041, -.04, -.03, .006),
+        (.12, .032, -.04, -.028, .001), (.134, .014, -.026, -.017, -.007),
+    ]
+    loft(tread, [[(x*w, -f, z) for x,z in
+                  ((-.88,base), (-1,base+.004), (-1,mid), (1,mid), (1,base+.004), (.88,base))]
+                 for f,w,base,mid,top in shoe_sections])
+    loft(upper, [[(x*w, -f, mid+t*(top-mid)) for x,t in
+                  ((-.98,0), (-1,.25), (-.85,.75), (-.53,1),
+                   (.53,1), (.85,.75), (1,.25), (.98,0))]
+                 for f,w,base,mid,top in shoe_sections])
+    # Heel counter, tapered instep and laces.
+    board(tread, 0, .009, .032, .032, .009, at=.057, bevel=.004)
+    for i in range(3):
+        band(tread, 0, .031-i*.006, .045-i*.004, .004, .006, -.042-i*.014)
+    # The striped cuff follows the shin independently of the shoe. Allow
+    # for the corners of the calf as the two meshes rotate relative to it.
+    oval(sock, [(.009,.035,.035,0), (.055,.039,.039,0),
+                (.099,.044,.044,0), (.106,.044,.044,0)], 10)
+    oval(stripe, [(.083,.043,.043,0), (.092,.045,.045,0)], 10)
 
     # Slim graphite beam with a protective head guard. Keep the centre
     # 430 mm along X in kit space so both rigs can aim the strings.
