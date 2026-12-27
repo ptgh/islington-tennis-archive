@@ -166,6 +166,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   runtimeRef.current = { viewSettings, locatedPlace, suspended, selectedServiceId, followVan, night, lightingTime, naturalTime, weather, windMph, showTransit, trainRunning, activityRunning, showBuses, showShops, showCameras, showOtherCourts, cameras, selectedId, activeVisitId, activeCourtId, visibleIds, onReset, onReady, onVisitSite,
     ...(import.meta.env.DEV ? (window as { __townOverride?: object }).__townOverride : undefined) }
   const [failed, setFailed] = useState(false)
+  const [retryingMap, setRetryingMap] = useState(false)
   const [mapStatus,setMapStatus]=useState('')
   const [ready, setReady] = useState(false)
   const [moving, setMoving] = useState(false)
@@ -269,10 +270,19 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
+    const canvas = document.createElement('canvas')
     let renderer: THREE.WebGLRenderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
     } catch {
+      // WebKit can lose the context before Three finishes construction.
+      // The abandoned renderer has no state to restore. Retry once on a
+      // fresh canvas before opening the directory without a map.
+      canvas.addEventListener('webglcontextrestored', event => event.stopImmediatePropagation(), { capture: true, once: true })
+      if (!retryingMap) {
+        const timer = window.setTimeout(() => setRetryingMap(true), 250)
+        return () => window.clearTimeout(timer)
+      }
       setFailed(true)
       runtimeRef.current.onReady?.(false)
       return
@@ -1061,7 +1071,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       engineRef.current = null
     }
     // The venue dataset is static; changes recreate the scene cleanly.
-  }, [venues])
+  }, [venues, retryingMap])
 
   useEffect(() => { engineRef.current?.frame() }, [viewSettings, suspended])
   useEffect(() => { engineRef.current?.reset() }, [ready])
