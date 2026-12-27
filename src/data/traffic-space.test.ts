@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createTrafficSpace,trafficOverlaps,moveRoadTraffic,type TrafficPose } from '../scene/trafficSpace.ts'
+import { roadFootprint,roadLifePose } from '../scene/boroughLifePaths.ts'
 
 const car=(x:number,z:number,heading=0):TrafficPose=>({x,z,heading,halfWidth:.103,halfLength:.2})
 test('traffic footprints distinguish separated lanes, close following and crossing vehicles',()=>{
@@ -30,6 +31,33 @@ test('a bus does not steer into an oncoming vehicle as if it were overtaking',()
  const space=createTrafficSpace(),bus={...car(.125,0),halfWidth:.112,halfLength:.37},oncoming=car(.125,.8,Math.PI)
  assert.ok(space.move('bus',bus));assert.ok(space.move('oncoming',oncoming))
  assert.equal(moveRoadTraffic(space,'bus',bus,{...bus,z:.1},0,.05),null)
+})
+test('the full turning arc is reserved only against tour buses',()=>{
+ const road={a:[0,-5],b:[0,0],seed:0,width:.5,length:5}
+ const space=createTrafficSpace()
+ const bus={...car(-.125,.55,Math.PI),halfWidth:.112,halfLength:.37}
+ assert.ok(space.move('car',roadFootprint(road,roadLifePose(road,15,.5),.103,.2)))
+ assert.equal(space.clear('bus',bus),true)
+ assert.equal(space.clear('bus',{...bus,tour:true}),false)
+})
+test('an approaching tour bus and a car turning across its lane both get through',()=>{
+ const road={a:[0,-5],b:[0,0],seed:0,width:.5,length:5}
+ for(const start of [.55,1.2,1.75]){
+  const space=createTrafficSpace()
+  let clock=14.95,pose=roadLifePose(road,clock,.5),offset=0
+  let bus:TrafficPose={...car(-.125,start,Math.PI),halfWidth:.112,halfLength:.37,tour:true}
+  assert.ok(space.move('car',roadFootprint(road,pose,.103,.2)))
+  assert.ok(space.move('bus',bus))
+  for(let i=0;i<400&&bus.z>-2;i++){
+   const next=roadLifePose(road,clock+.05,.5)
+   if(space.move('car',roadFootprint(road,next,.103,.2))){pose=next;clock+=.05}
+   const move=moveRoadTraffic(space,'bus',bus,{...bus,x:-.125,z:bus.z-.025},offset,.05)
+   if(move){bus=move.pose;offset=move.offset}
+   assert.equal(trafficOverlaps(bus,car(pose.x,pose.z,pose.heading)),false)
+  }
+  assert.ok(bus.z<=-2,'bus blocked at the turn')
+  assert.ok(clock>=17,'car never completed the turn')
+ }
 })
 test('crossing traffic cannot jump through another vehicle between frames',()=>{
  const space=createTrafficSpace()

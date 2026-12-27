@@ -680,7 +680,8 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         const angle=bus.rotation.y+Math.atan2(Math.sin(heading-bus.rotation.y),Math.cos(heading-bus.rotation.y))*(delta>0?Math.min(1,delta*7):1)
         let advanced=true,rotation=angle
         if(trafficSpace){
-          const next={x:p.x*.1,z:p.z*.1,heading:angle,halfWidth:.112,halfLength:.37},current={...next,x:bus.position.x*.1,z:bus.position.z*.1,heading:bus.rotation.y}
+          const tour=riding&&!!ride&&ride.elapsed<ride.duration
+          const next={x:p.x*.1,z:p.z*.1,heading:angle,halfWidth:.112,halfLength:.37,tour},current={...next,x:bus.position.x*.1,z:bus.position.z*.1,heading:bus.rotation.y}
           const move=bus.scale.x===0?(trafficSpace.move(trafficScope+route.id+':'+index,next)?{pose:next,offset:0,advanced:true}:null):moveRoadTraffic(trafficSpace,trafficScope+route.id+':'+index,current,next,bus.userData.passingOffset??0,delta)
           if(!move)return
           bus.userData.passingOffset=move.offset;advanced=move.advanced;rotation=move.pose.heading;p.x=move.pose.x*10;p.z=move.pose.z*10

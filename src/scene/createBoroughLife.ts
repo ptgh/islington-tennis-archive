@@ -4,7 +4,7 @@ import {responderKind,type ResponderKind} from './boroughResponders.ts'
 import * as THREE from 'three'
 import {sampleRoadRun} from './connectedRoadRuns.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { lifePaths, lifePose, roadLifePose, inPolygon, type LifeRoute } from './boroughLifePaths.ts'
+import { lifePaths, lifePose, roadFootprint, roadLifePose, inPolygon, type LifeRoute } from './boroughLifePaths.ts'
 import type { BoroughCell } from './boroughGeometry.ts'
 import { createTrafficSpace,type TrafficSpace } from './trafficSpace.ts'
 
@@ -193,7 +193,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    const clock=(clocks.get(key)??0)+roadDelta,p=roadLifePose(r,clock,speed,key.startsWith('car')?5:2)
    // Position and heading advance atomically; blocked traffic keeps its last
    // complete pose, rather than winding up a separate steering interpolation.
-   if(traffic.move(scope+key,{x:p.x,z:p.z,heading:p.heading,halfWidth,halfLength})){clocks.set(key,clock);const previous=lastRoadPosition.get(key);if(previous)wheelDistance.set(key,(wheelDistance.get(key)??0)+Math.hypot(p.x-previous.x,p.z-previous.z));lastRoadPosition.set(key,p);put(mesh,i,p.x,.015,p.z,p.heading)}
+   if(traffic.move(scope+key,roadFootprint(r,p,halfWidth,halfLength))){clocks.set(key,clock);const previous=lastRoadPosition.get(key);if(previous)wheelDistance.set(key,(wheelDistance.get(key)??0)+Math.hypot(p.x-previous.x,p.z-previous.z));lastRoadPosition.set(key,p);put(mesh,i,p.x,.015,p.z,p.heading)}
   }
   routes.cars.forEach((r,i)=>{
    const key='car'+i,before=wheelDistance.get(key)??0

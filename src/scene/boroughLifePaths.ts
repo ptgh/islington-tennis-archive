@@ -171,3 +171,12 @@ export function roadLifePose(path:LifeRoute,time:number,speed:number,stop=5){
  }
  return {x,z,heading,stopped,amber,forward,turning};
 }
+
+export function roadFootprint(path:LifeRoute,p:ReturnType<typeof roadLifePose>,halfWidth:number,halfLength:number){
+ const pose={x:p.x,z:p.z,heading:p.heading,halfWidth,halfLength}
+ if(!p.turning)return pose
+ // Bound the lane swing plus the body's reach at any angle through the turn.
+ const [x,z]=p.forward?path.b:path.a
+ const radius=Math.hypot(p.x-x,p.z-z)+Math.hypot(halfWidth,halfLength)
+ return {...pose,turn:{x,z,heading:0,halfWidth:radius,halfLength:radius}}
+}
