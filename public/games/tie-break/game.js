@@ -467,6 +467,9 @@ function planBot() {
   bot.react = G.match ? opponents[G.level].reaction : .1;
   const d = Math.hypot(bot.tx - bot.x, bot.ty - bot.y);
   bot.stretch = d / (botSpeed() * Math.max(.2, b.tc - .1));
+  // Set the high take-back for a stretched slice before the ball arrives.
+  // The final choice (including a defensive lob) still happens at contact.
+  bot.shot = G.match && !b.volley && bot.stretch > .88 ? 'slice' : 'drive';
 }
 function botReturn() {
   const bot = G.who[1], b = G.ball, gap = Math.hypot(bot.tx - bot.x, bot.ty - bot.y);
@@ -492,7 +495,7 @@ function botReturn() {
   if (rival) {
     G.attack = b.volley || (s < .91 && Math.random() < rival.net);
     const lob = (G.manual || G.rush) && G.who[0].x < 6 && Math.random() < .35;
-    const style = lob ? 'lob' : b.volley ? 'volley' : s > .88 ? 'slice' : Math.random()<.55 ? 'topspin' : 'drive';
+    const style = lob ? 'lob' : b.volley ? 'volley' : bot.shot === 'slice' ? 'slice' : Math.random()<.55 ? 'topspin' : 'drive';
     const flight = shots[style].time * rival.pace + .09*s - .09*pace();
     const width = s > .88 ? Math.random()*3-1.5 : side * lerp(2.5,4.25,Math.random());
     return strike(1,lob ? 9.35 : lerp(5.6,8.7,Math.random()),width,flight,b.volley?'volley':'rally',style);
@@ -525,8 +528,14 @@ function adjustableTarget(i, adjustReturn) {
   if (G.queuedHit && !(adjustReturn && G.match && G.phase === 'rally' && G.ball.by !== i)) return;
   return aim();
 }
-function setAim(i, spot) {
+function rememberAim(i, spot) {
   G.who[i].aimPoint = spot;
+  // Show a fresh placement during the outgoing flight only after input.
+  // Each strike creates a new ball, so the preview clears on its own.
+  if (embeddedCourt && G.match && !G.twoPlayer && G.phase === 'rally' && G.ball.by === 0) G.ball.aimAhead = true;
+}
+function setAim(i, spot) {
+  rememberAim(i,spot);
   // Keep the return's original stroke and queue time until contact.
   if (G.queuedHit) {
     G.shotTarget.x = spot.x * endOf(i);
@@ -764,7 +773,7 @@ function stepBall(b, dt) {
     b.z = BALL_R;
     if (!b.landed && b.T) {
       // Judge the calculated first contact, not a fraction of a step later.
-      if (G.match && !b.judged && G.phase === 'rally') {
+      if ((G.match || (G.drill && b.by === 0)) && !b.judged && G.phase === 'rally') {
         b.x = b.land.x;
         b.y = b.land.y;
       }
@@ -1193,7 +1202,7 @@ function pointAt(event) {
     setAim(0,dragTarget(start,point,target,G.side));
   } else if (!embeddedCourt || !G.match || point.x < 0) {
     // Crossing the near court to choose a shot mustn't pull aim into the net.
-    G.who[0].aimPoint = point;
+    rememberAim(0,point);
   }
   return point;
 }
@@ -1464,7 +1473,7 @@ function tick(dt) {
   if ((playing || G.phase === 'toss') && !(G.phase === 'rally' && G.ball.t === 0)) replay.record(G);
   // Give the point call a beat before cutting to the final shot.
   if ((G.phase === 'point-end' || G.phase === 'over') &&
-      G.timer >= .32 && replay.begin()) {
+      G.timer >= .32 && replay.begin(G.twoPlayer)) {
     releaseFeet();
     fitCourt();
   }

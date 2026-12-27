@@ -258,7 +258,11 @@ export function createSteps(){
           // On a volley the opposite foot steps into the shot. Offset the
           // whole stance so the other foot can keep its existing foothold.
           const tx=foot.side*.194+.06*dx/dt,tz=advance-foot.side*stance+.06*dz/dt
+          const yaw=foot.side*.15+stance*3
           const narrow=plant && foot.x*foot.side<.14
+          // A chase can end exactly on the stance marks with a shoe
+          // pointing down the sideline. Turn it on the next free step.
+          const twisted=!plant && speed<.1 && Math.abs(foot.yaw-yaw)>.35
           if(moving && foot.air){
             // Finish a descending stride promptly so the supporting leg
             // can adjust after this shoe takes the player's weight.
@@ -267,13 +271,13 @@ export function createSteps(){
           }else if(!foot.air){
             foot.x-=dx
             foot.z-=dz
-            if(adjusting || (!narrow && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
+            if(adjusting || (!narrow && !twisted && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
             takeOff(foot)
             adjusting=true
           }
           const t=Math.min(1,foot.air+dt*(plant?11:7.5)/(1-foot.takeOff))
           // A descending shoe already has clearance. Avoid lifting it again.
-          swingTo(foot,tx,tz,foot.side*.15+stance*3,t,foot.takeOff ? 0 : .035,dt)
+          swingTo(foot,tx,tz,yaw,t,foot.takeOff ? 0 : .035,dt)
         }
         moving=false
       }

@@ -245,3 +245,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Tap again, drag, tap an arrow or hold the controller hit button and aim before contact to correct a queued return. Keep the same stroke and timing. Unproject the stick using the diagonal court scale and elevation.
 - Rebuilt the courtside bag, webbing, towel folds, paving and practice balls in Blender. Each kit went from 300 to 298 triangles with the same bounds. A second export matched the first.
 - All 500 tests and the production build passed. Browser checks covered aiming and actual landing, sprinting, both controller ends, pause and reconnect, full view, changing courts and half-speed replay. Phones and gamepads were simulated.
+
+## 27 December 2026 · Swing recovery, early aiming and park benches
+- Let one foot turn back to the net after a diagonal sprint while the other stays planted. Lead the forehand finish with the elbow, keep the handle clear of the wrist and let the racquet head trail on a running backhand. Prepare stretched slices earlier and show the computer's final stroke in replay.
+- Show a small target when the player aims during the outgoing shot in singles. Score practice rings at the calculated first bounce. Two edge cases that used to score incorrectly now agree with the ring boundary, and a shot into the net still misses.
+- Rebuilt the grip, hand, throat, 16 × 19 string bed and arched park bench supports in Blender. Two exports matched byte for byte. The racquet dropped from 628 to 604 triangles and the bench stayed at 220.
+- All 503 tests and the production build passed. Across 16 controlled shots, 1,486 samples of flight, position, aim and scoring matched ad2e9d0. Browser checks covered touch, keyboard, controller play, practice and replays. A timed controller check initially ran during replay. Waiting for the replay to finish confirmed player two could serve, also verified with reduced motion. Phones and controllers were simulated.

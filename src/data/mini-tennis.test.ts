@@ -71,6 +71,24 @@ test('a power serve replays the chosen toss height and keeps a decisive landing 
   assert.equal(replay.advance(.21),false);
 });
 
+test('the rival prepares its final shot in replay without rewriting either human player’s choice',()=>{
+  for(const twoPlayer of [true,false]){
+    const replay=pointReplay();
+    const who=[{shot:'drop'},{shot:'drive',stroke:'drive'}];
+    replay.record({time:1,phase:'rally',who,ball:{by:0,t:.6}});
+    who[1].stroke='lob';
+    replay.record({time:1.41,phase:'rally',who,ball:{by:1,t:0}});
+    replay.record({time:2.3,phase:'point-end',who,ball:{by:1,t:.89}});
+    assert.ok(replay.begin(twoPlayer));
+    const start=replay.sample().frame;
+    assert.equal(start.who[0].shot,'drop');
+    assert.equal(start.who[1].shot,twoPlayer?'drive':'lob');
+    assert.equal(who[1].shot,'drive');
+    replay.advance(.83);
+    assert.equal(replay.sample().frame.who[1].stroke,'lob');
+  }
+});
+
 test('a replay cannot repeat or carry a previous serve across a reset',()=>{
   const replay=pointReplay();
   const record=(time:number,t:number)=>replay.record({who:[{},{}],ball:{by:1,t},time,phase:'rally'});
@@ -837,12 +855,35 @@ test('both players leave room on the incoming side and take volleys farther in f
   }
 });
 
+test('the Blender grip clears the curled fingers and supports both hand positions',()=>{
+  const hand=createRallyHand(),kit=createRallyKit(true);
+  try{
+    const fingers=hand.getAttribute('position'),shaft=kit.racket.getAttribute('position');
+    const scale=.82,gripRadius=.019*scale;
+    for(let i=0;i<fingers.count;i++){
+      const radius=Math.hypot(fingers.getX(i),fingers.getZ(i));
+      assert.ok(radius>gripRadius-.0025,'limit overlap with the wrapped handle');
+    }
+    hand.computeBoundingBox();
+    const {min,max}=hand.boundingBox!;
+    assert.ok(max.y<.089*scale+min.y,'room for the second fist on a drive');
+    const guideEnd=.139+max.y/scale;
+    for(let i=0;i<shaft.count;i++){
+      if(shaft.getX(i)<0 || shaft.getX(i)>guideEnd)continue;
+      assert.ok(Math.hypot(shaft.getY(i),shaft.getZ(i))<.024,'delay the fork until the guide fingers clear it');
+    }
+  }finally{
+    hand.dispose();
+    Object.values(kit).forEach(g=>g.dispose());
+  }
+});
+
 test('the grip follows the handle without snapping when the elbow crosses its axis',()=>{
   const hand=new Object3D(), axis=new Vector3(0,1,0);
   const geometry=createRallyHand();
   geometry.computeBoundingBox();
   const bounds=geometry.boundingBox!;
-  assert.ok(bounds.min.y>-.08*.82 && bounds.max.y<.097*.82,'fingers fit between butt and finishing tape');
+  assert.ok(bounds.min.y>-.08*.82 && bounds.max.y<.135*.82,'fingers fit between butt and finishing tape');
   geometry.dispose();
   for(const dx of [1,.01,0,-.01,-1]){
     const before=hand.quaternion.clone();
@@ -1266,6 +1307,24 @@ test('braking mid-stride grounds one shoe promptly and settles the other without
           assert.ok(Math.hypot(foot.x-.07*foot.side,foot.z)<.38,'stay within leg reach');
           if(tick-stopped>=45)assert.ok(foot.lift<1e-8 && foot.x*foot.side>.1,'recover a balanced stance');
         }
+      }
+    }
+  }
+});
+
+test('after a diagonal sprint the last adjustment squares both shoes to the net',()=>{
+  for(const fps of [30,60,120])for(const side of [-1,1])for(const release of [18,27,39,51,63]){
+    const step=createSteps(),player={x:7,y:0,vx:0,vy:0,moved:0};
+    let tick=0;
+    for(let frame=0;frame<=fps;frame++){
+      while(tick<Math.floor(frame*150/fps)){
+        movePlayer(player,tick<release?side:0,tick<release?-1:0,true,true,0,1/150);
+        tick++;
+      }
+      const {feet}=step(tick/150,player.y/1.565,-player.x/1.565,0,false);
+      if(tick>=release+68)for(const foot of feet){
+        assert.ok(foot.lift<1e-8);
+        assert.ok(Math.abs(foot.yaw-foot.side*.15)<.36,'release the running pivot');
       }
     }
   }

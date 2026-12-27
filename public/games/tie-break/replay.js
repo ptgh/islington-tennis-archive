@@ -25,7 +25,7 @@ export function pointReplay() {
     next = (next+1) % frames.length;
     count = Math.min(frames.length,count+1);
   }
-  function begin() {
+  function begin(twoPlayer = false) {
     if (count < 2) return false;
     const last = at(count-1);
     const strike = last.time-last.ball.t;
@@ -36,6 +36,11 @@ export function pointReplay() {
     for (let i=count-2;i>=0 && at(i).time>=start;i--) {
       const frame=at(i);
       if (frame.phase==='toss') frame.ball.strikeAt=frame.ball.t+strike-frame.time;
+      // The computer decides at impact. In the close-up, show the
+      // take-back for that stroke while preserving human input as played.
+      if (!twoPlayer && last.ball.by===1 && frame.phase==='rally' && frame.ball.by===0) {
+        frame.who[1].shot=last.who[1].stroke;
+      }
     }
     // Leave a point-ending bounce visible long enough to present it.
     const hold = last.lastBounce?.time===last.time ? .095 : 0;

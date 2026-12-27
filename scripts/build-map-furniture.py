@@ -58,15 +58,16 @@ for i in range(4):
 for i in range(3):
     board(wood, .247+i*.024, .596+i*.133, .116, .045, 1.84, 1.395, bevel=.008 if i == 2 else 0)
 for y in (-.68, .68):
-    # Rake the stanchions against the backs of all three slats.
-    rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.322, .915),
-                (.414, .915), (.305, .363), (-.146, .363), (-.21, 0)], .065, y)
-    rail(iron, [(.155, .363), (.215, .363), (.293, 0), (.222, 0)], .065, y)
+    # Cast each arched support in one piece. The tapered upright follows
+    # the rake of the slats and finishes below the lip of the backrest.
+    rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.318, .895),
+                (.376, .895), (.252, .331), (.293, 0), (.222, 0),
+                (.155, .241), (.006, .327), (-.132, .247), (-.21, 0)], .065, y)
 # Cast arms turn down into the leading board. Their inner faces start
 # at 880 mm, beyond the courtside holdall, drinks flask and spare balls.
 for y in (-.898, .898):
-    rail(iron, [(-.217, .478), (-.239, .612), (-.205, .678), (-.112, .704),
-                (.267, .71), (.263, .669), (-.182, .653), (-.16, .478)], .036, y)
+    rail(iron, [(-.217, .478), (-.239, .612), (-.194, .692), (-.078, .724),
+                (.267, .717), (.263, .677), (-.18, .644), (-.16, .478)], .036, y)
 
 housing = model("housing", (.09, .14, .12), 1)
 glass = model("lens", (.82, .81, .7), 1)
@@ -2655,29 +2656,45 @@ def rally_models():
     loft(handle, [[(.43+w*cos(a), y, h*sin(a)) for w, h, y in
                    ((.172, .143, -.009), (.178, .149, -.009), (.178, .149, .009), (.172, .143, .009))]
                   for a in (tau*i/24 for i in range(-5, 6))])
+    # The second fist sits at 89 mm on a drive and 139 mm when guiding
+    # the throat. Keep the shaft narrow until the last finger clears it.
     for s in (-1, 1):
-        rail(frame, [(.098, 0), (.098, s*.016), (.181, s*.037), (.319, s*.104),
-                     (.301, s*.08), (.19, s*.022), (.121, 0)], .021)
-    # Bevelled handle, flared butt and a contrasting finishing tape.
-    for mesh, rows in ((handle, ((-.08, .024), (-.066, .024), (-.057, .019), (.122, .019))),
-                       (frame, ((.097, .021), (.111, .021)))):
+        rail(frame, [(.139, 0), (.139, s*.016), (.18, s*.02), (.206, s*.029),
+                     (.319, s*.104), (.301, s*.078), (.213, s*.015), (.176, 0)], .021)
+    # Octagonal grip with a rolled butt, end stripe and finishing tape.
+    for mesh, rows in ((handle, ((-.08, .022), (-.075, .023), (-.066, .023),
+                                 (-.057, .019), (.148, .019))),
+                       (frame, ((-.074, .024), (-.069, .024))),
+                       (frame, ((.135, .021), (.149, .021)))):
         loft(mesh, [[(x, r*cos(a), r*sin(a)) for a in (tau*i/8 for i in range(8))] for x, r in rows])
-    for k in range(-4, 5):
-        chord = (1-(k/5)**2)**.5
-        band(strings, .43+k*.032, 0, .003, .27*chord, .003, -.002)
-        band(strings, .43, k*.0265, .33*chord, .003, .003, .002)
+
+    # Two outward faces per string instead of a box. Seat each end inside
+    # the beam and stagger the 16 mains and 19 crosses to avoid flicker.
+    def string(x, z, dx, dz, y):
+        corners = [(x-dx, z-dz), (x+dx, z-dz), (x+dx, z+dz), (x-dx, z+dz)]
+        for sign in (-1, 1):
+            strings.faces.new([strings.verts.new((u, y-sign*.001, v))
+                               for u, v in corners[::sign]])
+
+    for i in range(-15, 16, 2):
+        t = i/17
+        string(.43, .138*t, .167*(1-t*t)**.5, .001, -.002)
+    for i in range(-9, 10):
+        t = i/10
+        string(.43+.167*t, 0, .001, .138*(1-t*t)**.5, .002)
 
     # Wrist frame: +Z follows the handle and +X faces the elbow. Leave a
     # bore around the grip, curl the fingers, then close the opposing thumb.
     loft(hand, [[(x+w*cos(a), d*sin(a), z) for a in (tau*j/8 for j in range(8))]
-                for z,x,w,d in ((-.034,.023,.008,.013), (-.023,.025,.017,.025),
-                                (.02,.024,.017,.028), (.034,.02,.009,.017))])
+                for z,x,w,d in ((-.034,.023,.008,.013), (-.023,.028,.013,.025),
+                                (.02,.028,.013,.028), (.034,.023,.009,.017))])
     for i,z in enumerate((-.025,-.009,.007,.025)):
         # The index finger sits a little higher, apart from the other three.
-        loft(hand, [[((.022+r*cos(a))*cos(t), (.022+r*cos(a))*sin(t),
+        # Follow the scaled 15.6 mm grip radius even as fingertips taper.
+        loft(hand, [[((.014+r*(1+cos(a)))*cos(t), (.014+r*(1+cos(a)))*sin(t),
                       z+r*sin(a)+(-.001 if i==3 else .0005)*t) for a in (tau*j/6 for j in range(6))]
-                    for t,r in ((-.55,.011), (-1.35,.01), (-2.16,.009),
-                                (-2.99,.009), (-3.78,.008), (-4.19,.006))])
+                    for t,r in ((-.55,.01), (-1.35,.009), (-2.16,.009),
+                                (-2.99,.0085), (-3.78,.008), (-4.19,.006))])
     loft(hand, [[(x,y+r*cos(a),z+r*sin(a)) for a in (tau*j/7 for j in range(7))]
                 for x,y,z,r in ((.031,.011,-.011,.014), (.017,.023,-.006,.014),
                                 (.001,.026,.001,.011), (-.013,.026,.008,.01), (-.019,.023,.012,.007))])
@@ -3031,8 +3048,8 @@ match_board()
 export = {}
 for name, (mesh, bm) in parts.items():
     if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
-                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim"):
-        # Single-sided glazing, lettering and facial details already face out.
+                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings"):
+        # Glazing, lettering, facial details and string faces already point out.
         bm.normal_update()
     elif bm in (cord, hoop):
         bm.normal_update()
@@ -3078,10 +3095,13 @@ for name, (mesh, bm) in parts.items():
             if abs(face.normal.z) > .87:
                 bm.faces.remove(face)
     if name in ("timber", "frame"):
-        # The seat undersides and iron feet face down towards the ground.
+        # Omit seat undersides, iron feet and the ends of the armrests
+        # embedded in the front seat board and middle backrest slat.
         floor = .427 if name == "timber" else 0
         for face in list(bm.faces):
-            if all(v.co.z < floor + .001 for v in face.verts):
+            arm = name == "frame" and abs(face.calc_center_median().y) > .87
+            if (all(v.co.z < floor + .001 for v in face.verts) or
+                    arm and all(v.co.z < .48 or v.co.x > .26 for v in face.verts)):
                 bm.faces.remove(face)
     if bm is stack or bm is pot or bm is cap:
         # The view stays above the roof. Omit the underside of the coping

@@ -16,7 +16,7 @@ type Meeting = Point & {at:number; volley?:boolean}
 type State = StadiumState & {
   who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
   lastBounce?:{x:number; y:number; time:number}|null
-  ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Meeting; preview?:Meeting; strikeAt:number }
+  ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Meeting; preview?:Meeting; strikeAt:number; aimAhead?:boolean }
 }
 type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; focus:0|1|null; replay:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
 type Draw = (state:State, aim:Point|null, classic:boolean, adjusting?:boolean)=>void
@@ -649,6 +649,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const ready=service?0:(1-running)*(1-prepare)*(1-swing)
       const travel=(1-prepare)*(1-swing)*(service?0:1)
       const finish=swing*through
+      // Carry the elbow up and forward as the forehand wraps. Folding it
+      // straight down brings the butt of the handle through the wrist.
+      const wrap=!overhead && (stroke==='drive'||stroke==='topspin') ? finish*Math.max(0,wing) : 0
       // Extend along the outgoing line before wrapping around the shoulder.
       // The recorded destination stays fixed even if the next aim changes.
       const line=hit && b.land && contact ? T.MathUtils.clamp(
@@ -726,6 +729,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         hit.z+=(compact?.024:overhead?.19:.118)*arc
         hit.y+=(stroke==='topspin'?.175:stroke==='slice'?-.08:.025)*arc
         strings.lerp(hit,swing)
+        strings.x-=.17*wrap
+        strings.z+=.22*wrap
       }
       if(prepare || service || hit){
         // Brush up and out for a kick, across the ball for a slice.
@@ -747,13 +752,20 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const facing=new V(0,pitch*meet,1).normalize()
       const slope=T.MathUtils.clamp(reach.y*1.65,-.84,.85)
       const square=racquetArc(wing,slope,stroke,person.serving,through)+smashAngle*(1-through)
-      const set=service?.25+toss-1.88*drop:overhead?1.21:open||compact?.61:.47-.69*drive
+      // Keep the drop pickup in front with the second hand on the grip.
+      const pickup=stroke==='drop' ? .24*Math.max(0,-wing) : 0
+      const set=service?.25+toss-1.88*drop:overhead?1.21:open||compact?.61-pickup:.47-.69*drive
       const setAngle=Math.PI/2+wing*(set-Math.PI/2)
       const active=service?1:hit?swing:prepare
-      const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)
-      const depth=service ? .93-1.45*toss : hit||compact ? .18 : -.42
+      const roll=stroke==='topspin'?.28*wrap:0
+      const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)-roll
+      // Let the head lag behind the hands on a backhand, especially
+      // when stretching across the body for a running ball.
+      const depth=service ? .93-1.45*toss : hit ? .18 : compact ? .18-pickup : -.42
       const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)
-      const axis=new V(Math.cos(angle),Math.sin(angle),T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)).normalize()
+      const lag=overhead||net?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
+      const driveZ=T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)
+      const axis=new V(Math.cos(angle),Math.sin(angle),driveZ-(.65+.32*running)*lag).normalize()
       if(steer){
         facing.applyAxisAngle(up,steer)
         axis.applyAxisAngle(up,steer)
@@ -873,6 +885,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         const arm=direction.subVectors(palm,shoulder)
         const flex=Math.sqrt(Math.max(.0006,.216**2-.25*arm.lengthSq()))
         const hinge=new V(side*.64,-1,-.41)
+        if(side>0 && wrap)hinge.lerp(new V(.84,.15,.58),wrap)
         arm.normalize()
         elbow.add(hinge.addScaledVector(arm,-hinge.dot(arm)).setLength(flex))
         upper(shoulder,elbow);sleeve(shoulder,elbow)
@@ -1100,13 +1113,14 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     }
     const size=T.MathUtils.clamp(.86*ppm,21,33)
     const markerScale=(sprite:T.Sprite)=>size/pixelsPerUnit(sprite.position)
-    aim.visible=focus==null && !!target && (paired || state.phase!=='rally' || b.by===1)
+    const outgoing=!paired && state.phase==='rally' && b.by===0
+    aim.visible=focus==null && !!target && (!outgoing || !!b.aimAhead)
     box.visible=aim.visible && state.phase==='serve-wait'
     const locked=state.queuedHit && !adjusting
-    guide.visible=aim.visible && state.phase!=='toss' && !locked
+    guide.visible=aim.visible && !outgoing && state.phase!=='toss' && !locked
     if(aim.visible && target) {
       aim.position.set(target.x*projection.x,.012,target.y*projection.y)
-      aim.scale.setScalar(markerScale(aim)*(locked ? .8 : 1))
+      aim.scale.setScalar(markerScale(aim)*(locked || outgoing ? .8 : 1))
       if(box.visible)box.position.set(3*Math.sign(target.x),.006,2.3*Math.sign(target.y))
       if(guide.visible){
         const from=box.visible ? b : b.meet??b.preview??state.who[1-b.by]
