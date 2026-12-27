@@ -147,8 +147,8 @@ export function wideBackhand(wing:number,stroke:string|undefined,x:number) {
 // follow the frame through the stroke even as the elbows change height.
 const bevel=new Vector3()
 export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {
-  if(side===1)bevel.set(0,-.75,.66)
-  else bevel.set(0,.35,-.94)
+  if(side===1)bevel.set(0,-.88,-.48)
+  else bevel.set(0,1,-.08)
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,.08,.85))
 }
 

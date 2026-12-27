@@ -1022,6 +1022,35 @@ test('side-by-side courts share continuous run-off with no fences crossing the p
  assert.equal(disposed,2,'lit and unlit apron buffers released')
 })
 
+test('both players rally behind each mapped baseline and inside the end fence',()=>{
+ const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{},venues)
+ try{
+  const matches=boroughCourts.flatMap(c=>{
+   const {w,d,od}=boroughCourtDimensions(c)
+   if(!(w>7&&w<20&&d>16&&d<34))return []
+   const local=new THREE.Matrix4().makeRotationY(c.rotation).setPosition(c.x,0,c.z)
+    .scale(new THREE.Vector3(.1,.1,.1)).invert()
+   return [{id:c.id,d,od,local}]
+  })
+  let shoes!:THREE.InstancedMesh
+  courts.root.traverse(n=>{if(n instanceof THREE.InstancedMesh&&n.geometry.name==='Court shoe')shoes=n})
+  assert.equal(shoes.count,4*matches.length)
+  shoes.geometry.computeBoundingBox()
+  const matrix=new THREE.Matrix4(),box=new THREE.Box3()
+  for(let step=0;step<24;step++){
+   matches.forEach(({id,d,od,local},i)=>{
+    for(let j=0;j<4;j++){
+     shoes.getMatrixAt(i*4+j,matrix)
+     box.copy(shoes.geometry.boundingBox!).applyMatrix4(matrix.premultiply(local))
+     const [near,far]=j<2?[-box.max.z,-box.min.z]:[box.min.z,box.max.z]
+     assert.ok(near>d/2+.2 && far<od/2-.35,`court ${id}, foot ${j}, step ${step}`)
+    }
+   })
+   courts.animate(.18,true,false)
+  }
+ }finally{courts.dispose();materials.dispose()}
+})
+
 test('all mapped surfaces follow their source centres and only recorded floodlights illuminate them',()=>{
  const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{},venues)
  const batches=courts.root.children.filter(o=>o instanceof THREE.InstancedMesh) as THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]

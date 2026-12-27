@@ -51,8 +51,6 @@
 .app .directory-panel .court-planner p,.app .directory-panel .court-planner small,.app .directory-panel .play-intro,.app .directory-panel .partner-entry small{font-size:12px;line-height:1.65;color:#61735d}
 .app .directory-panel .primary-button.partner-entry small{color:#e4eada}
 .app .directory-panel .court-row-time{font-family:inherit;font-size:12px;line-height:1.5}
-.app .directory-panel .court-row-tools{width:57px}
-.app .directory-panel .compare-court{font-size:12px}
 .app .directory-panel .service-map-link small,.app .directory-panel .detail-actions>span{font-size:12px;line-height:1.5;color:#61735d}
 .app .directory-panel .access-note,.app .directory-panel .address-line,.app .directory-panel .sources,.app .directory-panel .court-facts>div,.app .directory-panel .play-context{font-size:12px;line-height:1.65}
 .app .directory-panel .back-button,.app .directory-panel .directions-button{font-size:13px}
@@ -107,9 +105,23 @@
 .app .directory-panel .directory-refinements>summary small{flex:1;margin:0;line-height:1.45}
 .directory-refinements>summary::after{content:"+";font-size:19px;font-weight:400}
 .directory-refinements[open]>summary::after{content:"−"}
-.app .directory-panel .saved-court-row .court-row{border:0}
+.app .directory-panel .saved-court-row .court-row{border:0;gap:9px}
+.app .saved-court-row .court-summary{color:#596f56}
 .app .directory-panel .saved-court-row:first-child{border-top:1px solid var(--line)}
-.app .directory-panel .court-row-tools .save-court{min-width:44px;min-height:44px}
+.app .directory-panel .court-row-tools{width:70px;gap:4px;padding:6px 0 9px}
+.app .court-row-tools .save-court{width:44px;height:44px;padding:0;line-height:1;color:#825f29;border-radius:50%}
+.app .court-row-tools .save-court[aria-pressed=true]{background:#f1e5c8}
+.app .court-row-tools .compare-court{
+  display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:44px;
+  border:1px solid #c7d1bf;border-radius:10px;background:#fffdf6;color:var(--ink);font-size:12px;font-weight:500
+}
+.app .court-row-tools .compare-court[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.app .court-row-tools button:focus-visible{outline-color:#ad7430;outline-offset:1px}
+.app .court-row-tools button:enabled:active{background:#dce6d3;color:var(--ink);transform:none}
+@media(max-width:365px){
+ .app.hub-section-courts .court-list{margin-inline:var(--hub-edge);padding-right:0}
+ .app .directory-panel .saved-court-row .court-row{gap:6px}
+}
 .app .directory-panel :is(.play-detail,.service-detail) .back-button{padding-block:13px;min-height:46px}
 .app .directory-panel :is(.play-detail,.service-detail) h1{font-size:clamp(29px,4vw,34px);line-height:1.08;text-wrap:balance;margin:0}
 .app .directory-panel :is(.play-detail,.service-detail) .detail-area{font-size:13px;margin:6px 0 14px;color:#526950}

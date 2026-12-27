@@ -9,7 +9,7 @@ import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,dragTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim,padAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,dragTarget,moveDrag,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim,padAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 const {pointReplay}=await import(new URL('../../public/games/tie-break/replay.js',import.meta.url).href);
 
@@ -265,6 +265,22 @@ test('a held return tracks the far court directly and adjusts from a fixed ancho
   assert.deepEqual(dragTarget(start,{x:4,y:3},shot,1),{x:-8.2,y:-2,serve:false});
   assert.deepEqual(dragTarget(start,start,shot,1),{x:-7.2,y:-2.5,serve:false});
   assert.deepEqual(shot,{x:-7.2,y:-2.5,serve:false,style:'drive',queuedAt:.3});
+});
+
+test('fine aim reverses immediately at both limits and stays relative across the net',()=>{
+  for(const side of [-1,1]){
+    const serve={start:{x:2,y:0},target:{x:-4,y:-2*side,serve:true}};
+    assert.deepEqual(moveDrag(serve,{x:9,y:6*side},side),{x:-3.4,y:-.8*side,serve:true});
+    assert.deepEqual(moveDrag(serve,{x:8,y:5*side},side),{x:-3.9,y:-1.3*side,serve:true});
+    const shot={x:-8,y:0,serve:false,style:'lob',queuedAt:.3};
+    const drag={start:{x:1,y:0,inset:true},target:shot};
+    moveDrag(drag,{x:-6,y:10,inset:true},side);
+    assert.deepEqual(moveDrag(drag,{x:-5,y:9,inset:true},side),{x:-9.3,y:3.45,serve:false});
+    assert.equal(drag.start.inset,true);
+    assert.equal(drag.target.style,'lob');
+    assert.equal(drag.target.queuedAt,.3);
+    assert.equal(shot.x,-8);
+  }
 });
 
 test('changing placement keeps the original lob deep and drop shot short',()=>{
@@ -926,6 +942,10 @@ test('the two hands hold opposing bevels as the backhand rises and roll freely o
       return new Vector3(1,0,0).applyQuaternion(hand.quaternion);
     });
     assert.ok(lower.dot(upper)<-.8);
+    // The bevels oppose each other without turning the heel of the
+    // lower hand away from its wrist through the face of the strings.
+    const face=new Vector3(0,0,1).applyQuaternion(frame.quaternion);
+    assert.ok(lower.dot(face)<0 && upper.dot(face)<0);
   }
 });
 

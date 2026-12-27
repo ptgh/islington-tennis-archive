@@ -287,7 +287,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
    masts.push(new THREE.Matrix4().makeRotationY(side===1?0:Math.PI)
     .setPosition(corner.x+side*edge.lampOffset,0,corner.z-end*.7).premultiply(g.matrixWorld))
   }
-  if(w>7&&w<20&&d>16&&d<34)animated.push({center:new THREE.Vector3(c.x,0,c.z),rotation:c.rotation,scale:.1,halfLength:d*.5*.9,groundY:.016,nightPlayable:c.lit,courtside})
+  if(w>7&&w<20&&d>16&&d<34)animated.push({center:new THREE.Vector3(c.x,0,c.z),rotation:c.rotation,scale:.1,halfLength:d/2,singles:w*.375,groundY:.016,nightPlayable:c.lit,courtside})
  }
  function batch(geometry:THREE.BufferGeometry,material:THREE.Material,matrices:THREE.Matrix4[]){
   if(!matrices.length)return
@@ -310,7 +310,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
  batch(kit,kitFinish,seats)
  batch(gate,kitFinish,gates)
  batch(post,postFinish,posts)
- batch(housing,surfaces.steel,masts)
+ batch(housing,kitFinish,masts)
  batch(lens,lamp,masts)
  const glow=floodlightGlow(lens,masts)
  owned.push(glow.geometry);root.add(glow)

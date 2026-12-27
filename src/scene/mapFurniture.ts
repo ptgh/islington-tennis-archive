@@ -343,7 +343,10 @@ export function bayCornersFit(ring:number[][]) {
   return true
 }
 
-export const createMapFloodlight=()=>({housing:model(parts.housing),lens:model(parts.lens)})
+export const createMapFloodlight=()=>({
+  housing:paintedModel('Mapped floodlight mast',[[parts.housing,'#485d56'],[parts.lampFins,'#8b9a91']]),
+  lens:model(parts.lens),
+})
 
 /** Painted gate leaf in the plane of the fence, with its latch facing +Z. */
 export function createParkGate(){

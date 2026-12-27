@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { DirectorySearch } from './DirectorySearch';
 import { Icon } from './Icon';
 import type { Filter, Venue } from '../data/venues';
@@ -15,6 +16,21 @@ interface Props {
   onAvailability:(id:string)=>void;onSelect:(id:string)=>void; onAbout:()=>void;
 }
 export function CourtDirectory({facility,onFacility,results,allVenues,query,onQuery,filter,onFilter,onSelect,onAbout,favourites,onFavourite,savedOnly,onSavedOnly,saveError,planner,onPlanner,plannerError,availability,compareIds,onCompare,onClearCompare,onAvailability}:Props) {
+  // The comparison grows above the list. Keep the tapped control in place
+  // on browsers that don't anchor the scroll position automatically.
+  const anchor=useRef<{button:HTMLButtonElement;top:number}|null>(null);
+  function toggleComparison(id:string,button:HTMLButtonElement){
+    anchor.current={button,top:button.getBoundingClientRect().top};
+    onCompare(id);
+  }
+  useLayoutEffect(()=>{
+    if(!anchor.current)return;
+    const {button,top}=anchor.current;
+    anchor.current=null;
+    const shift=button.getBoundingClientRect().top-top;
+    if(shift)button.closest('.directory-panel')?.scrollBy({top:shift});
+  },[compareIds]);
+
   const refinements=[facility==='indoor'?'Indoor':facility==='floodlit'?'Floodlit':'',planner.period==='tonight'?'This evening':planner.period==='tomorrow'?'Tomorrow':'',planner.after?`After ${planner.after}`:'',planner.listedOnly?'Listed times only':'',savedOnly?'Favourites only':''].filter(Boolean);
   const hasFilters=filter!=='all'||refinements.length>0;
   function clearFilters(){onFilter('all');onFacility('all');onSavedOnly(false);onPlanner({...DEFAULT_PLANNER});}
@@ -43,7 +59,14 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
         <span className="court-row-copy"><span className="court-name">{venue.name}</span><span className="court-summary">{venue.summary}</span>{venue.action!=='visit'&&<span className="court-row-time">{listedTimeLabel(venue,availability)}</span>}{venue.nearby&&<span className="outside-label">{venue.area}</span>}</span>
         <span className="court-row-number">{String(allVenues.indexOf(venue)+1).padStart(2,'0')}</span>
         <Icon name="arrow" size={18}/>
-      </button><div className="court-row-tools"><button className="save-court" aria-pressed={favourites.includes(venue.id)} aria-label={`${favourites.includes(venue.id)?'Unsave':'Save'} ${venue.name}`} onClick={()=>onFavourite(venue.id)}>{favourites.includes(venue.id)?'★':'☆'}</button><button className="compare-court" aria-pressed={compareIds.includes(venue.id)} aria-label={`${compareIds.includes(venue.id)?'Remove':'Compare'} ${venue.name}`} disabled={compareIds.length>=3&&!compareIds.includes(venue.id)} onClick={()=>onCompare(venue.id)}>{compareIds.includes(venue.id)?'Added':'Compare'}</button></div>
+      </button>
+      <div className="court-row-tools">
+        <button className="save-court" aria-pressed={favourites.includes(venue.id)} aria-label={`${favourites.includes(venue.id)?'Unsave':'Save'} ${venue.name}`} onClick={()=>onFavourite(venue.id)}>{favourites.includes(venue.id)?'★':'☆'}</button>
+        <button className="compare-court" aria-pressed={compareIds.includes(venue.id)} aria-label={`${compareIds.includes(venue.id)?'Remove':'Compare'} ${venue.name}`}
+          disabled={compareIds.length>=3&&!compareIds.includes(venue.id)} onClick={event=>toggleComparison(venue.id,event.currentTarget)}>
+          {compareIds.includes(venue.id)?<><Icon name="check" size={14}/>Added</>:'Compare'}
+        </button>
+      </div>
       </div>)}
       {!results.length&&<div className="empty-state"><Icon name="search" size={26}/><h2>{planner.listedOnly?availability.loading?'Checking listed times…':'No listed times matched':'No courts found'}</h2><p>{planner.listedOnly?'This does not confirm that courts are full. Try a different window or check the operator.':'Try another place or reset your filters.'}</p><button className="text-button" onClick={()=>{onQuery('');clearFilters();}}>Reset search <Icon name="arrow" size={16}/></button></div>}
     </div>

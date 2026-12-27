@@ -23,15 +23,17 @@ type Player = Figure & { grip: THREE.Object3D; feet: THREE.Object3D[] }
 type Courtside = { seat: THREE.Matrix4; role: 'park' | 'wimbledon' | 'queens' }
 type BallCrew = { club: 'wimbledon' | 'queens'; frame: THREE.Matrix4; doubles: number; fenceZ: number }
 export type RallyCourt = {
-  center: THREE.Vector3; rotation: number; scale: number; halfLength?: number; groundY?: number
+  center: THREE.Vector3; rotation: number; scale: number; groundY?: number
+  // Net centre to painted baseline and singles sideline, in player-local units.
+  halfLength?: number; singles?: number
   nightPlayable?: boolean; courtside?: Courtside; crew?: BallCrew
   spectators?: {root: THREE.Group; follow: (ball: THREE.Vector3,time:number,dead?:number) => void}
 }
 // Still deliberately oversized so a return reads at neighbourhood zoom.
 const ballRadius = .11
-const hitX = (shot: number) => Math.sin(shot * .93) * 1.15
+const direction = (shot: number) => Math.sin(shot * .93)
 const baseline = (shot: number) => shot % 2 === 0 ? -1 : 1
-const strokeSide = (shot: number) => hitX(shot) * baseline(shot) > .2 ? -1 : 1
+const strokeSide = (shot: number) => direction(shot) * baseline(shot) > .2 ? -1 : 1
 
 // A right-handed player faces local +Z. Both strokes pass through the same
 // ready pose between returns, so a change of side never snaps the racquet.
@@ -215,8 +217,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
 
   const forehand = new THREE.Vector3(), backhand = new THREE.Vector3()
   const contact = (shot: number) => strokeSide(shot) > 0 ? forehand : backhand
-  const stanceX = (shot: number) => hitX(shot) + baseline(shot) * contact(shot).x
-  const matches = courts.map(({center,rotation,scale,halfLength = 5.55,groundY = .39,nightPlayable = true,courtside,spectators,crew}, index) => {
+  const matches = courts.map(({center,rotation,scale,halfLength = 5.4,singles = 2,groundY = .39,nightPlayable = true,courtside,spectators,crew}, index) => {
     const players = [player(index % 2 ? '#cf7458' : '#638e82', index), player('#eee2ad', index + 1)]
     // Measure both contacts once on the unscaled skeleton. The Blender
     // string bed is 430 mm from the fist, and the ball touches its front.
@@ -227,7 +228,11 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     const ball = part(activity, ballParts, '#e3ed78', center.x, 1.7, center.z, ballRadius, ballRadius, ballRadius)
     players.forEach(p=>p.root.scale.setScalar(scale));ball.scale.multiplyScalar(scale);
     if (spectators) activity.add(spectators.root)
-    return { center, rotation, scale, halfLength, groundY, nightPlayable, players, ball, spectators, watcher: courtside && observer(courtside),
+    // Set up behind the line, leaving room for the forward reach of the strings.
+    const stanceZ = halfLength + Math.min(.8, halfLength * .085)
+    const hitX = (shot: number) => direction(shot) * singles * .68
+    const stanceX = (shot: number) => hitX(shot) + baseline(shot) * contact(shot).x
+    return { center, rotation, scale, stanceZ, hitX, stanceX, groundY, nightPlayable, players, ball, spectators, watcher: courtside && observer(courtside),
       crew: crew && ballCrew(crew,index),
       phase: index * .83, flight: 1.6 + index % 4 * .12 }
   })
@@ -310,7 +315,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
   const sight = new THREE.Vector3()
   function updateActivity(time: number) {
     for (const match of matches) {
-      const flight = match.flight
+      const { flight, stanceZ, hitX, stanceX } = match
       const local = time + match.phase
       const point = match.crew && showCourtPoint(local,flight)
       const strokes = point?.strokes ?? local / flight
@@ -332,7 +337,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         const nextHit = progress < .5 ? lastHit : lastHit + 2
         swing(player, strokeSide(nextHit), (strokes - nextHit) / 2)
         player.root.rotation.y += match.rotation + i * Math.PI
-        at(player.root.position, x, split*.09, side*(match.halfLength-.18*Math.sin(progress*Math.PI)))
+        at(player.root.position, x, split*.09, side*(stanceZ + .35*(recovery - approach)))
         const moving = Math.sin(recovery*Math.PI) + Math.sin(approach*Math.PI)
         const footwork = Math.sin(strokes * flight * 9 + player.phase) * moving * .38
         for (let leg = 0; leg < 2; leg++) {
@@ -350,17 +355,19 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       const height = u < bounce
         ? (from.y - ballRadius) * (1 - t) + 5.8 * t * (1 - t)
         : (to.y - ballRadius) * t * (2 - t)
-      at(match.ball.position, THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), u), height + ballRadius,
-        fromSide * THREE.MathUtils.lerp(match.halfLength - from.z, to.z - match.halfLength, u))
+      // Bounce beyond the service line, losing horizontal speed on the way up.
+      const travel = u < bounce ? .82 * t : .82 + .18 * t
+      at(match.ball.position, THREE.MathUtils.lerp(hitX(shot), hitX(shot + 1), travel), height + ballRadius,
+        fromSide * THREE.MathUtils.lerp(stanceZ - from.z, to.z - stanceZ, travel))
       if (match.crew?.base.scale.x && point) {
         const radius = ballRadius * match.scale
         match.ball.scale.setScalar(radius)
         if (point.dead >= -flight*.5 && point.dead < 0) {
           const f = 2*u
           at(match.ball.position, THREE.MathUtils.lerp(hitX(shot),point.side*.92/1.25,f),
-            THREE.MathUtils.lerp(from.y,.65,f)+.95*f*(1-f), fromSide*THREE.MathUtils.lerp(match.halfLength-from.z,.128,f))
+            THREE.MathUtils.lerp(from.y,.65,f)+.95*f*(1-f), fromSide*THREE.MathUtils.lerp(stanceZ-from.z,.128,f))
         } else if (point.dead >= 4.1) {
-          at(match.ball.position,hitX(shot+1),to.y,-fromSide*(match.halfLength-to.z))
+          at(match.ball.position,hitX(shot+1),to.y,-fromSide*(stanceZ-to.z))
           match.ball.scale.setScalar(radius*THREE.MathUtils.smoothstep(point.dead,4.1,4.44))
         }
         for (const {run,side} of match.crew.heads) run?.(side === point.side ? point.dead : -1,match.ball,radius)

@@ -656,9 +656,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const ready=service?0:(1-running)*(1-prepare)*(1-swing)
       const travel=(1-prepare)*(1-swing)*(service?0:1)
       const finish=swing*through
-      // Carry the elbow up and forward as the forehand wraps. Folding it
-      // straight down brings the butt of the handle through the wrist.
-      const wrap=!overhead && (stroke==='drive'||stroke==='topspin') ? finish*Math.max(0,wing) : 0
+      // On a drive, carry the hitting elbow up on the forehand and
+      // the supporting elbow across on the two-handed backhand.
+      const follow=!overhead && (stroke==='drive'||stroke==='topspin') ? finish : 0
+      const wrap=follow*Math.max(0,wing), backWrap=follow*Math.max(0,-wing)
+      const guideLift=backWrap+(lob?.7*backhand*finish:0)
       // Extend along the outgoing line before wrapping around the shoulder.
       // The recorded destination stays fixed even if the next aim changes.
       const line=hit && b.land && contact ? T.MathUtils.clamp(
@@ -736,8 +738,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         hit.z+=(compact?.024:overhead?.19:lob?.118-.075*backhand:.118)*arc
         hit.y+=(stroke==='topspin'?.175:slice?-.095:.025)*arc
         strings.lerp(hit,swing)
-        strings.x-=.17*wrap
-        strings.z+=.22*wrap
+        // Let the frame travel around the shoulder while the hands
+        // stay in front. Otherwise the handle can cross the guide wrist.
+        strings.x+=.045*backWrap-.17*wrap
+        strings.z+=.22*wrap-.31*backWrap
       }
       if(prepare || service || hit){
         // Brush up and out for a kick, across the ball for a slice.
@@ -775,7 +779,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)
       const lag=overhead||net?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
       const driveZ=T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)-.29*wide
-      const axis=new V(Math.cos(angle),Math.sin(angle),driveZ-(.65+.32*running)*lag).normalize()
+      const axis=new V(Math.cos(angle),Math.sin(angle),driveZ-(.65+.32*running)*lag-1.28*backWrap).normalize()
       if(steer){
         facing.applyAxisAngle(up,steer)
         axis.applyAxisAngle(up,steer)
@@ -805,11 +809,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const weight=Math.min(1,guide+support)
       const gripAt=(.089+.05*(cut ? weight : guide))*racketScale
       const guideShoulder=joint(-.186,.78)
-      // Bring the handle inside the guide arm's reach during the turn.
-      // A slice releases at the throat, a drop keeps both hands together.
-      if(soft && backhand>0 && wind>0){
+      // Bring the handle inside the guide arm's reach during the turn
+      // and the two-handed finish. Leave the impact pose untouched.
+      const tuck=soft ? wind*backhand : backWrap
+      if(tuck){
         const extension=direction.copy(hold).addScaledVector(axis,gripAt).sub(guideShoulder)
-        hold.sub(extension.setLength(guideRetraction(extension.length(),span,wind*backhand)))
+        hold.sub(extension.setLength(guideRetraction(extension.length(),span,tuck)))
       }
       hold.sub(shoulderPivot).clampLength(0,span).add(shoulderPivot)
       racket.position.copy(hold)
@@ -909,6 +914,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         const hinge=new V(side*.64,-1,-.41)
         if(side>0 && wide)hinge.lerp(new V(-.36,-.82,-.96),wide)
         if(side>0 && wrap)hinge.lerp(new V(.84,.15,.58),wrap)
+        if(side<0 && guideLift)hinge.lerp(new V(-1,.8,.66),guideLift)
         arm.normalize()
         elbow.add(hinge.addScaledVector(arm,-hinge.dot(arm)).setLength(flex))
         upper(shoulder,elbow);sleeve(shoulder,elbow)

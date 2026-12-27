@@ -20,22 +20,23 @@ test('venue-only life animates players and balls, pauses, and never projects tra
   const moving = snapshot()
   world.animate(20, false, false)
   assert.deepEqual(snapshot(), moving)
-  // Both baselines have players, and the ball stays within the enlarged court.
+  // Groundstrokes can travel past the painted baseline before the return.
   const balls = meshes.find(mesh => mesh.count === 1)!
   const matrix = new THREE.Matrix4(), position = new THREE.Vector3()
   for (let i = 0; i < 200; i++) {
     world.animate(.08, true, false)
     balls.getMatrixAt(0, matrix); position.setFromMatrixPosition(matrix)
-    assert.ok(Math.abs(position.z - 20) <= 9.5 * 1.25)
+    assert.ok(Math.abs(position.z - 20) <= (9.5 + 1) * 1.25)
   }
 })
 
 test('rotated town and club rallies meet the strings, clear the net and bounce on the surface', () => {
   for (const court of [
-    { scale: .1, groundY: .016, halfLength: 11.8, rotation: -.77 },
-    { scale: 1.25, groundY: .23, halfLength: 9.5, rotation: 2.1 },
+    { scale: .1, groundY: .016, halfLength: 11.8, singles: 4.1, rotation: -.77 },
+    { scale: 1.25, groundY: .23, halfLength: 9.5, singles: 3.3, rotation: 2.1 },
   ]) {
-    const life = createTownLife([{ ...court, center: new THREE.Vector3(12, 0, -7) }], [], () => new THREE.Vector3(), [], false)
+    const center = new THREE.Vector3(12, 0, -7)
+    const life = createTownLife([{ ...court, center }], [], () => new THREE.Vector3(), [], false)
     const meshes: THREE.InstancedMesh[] = []
     life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
     const rackets = meshes.find(mesh => mesh.geometry.name === 'Rally racquet')!
@@ -49,18 +50,29 @@ test('rotated town and club rallies meet the strings, clear the net and bounce o
     ball.getMatrixAt(0, matrix)
     const radius = new THREE.Vector3().setFromMatrixScale(matrix).x
     const flight = 1.6
+    const toCourt = new THREE.Matrix4().makeRotationY(court.rotation).setPosition(center).scale(new THREE.Vector3().setScalar(court.scale)).invert()
+    let widest = 0
     for (let shot = 0; shot < 8; shot++) {
       // The Blender frame points along local X with the strings facing +Z.
       const centre = position()
+      const end = shot % 2 ? 1 : -1
+      const hit = centre.clone().applyMatrix4(toCourt)
+      assert.ok(end * hit.z > court.halfLength, 'contact behind the baseline')
+      widest = Math.max(widest, Math.abs(hit.x))
       rackets.getMatrixAt(shot % 2, matrix)
       const local = centre.applyMatrix4(matrix.invert())
       assert.ok(local.distanceTo(new THREE.Vector3(.43, 0, radius / court.scale)) < .0001)
-      life.animate(flight * .5, true, false)
+      const net = .76 * .5 / .82
+      life.animate(flight * net, true, false)
+      assert.ok(Math.abs(position().applyMatrix4(toCourt).z) < .01)
       assert.ok(position().y - radius > court.groundY + 1.07 * court.scale)
-      life.animate(flight * .26, true, false)
+      life.animate(flight * (.76 - net), true, false)
       assert.ok(Math.abs(position().y - radius - court.groundY) < .00001)
+      const bounce = -end * position().applyMatrix4(toCourt).z
+      assert.ok(bounce > court.halfLength * .54 && bounce < court.halfLength, 'bounce between service line and baseline')
       life.animate(flight * .24, true, false)
     }
+    assert.ok(widest > court.singles / 2 && widest < court.singles)
   }
 })
 
@@ -113,7 +125,7 @@ test('ball crews clear the nets and backboards and follow their rally on each sh
     const doubles = court.width/2, fenceZ = court.depth/.88/2 + 4.8
     const nightPlayable = stop === 'centre' || stop === 'number-one'
     const life = createTownLife([{
-      center, rotation:court.angle, scale:1.25, groundY:.23, halfLength:court.depth/.88*.34/1.25,
+      center, rotation:court.angle, scale:1.25, groundY:.23, halfLength:court.depth/2/1.25, singles:doubles*.75/1.25,
       nightPlayable, crew:{club,frame,doubles,fenceZ},
     }], [], () => new THREE.Vector3(), [], false)
     const meshes = new Map<string,THREE.InstancedMesh>()
@@ -194,7 +206,7 @@ test('ball crews clear the nets and backboards and follow their rally on each sh
       go(net+4.72)
       assert.equal(local('Runner polo',i).determinant(),0)
       assert.deepEqual(local('Kneeling net crew',0),stance)
-      assert.ok(Math.abs(currentBall().z)>5)
+      assert.ok(Math.abs(currentBall().z)>court.depth/2)
     }
   }
 })

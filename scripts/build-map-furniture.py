@@ -70,6 +70,7 @@ for y in (-.898, .898):
                 (.267, .717), (.263, .677), (-.18, .644), (-.16, .478)], .036, y)
 
 housing = model("housing", (.09, .14, .12), 1)
+fins = model("lampFins", (.26, .32, .28), 1)
 glass = model("lens", (.82, .81, .7), 1)
 # Only the socket shoulder needs a cap. The upper post runs from
 # inside the socket to the crossbar.
@@ -82,10 +83,12 @@ for face in list(housing.faces):
         housing.faces.remove(face)
 rail(housing, [(-.14, 6.52), (.06, 6.52), (.06, 6.655), (-.14, 6.655)], 1.35)
 for y in (-.355, .355):
-    # Folded visor and stepped heat sink above the mounting bar.
+    # A chamfered visor and two aluminium cooling ribs on the sloping
+    # back. Inset their ends so the dark casing frames them from above.
     rail(housing, [(-.505, 6.805), (-.228, 6.401), (-.091, 6.499),
-                   (-.091, 6.609), (-.199, 6.766), (-.278, 6.712),
-                   (-.382, 6.863), (-.475, 6.863), (-.505, 6.843)], .624, y)
+                   (-.091, 6.609), (-.334, 6.863), (-.469, 6.863)], .624, y)
+    for x, z, length in [(-.111, 6.625, .424), (-.22, 6.739, .53)]:
+        rail(fins, [(x, z), (x-.025, z+.085), (x-.081, z+.085)], length, y)
     # Six flush panels face down towards local -X. Keep the original glass
     # bounds so floodlightGlow still finds the same centre in the scene.
     for at in (y-.192, y, y+.192):
@@ -3097,6 +3100,12 @@ for name, (mesh, bm) in parts.items():
                     inlay, plate, flashing, light, vanes, casing, intake, bag, straps, piping, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if bm is fins:
+        # The underside of each triangular rib is inside the casing.
+        bm.normal_update()
+        for face in list(bm.faces):
+            if face.normal.z < -.5:
+                bm.faces.remove(face)
     if name in ("busIvory", "busVents"):
         # The open rings of the skylight face upwards. Omit the hidden
         # undersides of the gutters, vent tray and raised louvres.

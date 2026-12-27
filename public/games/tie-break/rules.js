@@ -20,13 +20,25 @@ export function pointerTarget(point, serve, side, style) {
     serve,
   };
 }
-// Adjust from the original aim, never the last pointer event. The near
-// half gives fine control with the target clear of the player's thumb.
+// A far-court drag points directly at the ground. Relative drags move
+// at half speed with the target clear of the player's thumb.
 export function dragTarget(start, point, target, side) {
   return pointerTarget(start.x < 0 && !start.relative ? point : {
     x: target.x + (point.x - start.x) * .5,
     y: target.y + (point.y - start.y) * .5,
   }, target.serve, side, target.style);
+}
+// Discard travel beyond the placement limits. A thumb coming back from
+// a corner should move the target on the first inward pixel. Keep the
+// original stroke, input surface and drag mode until the finger lifts.
+export function moveDrag(drag, point, side) {
+  const {start,target} = drag;
+  const spot = dragTarget(start,point,target,side);
+  if (start.relative || start.x >= 0) {
+    drag.start = {...point,relative:true};
+    drag.target = {...target,...spot};
+  }
+  return spot;
 }
 // A click anywhere during the incoming flight readies exactly one return.
 export function canQueueReturn(phase, ball) {

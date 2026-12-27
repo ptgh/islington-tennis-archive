@@ -363,7 +363,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     const crew = featured ? { club:id, frame:new THREE.Matrix4().makeTranslation(cx,.18,cz).premultiply(placement), doubles, fenceZ } : undefined
     const scale = new THREE.Vector3().setFromMatrixScale(placement).x
     const rotation = Math.atan2(placement.elements[8], placement.elements[10])
-    matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: depth * .34 / 1.25, groundY: .23, courtside, crew })
+    matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: baseline / 1.25, singles: singles / 1.25, groundY: .23, courtside, crew })
   }
   const roofFabric = '#dce1d9'
   const roof=id==='wimbledon'?createWimbledonRoof():null

@@ -1,5 +1,5 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, dragTarget, canQueueReturn, volleyContact,
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, dragTarget, moveDrag, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim, padAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
@@ -23,7 +23,9 @@ const localScale = {...courtScale};
 
 const NET_Y = 5.2, NET_Z = 1.03, FENCE_X = -13.4, FENCE_Y = -8.8, FENCE_Z = 3.2;
 const GRAVITY = 14, BALL_R = .22, BOUNCE_UP = .7, BOUNCE_ALONG = .55;
-const BASE_X = 10.6, REACH_X = 1.3, REACH_Y = .45;
+// Wait and recover behind the line. The actual bounce still draws the
+// receiver forward for short balls and the approach takes them to net.
+const BASE_X = COURT_X + .8, REACH_X = 1.3, REACH_Y = .45;
 const SLOW_T = 1.25, FAST_T = .72, SLOW_WINDOW = .7, FAST_WINDOW = .42, PACE_RALLY = 14;
 const SHOT_X = 7.2, SERVE_X = 4.4;
 const TOSS_VZ = 7.2;
@@ -1200,7 +1202,7 @@ function pointAt(event) {
   if (embeddedCourt && G.match && G.phase === 'toss' && !G.server) return;
   const point = courtPoint(event);
   if (aimDrag) {
-    const {start,target,ball} = aimDrag;
+    const {target,ball} = aimDrag;
     if (ball !== G.ball || G.paused || G.ball.hit) return;
     if (aimDrag.preview) {
       if (G.queuedHit || !(receivingServe() || G.phase === 'rally')) return;
@@ -1216,7 +1218,7 @@ function pointAt(event) {
     // noticeable on the small close-up inset.
     if (aimDrag.still && Math.hypot(event.clientX-aimDrag.x,event.clientY-aimDrag.y)<3) return;
     aimDrag.still = false;
-    setAim(0,dragTarget(start,point,target,G.side));
+    setAim(0,moveDrag(aimDrag,point,G.side));
   } else if (!embeddedCourt || !G.match || point.x < 0) {
     // Crossing the near court to choose a shot mustn't pull aim into the net.
     rememberAim(0,point);
