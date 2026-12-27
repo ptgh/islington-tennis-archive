@@ -17,7 +17,7 @@
       <div class="team" id="rival"><b id="s1">0</b><span>Rival</span><i id="d1" role="img" aria-label="Serving"></i></div>
     </div>
     <div class="rally-strip"><span>Rally <b id="rally-count">0</b></span><span title="Most returns in one rally">Best <b id="best">0</b></span></div>
-    <button type="button" id="options" aria-haspopup="dialog" aria-controls="setup" aria-expanded="false" aria-label="Match settings, players, statistics and pixel archive" title="Choose one or two players, match format and court">Match</button>
+    <button type="button" id="options" aria-haspopup="dialog" aria-controls="setup" aria-expanded="false" aria-label="Match settings, players and statistics" title="Choose one or two players, match format and court">Match</button>
     <div id="drill-score" role="status" aria-atomic="true">
       <strong id="attempt"></strong><span id="marks" aria-hidden="true"></span><span id="hits"></span>
     </div>
@@ -27,6 +27,7 @@
     <svg id="locator" viewBox="-80 -145 160 290" aria-hidden="true">
       <path d="M-57-110H57V110H-57Z M-46-110V110 M46-110V110 M-46-60H46 M-46 60H46 M0-60V60" fill="#388784" stroke="#fffbe4" stroke-width="1.6"/>
       <path d="M-65 0H65" stroke="#fffbe4" stroke-width="3"/>
+      <rect id="service-box" x="-22" y="-29" width="44" height="58" fill="#ebff77" fill-opacity=".22" style="display:none"/>
       <circle id="sight" r="10" fill="none" stroke="#ebff77" stroke-width="4"/>
       <circle id="bounce" r="9" fill="none" stroke="white" stroke-width="3" stroke-dasharray="9 5"/>
       <circle id="near" r="8" fill="#145749" stroke="white" stroke-width="2.5"/>
@@ -155,9 +156,9 @@
     <p class="match-only"><strong>Return</strong> by choosing your next target as the ball comes towards you.</p>
     <p><strong>Keyboard</strong> Use left and right to aim across the court, up and down for depth. Press Space or Enter to hit.</p>
     <div class="full-only">
-      <p><strong>Serve.</strong> Aim at the opposite service box. Hit again at the top of the toss for extra pace, or let the serve play out. Flat is fast but risky near the lines. Kick bounces high and slice stays low. You get two chances.</p>
+      <p><strong>Serve.</strong> Tap the highlighted box or drag and release to serve. Start a drag on your half for finer control. Hit again at the top of the toss for extra pace, or let the serve play out. Flat is fast but risky near the lines. Kick bounces high and slice stays low. You get two chances.</p>
       <p><strong>Shot selection.</strong> Choose a shot or use keys 1–5 before tapping your target. Drive for pace, topspin for clearance, slice to keep it low. Lob over a net player or drop short against a deep rival.</p>
-      <p class="model-guide"><strong>Placement.</strong> The lime sight marks your aim. The white marker predicts the bounce. A brief ring on the court shows where the ball landed. On grass, expect a faster, lower rebound.</p>
+      <p class="model-guide"><strong>Placement.</strong> The lime dots show your direction and the ring marks your target. The white marker predicts the bounce. A brief ring on the court shows where the ball landed. On grass, expect a faster, lower rebound.</p>
       <p class="model-guide"><strong>Close-up.</strong> Choose the camera in Match or press C. The camera follows the green player. Aim on the small court or use the whole screen, with the far baseline at the top. Movement follows the small court.</p>
       <p class="model-guide"><strong>Point replay.</strong> Watch the final shot at half speed. Tap Skip replay, press Space or use A / ✕ to move on. Switch replays off in Match.</p>
       <p><strong>Movement.</strong> Assisted follows the ball. Choose Manual under Match to control your player. Run with the left stick or WASD, sprint with RB / R1 or Shift. On touch, drag the pad to move and stretch to the edge to sprint. Slide along your baseline before serving.</p>
@@ -167,7 +168,7 @@
       <p><strong>Menus.</strong> F or R3 toggles Full view. Start pauses. View / Create opens Match. Use the D-pad up and down to choose a setting, left and right to change it. A / ✕ confirms and B / ○ goes back.</p>
       <p><strong>Assisted movement.</strong> Select Rush net or press V before your shot. Aim and hit early to volley before the bounce. Choose Stay back to recover to the baseline.</p>
       <p><strong>Conditions.</strong> In Match, choose simulated weather. Crosswind drifts long balls to the right. Light rain lowers the bounce. Rain delay pauses the rally until you resume in the dry. Floodlit map courts offer evening play. Choose Islington Tennis Centre · Indoor for a sheltered match.</p>
-      <p><strong>Scoring.</strong> Win four points by two for a game. At deuce, win advantage and the next point. Six games by two win a set. At 6–6 play a tie-break to seven by two. Open Match for formats, difficulty, statistics and the pixel archive.</p>
+      <p><strong>Scoring.</strong> Win four points by two for a game. At deuce, win advantage and the next point. Six games by two win a set. At 6–6 play a tie-break to seven by two. Open Match for formats, difficulty and statistics.</p>
     </div>
     <p class="match-only"><span class="classic-only">Reach 7 points with a two-point lead to win. </span>The yellow dot marks the server. Best counts the near player’s returns in one rally.</p>
     <form method="dialog"><button autofocus>Back to court</button></form>

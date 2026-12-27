@@ -48,6 +48,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,win
     };
   },[]);
   const [loaded,setLoaded]=useState(false);
+  const [court,setCourt]=useState<'loading'|'ready'|'failed'>('loading');
   const [venue,setVenue]=useState('');
   const surface=pitch?.court.surface;
   const elevation=pitch?miniElevation(pitch):Math.PI/6;
@@ -65,8 +66,10 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,win
     if(!loaded||!iframe)return;
     let disposed=false,detach:(()=>void)|undefined;
     import('../scene/miniTennisRenderer').then(({attachMiniCourt})=>{
-      if(!disposed)detach=attachMiniCourt(iframe,surface,setVenue,elevation,portraitElevation);
-    }).catch(()=>{ /* The original game remains playable if 3D cannot load. */ });
+      if(disposed)return;
+      detach=attachMiniCourt(iframe,surface,setVenue,elevation,portraitElevation);
+      setCourt(detach?'ready':'failed');
+    }).catch(()=>{if(!disposed)setCourt('failed');});
     return ()=>{disposed=true;detach?.();};
   },[loaded,surface,elevation,portraitElevation]);
   useEffect(()=>{
@@ -76,7 +79,8 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,win
   },[expanded,loaded]);
   useEffect(()=>{
     const iframe=frame.current,canvas=iframe?.contentDocument?.querySelector<HTMLCanvasElement>('#c');
-    if(!loaded||!iframe||!canvas)return;
+    // The document can finish loading before the 3D court has drawn.
+    if(court!=='ready'||!iframe||!canvas)return;
     const town=map?.current;
     const reveal=()=>{
       if(!iframe.isConnected||iframe.classList.contains('ready'))return;
@@ -106,7 +110,7 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,win
     const angleObserver=new MutationObserver(syncCamera);
     angleObserver.observe(canvas,{attributes:true,attributeFilter:['data-elevation','data-broadcast']});
     return ()=>{observer.disconnect();angleObserver.disconnect();town?.miniView(null);};
-  },[loaded,map,pitch,venue,expanded]);
+  },[court,map,pitch,venue,expanded]);
   useEffect(()=>{
     const gameAction=(event:MessageEvent)=>{
       if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
@@ -148,6 +152,9 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,win
       </button>
       <CloseButton label={clubCourt?'Back to the atlas':'Back to the map'} onClick={onClose}/>
     </header>
-    <iframe ref={frame} allow="gamepad" src={`/games/tie-break/index.html?${source}&play=match&conditions=${conditions}${pitch?.court.lit?'&lit=1':''}${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>
+    {court==='failed' ? <div className="mini-tennis__error" role="alert">
+      The 3D court couldn’t load.
+      <button type="button" className="pill" onClick={()=>{setLoaded(false);setCourt('loading');}}>Try again</button>
+    </div> : <iframe ref={frame} allow="gamepad" src={`/games/tie-break/index.html?${source}&play=match&conditions=${conditions}${pitch?.court.lit?'&lit=1':''}${drill?'&drill='+drill:''}`} title="Play mini tennis" onLoad={()=>setLoaded(true)}/>}
   </dialog>;
 }

@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, racquetArc, returnDrive, serveRise, smashStep, soleHeight, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { createSteps, racquetArc, returnDrive, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,serveDragTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 const {pointReplay}=await import(new URL('../../public/games/tie-break/replay.js',import.meta.url).href);
 
@@ -220,6 +220,22 @@ test('missed shots retain the original feed side through consecutive retries',()
   }
   assert.deepEqual(full.map(({side,...point})=>point),kind==='serve'?serveTargets:returnTargets);
  }
+});
+
+test('dragging from the near court fine-tunes a serve without crossing the service lines',()=>{
+  for(const side of [1,-1]){
+    const start={x:8,y:1.5},target={x:-4.4,y:-side*2.3,serve:true};
+    assert.deepEqual(serveDragTarget(start,start,target,side),target);
+    const fine=serveDragTarget(start,{x:7,y:1.9},target,side);
+    assert.equal(fine.x,-4.9);
+    assert.ok(Math.abs(fine.y-target.y-.2)<1e-6);
+    for(const sign of [1,-1]){
+      const edge=serveDragTarget(start,{x:sign*60,y:sign*60},target,side);
+      assert.equal(edge.x,sign>0?-3.4:-5.2);
+      assert.equal(edge.y,-side*(sign===side?.8:3.8));
+    }
+    assert.deepEqual(target,{x:-4.4,y:-side*2.3,serve:true});
+  }
 });
 
 test('bounce cues bring keyboard aim closer to the target from either side',()=>{
@@ -1011,6 +1027,54 @@ test('serve extension meets the timed toss and mirrored strokes wrap or block be
   const finish=(shot:string)=>racquetArc(1,.2,shot,false,1);
   assert.ok(finish('topspin')>finish('drive') && finish('drive')>Math.PI/2);
   assert.ok(finish('slice')<0 && finish('volley')<Math.PI/4);
+});
+
+test('the serve travels through the ball in one swing, even when waiting past the apex',()=>{
+  for(const at of [.515,.55,.62])for(const fps of [30,60,120]){
+    // From the end of the drop to contact, in the server's frame.
+    let previous=-Infinity;
+    for(let i=Math.floor((at-.39)*fps);i>=0;i--){
+      const remaining=i/fps, rise=serveRise(at-remaining,at);
+      const z=-.4*(1-rise)+.45/1.565*rise+9*serveOffset(rise,remaining);
+      assert.ok(z>=previous,'the head must not pull back again');
+      previous=z;
+    }
+    assert.equal(previous,.45/1.565);
+  }
+  const dt=1e-6;
+  assert.ok(Math.abs(-serveOffset(1,dt)/dt-strokeOffset(dt/.2,.2,true)/dt)<.001);
+  const finish=(style:string)=>racquetArc(1,0,style,true,1);
+  assert.ok(finish('topspin')<0 && finish('slice')>Math.PI && finish('slice')<finish('drive'));
+});
+
+test('a high serve drives off the toe and lands once before recovery',()=>{
+  assert.ok(serveStep(2.93,-.26).toe>0 && serveStep(2.93,-.26).lift===0);
+  assert.ok(serveStep(2.93,0).lift>.18);
+  assert.ok(serveStep(2.93,.22).land>.9 && serveStep(2.93,.22).lift===0);
+  for(const fps of [30,60,120]){
+    let landed=false;
+    for(let i=-fps/2;i<=fps/2;i++){
+      const t=i/fps, pose=serveStep(2.93,t);
+      assert.equal(serveStep(2.31,t).lift,0,'low tap stays grounded');
+      if(t>0 && !pose.lift)landed=true;
+      if(landed)assert.equal(pose.lift,0);
+      assert.ok(Math.abs(pose.lift-serveStep(2.93,t+1/fps).lift)*fps<2.1);
+    }
+    assert.ok(landed);
+  }
+  assert.deepEqual(serveStep(2.93,.31),{lift:0,toe:0,land:0});
+});
+
+test('the receiver loads before contact, then lands ready to push sideways',()=>{
+  const load=splitStep(-.14,0), push=splitStep(-.09,0), strike=splitStep(0,0), land=splitStep(.11,0);
+  assert.ok(load.bend>0 && !load.lift && !push.lift && push.toe>0);
+  assert.ok(strike.lift>.02 && strike.lift<.035 && !strike.bend);
+  assert.ok(!land.lift && land.bend>load.bend);
+  for(let i=-30;i<=30;i++){
+    const t=i/120;
+    assert.deepEqual(splitStep(t,1),{lift:0,toe:0,bend:0},'no second hop over a sprint');
+    assert.equal(splitStep(t,.5).lift,splitStep(t,0).lift*.5);
+  }
 });
 
 test('the racquet drives through impact without stopping or jumping at the ball',()=>{

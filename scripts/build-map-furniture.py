@@ -790,21 +790,61 @@ def mound(bm, x, y, z, rx, ry, h, phase, sides):
     for i in range(sides):
         bm.faces.new((ring[i-1], ring[i], top))
 
+
+def tuft(mesh, x, y, z, rx, ry, top, phase):
+    # A short, tilted ridge catches the light on two sides. Flowers grow
+    # from its ends, so the planting follows the rise and fall of the leaves.
+    west, south, east, north = [mesh.verts.new((x+rx*u, y+ry*v, z))
+                                for u, v in [(-1, 0), (0, -1), (1, 0), (0, 1)]]
+    a, b = [mesh.verts.new((x+rx*.25*s, y+ry*.16*sin(phase+s),
+                            top-.11*(top-z)*(1+s*cos(phase)))) for s in (-1, 1)]
+    for face in [(west, south, a), (south, b, a), (south, east, b),
+                 (east, north, b), (north, a, b), (north, west, a)]:
+        mesh.faces.new(face)
+    return a.co, b.co
+
+
+def spire(mesh, base, radius, height, phase):
+    # Sloping shoulders and an off-axis tip give each spike a slight lean.
+    x, y, z = base
+    dx, dy = radius*.86*cos(phase), radius*.86*sin(phase)
+    bottom = mesh.verts.new((x, y, z-radius))
+    top = mesh.verts.new((x+dx, y+dy, height))
+    ring = []
+    for i in range(3):
+        a = phase+i*tau/3
+        ring.append(mesh.verts.new((x+.48*dx+radius*cos(a), y+.48*dy+radius*sin(a),
+                                    z+(height-z)*(.42+.12*sin(a)))))
+    for i in range(3):
+        mesh.faces.new((ring[i-1], ring[i], top))
+        mesh.faces.new((ring[i], ring[i-1], bottom))
+
+
+def florets(mesh, base, radius, phase):
+    x, y, z = base
+    centre = mesh.verts.new((x, y, z))
+    petals = []
+    for i in range(8):
+        a = phase+i*tau/8
+        r = radius*(.56 if i % 2 else 1)
+        petals.append(mesh.verts.new((x+r*cos(a), y+r*sin(a), z+r*(.52+.27*sin(a)))))
+    for i in range(8):
+        mesh.faces.new((petals[i-1], petals[i], centre))
+
+
 mound(mulch, 0, 0, .012, 1.96, .76, .095, 0, 12)
 for i in range(8):
     x = (i-3.5)*.414
     y = .145*sin(i*1.32)
     for sign in (-1, 1):
         base = .30 + .105*cos(1.59*i+sign)
-        mound(leaf if sign > 0 else sage, x, y+sign*.164, .045, .47, .374, base+.15, i+sign, 7)
-        if (i+sign) % 3:
-            for k in (-1, 1):
-                mound(spires, x+.11*k, y+sign*.18, base, .104, .105,
-                      .39+.13*sin(i*k+sign), i, 5)
-        else:
-            for k in (-1, 0, 1):
-                mound(flowers, x+.12*k, y+sign*.21+.064*cos(i+k), base+.06,
-                      .117, .124, .16+.045*k, i+k, 5)
+        buds = tuft(leaf if sign > 0 else sage, x, y+sign*.164, .045, .44, .35, base+.14, i+sign)
+        for k, bud in zip((-1, 1), buds):
+            if (i+sign) % 3:
+                if k > 0 or i % 3 == 0:
+                    spire(spires, bud, .098, base+.39+.13*sin(i*k+sign), i*k+sign)
+            else:
+                florets(flowers, bud, .141, i+k)
 
 # Give the park beds a low bank of evergreens and a few lighter flowering
 # sprays behind the spires. All leaves fit the existing two-metre clearance.
@@ -1531,8 +1571,8 @@ def park_models():
                 vine.faces.new((skirt[j-1], skirt[j], crown[j], crown[j-1]))
             if (i+s) % 3:
                 bloom(rose, heart, x+.034*cos(i), y+.034*sin(i), z+.06, .242, i)
-    # Undulating leaves with small sprays of cream flowers above purple
-    # spires. Staggered rows make a soft edge against the adjacent grass.
+    # The darker ridge follows the run of the bed. Offset the flowering
+    # rows to keep the original clearance at the path and court edges.
     bank = model("pollinatorBank", (.075, .195, .065), 281)
     shoots = model("pollinatorShoots", (.22, .36, .105), 281)
     violet = model("pollinatorSpires", (.49, .285, .55), 281)
@@ -1541,15 +1581,16 @@ def park_models():
         x = (i-4.5)*.459
         y = .225*sin(1.3*i)
         h = .66+.298*sin(1.87*i)
-        mound(bank, x, y, -.04, .864, .85, h+.39, i, 7)
+        tuft(bank, x+.0425, .85*y, -.04, .821, .80, h+.32, 2.3*i)
         for n in [-1, 1]:
-            dy = y+.607*n
-            mound(shoots, x, dy, -.04, .558, .504, h+.16, n*i, 5)
-            for j in [-1, 1]:
+            dy = y+.607*n-.043
+            buds = tuft(shoots, x, dy, -.04, .45, .459, h*.79+.08, n*i)
+            for j, bud in zip((-1, 1), buds):
                 if (i+n) % 3:
-                    mound(violet, x+.125*j, dy, h*.635, .145, .139, .578+.159*j, i, 5)
-                else:
-                    mound(pearl, x+.164*j, dy, h*.79, .213, .235, .228, i, 6)
+                    if j > 0 or (i > 0 and i % 3 == 0):
+                        spire(violet, bud, .127, h*.635+.578+.159*j, n*i+j)
+                elif j > 0 or i % 2:
+                    florets(pearl, bud, .181, n*i+j)
 
     return leaf, seed, white, gold, sage, kale, blooms, vine, rose, heart, bank, shoots, violet, pearl
 

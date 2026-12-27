@@ -18,6 +18,14 @@ export function pointerTarget(point, serve, side) {
     serve,
   };
 }
+// A drag from the near court adjusts the chosen serve at half speed.
+// Work in court coordinates so diagonal, portrait and full views agree.
+export function serveDragTarget(start, point, target, side) {
+  return pointerTarget({
+    x: target.x + (point.x - start.x) * .5,
+    y: target.y + (point.y - start.y) * .5,
+  }, true, side);
+}
 // A click anywhere during the incoming flight readies exactly one return.
 export function canQueueReturn(phase, ball) {
   return phase === 'rally' && !!ball && ball.by === 1 && !ball.hit && ball.t < ball.wS;

@@ -1,5 +1,5 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, serveDragTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
@@ -155,6 +155,7 @@ const pristinePix = new Uint32Array(W * H);
 /* ---------- game state ---------- */
 let challenge = new URLSearchParams(location.search).get('drill');
 const withMatches = new URLSearchParams(location.search).get('play') === 'match';
+const embeddedCourt = withMatches && window.parent !== window;
 const venue = document.getElementById('venue');
 const conditions = document.getElementById('conditions');
 const camera = document.getElementById('camera'), replays = document.getElementById('replays');
@@ -209,16 +210,19 @@ const marks = targets.map(() => document.getElementById('marks').appendChild(doc
 const selectors = Array.from(document.querySelectorAll('[data-shot]'));
 const approach = document.getElementById('approach');
 const format = document.getElementById('format'), opponent = document.getElementById('opponent');
+if (embeddedCourt) format.querySelector('[value="classic"]').remove();
 const movement = document.getElementById('movement');
 const run = document.getElementById('run');
 const heldKeys = new Set();
 const padRun = [null,null];
 let touchRun, pads = [null,null], pairing = false, padLost = false;
+let serveDrag = null;
 const hasBoth = () => !pads.includes(null);
 const endOf = i => i ? -1 : 1;
 const playerNames = () => G.twoPlayer ? ['P1','P2'] : ['You','Rival'];
 const victory = i => G.twoPlayer ? playerNames()[i] + ' wins' : i ? 'Rival wins' : 'You win';
 function releaseFeet() {
+  serveDrag = null;
   padRun.fill(null);
   touchRun = null;
   heldKeys.clear();
@@ -333,7 +337,7 @@ function startPoint() {
   G.bounce = null;
   G.follow = false;
   G.server = G.drill ? (returning() ? 1 : 0) : G.match ? server(G.match) : serverForPoint(G.first, n);
-  if (G.drill || G.twoPlayer) for (const p of G.who) p.aimPoint = null;
+  if (G.drill || G.twoPlayer || embeddedCourt) for (const p of G.who) p.aimPoint = null;
   const odd = G.match ? (G.match.points[0]+G.match.points[1])%2 : n%2;
   G.side = G.drill ? targets[n].side : (odd ? -1 : 1) * (G.match && G.server ? -1 : 1);
   G.attack = false;
@@ -698,7 +702,7 @@ function markClay(x, y) {
 }
 function land(b) {
   b.landed = true;
-  markClay(b.x, b.y);
+  if (!embeddedCourt) markClay(b.x, b.y);
   sound('bounce', .7);
   for (let k = 0; k < 6; k++) G.dust.push({ x: b.x, y: b.y, z: .1, vx: (Math.random() - .5) * 2.4 + b.vx * .06, vy: (Math.random() - .5) * 2.4 + b.vy * .06, vz: 1 + Math.random() * 1.4, life: .32 });
   if (b.judged || G.phase !== 'rally') return;
@@ -1015,11 +1019,15 @@ function drawLocator(target) {
   place('far',G.who[1]);
   place('flight',G.ball);
   place('sight',target);
+  place('service-box',target && G.phase==='serve-wait' && {x:3*Math.sign(target.x),y:2.3*Math.sign(target.y)});
   place('bounce',G.phase==='rally' && !G.ball.landed && !G.ball.volley && G.ball.land);
 }
 let drawnBall;
 function draw() {
   drawnBall = G.ball;
+  // The host supplies the court. Never paint the standalone game while
+  // its 3D replacement is loading or being detached.
+  if (embeddedCourt && !courtRenderer) return renderControls();
   const models = courtRenderer && !G.classic;
   if (courtRenderer) {
     const clip = replay.active ? replay.sample() : null;
@@ -1138,33 +1146,66 @@ run.addEventListener('pointerdown',event=>{
 run.addEventListener('pointermove',event=>{if(run.hasPointerCapture(event.pointerId) && !G.paused) steer(event);});
 run.addEventListener('lostpointercapture',()=>{touchRun=null;run.firstElementChild.style.transform='';});
 document.addEventListener('keyup',event=>heldKeys.delete(event.code));
-function pointAt(event) {
-  if (G.twoPlayer || replay.active) return;
+function courtPoint(event) {
   const rect = canvas.getBoundingClientRect();
   if (closeUp && G.match && courtRenderer) {
     const box = locator.getBoundingClientRect();
     const u = (event.clientX-box.left)/box.width, v = (event.clientY-box.top)/box.height;
-    G.who[0].aimPoint = u>=0 && u<=1 && v>=0 && v<=1
+    return u>=0 && u<=1 && v>=0 && v<=1
       ? {x:(v-.5)*29,y:(.5-u)*16}
       : {x:-11+11*(event.clientY-rect.top)/rect.height,y:4.6-9.2*(event.clientX-rect.left)/rect.width};
-    return;
   }
   if (projection.immersive && projection.pick) {
-    G.who[0].aimPoint = projection.pick(event.clientX,event.clientY);
-    return;
+    return projection.pick(event.clientX,event.clientY);
   }
   const sx = (event.clientX-rect.left)*projection.width/rect.width;
   const sy = (event.clientY-rect.top)*projection.height/rect.height;
-  G.who[0].aimPoint = projection.baseline
+  return projection.baseline
     ? { x:(sy-projection.oy)/Math.sin(projection.elevation)/courtScale.x, y:(projection.ox-sx)/courtScale.y }
     : unproject(OX+(sx-OX)*S/projection.scale,OY+(sy-OY)*S/projection.scale*SIN/Math.sin(projection.elevation));
 }
-canvas.addEventListener('pointermove', event => { if (!event.isPrimary && !touchRun) return; pointAt(event); if (G.paused || manualClock) draw(); });
-canvas.addEventListener('pointerleave', () => { if (!G.twoPlayer) G.who[0].aimPoint = null; });
+function pointAt(event) {
+  if (G.twoPlayer || replay.active) return;
+  const point = courtPoint(event);
+  if (serveDrag?.relative) {
+    G.who[0].aimPoint = serveDragTarget(serveDrag.start,point,serveDrag.target,G.side);
+  } else if (!embeddedCourt || !G.match || point.x < 0 || serveDrag) {
+    // Crossing the near court to choose a shot mustn't pull aim into the net.
+    G.who[0].aimPoint = point;
+  }
+  return point;
+}
+canvas.addEventListener('pointermove', event => {
+  if (serveDrag ? event.pointerId !== serveDrag.id : !event.isPrimary && !touchRun) return;
+  pointAt(event);
+  if (G.paused || manualClock) draw();
+});
+canvas.addEventListener('pointerleave', () => {
+  if (!G.twoPlayer && !(embeddedCourt && G.match)) G.who[0].aimPoint = null;
+});
 canvas.addEventListener('pointerdown', e => {
   // A second finger can hit while the first one is steering.
-  if (G.twoPlayer || e.button !== 0 || (!e.isPrimary && !touchRun)) return;
-  e.preventDefault(); canvas.focus({ preventScroll: true }); pointAt(e); tap(G.who[0].aimPoint); draw();
+  if (G.twoPlayer || serveDrag || e.button !== 0 || (!e.isPrimary && !touchRun)) return;
+  e.preventDefault();
+  canvas.focus({ preventScroll: true });
+  const start = pointAt(e);
+  if (embeddedCourt && G.match && !G.paused && choosingServe() && start) {
+    serveDrag = { id:e.pointerId, start, relative:start.x>=0, target:selectedTarget(true) };
+    canvas.setPointerCapture(e.pointerId);
+  } else tap(G.who[0].aimPoint);
+  draw();
+});
+canvas.addEventListener('pointerup', e => {
+  if (serveDrag?.id !== e.pointerId) return;
+  if (choosingServe() && !G.paused) {
+    pointAt(e);
+    tap();
+  }
+  serveDrag = null;
+  draw();
+});
+canvas.addEventListener('lostpointercapture', e => {
+  if (serveDrag?.id === e.pointerId) serveDrag = null;
 });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keyboard; });
 document.addEventListener('keydown', e => {
@@ -1316,7 +1357,8 @@ function renderControls() {
   else if (G.match && G.phase === 'serve-wait') {
     const situation = pressure(G.match,playerNames());
     const action = G.twoPlayer ? G.status + ' · A / ✕' : G.server ? (G.faults ? 'Rival’s second serve' : 'Rival to serve') :
-      (G.faults ? 'Second serve · ' : '') + (usingPad ? 'A / ✕ to serve' : coarsePointer.matches ? 'Tap to serve' : 'Click or Space to serve');
+      (G.faults ? 'Second serve · ' : '') + (usingPad ? 'A / ✕ to serve' : serveDrag ? 'Release to serve' :
+        coarsePointer.matches ? 'Tap or drag to serve' : 'Click, drag or press Space to serve');
     const sameServer = G.twoPlayer && situation.endsWith(' · ' + playerNames()[G.server]);
     hint = sameServer ? situation + (G.faults ? ' · Second serve' : '') + ' · A / ✕ to serve' :
       situation ? situation + ' · ' + action : action;
@@ -1672,14 +1714,16 @@ courtSize.observe(stage);
 courtSize.observe(document.documentElement);
 document.addEventListener('fullscreenchange', fitCourt);
 if (!G.drill && !G.classic) G.match = newMatch(G.format,G.first);
-fit(); bake(); startPoint(); draw(); schedule();
+fit();
+if (!embeddedCourt) bake();
+startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from far (-) to near (+), y is across court, z is height.',
   mode: G.drill ? challenge + '-drill' : G.match?.format ?? 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
   camera: projection.focus == null ? 'court' : 'close', autoReplay:!!(courtRenderer && G.match && autoReplay),
   replay: replay.active ? {speed:.5,progress:replay.sample().progress,focus:projection.focus,ball:replay.sample().frame.ball} : null,
   manual:G.manual, twoPlayer:G.twoPlayer, pads, shots:[currentShot(0),currentShot(1)], immersive:!!projection.immersive, speed:+G.who[0].moved.toFixed(2),
-  view: courtRenderer && !G.classic ? '3D' : 'pixel', match: G.match, opponent: G.twoPlayer ? 'local' : G.level,
+  view: courtRenderer && !G.classic ? '3D' : embeddedCourt ? 'loading' : 'pixel', match: G.match, opponent: G.twoPlayer ? 'local' : G.level,
   venue: showCourt() ? G.venue : 'local', conditions:G.match ? G.conditions : null, collection: G.collection && {...G.collection,elapsed:G.timer},
   shot: currentShot(0), rush:G.rush, hint:nodes.status.textContent,
   drill: G.drill && { attempts: G.drill, landings: G.landings, focus: G.focus, total: targets.length, bounce: G.bounce, retry: activeRetry(), target: currentTarget(), follow: G.follow, radius: targetRadius },

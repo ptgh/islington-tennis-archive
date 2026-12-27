@@ -44,9 +44,37 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
 // the final reach for contact. The replay also knows the actual strike time.
 export function serveRise(t:number,strikeAt:number) {
   const load=Math.min(.32,strikeAt*.53)
-  const extension=Math.min(.52,strikeAt)
+  const extension=Math.min(.505,strikeAt)
   const rise=smoothstep(t,load,extension)
-  return extension===strikeAt ? rise : .925*rise+.075*smoothstep(t,extension,strikeAt)
+  return extension===strikeAt ? rise : .958*rise+.042*smoothstep(t,extension,strikeAt)
+}
+
+// Follow the toss up in one pass. A second, late backswing here would
+// pull the strings away again during the wait for an automatic serve.
+export function serveOffset(rise:number,remaining:number) {
+  const dt=Math.max(0,remaining)
+  return -rise*dt/(1+dt/.006)
+}
+
+// Seconds either side of impact, heights in court metres. Roll onto the
+// front toe before take-off and soften the front knee on landing.
+export function serveStep(height:number,t:number) {
+  const high=smoothstep(height,2.54,2.9)
+  const lift=high*4.905*Math.max(0,.213**2-(t+.024)**2)
+  const toe=high*smoothstep(t,-.298,-.208)*(1-smoothstep(t,.105,.21))
+  const land=high*(1-smoothstep(Math.abs(t-.224),0,.077))
+  return {lift,toe,land}
+}
+
+// Briefly unweight both feet as the opponent strikes. The receiver
+// pushes off the forefeet, then lands flexed for the first lateral step.
+export function splitStep(t:number,running:number) {
+  const ready=1-running
+  const toe=ready*smoothstep(t,-.14,-.075)*(1-smoothstep(t,.04,.11))
+  const lift=ready*4.905*Math.max(0,.078**2-(t+.006)**2)
+  const bend=ready*(.032*(1-smoothstep(Math.abs(t+.14),0,.079))+
+    .047*(1-smoothstep(Math.abs(t-.106),0,.074)))
+  return {toe,lift,bend}
 }
 
 // Time is relative to contact. Judge the height in court metres so a
@@ -66,7 +94,7 @@ export function smashStep(height:number,t:number) {
 export function racquetArc(wing:number,slope:number,stroke:string|undefined,serving:boolean,through:number) {
   if(serving || stroke==='smash') {
     const kick=serving && stroke==='topspin'
-    return lerp(1.44,kick?-.72:3.73,through)
+    return lerp(1.44,kick?-.72:serving && stroke==='slice'?3.26:3.73,through)
   }
   const finish=stroke==='volley'?.31:stroke==='slice'?-.43:stroke==='drop'?.03:
     stroke==='lob'?1.25:stroke==='topspin'?2.7:2.36
