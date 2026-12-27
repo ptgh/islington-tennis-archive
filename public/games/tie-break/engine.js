@@ -251,7 +251,8 @@ function growTree(x, y, scale = 1, count = 420, seed = 0) {
   }
 }
 function figure(px, py, yaw, pose, palette, addBone) {
-  const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy, sy = fx, base = pose.z || 0, k = pose.scale || 1;
+  const lateral = pose.lateral ?? 1;
+  const fx = Math.cos(yaw), fy = Math.sin(yaw), sx = -fy*lateral, sy = fx*lateral, base = pose.z || 0, k = pose.scale || 1;
   const P = (a, b, c) => [px + (fx * a + sx * b) * k, py + (fy * a + sy * b) * k, c * k + base];
   const add = (a, b, r0, r1, f) => addBone(a, b, r0 * k, r1 * k, f);
   const t = palette;

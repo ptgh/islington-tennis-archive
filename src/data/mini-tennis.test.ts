@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -17,7 +17,7 @@ test('a long point replays the last stroke at half speed with the original conta
   const replay=pointReplay();
   const contact={x:10,y:2,z:1};
   const landing={x:-9,y:1.2,time:5.8};
-  const live={who:[{x:0,contact},{x:-11}],ball:{by:1,t:0,x:0},time:0,phase:'rally',score:[0,0],lastBounce:null as typeof landing|null};
+  const live={who:[{x:0,hand:'left',contact},{x:-11,hand:'right'}],ball:{by:1,t:0,x:0},time:0,phase:'rally',score:[0,0],lastBounce:null as typeof landing|null};
   for(let i=0;i<=900;i++){
     live.time=i/150;
     live.ball.by=i<750?1:0;
@@ -43,6 +43,8 @@ test('a long point replays the last stroke at half speed with the original conta
   assert.equal(impact.frame.lastBounce,null);
   assert.equal(impact.frame.who[0].x,7.5);
   assert.equal(impact.frame.who[0].contact,contact);
+  assert.equal(impact.frame.who[0].hand,'left');
+  assert.equal(impact.frame.who[1].hand,'right');
   assert.ok(replay.advance(.5));
   assert.equal(replay.sample().focus,null);
   assert.equal(replay.advance(2),false);
@@ -809,7 +811,7 @@ test('portrait play fits the mapped court across the screen from either end',()=
   }
 });
 
-const {movePlayer,inReach,receivingStance,assistedReturn,prepareReturn}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+const {movePlayer,inReach,forehandSide,recoveryPace,receivingStance,assistedReturn,prepareReturn}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
 
 test('a moving receiver turns early for a crossing shot without extending live reach',()=>{
   for(const end of [-1,1])for(const side of [-1,1]){
@@ -874,11 +876,23 @@ test('a missed volley passes the player before the bounce can decide the point',
   assert.equal(assistedReturn({...player,y:0},ball,true),'passed');
 });
 
+test('changing ends or changing hands reverses the toss and the preferred wing',()=>{
+  for(const end of [1,-1]){
+    assert.equal(forehandSide({hand:'left'},end),end);
+    assert.equal(forehandSide({hand:'right'},end),-end);
+  }
+});
+
 test('both players leave room on the incoming side and take volleys farther in front',()=>{
   for(const end of [1,-1])for(const side of [-1,1]){
     const ball={x:end*5,y:side*3,z:1.1,landed:true};
-    const ground=receivingStance({y:0},ball,end,false);
-    const net=receivingStance({y:0},ball,end,true);
+    const player={y:0,hand:end===1?'left':'right'};
+    const ground=receivingStance(player,ball,end,false);
+    const net=receivingStance(player,ball,end,true);
+    // Opposite hands at opposite ends put both forehands on the same sideline.
+    assert.ok(Math.abs(ball.y-ground.ty-side*(side===1?.94:.84))<1e-8);
+    const body=receivingStance({...player,y:ball.y},ball,end,false);
+    assert.ok(body.ty<ball.y,'move off a body ball onto the forehand');
     for(const {tx,ty} of [ground,net]){
       assert.ok((tx-ball.x)*end>0 && (ball.y-ty)*side>.5);
       assert.ok(inReach({x:tx,y:ty},ball,end));
@@ -927,6 +941,21 @@ test('the grip follows the handle without snapping when the elbow crosses its ax
   const overhead=new Vector3(.1,1,.12).normalize();
   orientRallyGrip(hand,overhead,overhead,1/60);
   assert.ok(new Vector3(0,1,0).applyQuaternion(hand.quaternion).distanceTo(overhead)<1e-7);
+});
+
+test('the serving hand holds one bevel as the forearm passes through the racquet axis',()=>{
+  const frame=new Object3D(), hand=new Object3D();
+  for(const angle of [1.18,1.44,1.58]){
+    frame.rotation.set(.19,.22,angle);
+    const shaft=new Vector3(1,0,0).applyQuaternion(frame.quaternion);
+    for(const offset of [-.1,0,.1]){
+      const elbow=new Vector3(-1,offset,.01).normalize().applyQuaternion(frame.quaternion);
+      assert.deepEqual(serveGrip(elbow.clone(),frame.quaternion,0),elbow);
+      orientRallyGrip(hand,shaft,serveGrip(elbow,frame.quaternion,1));
+      const heel=new Vector3(1,0,0).applyQuaternion(hand.quaternion).applyQuaternion(frame.quaternion.clone().invert());
+      assert.ok(heel.y<-.7 && heel.z<-.7);
+    }
+  }
 });
 
 test('the two hands hold opposing bevels as the backhand rises and roll freely on release',()=>{
@@ -1334,6 +1363,21 @@ test('the serve travels through the ball in one swing, even when waiting past th
   assert.ok(Math.abs(-serveOffset(1,dt)/dt-strokeOffset(dt/.2,.2,true)/dt)<.001);
   const finish=(style:string)=>racquetArc(1,0,style,true,1);
   assert.ok(finish('topspin')<0 && finish('slice')>Math.PI && finish('slice')<finish('drive'));
+});
+
+test('assisted recovery waits for a jump serve to land without delaying a grounded shot',()=>{
+  const server={serving:true,contact:{z:2.91},swing:.35};
+  for(let tick=0;tick<50;tick++){
+    const elapsed=tick/150;
+    server.swing=.35+elapsed*2;
+    const speed=recoveryPace(server);
+    if(serveStep(server.contact.z,elapsed).lift>0)assert.equal(speed,0);
+    if(elapsed>.2)assert.ok(speed>0 && speed<=1);
+  }
+  assert.equal(recoveryPace({...server,swing:.66}),0);
+  assert.equal(recoveryPace({...server,swing:.66,contact:{z:2.3}}),1);
+  assert.equal(recoveryPace({...server,swing:.66,serving:false}),1);
+  assert.equal(recoveryPace({...server,swing:-1}),1);
 });
 
 test('a high serve drives off the toe and lands once before recovery',()=>{

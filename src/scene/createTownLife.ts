@@ -19,7 +19,7 @@ type Figure = {
   knees: THREE.Group[]
   phase: number
 }
-type Player = Figure & { grip: THREE.Object3D; feet: THREE.Object3D[] }
+type Player = Figure & { grip: THREE.Object3D; feet: THREE.Object3D[]; hittingArm: number }
 type Courtside = { seat: THREE.Matrix4; role: 'park' | 'wimbledon' | 'queens' }
 type BallCrew = { club: 'wimbledon' | 'queens'; frame: THREE.Matrix4; doubles: number; fenceZ: number }
 export type RallyCourt = {
@@ -33,24 +33,25 @@ export type RallyCourt = {
 const ballRadius = .11
 const direction = (shot: number) => Math.sin(shot * .93)
 const baseline = (shot: number) => shot % 2 === 0 ? -1 : 1
-const strokeSide = (shot: number) => direction(shot) * baseline(shot) > .2 ? -1 : 1
+const strokeSide = (shot: number) => direction(shot) < -.2 ? -1 : 1
 
-// A right-handed player faces local +Z. Both strokes pass through the same
-// ready pose between returns, so a change of side never snaps the racquet.
+// The left-hander faces local +Z. Mirror the joints for the right-hander,
+// keeping positive scales on the instanced meshes.
 function swing(player: Player, side: number, t: number) {
+  const hit = player.hittingArm, mirror = hit ? 1 : -1
   const stroke = THREE.MathUtils.smoothstep(t, -.22, -.10) - THREE.MathUtils.smoothstep(t, .10, .25)
   const sweep = stroke * (2 * THREE.MathUtils.smoothstep(t, -.10, .10) - 1)
   const turn = (side > 0 ? .22 : -.83) * stroke - side * .53 * sweep
-  player.root.rotation.y = turn
-  const arm = player.arms[1], elbow = player.elbows[1]
-  arm.rotation.set(-.78 - .62 * stroke - .45 * sweep, -.52 + (side > 0 ? .56 : .17) * stroke, 0, 'YXZ')
+  player.root.rotation.y = mirror * turn
+  const arm = player.arms[hit], elbow = player.elbows[hit]
+  arm.rotation.set(-.78 - .62 * stroke - .45 * sweep, mirror * (-.52 + (side > 0 ? .56 : .17) * stroke), 0, 'YXZ')
   elbow.rotation.x = -.98 + .64 * stroke
-  player.arms[0].rotation.set(-.92 + .66 * stroke, .78 - 1.25 * stroke, 0, 'YXZ')
-  player.elbows[0].rotation.x = -.82 + .63 * stroke
+  player.arms[1-hit].rotation.set(-.92 + .66 * stroke, mirror * (.78 - 1.25 * stroke), 0, 'YXZ')
+  player.elbows[1-hit].rotation.x = -.82 + .63 * stroke
   // Compensate for the forearm and shoulder turn. At impact the strings
   // face the net, then the frame sweeps forwards and up over the shoulder.
   const roll = Math.PI / 2 - .42 * (1 - stroke) - side * (1.42 * stroke - 1.1 * Math.max(0, sweep))
-  player.grip.rotation.set(-arm.rotation.x - elbow.rotation.x, -arm.rotation.y - turn - side * 1.25 * sweep, roll)
+  player.grip.rotation.set(-arm.rotation.x - elbow.rotation.x, -arm.rotation.y - mirror * (turn + side * 1.25 * sweep), hit ? roll : Math.PI - roll)
 }
 
 /** Decorative, deterministic miniatures. These never represent live court use or vehicles. */
@@ -129,11 +130,11 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     return result
   }
 
-  function player(shirt: string, phase: number): Player {
+  function player(shirt: string, phase: number, hittingArm: number): Player {
     const person = figure(shirt, phase, true)
-    const grip = part(person.elbows[1], racketParts, '#ffffff', 0, -.16, .005)
+    const grip = part(person.elbows[hittingArm], racketParts, '#ffffff', 0, -.16, .005)
     const feet = person.knees.map(knee => part(knee, shoeParts, '#ffffff', 0, -.176, 0))
-    return { ...person, grip, feet }
+    return { ...person, grip, feet, hittingArm }
   }
 
   // The furniture is in metres even where rally players are enlarged. Use
@@ -218,7 +219,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
   const forehand = new THREE.Vector3(), backhand = new THREE.Vector3()
   const contact = (shot: number) => strokeSide(shot) > 0 ? forehand : backhand
   const matches = courts.map(({center,rotation,scale,halfLength = 5.4,singles = 2,groundY = .39,nightPlayable = true,courtside,spectators,crew}, index) => {
-    const players = [player(index % 2 ? '#cf7458' : '#638e82', index), player('#eee2ad', index + 1)]
+    const players = [player(index % 2 ? '#cf7458' : '#638e82', index, 1), player('#eee2ad', index + 1, 0)]
     // Measure both contacts once on the unscaled skeleton. The Blender
     // string bed is 430 mm from the fist, and the ball touches its front.
     if (index === 0) for (const offset of [forehand, backhand]) {
@@ -231,7 +232,8 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     // Set up behind the line, leaving room for the forward reach of the strings.
     const stanceZ = halfLength + Math.min(.8, halfLength * .085)
     const hitX = (shot: number) => direction(shot) * singles * .68
-    const stanceX = (shot: number) => hitX(shot) + baseline(shot) * contact(shot).x
+    // Facing the other end cancels the change of hand along the baseline.
+    const stanceX = (shot: number) => hitX(shot) - contact(shot).x
     return { center, rotation, scale, stanceZ, hitX, stanceX, groundY, nightPlayable, players, ball, spectators, watcher: courtside && observer(courtside),
       crew: crew && ballCrew(crew,index),
       phase: index * .83, flight: 1.6 + index % 4 * .12 }
@@ -426,6 +428,20 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
 
   updateActivity(0)
   let venueNight = false
+  let playing: number | undefined
+  function refreshRallies() {
+    matches.forEach((match, index) => {
+      const scale = venueNight && !match.nightPlayable ? 0 : match.scale
+      // Mini tennis replaces the players and ball, but keeps the spectators.
+      const rallyScale = index === playing ? 0 : scale
+      match.players.forEach(player => player.root.scale.setScalar(rallyScale))
+      match.ball.scale.setScalar(ballRadius * rallyScale)
+      if (match.watcher) match.watcher.base.scale.setScalar(scale ? match.watcher.scale : 0)
+      if (match.crew) match.crew.base.scale.setScalar(scale ? match.crew.scale : 0)
+      if (match.spectators) match.spectators.root.visible = scale > 0
+    })
+    updateActivity(activityTime)
+  }
   if (!transport) return {
     root,
     setActivity(visible: boolean) { activity.visible = visible },
@@ -434,6 +450,11 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     rideProgress():{id:string;progress:number;walkMetres:number}|null {return null},
     setBuses(visible: boolean) { buses.visible = visible;if(!visible)trafficSpace?.release(trafficScope) },
     setBusRoute(_id: string | null) {},
+    setPlaying(index?: number) {
+      if (index === playing) return
+      playing = index
+      refreshRallies()
+    },
     setNight(night: boolean) {
       if (night === venueNight) return
       venueNight = night
@@ -441,15 +462,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         material.emissive.setScalar(night ? .40 : 0)
         ballMaterial.emissiveIntensity = night ? .58 : .15
       }
-      for (const match of matches) {
-        const scale = night && !match.nightPlayable ? 0 : match.scale
-        match.players.forEach(player => player.root.scale.setScalar(scale))
-        match.ball.scale.setScalar(ballRadius * scale)
-        if (match.watcher) match.watcher.base.scale.setScalar(scale ? match.watcher.scale : 0)
-        if (match.crew) match.crew.base.scale.setScalar(scale ? match.crew.scale : 0)
-        if (match.spectators) match.spectators.root.visible = scale > 0
-      }
-      updateActivity(activityTime)
+      refreshRallies()
     },
     animate(delta: number, runActivity: boolean, _runBuses: boolean) {
       if (runActivity && activity.visible) { activityTime += delta; updateActivity(activityTime) }

@@ -1030,10 +1030,14 @@ test('both players rally behind each mapped baseline and inside the end fence',(
    if(!(w>7&&w<20&&d>16&&d<34))return []
    const local=new THREE.Matrix4().makeRotationY(c.rotation).setPosition(c.x,0,c.z)
     .scale(new THREE.Vector3(.1,.1,.1)).invert()
-   return [{id:c.id,d,od,local}]
+   return [{id:c.id,lit:c.lit,d,od,local}]
   })
-  let shoes!:THREE.InstancedMesh
-  courts.root.traverse(n=>{if(n instanceof THREE.InstancedMesh&&n.geometry.name==='Court shoe')shoes=n})
+  let shoes!:THREE.InstancedMesh,balls!:THREE.InstancedMesh
+  courts.root.traverse(n=>{
+   if(!(n instanceof THREE.InstancedMesh))return
+   if(n.geometry.name==='Court shoe')shoes=n
+   if(n.geometry instanceof THREE.IcosahedronGeometry&&n.count===matches.length)balls=n
+  })
   assert.equal(shoes.count,4*matches.length)
   shoes.geometry.computeBoundingBox()
   const matrix=new THREE.Matrix4(),box=new THREE.Box3()
@@ -1048,6 +1052,23 @@ test('both players rally behind each mapped baseline and inside the end fence',(
    })
    courts.animate(.18,true,false)
   }
+  // The map is paused while Mini tennis takes over a single court.
+  const camera=new THREE.OrthographicCamera(),paused=shoes.instanceMatrix.array.slice()
+  const lit=matches.find(m=>m.lit)!,unlit=matches.find(m=>!m.lit)!
+  for(const [playing,night] of [[lit,true],[lit,false],[unlit,false],[unlit,true],[undefined,true],[undefined,false]] as const){
+   courts.setView(camera,50,390,playing?.id)
+   courts.setNight(night)
+   matches.forEach((match,i)=>{
+    const visible=match!==playing&&(!night||match.lit)
+    balls.getMatrixAt(i,matrix)
+    assert.equal(matrix.determinant()!==0,visible,`ball at court ${match.id}`)
+    for(let j=0;j<4;j++){
+     shoes.getMatrixAt(i*4+j,matrix)
+     assert.equal(matrix.determinant()!==0,visible,`foot ${j} at court ${match.id}`)
+    }
+   })
+  }
+  assert.deepEqual(shoes.instanceMatrix.array,paused,'resume the exact frame on closing Mini tennis')
  }finally{courts.dispose();materials.dispose()}
 })
 
@@ -1078,6 +1099,13 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   assert.equal(posts.count,boroughCourts.length*2)
   assert.equal(tapes.length,boroughCourts.length)
   assert.equal(nets.length,boroughCourts.length)
+  const view=new THREE.OrthographicCamera(-10,10)
+  courts.setView(view,5,400)
+  assert.ok(tapes.every(m=>m.scale.z>.01&&m.scale.z<.015),'tape stays legible at a pixel per 10 cm')
+  courts.setView(view,5,100)
+  assert.ok(tapes.every(m=>m.scale.z===.018),'cap the width at street zoom')
+  courts.setView(view,50,1024)
+  assert.ok(tapes.every(m=>m.scale.z===.004),'retain the real tape depth close up')
   const details=[posts,...lines].map(mesh=>({mesh,count:mesh.count,data:mesh.instanceMatrix.array.slice()}))
   for(const i of [0,0,Math.floor(boroughCourts.length/2),boroughCourts.length-1]){
    courts.setView(camera,50,1024,boroughCourts[i].id)
@@ -1137,6 +1165,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
    publicSeats.delete(id)
   }
   assert.equal(gates.material,kit.material)
+  assert.ok(gates.geometry.getAttribute('position').count<=420*3,'bounded triangle count per gate')
   gates.geometry.computeBoundingBox()
   const frame=gates.geometry.boundingBox!
   assert.ok(frame.min.y===0&&frame.max.y<=2.4)

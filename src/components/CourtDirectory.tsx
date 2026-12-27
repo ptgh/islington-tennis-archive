@@ -44,7 +44,13 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
         {([['all','All courts'],['public','Public'],['restricted','Other access']] as const).map(([id,label])=><button key={id} aria-pressed={filter===id} onClick={()=>onFilter(id)}>{label}</button>)}
       </div>
 
-      <details className="directory-refinements"><summary>More filters<small>{refinements.length?refinements.join(' · '):'Facilities, time & favourites'}</small></summary>
+      <details className="directory-refinements" onToggle={({ target }) => {
+        // Reveal either set of choices inside the sheet, below the sticky tabs.
+        if (!(target instanceof HTMLDetailsElement) || !target.open) return;
+        target.scrollIntoView({ block: 'nearest' });
+        // On very short screens only the heading may fit. Prioritise the first control.
+        target.querySelector('input, button')?.scrollIntoView({ block: 'nearest' });
+      }}><summary>More filters<small>{refinements.length?refinements.join(' · '):'Facilities, time & favourites'}</small></summary>
       <fieldset className="facility-options"><legend>Facilities</legend><div>{[['all','Any'],['indoor','Indoor'],['floodlit','Floodlit']].map(([value,label])=><label key={value}><input type="radio" name="court-facility" value={value} checked={facility===value} onChange={()=>onFacility(value)}/><span>{label}</span></label>)}</div></fieldset>
       {facility!=='all'&&<small className="saved-note">Facilities describe the venue. Listed times may include other court types; confirm your chosen court with the operator.</small>}
       <CourtPlanner preferences={planner} onChange={onPlanner} storageError={plannerError} availability={availability} savedCount={favourites.length} savedWithTimes={favourites.filter(id=>availability.next[id]).length}/>

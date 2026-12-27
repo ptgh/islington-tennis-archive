@@ -2,7 +2,7 @@
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, dragTarget, moveDrag, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim, padAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
-import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
+import { movePlayer, inReach, contactDepth, forehandSide, recoveryPace, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
 import { pointReplay } from './replay.js';
@@ -184,8 +184,8 @@ const G = {
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
   ball: null, lastBounce: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
   who: [
-    { x: BASE_X, y: 0, shot: 'drive', aimPoint: null, swing: -1, serving: false, moved: 0, dir: Math.PI },
-    { x: -BASE_X, y: 0, shot: 'drive', aimPoint: null, swing: -1, serving: false, moved: 0, dir: 0, stretch: 0, react: 0, tx: -BASE_X, ty: 0 },
+    { hand: 'left', x: BASE_X, y: 0, shot: 'drive', aimPoint: null, swing: -1, serving: false, moved: 0, dir: Math.PI },
+    { hand: 'right', x: -BASE_X, y: 0, shot: 'drive', aimPoint: null, swing: -1, serving: false, moved: 0, dir: 0, stretch: 0, react: 0, tx: -BASE_X, ty: 0 },
   ],
 };
 
@@ -239,7 +239,7 @@ function footwork(dt,i=0) {
     mx:key('KeyD')-key('KeyA'), my:key('KeyS')-key('KeyW'), sprint:key('ShiftLeft')||key('ShiftRight')
   };
   movePlayer(p,mx,my,G.baseline,sprint,side,dt,endOf(i));
-  if (side) G.ball.y = p.y-endOf(i)*.42;
+  if (side) G.ball.y = p.y-forehandSide(p,endOf(i))*.42;
 }
 const choosingServe = (i=0) => G.phase === 'serve-wait' && G.server === i;
 const receivingServe = () => embeddedCourt && G.match && !G.twoPlayer && G.server === 1 &&
@@ -361,7 +361,7 @@ function readyServe() {
   srv.x = sign * (COURT_X + .4); srv.y = G.side * 1.6; srv.swing = -1; srv.serving = true;
   rcv.x = -sign * BASE_X; rcv.y = -G.side * 3; rcv.swing = -1; rcv.serving = false;
   rcv.tx = rcv.x; rcv.ty = rcv.y;
-  G.ball = { x: srv.x - sign * .45, y: srv.y - sign * .42, z: 1.15, vx: 0, vy: 0, vz: 0, held: true, by: G.server };
+  G.ball = { x: srv.x - sign * .45, y: srv.y - forehandSide(srv,sign) * .42, z: 1.15, vx: 0, vy: 0, vz: 0, held: true, by: G.server };
   G.phase = 'serve-wait'; G.autoServe = G.queuedHit = false; G.shotTarget = null;
   G.timer = 0;
   if (G.twoPlayer) setStatus(playerNames()[G.server] + (G.faults ? ' · Second serve' : ' to serve'));
@@ -376,7 +376,7 @@ function toss() {
   G.ball.vz = TOSS_VZ;
   G.ball.strikeAt = G.server && !G.twoPlayer ? .55 : .62;
   // Release from the free hand and meet the toss over the hitting shoulder.
-  if (G.match) G.ball.vy = endOf(G.server)*1.05;
+  if (G.match || G.drill) G.ball.vy = forehandSide(G.who[G.server],endOf(G.server))*1.05;
   G.ball.t = 0;
   G.phase = 'toss';
   G.who[G.server].stroke = G.serve;
@@ -804,7 +804,7 @@ function moveTo(p, tx, ty, speed, dt) {
   const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
   if (G.match) {
     // Push off after the follow-through and shorten the final steps.
-    if (p.swing >= 0) speed *= clamp((p.swing-.38)/.27,0,1);
+    speed *= recoveryPace(p);
     speed = Math.min(speed,Math.sqrt(88*d));
   }
   const step = Math.min(d, speed * dt);
@@ -940,10 +940,12 @@ function drawPlayer(i) {
   const p = G.who[i], b = G.ball;
   const ready = b && !b.held && !b.hit && b.by === 1 - i && G.phase === 'rally' && b.t > (i === 0 ? b.wS : b.tc - .28) - .08;
   const { pose, twist } = poseOf(p, ready);
-  const yaw = p.dir + twist * (i === 0 ? 1 : -1);
+  const lateral = p.hand === 'left' ? -1 : 1;
+  const yaw = p.dir - twist * lateral;
+  pose.lateral = lateral;
   const hand = figure(p.x, p.y, yaw, pose, TEAM[i], dynamicAdd);
   const a = (pose.armR || 0) + .18, fx = Math.cos(yaw), fy = Math.sin(yaw);
-  const dx = fx * Math.sin(a) - fy * .2, dy = fy * Math.sin(a) + fx * .2, dz = -Math.cos(a);
+  const dx = fx * Math.sin(a) - fy * .2*lateral, dy = fy * Math.sin(a) + fx * .2*lateral, dz = -Math.cos(a);
   const neck = [hand[0] + dx * .32, hand[1] + dy * .32, hand[2] + dz * .32];
   const head = [hand[0] + dx * .66, hand[1] + dy * .66, hand[2] + dz * .66];
   dynamicAdd(hand, neck, .05, .05, () => TEAM[i].racket);
@@ -1049,7 +1051,10 @@ function drawLocator(target) {
   place('near',G.who[0]);
   place('far',G.who[1]);
   place('flight',G.ball);
-  place('sight',target);
+  // As on the main court, show just the predicted bounce until the
+  // player deliberately aims the next return during the outgoing shot.
+  const outgoing = !G.twoPlayer && G.phase === 'rally' && G.ball.by === 0;
+  place('sight',outgoing && !G.ball.aimAhead ? null : target);
   place('service-box',target?.serve && G.phase==='serve-wait' && {x:3*Math.sign(target.x),y:2.3*Math.sign(target.y)});
   place('bounce',G.phase==='rally' && !G.ball.landed && !G.ball.volley && G.ball.land);
 }
@@ -1206,6 +1211,10 @@ function pointAt(event) {
     if (ball !== G.ball || G.paused || G.ball.hit) return;
     if (aimDrag.preview) {
       if (G.queuedHit || !(receivingServe() || G.phase === 'rally')) return;
+      // A drop or lob moves the preview into a different depth range.
+      // Continue from the visible spot, leaving any queued swing alone.
+      const style = G.who[0].shot;
+      if (target.style !== style) Object.assign(target,selectedTarget(),{style});
     } else if (!target.serve && (!G.queuedHit || G.phase !== 'rally')) return;
     // Rotating the phone can move the entire court under a held finger.
     // Keep the chosen spot on release, or fine-tune from the new position.
@@ -1790,7 +1799,7 @@ window.render_game_to_text = () => JSON.stringify({
   score: G.score, server: G.twoPlayer ? playerNames()[G.server] : G.server === 0 ? 'you' : 'rival', faults: G.faults, rally: G.rally, returns: G.returns, best: G.best, status: G.status,
   ball: G.ball && Object.fromEntries(['x','y','z','t','wS','wE','by','held','landed','style','volley','kind'].map(key => [key, typeof G.ball[key] === 'number' ? +G.ball[key].toFixed(3) : G.ball[key]])),
   shotTarget: G.shotTarget, landing:G.ball?.land, target: aim(), targetIn: aim() ? isIn(aim()) : null,
-  players: G.who.map(p => ({ x: +p.x.toFixed(2), y: +p.y.toFixed(2) })),
+  players: G.who.map(p => ({ hand: p.hand, x: +p.x.toFixed(2), y: +p.y.toFixed(2) })),
 });
 window.advanceTime = ms => {
   manualClock = true; cancelAnimationFrame(raf); raf = 0;

@@ -18,14 +18,27 @@ export function movePlayer(p, right, down, baseline, sprint, servingSide, dt, en
   p.moved = Math.hypot(p.vx,p.vy);
 }
 
-// Leave room to swing on the incoming side. Both rigs hold the racquet
-// in their left hand, so the preferred side reverses across the net.
+// Court y on the racquet side. Turning to face the other end and
+// switching hands each reverse this axis independently.
+export function forehandSide(player,end) {
+  return player.hand === 'right' ? -end : end;
+}
+
+// Impact starts at .35 on the half-second match swing. On a high toss
+// the front toe lands 190 ms later. Let it take the weight before running.
+export function recoveryPace(player) {
+  if (player.swing < 0) return 1;
+  if (player.serving && player.contact.z > 2.54) return bound((player.swing-.73)/.25,0,1);
+  return bound((player.swing-.38)/.27,0,1);
+}
+
 export const contactDepth = .72;
 export function receivingStance(player, contact, end, volley) {
-  const wing = (contact.y-player.y)*end < 0 ? -1 : 1;
+  const forehand = forehandSide(player,end);
+  const wing = (contact.y-player.y)*forehand < 0 ? -1 : 1;
   return {
     tx: contact.x + end*(volley ? .82 : contactDepth),
-    ty: contact.y - end*wing*(volley ? .56 : wing > 0 ? .94 : .84),
+    ty: contact.y - forehand*wing*(volley ? .56 : wing > 0 ? .94 : .84),
   };
 }
 

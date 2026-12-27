@@ -17,8 +17,8 @@ export function pointReplay() {
     frame.queuedHit = queuedHit;
     frame.lastBounce = lastBounce;
     for (const [i,p] of who.entries()) {
-      const {x,y,vx,vy,swing,serving,moved,stroke,shot,contact} = p;
-      Object.assign(frame.who[i],{x,y,vx,vy,swing,serving,moved,stroke,shot,contact});
+      const {hand,x,y,vx,vy,swing,serving,moved,stroke,shot,contact} = p;
+      Object.assign(frame.who[i],{hand,x,y,vx,vy,swing,serving,moved,stroke,shot,contact});
     }
     const {x,y,z,by,held,t,T,wS,tc,landed,land,volley,meet,preview,strikeAt} = ball;
     Object.assign(frame.ball,{x,y,z,by,held,t,T,wS,tc,landed,land,volley,meet,preview,strikeAt});

@@ -1033,6 +1033,19 @@ board(fittings, .673, 1.068, .175, .245, .094, at=-.04, bevel=0)
 rail(gate_trim, [(.469, 1.05), (.51, 1.05), (.523, 1.10), (.693, 1.10),
                  (.693, 1.146), (.49, 1.146)], .077, -.119)
 
+# A brass tennis ball where the diagonal crosses the latch rail. Both
+# faces carry green seams so it reads from the court and the footpath.
+loft(gate_trim, [[(.31*cos(tau*i/14), y, 1.07+.31*sin(tau*i/14))
+                  for i in range(14)] for y in (-.076, .044)])
+seams = model("gateSeams", (.027, .13, .101), 73)
+for side, y in [(1, -.081), (-1, .049)]:
+    for sign in (-1, 1):
+        arc = [[seams.verts.new((sign*(.8*t+.6*r), y, 1.07+sign*(.8*r-.6*t)))
+                for r in (offset-.024, offset+.024)]
+               for t, offset in [(-.24, .154), (-.133, .085), (0, .06), (.133, .085), (.24, .154)]]
+        for a, b in zip(arc, arc[1:]):
+            seams.faces.new((a+b[::-1])[::-side])
+
 # King's Cross. A recessed pair of doors and a fanlight, with a segmented
 # stone arch and a projecting key. The six openings share this single bay.
 arch = model("portalStone", (.76, .56, .33), 80)
@@ -2038,7 +2051,8 @@ def courtside_models():
                       for w, h, y in [(.29, .725, .069), (.29, .725, -.069),
                                       (.205, .625, -.069), (.166, .574, -.033)]])
         board(railcap, side*1.128, 1.49, .609, .073, .175, bevel=0)
-        band(screen, side*1.395, 1.09, .075, 2.18, .108)
+        # Run the outside stiles into the wider section of the eave.
+        band(screen, side*1.395, 1.12, .075, 2.24, .108)
     # Fold the roof down to a brass drip edge. Keep the projection within
     # the original eaves so the same canopy clears the court windscreen.
     courses(screen, [(2.16, -1.388, 1.388, -.243, .09),
@@ -3088,7 +3102,7 @@ match_board()
 export = {}
 for name, (mesh, bm) in parts.items():
     if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
-                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings"):
+                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams"):
         # Glazing, lettering, facial details and string faces already point out.
         bm.normal_update()
     elif bm in (cord, hoop):
@@ -3105,6 +3119,14 @@ for name, (mesh, bm) in parts.items():
         bm.normal_update()
         for face in list(bm.faces):
             if face.normal.z < -.5:
+                bm.faces.remove(face)
+    if name in ("parkGate", "gateScreen"):
+        # Omit jamb feet and tops under the canopy, the tops of the
+        # capped side panels and the rail ends tucked into the stiles.
+        hidden = (0, 2.172) if name == "parkGate" else (0, 2.24, 1.485)
+        for face in list(bm.faces):
+            if (any(all(abs(v.co.z-z) < .0001 for v in face.verts) for z in hidden)
+                    or (name == "parkGate" and abs(abs(face.calc_center_median().x)-.6415) < .0001)):
                 bm.faces.remove(face)
     if name in ("busIvory", "busVents"):
         # The open rings of the skylight face upwards. Omit the hidden

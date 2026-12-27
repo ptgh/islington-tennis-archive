@@ -5,13 +5,13 @@ import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails,
 import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
-import { backhandGrip, createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
 
 type Point = { x:number; y:number; z:number }
-type Player = { x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string; shot?:string }
+type Player = { hand:'left'|'right'; x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string; shot?:string }
 type Meeting = Point & {at:number; volley?:boolean}
 type State = StadiumState & {
   who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
@@ -534,10 +534,14 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const reachPoint=new V()
     return (state:State,p:Projection)=>{
       const person=state.who[i],b=state.ball,s=i?1:-1
+      // Solve both players in the same frame with +X on the hitting side.
+      // Mirror the whole skeleton, including the thumb and supporting hand.
+      const mirror=person.hand==='right'?-1:1
+      const lateral=-s*mirror
       // The kit is 1.16 units tall. Preserve the map silhouette and use
       // an approximately 1.81 m player behind the baseline camera.
       const size=p.immersive?1.565:1.82
-      body.scale.setScalar(size)
+      body.scale.set(mirror*size,size,size)
       // Recompute contact in the replay camera's court scale after a rewind.
       const reset=previous<0 || state.time<previous
       if(reset){
@@ -554,14 +558,14 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // or reversal. Player coordinates and the reach test stay exact.
       const balance=1-Math.exp(-dt*16)
       const speed=Math.max(3,person.moved)
-      sideways+=((person.moved?-s*(person.vy??0)/speed:0)-sideways)*balance
+      sideways+=((person.moved?lateral*(person.vy??0)/speed:0)-sideways)*balance
       forward+=((person.moved?s*(person.vx??0)/speed:0)-forward)*balance
       body.position.set(person.x*p.x,.002,person.y*p.y)
       body.rotation.y=s*Math.PI/2
       function local(q:Point){
         const v=new V(q.x*p.x,q.z,q.y*p.y)
         if(q.z<.9)v.y-=(p.ballRadius-ballRadiusAt(v))*(1-smoothstep(q.z,p.ballRadius,.9))
-        return v.set(-s*(v.z-body.position.z),v.y-body.position.y,s*(v.x-body.position.x)).divideScalar(size)
+        return v.set(lateral*(v.z-body.position.z),v.y-body.position.y,s*(v.x-body.position.x)).divideScalar(size)
       }
       const ball=local(b)
       const service=person.serving && (state.phase==='toss'||state.phase==='serve-wait')
@@ -603,14 +607,14 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const sliceServe=person.serving && stroke==='slice'
       if(overhead || (!prepare && !hit))sideOfBall=undefined
       else if(!missed && (!hit || sideOfBall===undefined)){
-        const lateral=manual ? -s*(person.vy??0)*p.y/size : 0
-        sideOfBall=turnSide(sideOfBall,target.x,lateral,until,dt)
+        const stride=manual ? lateral*(person.vy??0)*p.y/size : 0
+        sideOfBall=turnSide(sideOfBall,target.x,stride,until,dt)
       }
       if(lastReach && !missed){
         // Meet a running shot relative to the next stride. Reaching for
         // the world-space mark from here would pull the arms past it.
         const lead=T.MathUtils.clamp(until,0,.16)/size
-        reachPoint.x+=s*(person.vy??0)*p.y*lead
+        reachPoint.x-=lateral*(person.vy??0)*p.y*lead
         reachPoint.z-=s*(person.vx??0)*p.x*lead
       }
       const wing=sideOfBall??1
@@ -644,7 +648,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // and a hand on the throat until committing to a side.
       const stance=service?1-toss:0
       const serveDrive=person.serving ? rise+release : 0
-      const {feet,turn,pace:running,step}=steps(state.time,-s*body.position.z/size,s*body.position.x/size,
+      const {feet,turn,pace:running,step}=steps(state.time,lateral*body.position.z/size,s*body.position.x/size,
         person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),meet>.12,stepIn)
       // A small split step on the opponent's strike, then absorb the
       // landing through the knees before pushing off towards the ball.
@@ -664,7 +668,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Extend along the outgoing line before wrapping around the shoulder.
       // The recorded destination stays fixed even if the next aim changes.
       const line=hit && b.land && contact ? T.MathUtils.clamp(
-        -s*(b.land.y-contact.y)*p.y/Math.max(1,Math.abs(b.land.x-contact.x)*p.x),-.55,.55) : 0
+        lateral*(b.land.y-contact.y)*p.y/Math.max(1,Math.abs(b.land.x-contact.x)*p.x),-.55,.55) : 0
       const steer=line*swing*Math.sin(Math.PI*finishTime)
       const compact=stroke==='volley'||stroke==='drop'
       const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish)
@@ -741,7 +745,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // Let the frame travel around the shoulder while the hands
         // stay in front. Otherwise the handle can cross the guide wrist.
         strings.x+=.045*backWrap-.17*wrap
-        strings.z+=.22*wrap-.31*backWrap
+        strings.z-=.31*backWrap
       }
       if(prepare || service || hit){
         // Brush up and out for a kick, across the ball for a slice.
@@ -779,7 +783,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)
       const lag=overhead||net?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
       const driveZ=T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)-.29*wide
-      const axis=new V(Math.cos(angle),Math.sin(angle),driveZ-(.65+.32*running)*lag-1.28*backWrap).normalize()
+      // Fold the head back over the opposite shoulder on a forehand too.
+      // This leaves the wrist at an angle to the grip as the elbow rises.
+      const axis=new V(Math.cos(angle),Math.sin(angle),driveZ-(.65+.32*running)*lag-.86*wrap-1.28*backWrap).normalize()
       if(steer){
         facing.applyAxisAngle(up,steer)
         axis.applyAxisAngle(up,steer)
@@ -922,7 +928,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         wrist.quaternion.setFromUnitVectors(up,direction.subVectors(elbow,palm).normalize())
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
-        if(!cut && support && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
+        if(side===1 && serveDrive)serveGrip(direction,racket.quaternion,serveDrive)
+        else if(!cut && support && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)
         else {
           if(secondGrip.visible){
@@ -1030,7 +1037,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     lastTime=state.time
     // Stay inside the sideline furniture. Near the net, raise the eye
     // so that the tape does not run through the player's torso.
-    const z=T.MathUtils.clamp(across-4.2*end,-5.65,5.65)
+    const z=T.MathUtils.clamp(across-4.2*end*(p.hand==='right'?-1:1),-5.65,5.65)
     const distance=Math.sqrt(8.45**2-(across-z)**2)
     courtside.position.set(along-end*distance,2.5+1.5*(1-smoothstep(Math.abs(along),1,5)),z)
     courtside.lookAt(along-end*.22,1.29,across)

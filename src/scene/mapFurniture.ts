@@ -352,7 +352,7 @@ export const createMapFloodlight=()=>({
 export function createParkGate(){
   return paintedModel('Park court gates',[
     [parts.parkGate,'#24534a'],[parts.gateFittings,'#a3b5b0'],[parts.gateTrim,'#eacb84'],
-    [parts.gateScreen,'#194f41'],[parts.gateCoping,'#e4c989'],
+    [parts.gateScreen,'#194f41'],[parts.gateCoping,'#e4c989'],[parts.gateSeams,'#194f41'],
   ])
 }
 

@@ -40,6 +40,7 @@ test('rotated town and club rallies meet the strings, clear the net and bounce o
     const meshes: THREE.InstancedMesh[] = []
     life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
     const rackets = meshes.find(mesh => mesh.geometry.name === 'Rally racquet')!
+    const uniforms = meshes.find(mesh => mesh.geometry.name === 'Rally whites')!
     const ball = meshes.find(mesh => mesh.count === 1)!
     assert.equal(rackets.count, 2)
     const matrix = new THREE.Matrix4()
@@ -59,7 +60,16 @@ test('rotated town and club rallies meet the strings, clear the net and bounce o
       const hit = centre.clone().applyMatrix4(toCourt)
       assert.ok(end * hit.z > court.halfLength, 'contact behind the baseline')
       widest = Math.max(widest, Math.abs(hit.x))
+      uniforms.getMatrixAt(shot % 2, matrix)
+      const body = new THREE.Vector3().setFromMatrixPosition(matrix).applyMatrix4(toCourt)
+      const toBody = matrix.clone().invert()
+      // The first two shots are forehands at opposite ends. A lefty
+      // facing a righty reaches towards the same sideline on each.
+      if (shot < 2) assert.ok(hit.x > body.x + .4)
       rackets.getMatrixAt(shot % 2, matrix)
+      const fist = new THREE.Vector3().setFromMatrixPosition(matrix).applyMatrix4(toBody)
+      assert.ok(-end * fist.x > .05, 'hold the frame in opposite hands throughout both strokes')
+      assert.ok(matrix.determinant() > 0, 'keep outward winding on instanced racquets')
       const local = centre.applyMatrix4(matrix.invert())
       assert.ok(local.distanceTo(new THREE.Vector3(.43, 0, radius / court.scale)) < .0001)
       const net = .76 * .5 / .82

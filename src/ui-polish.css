@@ -105,6 +105,30 @@
 .app .directory-panel .directory-refinements>summary small{flex:1;margin:0;line-height:1.45}
 .directory-refinements>summary::after{content:"+";font-size:19px;font-weight:400}
 .directory-refinements[open]>summary::after{content:"−"}
+.planner-time{display:contents}
+.planner-time span{display:none}
+@media(max-width:760px),(max-height:540px){
+ .app .directory-panel .filters button,.app .directory-panel .facility-options span{min-height:44px}
+ .app .facility-options{margin:10px 0}
+ .app .facility-options span{display:grid;place-items:center}
+ .app .court-planner{padding:0;margin:16px 0 10px}
+ .app .court-planner[open]{padding-bottom:10px}
+ .app .directory-panel .court-planner summary{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;min-height:44px
+ }
+ .court-planner summary::-webkit-details-marker{display:none}
+ .court-planner summary::after{content:"+";font-size:19px;font-weight:400}
+ .court-planner[open] summary::after{content:"−"}
+ .court-planner .select-field{display:flex;align-items:center;gap:8px}
+ .court-planner .select-field__label{margin:0;flex:none;font-size:13px;color:var(--ink)}
+ .court-planner .select-field__trigger,.court-planner .text-button{min-height:44px;font-size:13px;scroll-margin-bottom:12px}
+ .planner-time{position:relative;display:block}
+ .court-planner .planner-after input{min-height:44px;min-width:92px;font-size:16px;background:#fffdf6}
+ /* WebKit can show a sample time even when the filter is empty. */
+ .planner-time:not(:focus-within) span{
+  position:absolute;inset:1px;display:grid;place-items:center;pointer-events:none;border-radius:6px;background:#fffdf6
+ }
+}
 .app .directory-panel .saved-court-row .court-row{border:0;gap:9px}
 .app .saved-court-row .court-summary{color:#596f56}
 .app .directory-panel .saved-court-row:first-child{border-top:1px solid var(--line)}

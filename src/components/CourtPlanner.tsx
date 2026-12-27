@@ -15,7 +15,12 @@ export function listedTimeLabel(venue: Venue, availability: CourtAvailability) {
 export function CourtPlanner({ preferences, onChange, availability, storageError, savedCount, savedWithTimes }: { preferences: PlannerPreferences; onChange: (value: PlannerPreferences) => void; availability: CourtAvailability; storageError: boolean; savedCount: number; savedWithTimes: number }) {
   return <details className="court-planner"><summary>When would you like to play?</summary>
     <SelectField label="Playing window" value={preferences.period} options={[{ value: 'next24', label: 'Next 24 hours' }, { value: 'tonight', label: 'This evening · from 18:00' }, { value: 'tomorrow', label: 'Tomorrow' }]} onChange={period => onChange({ ...preferences, period: period as PlannerPreferences['period'] })}/>
-    <label className="planner-after">Starting after · London time<input type="time" value={preferences.after} onChange={event => onChange({ ...preferences, after: event.target.value })}/></label>
+    <label className="planner-after">Starting after · London time
+      <span className="planner-time">
+        <input type="time" value={preferences.after} onChange={event => onChange({ ...preferences, after: event.target.value })}/>
+        {!preferences.after && <span aria-hidden="true">Any time</span>}
+      </span>
+    </label>
     {preferences.after && <button className="text-button" onClick={() => onChange({ ...preferences, after: '' })}>Any start time</button>}
     <label className="planner-listed"><input type="checkbox" checked={preferences.listedOnly} onChange={event => onChange({ ...preferences, listedOnly: event.target.checked })}/> Only venues with listed times</label>
     <p role="status">{availability.loading ? 'Checking Better’s open data…' : !availability.fresh ? 'Live times are unavailable. Use the operator links to check availability.' : availability.complete ? 'Better’s feed checked. Confirm your chosen court and time when booking.' : 'The feed returned a partial list. More times may be available with the operator.'}</p>

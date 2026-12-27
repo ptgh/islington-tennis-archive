@@ -146,6 +146,13 @@ export function wideBackhand(wing:number,stroke:string|undefined,x:number) {
 // The lower and upper hands close on opposing bevels. Once set they
 // follow the frame through the stroke even as the elbows change height.
 const bevel=new Vector3()
+// The serving forearm lines up with the shaft at full extension. Keep
+// the hand on the same bevel until the racquet starts to turn over.
+export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
+  bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
+  return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(extension,.32,.95))
+}
+
 export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {
   if(side===1)bevel.set(0,-.88,-.48)
   else bevel.set(0,1,-.08)
