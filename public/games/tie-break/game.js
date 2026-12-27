@@ -1201,7 +1201,9 @@ function pointAt(event) {
   if (aimDrag) {
     const {start,target,ball} = aimDrag;
     if (ball !== G.ball || G.paused || G.ball.hit) return;
-    if (!target.serve && (!G.queuedHit || G.phase !== 'rally')) return;
+    if (aimDrag.preview) {
+      if (G.queuedHit || !(receivingServe() || G.phase === 'rally')) return;
+    } else if (!target.serve && (!G.queuedHit || G.phase !== 'rally')) return;
     // A tap can drift a couple of pixels as a finger lifts, especially
     // noticeable on the small close-up inset.
     if (aimDrag.still && Math.hypot(event.clientX-aimDrag.x,event.clientY-aimDrag.y)<3) return;
@@ -1230,12 +1232,18 @@ canvas.addEventListener('pointerdown', e => {
   const adjustable = embeddedCourt && G.match && !G.paused && !!start;
   const serve = adjustable && choosingServe();
   const incoming = adjustable && G.phase === 'rally' && G.ball.by === 1 && !G.ball.hit;
+  // On the near half a thumb can steer the next placement without
+  // covering the target. This gesture never queues a swing and the
+  // ball identity check above ends it as soon as the rival strikes.
+  const preview = adjustable && (receivingServe() ||
+    (G.phase === 'rally' && G.ball.by === 0 && !G.ball.hit));
   // A fresh press can correct a return after the first drag ended. Only
   // the first press starts the swing, even when the ball arrives mid-drag.
   if (incoming && G.queuedHit) setAim(0,dragTarget(start,start,G.shotTarget,G.side));
   else if (!serve) tap(G.who[0].aimPoint);
-  if (serve || (incoming && G.queuedHit)) {
-    aimDrag = { id:e.pointerId, start, ball:G.ball, target:serve ? selectedTarget(true) : {...G.shotTarget},
+  if (serve || preview || (incoming && G.queuedHit)) {
+    const target = preview ? {...selectedTarget(), style:G.who[0].shot} : serve ? selectedTarget(true) : {...G.shotTarget};
+    aimDrag = { id:e.pointerId, start, ball:G.ball, target, preview,
       still:e.pointerType === 'touch', x:e.clientX, y:e.clientY };
     canvas.setPointerCapture(e.pointerId);
   }

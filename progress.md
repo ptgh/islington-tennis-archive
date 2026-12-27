@@ -258,3 +258,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Rebuilt the park lantern caps, brass rims, sockets and arched bars in Blender. Both exports matched. The six glass panels, lighting positions and extents stayed fixed, with 372 triangles per lamp down from 376.
 - Bring the backhand take-back within reach of the supporting hand. Release it into a longer, flatter slice and keep both hands together for the compact drop. Frame checks caught a brief gap on the drop during the first adjustment. The final version kept the grip and preserved impact.
 - All 506 tests and the production build passed. Across 16 controlled feeds, 1,486 samples matched the previous ball, player, target and score state. The production preview also passed pre-aimed returns and controller reconnection. Phone and gamepad input were simulated.
+
+## 27 December 2026 · Direction changes, lobs, touch aiming and net posts
+- On a cut back across the baseline, shorten the trailing step so the shoes no longer overlap. The closest ankle spacing in 4,500 simulated reversals grew from 6.0 to 15.6 cm. Straight runs stayed unchanged.
+- On a wide two-handed backhand bring the handle above the sweet spot. Load through the knees for a lob, lift out to the side with an open face and ease back sooner. Across 16 controlled feeds all 1,486 sampled ball, player, target and score states matched 8a1756e.
+- Drag on your half while the rival tosses or your own shot travels to preview a placement at half speed. The rival's strike ends the adjustment. Tap as the ball comes back to queue the swing.
+- Put touch instructions first in How to play. Keep Back to court visible so WebKit opens at the first tip. Verified portrait, landscape and full view, controller scrolling, classic and all six drills. Phones and controllers were simulated.
+- Refined the net post and brass winder in Blender, keeping the same bounds and tape height at 164 triangles per post, down from 168. Turned the cranks clear of the net in Mini tennis. Both exports matched.
+- All 509 tests and the production build passed. Browser checks covered the close-up inset, pre-aim through a change of hitter, manual sprints and both show courts. A physical iPhone check of safe areas, grip and touch timing remains useful.

@@ -83,7 +83,8 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
-  const weight=swing<0?0:1-smoothstep(swing,.35+duration*(punch?.86:stroke==='slice'?.55:.72),punch?.9:1)
+  const recover=punch?.86:stroke==='lob'?.46:stroke==='slice'?.55:.72
+  const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,punch?.9:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
 
@@ -138,7 +139,7 @@ export function smashStep(height:number,t:number) {
 // Describe the handle-to-head direction as an angle in the string plane
 // and a forward component. Interpolating through the camera axis instead
 // would flip the frame over when the handle crossed the chest.
-export function racquetArc(wing:number,slope:number,stroke:string|undefined,serving:boolean,through:number) {
+export function racquetArc(wing:number,slope:number,stroke:string|undefined,serving:boolean,through:number,contactX=0) {
   if(serving || stroke==='smash') {
     const kick=serving && stroke==='topspin'
     return lerp(1.44,kick?-.72:serving && stroke==='slice'?3.26:3.73,through)
@@ -146,9 +147,13 @@ export function racquetArc(wing:number,slope:number,stroke:string|undefined,serv
   // Carry the cut out towards the target. A drop absorbs the pace
   // with the head still above the hands, a slice skims just below.
   const finish=stroke==='volley'?.31:stroke==='slice'?-.18:stroke==='drop'?.28:
-    stroke==='lob'?1.25:stroke==='topspin'?2.7:2.36
+    stroke==='lob'?1.02:stroke==='topspin'?2.7:2.36
   const start=stroke==='volley'?Math.max(.18,Math.atan(slope)):Math.atan(slope)
-  const angle=lerp(start,finish,through)
+  // On a stretched two-handed backhand keep the wrists above the
+  // sweet spot, with the butt clear of the forearm. Use the original
+  // contact width so the correction eases out over the entire finish.
+  const twoHands=wing<0 && (stroke==='drive'||stroke==='topspin'||stroke==='lob')
+  const angle=lerp(start-(twoHands?.25*smoothstep(-contactX,.58,.81):0),finish,through)
   return Math.PI/2+wing*(angle-Math.PI/2)
 }
 
@@ -199,7 +204,7 @@ export function createSteps(){
         foot.x=foot.side*.194
         foot.z=advance-foot.side*stance
         foot.yaw=foot.side*.15+stance*3
-        foot.lift=foot.pitch=foot.air=0
+        foot.fromYaw=foot.lift=foot.pitch=foot.air=0
       }
     }else if(dt>0){
       const speed=travel/dt, run=Math.min(1,speed/4.2)
@@ -226,8 +231,11 @@ export function createSteps(){
         for(const foot of feet){
           const start=(before+(foot.side>0?.5:0))%1
           const t=(phase+(foot.side>0?.5:0))%1
-          // Release early if the hips would otherwise outrun the support leg.
-          const release=Math.hypot(foot.x-foot.side*.07-dx,foot.z-dz)>.36
+          // When the trailing toes still point into the old run, land
+          // under that hip instead of crossing the push-off foot. Release
+          // this shorter step earlier so the hips don't outrun the leg.
+          const cut=foot.side*lateral<0 ? smoothstep(-foot.fromYaw*lateral,.16,.32) : 0
+          const release=Math.hypot(foot.x-foot.side*.07-dx,foot.z-dz)>.36-.045*cut*run
           if(t<ground && (!moving||!foot.air) && !release){
             foot.x-=dx
             foot.z-=dz
@@ -250,8 +258,8 @@ export function createSteps(){
           // Match the ground velocity at both ends, including any part
           // of the frame after touchdown. Keep the heel close mid-stride.
           const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
-          swingTo(foot,foot.side*track+reach*lateral,
-            -foot.side*width*Math.sin(turn)+reach*forward,turn+foot.side*.12,
+          swingTo(foot,foot.side*track+reach*lateral*(1-cut),
+            -foot.side*width*Math.sin(turn)*(1-cut)+reach*forward,turn+foot.side*.12,
             u,.037+.105*pace,dt,lag*lateral,lag*forward)
         }
         moving=true

@@ -1057,6 +1057,26 @@ test('a sprint reversal redirects the recovering shoe without jumping across the
   }
 });
 
+test('a change of direction keeps the trailing shoe clear of the push-off foot',()=>{
+  for(const fps of [30,60,120])for(const stick of [.2,.45,1])for(const side of [-1,1]){
+    // Reverse at different points in the stride, with the actual acceleration
+    // through the turn rather than an instant switch from left to right.
+    for(const reverse of [38,47,60,71,75,77]){
+      const step=createSteps(),player={x:9,y:0,vx:0,vy:0,moved:0};
+      let tick=0;
+      for(let frame=0;frame<=fps;frame++){
+        while(tick<Math.floor(frame*150/fps)){
+          movePlayer(player,stick*(tick<reverse?side:-side),0,true,true,0,1/150);
+          tick++;
+        }
+        const {feet:[a,b]}=step(tick/150,player.y/1.565,0,0,false);
+        assert.ok(Math.hypot(a.x-b.x,a.z-b.z,a.lift-b.lift)>.095,'keep separate ankle tracks');
+        for(const foot of [a,b])assert.ok(Math.hypot(foot.x-.07*foot.side,foot.z)<.4,'release before overextending');
+      }
+    }
+  }
+});
+
 test('small weight shifts stay grounded and a moving plant takes short adjustment steps',()=>{
   for(const side of [-1,1])for(const fps of [30,60,120]){
     const update=createSteps();
@@ -1417,5 +1437,35 @@ test('a high smash rises off the toes and absorbs the landing, a low putaway sta
     }
     assert.ok(smashStep(high,-.205).bend>0 && smashStep(high,.157).bend>0);
     assert.deepEqual(smashStep(high,.3),{drive:0,lift:0,bend:0});
+  }
+});
+
+test('a wide two-handed backhand raises the handle and blends back into the usual finish',()=>{
+  for(const style of ['drive','topspin','lob']){
+    const arc=(x:number,u=0)=>racquetArc(-1,0,style,false,u,x);
+    assert.equal(arc(-.54),arc(0));
+    assert.ok(arc(-.84)-arc(0)>.2);
+    assert.equal(arc(-.84),arc(-1.5));
+    assert.equal(arc(-.84,1),arc(0,1));
+    assert.equal(racquetArc(1,0,style,false,0,.84),racquetArc(1,0,style,false,0));
+  }
+  for(const style of ['volley','slice','drop','smash']){
+    assert.equal(racquetArc(-1,0,style,false,0,-.84),racquetArc(-1,0,style,false,0));
+  }
+});
+
+test('a lob lifts outside the shoulder and stays clear of the eyes through the finish',()=>{
+  for(const wing of [-1,1]){
+    const start=racquetArc(wing,-.2,'lob',false,0);
+    assert.equal(start,racquetArc(wing,-.2,'drive',false,0));
+    let rise=Math.sin(start);
+    for(let i=1;i<=30;i++){
+      const angle=racquetArc(wing,-.2,'lob',false,i/30);
+      assert.ok(Math.sin(angle)>rise);
+      rise=Math.sin(angle);
+      // A .353-unit grip to sweet spot leaves the head outside the hand.
+      assert.ok(wing*Math.cos(angle)*.353>.16);
+    }
+    assert.ok(rise>.8);
   }
 });

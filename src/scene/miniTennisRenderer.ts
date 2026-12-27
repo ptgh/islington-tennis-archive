@@ -436,7 +436,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   netting.repeat.set(52,8)
   const ivory=solid('#fff6dc')
   for(const s of [-1,1]){
-    mesh(ground,posts,paint,0,0,s*6.12)
+    // The map model winds along local -Z. Here the net runs along Z,
+    // so turn each crank out to the side, clear of the mesh.
+    mesh(ground,posts,paint,0,0,s*6.12).rotation.y=-s*Math.PI/2
     const seat=new T.Group()
     ground.add(seat)
     seat.position.set(2.65*s,.012,-7.4)
@@ -616,6 +618,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const duration=stroke==='volley'?.096:stroke==='drop'?.125:stroke==='topspin'?.17:.155
       const backhand=overhead?0:(1-wing)*.5
       const slice=stroke==='slice' && !overhead
+      const lob=stroke==='lob' && !overhead
       const drive=plan ? returnDrive(until,duration,committed)
         : !committed || manual ? 0 : T.MathUtils.clamp((1.45-ball.z)/.68,0,1)
       const accelerating=smoothstep(drive,0,1)
@@ -661,10 +664,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const steer=line*swing*Math.sin(Math.PI*finishTime)
       const compact=stroke==='volley'||stroke==='drop'
       const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish)
-      const coil=service?.121*wind*(1-(serve?.toe??0)):.082*wind
+      const coil=service?.121*wind*(1-(serve?.toe??0)):(lob?.112:.082)*wind
       const load=coil+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend
-      const unwind=wing*(.86*wind+.18*meet-(compact?.29:stroke==='slice'?.54:.96)*finish)
+      const unwind=wing*(.86*wind+.18*meet-(compact?.29:stroke==='slice'?.54:lob?.62:.96)*finish)
       torso.rotation.set(.092+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
         (smash?.16*meet:stroke==='volley'?.11*meet:0),
         .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step),
@@ -724,7 +727,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           stroke==='volley'?new V(.41*wing,T.MathUtils.clamp(hit.y-.05,.62,1.06),.72):
           stroke==='drop'?new V(.42*wing,T.MathUtils.clamp(hit.y+.075,.39,1.08),.49):
           slice?new V(.64*wing,T.MathUtils.clamp(hit.y-.055,.34,.94),.68):
-          stroke==='lob'?new V(.16*wing,1.36,.57):new V(-.47*wing,stroke==='topspin'?1.19:1.05,.38)
+          lob?new V(.36*wing,1.28,.65):new V(-.47*wing,stroke==='topspin'?1.19:1.05,.38)
         hit.lerp(end,through)
         const arc=Math.sin(Math.PI*through)
         hit.x+=.34*steer
@@ -752,10 +755,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const open=stroke==='slice'||stroke==='lob'||stroke==='drop'
       const pitch=smash?-.31:overhead?-.12:open?.29:stroke==='volley'?.12:stroke==='topspin'?-.14:0
       const soft=slice||stroke==='drop'
-      const faceWeight=meet+(soft ? .75*finish : 0)
+      const faceWeight=meet+(soft || lob ? .75*finish : 0)
       const facing=new V(0,pitch*faceWeight,1).normalize()
       const slope=T.MathUtils.clamp(reach.y*1.65,-.84,.85)
-      const square=racquetArc(wing,slope,stroke,person.serving,through)+smashAngle*(1-through)
+      const square=racquetArc(wing,slope,stroke,person.serving,through,hit?impact.x/size:target.x)+smashAngle*(1-through)
       // Keep the drop pickup in front with the second hand on the grip.
       const pickup=stroke==='drop' ? .24*Math.max(0,-wing) : 0
       const set=service?.25+toss-1.88*drop:overhead?1.21:

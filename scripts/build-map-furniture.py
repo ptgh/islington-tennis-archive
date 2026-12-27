@@ -214,21 +214,19 @@ for side in (-1, 1):
                        for x, height in [(-.37, 2.93), (.37, 2.93), (.37, 3.05), (-.37, 3.05)]][::side])
 
 
-# A socketed net post with a brass cap above the tape. The shoulder is
-# 1.06 m above the painted court, where the existing net cable ends.
+# A low socket and a flared brass collar at the cable height of 1.06 m.
+# Crown the cap in one shallow pitch and drop the buried foot face.
 net_post = model("netPost", (.04, .15, .12), 4.25)
-sweep(net_post, [(0, 0, .092, 0), (0, .045, .092, 0), (0, .075, .055, 0),
-                 (0, 1.035, .055, 0), (0, 1.047, .064, 0),
-                 (0, 1.088, .064, 0), (0, 1.11, .042, 0)], 8)
+sweep(net_post, [(0, 0, .092, 0), (0, .031, .092, 0), (0, .076, .055, 0),
+                 (0, 1.037, .055, 0), (0, 1.049, .064, 0), (0, 1.082, .064, 0)])
+net_post.normal_update()
+for face in list(net_post.faces):
+    if len(face.verts) == 8:
+        if face.calc_center_median().z > 1:
+            bmesh.ops.poke(net_post, faces=[face], offset=.028)
+        else:
+            net_post.faces.remove(face)
 
-# Side-mounted brass winding drum and folding crank. Its envelope stays
-# inside the post foot along the net and faces away from the cable.
-winder = model("netWinder", (.65, .42, .16), 4.25)
-for y, z, length, radius in [(0.085, .83, .094, .06), (.153, .70, .075, .021)]:
-    bmesh.ops.create_cone(winder, cap_ends=True, cap_tris=False, segments=7,
-        radius1=radius, radius2=radius, depth=length,
-        matrix=Matrix.Translation((0, y, z)) @ Matrix.Rotation(tau/4, 4, 'X'))
-rail(winder, [(-.014,.695), (.014,.695), (.014,.84), (-.014,.84)], .022, .123)
 
 def loft(mesh, profiles):
     rings = [[mesh.verts.new(p) for p in profile] for profile in profiles]
@@ -237,6 +235,17 @@ def loft(mesh, profiles):
             mesh.faces.new((low[j-1], low[j], high[j], high[j-1]))
     for end in (rings[0], rings[-1]):
         mesh.faces.new(end)
+
+
+# The brass drum flares from its mounting to a bevelled face. Angle the
+# tapered crank and swell the grip at the free end, clear of the shaft.
+winder = model("netWinder", (.65, .42, .16), 4.25)
+for x, z, sides, profile in [
+        (0, .83, 7, [(.038, .043), (.098, .06), (.12, .037)]),
+        (.029, .70, 5, [(.14, .015), (.178, .0235), (.19, .017)])]:
+    loft(winder, [[(x+r*sin(tau*i/sides), y, z+r*cos(tau*i/sides))
+                   for i in range(sides)] for y, r in profile])
+rail(winder, [(.017, .69), (.04, .695), (.014, .844), (-.019, .836)], .026, .131)
 
 
 def courses(mesh, rows):

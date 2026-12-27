@@ -67,6 +67,13 @@ form button:focus-visible{outline-color:var(--ball)}
 form button[value=restart]{background:#82412e}
 footer{margin-top:14px;text-align:center;font-size:11px;color:#4b6354}
 footer a{color:inherit;text-underline-offset:2px;display:inline-block;padding:5px 2px}
+/* Keep the focused action in view without scrolling past the first tip on WebKit.
+   The gamepad pages through the dialog itself, so keep one scroll surface. */
+#guide{padding-top:0;scroll-padding-top:68px}
+#guide form{position:sticky;top:0;justify-content:space-between;padding-block:12px 8px;border-bottom:1px solid #d3dccf;background:var(--paper)}
+#guide form button{flex:none;padding-inline:12px}
+@media(max-height:320px){#guide form{padding-block:4px}}
+@media(max-width:340px){#guide h2{font-size:20px}}
 @media(max-width:540px){
   .game-heading{min-height:46px;gap:14px}
   .rally-strip{gap:11px;padding-left:14px;font-size:12px}
