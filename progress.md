@@ -203,6 +203,7 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 
 ## 27 December 2026 · Passing shots and terrace details
 - A queued assisted return can use the last recovery step within the original contact window. A ball past either net player must land before it wins the point. Show the queued and next shot separately, align solo controller aim with the angled view and mark the actual first bounce briefly in 3D and replay.
-- Rebuilt four front doors and the chimney in Blender. Preserved their bounds and all other meshes. The Highbury check measured 688,890 triangles in 70 draws after simplifying the new detail to meet the original budget.
+- Refined five shared Blender meshes for terrace entrances and chimneys (doorcase, letterplate, chimney, capstone and pot). Preserved their bounds and the other 379 meshes. The Highbury check measured 688,890 triangles in 70 draws after simplifying the new detail to meet the original budget.
 - On very short screens, fit the map tools above the selected court and temporarily hide the visit bar behind open panels. Checked six menus at three small sizes, including a simulated bottom inset.
 - Production build and all 473 tests passed. WebKit at 390 × 790 and Chromium at 1280 × 800 verified a queued slice with topspin selected next, landing, replay, unchanged score and skip to serve. Phone and controller checks used emulation. Physical device checks remain open.
+- Verified the published app at 4c155d3 on both public domains against GitHub. Repeated the shot and replay checks on islingtontennis.com. At 430 × 775 both Islington Tennis Centre outlines faded in about 3.4 seconds. Tapping the second court opened Mini tennis and closing it kept that court selected.
