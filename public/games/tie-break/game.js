@@ -989,6 +989,7 @@ let portraitElevation = Math.PI/4;
 const stage = document.getElementById('stage');
 const projection = { width:W, height:H, ox:OX, oy:OY, scale:S, ...courtScale, ballRadius:BALL_R, baseline:false, redraw:draw };
 function fitCourt() {
+  if (aimDrag) aimDrag.rebase = true;
   const tracking = !!(courtRenderer && G.match && closeUp);
   const broadcast = tracking || replay.active;
   const immersive = broadcast || !!(courtRenderer && G.match && document.documentElement.classList.contains('expanded'));
@@ -1180,7 +1181,7 @@ function courtPoint(event) {
     const box = locator.getBoundingClientRect();
     const u = (event.clientX-box.left)/box.width, v = (event.clientY-box.top)/box.height;
     // Keep one scale for the whole drag, even if it leaves the inset.
-    const inset = aimDrag ? aimDrag.start.inset : u>=0 && u<=1 && v>=0 && v<=1;
+    const inset = aimDrag && !aimDrag.rebase ? aimDrag.start.inset : u>=0 && u<=1 && v>=0 && v<=1;
     return inset
       ? {x:(v-.5)*29,y:(.5-u)*16,inset:true}
       : {x:-11+11*(event.clientY-rect.top)/rect.height,y:4.6-9.2*(event.clientX-rect.left)/rect.width};
@@ -1204,6 +1205,13 @@ function pointAt(event) {
     if (aimDrag.preview) {
       if (G.queuedHit || !(receivingServe() || G.phase === 'rally')) return;
     } else if (!target.serve && (!G.queuedHit || G.phase !== 'rally')) return;
+    // Rotating the phone can move the entire court under a held finger.
+    // Keep the chosen spot on release, or fine-tune from the new position.
+    if (aimDrag.rebase) {
+      Object.assign(aimDrag, {start:{...point,relative:true}, target:{...target,...aim()},
+        rebase:false, still:true, x:event.clientX, y:event.clientY});
+      return;
+    }
     // A tap can drift a couple of pixels as a finger lifts, especially
     // noticeable on the small close-up inset.
     if (aimDrag.still && Math.hypot(event.clientX-aimDrag.x,event.clientY-aimDrag.y)<3) return;

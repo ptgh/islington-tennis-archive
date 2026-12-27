@@ -226,7 +226,7 @@ html:not(.paired) #ends,.paired :is(#shots,#run){display:none}
   #setup #match-actions{position:sticky;bottom:0;padding:8px 0 12px;border-top:1px solid #d3dccf;background:var(--paper);font-size:14px;row-gap:7px;box-shadow:0 -6px 6px var(--paper)}
   #setup select{font-size:16px}
 }
-@media(max-width:625px){
+@media(max-width:625px) and (min-height:461px),(max-width:464px){
   #setup[open]{grid-template-columns:minmax(0,1fr);row-gap:6px}
   #setup h2{font-size:26px}
   #setup #summary{margin:0 0 3px}
@@ -236,6 +236,23 @@ html:not(.paired) #ends,.paired :is(#shots,#run){display:none}
   #setup thead th{padding-block:3px}
   #setup tbody :is(th,td){padding-block:3px}
   #setup #match-actions{order:2}
+}
+/* On short phones the sticky actions can cover even the player buttons.
+   Start both columns at the top and leave the dialog as the only scroller. */
+@media(min-width:465px) and (max-height:460px){
+  #setup[open]{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);grid-template-rows:auto auto 1fr;column-gap:14px;padding:8px 12px 0}
+  #setup :is(h2,#summary){grid-column:1}
+  #setup h2{font-size:24px}
+  #setup #summary{margin:3px 0 6px;text-wrap:balance}
+  #setup table{line-height:1.4;padding:0}
+  #setup thead th,#setup tbody :is(th,td){padding-block:2px}
+  @media(min-height:234px){#setup table{position:sticky;top:0}}
+  #setup form{grid-area:1/2/4;gap:4px}
+  #setup form>:where(label:not([hidden])){display:grid;grid-template-columns:69px minmax(0,1fr);align-items:center}
+  #setup form>label select{margin-top:0}
+  #setup select{padding-inline:8px 26px;background-position:right 6px center}
+  @media(max-width:519px){#setup #views{flex-direction:column}}
+  #setup #match-actions{padding:5px 0 8px;row-gap:4px}
 }
 .full .court-tools{width:min(100%,604px);flex-wrap:wrap}
 #shots{width:100%;display:flex;gap:3px;border-bottom:1px solid #d8dece;padding-bottom:5px}

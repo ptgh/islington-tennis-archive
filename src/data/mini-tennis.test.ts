@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -260,6 +260,8 @@ test('a held return tracks the far court directly and adjusts from a fixed ancho
   const shot={x:-7.2,y:-2.5,serve:false,style:'drive',queuedAt:.3};
   const start={x:6,y:2},far={x:-9,y:3.5};
   assert.deepEqual(dragTarget(far,{x:-5,y:-1},shot,1),{x:-5,y:-1,serve:false});
+  // A rotation can put the re-anchored thumb on the other side of the net.
+  assert.deepEqual(dragTarget({...far,relative:true},{x:-8,y:3.1},shot,1),{x:-6.7,y:-2.7,serve:false});
   assert.deepEqual(dragTarget(start,{x:4,y:3},shot,1),{x:-8.2,y:-2,serve:false});
   assert.deepEqual(dragTarget(start,start,shot,1),{x:-7.2,y:-2.5,serve:false});
   assert.deepEqual(shot,{x:-7.2,y:-2.5,serve:false,style:'drive',queuedAt:.3});
@@ -911,6 +913,22 @@ test('the grip follows the handle without snapping when the elbow crosses its ax
   assert.ok(new Vector3(0,1,0).applyQuaternion(hand.quaternion).distanceTo(overhead)<1e-7);
 });
 
+test('the two hands hold opposing bevels as the backhand rises and roll freely on release',()=>{
+  const frame=new Object3D();
+  for(const angle of [0,.4,1.02]){
+    frame.rotation.set(.22,-.19,Math.PI-angle);
+    const axis=new Vector3(1,0,0).applyQuaternion(frame.quaternion);
+    const [lower,upper]=[1,-1].map(side=>{
+      const hand=new Object3D(), elbow=new Vector3(.3,-.6,-.2).normalize();
+      assert.deepEqual(backhandGrip(elbow.clone(),frame.quaternion,side,0),elbow);
+      orientRallyGrip(hand,axis,backhandGrip(elbow,frame.quaternion,side,1));
+      assert.ok(new Vector3(0,1,0).applyQuaternion(hand.quaternion).distanceTo(axis)<1e-7);
+      return new Vector3(1,0,0).applyQuaternion(hand.quaternion);
+    });
+    assert.ok(lower.dot(upper)<-.8);
+  }
+});
+
 test('the grip holds its roll on repeated replay frames and aligns immediately on a fresh pose',()=>{
   const hand=new Object3D(), axis=new Vector3(0,1,0), elbow=new Vector3(0,0,1);
   const wrist=()=>new Vector3(1,0,0).applyQuaternion(hand.quaternion);
@@ -1440,11 +1458,16 @@ test('a high smash rises off the toes and absorbs the landing, a low putaway sta
   }
 });
 
-test('a wide two-handed backhand raises the handle and blends back into the usual finish',()=>{
+test('a wide backhand keeps the head near level at chest height and still drops for low feeds',()=>{
   for(const style of ['drive','topspin','lob']){
     const arc=(x:number,u=0)=>racquetArc(-1,0,style,false,u,x);
     assert.equal(arc(-.54),arc(0));
-    assert.ok(arc(-.84)-arc(0)>.2);
+    // Running lob from the close camera. The racquet used to point down
+    // by almost 20 degrees even with the ball just below the shoulder.
+    const angle=(slope:number)=>racquetArc(-1,slope,style,false,0,-.87);
+    assert.ok(Math.abs(Math.sin(angle(-.08)))<.1);
+    assert.ok(Math.sin(angle(-.72))<-.35);
+    assert.ok(Math.sin(angle(.35))>.2);
     assert.equal(arc(-.84),arc(-1.5));
     assert.equal(arc(-.84,1),arc(0,1));
     assert.equal(racquetArc(1,0,style,false,0,.84),racquetArc(1,0,style,false,0));

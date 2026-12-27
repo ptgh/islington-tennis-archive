@@ -266,3 +266,12 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Put touch instructions first in How to play. Keep Back to court visible so WebKit opens at the first tip. Verified portrait, landscape and full view, controller scrolling, classic and all six drills. Phones and controllers were simulated.
 - Refined the net post and brass winder in Blender, keeping the same bounds and tape height at 164 triangles per post, down from 168. Turned the cranks clear of the net in Mini tennis. Both exports matched.
 - All 509 tests and the production build passed. Browser checks covered the close-up inset, pre-aim through a change of hitter, manual sprints and both show courts. A physical iPhone check of safe areas, grip and touch timing remains useful.
+
+## 27 December 2026 · Running backhand contact, rotating phones and double-deckers
+- Replayed the running backhand lob from the screenshot. Lifting both wrists had pointed the head down at chest height. The new test failed on the previous pose. Turn the shoulders further and lead the racquet in depth, keeping it close to level on that ball and allowing a low pickup.
+- Keep a held aim when the phone rotates. Releasing at the same screen coordinates previously moved a serve from (−4.2, −1.5) to (−3.4, −0.8). Re-anchor any further adjustment to the resized view.
+- In short landscape Match settings, start the controls beside the scorecard so the action bar clears the player and court controls. In phone-sized WebKit at 844 × 390 the scroll distance fell from 399 to 163 CSS pixels.
+- Rebuilt the curled fingers and thumb in Blender and placed the two hands on opposing handle bevels. The second hand now stays centred on the handle while closed. Keep the trailing shoe lower on the run and finish a backhand lob beside the face.
+- Split the bus windscreens and added inset roof lights, vent blades and door handles. Each bus uses 882 triangles, down from 888. Two Blender exports produced identical data.
+- All 510 tests and the production build passed. In 16 controlled feeds, 1,486 samples matched the previous ball, player, target and score states. Chromium touch checks covered rotation in court view and the inset. Phone-sized WebKit covered Match settings, including full view.
+- Next check on a physical iPhone: hold an aim through rotation, then compare the running backhand from the side and baseline during slow replay.

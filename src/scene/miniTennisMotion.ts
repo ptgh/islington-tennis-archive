@@ -1,4 +1,4 @@
-import { MathUtils } from 'three'
+import { MathUtils, type Quaternion, Vector3 } from 'three'
 
 const { lerp, smoothstep } = MathUtils
 
@@ -136,6 +136,22 @@ export function smashStep(height:number,t:number) {
   return {drive,lift,bend}
 }
 
+// Use the original width at impact so the hands can follow through even
+// after the player runs past the ball. A slice uses a single hand.
+export function wideBackhand(wing:number,stroke:string|undefined,x:number) {
+  return stroke==='drive'||stroke==='topspin'||stroke==='lob'
+    ? Math.max(0,-wing)*smoothstep(-x,.58,.81) : 0
+}
+
+// The lower and upper hands close on opposing bevels. Once set they
+// follow the frame through the stroke even as the elbows change height.
+const bevel=new Vector3()
+export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {
+  if(side===1)bevel.set(0,-.75,.66)
+  else bevel.set(0,.35,-.94)
+  return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,.08,.85))
+}
+
 // Describe the handle-to-head direction as an angle in the string plane
 // and a forward component. Interpolating through the camera axis instead
 // would flip the frame over when the handle crossed the chest.
@@ -149,11 +165,9 @@ export function racquetArc(wing:number,slope:number,stroke:string|undefined,serv
   const finish=stroke==='volley'?.31:stroke==='slice'?-.18:stroke==='drop'?.28:
     stroke==='lob'?1.02:stroke==='topspin'?2.7:2.36
   const start=stroke==='volley'?Math.max(.18,Math.atan(slope)):Math.atan(slope)
-  // On a stretched two-handed backhand keep the wrists above the
-  // sweet spot, with the butt clear of the forearm. Use the original
-  // contact width so the correction eases out over the entire finish.
-  const twoHands=wing<0 && (stroke==='drive'||stroke==='topspin'||stroke==='lob')
-  const angle=lerp(start-(twoHands?.25*smoothstep(-contactX,.58,.81):0),finish,through)
+  // Keep the hands below a high ball. Make space for the butt by
+  // leading with the hands in depth instead of lifting both wrists.
+  const angle=lerp(start+.12*wideBackhand(wing,stroke,contactX),finish,through)
   return Math.PI/2+wing*(angle-Math.PI/2)
 }
 

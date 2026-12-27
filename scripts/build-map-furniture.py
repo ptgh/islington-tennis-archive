@@ -2156,11 +2156,20 @@ def road_models():
     panes = model("busPanes", (.051, .12, .145), 485)
     vents = model("busVents", (.29, .36, .32), 485)
 
-    # Only the outside face of each inset is visible against its backing.
+    # Cut the corners of the glass into the rubber surround. On the ends
+    # leave a narrow centre mullion in the backing between the two panes.
     def pane(x, y, z, width, height, end=False):
-        dx, dy = ((-width if y > 0 else width), 0) if end else (0, width if x > 0 else -width)
-        panes.faces.new([panes.verts.new((x+dx*u/2, y+dy*u/2, z+height*v/2))
-                         for u, v in [(-1, -1), (1, -1), (1, 1), (-1, 1)]])
+        w, h = width/2, height/2
+        r = min(.073, w*.42)
+        dx, dy = (-1 if y > 0 else 1, 0) if end else (0, 1 if x > 0 else -1)
+        right = [(w-r, -h), (w, -h+r), (w, h-r), (w-r, h)]
+        left = [(-w+r, h), (-w, h-r), (-w, -h+r), (-w+r, -h)]
+        if end:
+            if x*dx > 0:
+                left = [(-w, h), (-w, -h)]
+            else:
+                right = [(w, -h), (w, h)]
+        panes.faces.new([panes.verts.new((x+dx*u, y+dy*u, z+v)) for u, v in right+left])
 
     # Rounded corners in plan, narrowing around the eaves. The roof and
     # body meet on a single edge instead of two overlapping rounded boxes.
@@ -2182,16 +2191,23 @@ def road_models():
 
     deck(red, [(.28, .705, 2.34), (.37, .74, 2.4), (2.35, .74, 2.4), (2.405, .728, 2.38)])
     deck(cream, [(2.405, .728, 2.38), (2.465, .685, 2.34), (2.49, .6, 2.27)])
-    # Rain channels, two framed roof lights and a bank of rear louvres.
+    # Pitch the rain channels and recess the roof lights inside splayed
+    # rims. Leave out the hidden faces where the three layers meet.
     for x in (-.54, .54):
-        board(cream, x, 2.498, .044, .04, 4.29)
+        rail(cream, [(x-.036, 2.489), (x+.036, 2.489), (x, 2.53)], 4.29)
     for y in (-1.29, .44):
-        board(vents, 0, 2.505, .76, .042, .58, at=y, bevel=.018)
-        board(cream, 0, 2.522, .66, .03, .48, at=y, bevel=.024)
-        band(vents, 0, 2.545, .5, .01, .32, y)
-    band(vents, 0, 2.508, .93, .05, .64, 1.63)
+        rings = [[(x*w, y+dy*d, z) for x, dy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
+                 for w, d, z in [(.447, .345, 2.49), (.402, .30, 2.55),
+                                 (.311, .213, 2.55), (.293, .195, 2.516)]]
+        for mesh, outer, inner in zip((vents, cream, vents), rings, rings[1:]):
+            a, b = [[mesh.verts.new(p) for p in ring] for ring in (outer, inner)]
+            for i in range(4):
+                mesh.faces.new((a[i-1], a[i], b[i], b[i-1]))
+        panes.faces.new([panes.verts.new(p) for p in rings[-1]])
+    band(vents, 0, 2.503, .93, .046, .64, 1.63)
     for i in range(5):
-        band(cream, 0, 2.534, .86, .032, .065, 1.4+i*.114)
+        y = 1.4+i*.114
+        side(cream, [(-y-.047, 2.525), (-y+.047, 2.525), (-y+.047, 2.55)], .86)
 
     for s in (-1, 1):
         band(cream, s*.748, 1.443, .028, .048, 4.51)
@@ -2207,7 +2223,8 @@ def road_models():
                 for z, width in [(.474, .904), (2.048, .482)]:
                     band(frame, -.75, .821, .046, 1.044, width, -z)
                     for half in (-1, 1):
-                        pane(-.784, -z+half*width/4, .86, width/2-.072, .854)
+                        pane(-.784, -z+half*width/4, .868, width/2-.065, .822)
+                        band(cream, -.786, .787, .026, .35, .026, -z+half*.078)
                     band(cream, -.779, .347, .045, .045, width, -z)
             for z, width in bays:
                 pane(s*.772, -z, height, width, .566)
@@ -2218,10 +2235,11 @@ def road_models():
             band(frame, 0, height, 1.27, .626, .035, s*2.402)
             if s == 1 and height < 1:
                 for h in (.805, .964, 1.123):
-                    band(red, 0, h, 1.185, .062, .022, 2.422)
+                    side(red, [(-2.411, h-.034), (-2.445, h-.034),
+                               (-2.427, h+.042), (-2.411, h+.042)], 1.185)
             else:
-                pane(0, s*2.432, height, 1.176, .554, end=True)
-                band(frame, 0, height, .03, .578, .018, s*2.442)
+                for half in (-1, 1):
+                    pane(half*.303, s*2.432, height, .574, .554, end=True)
         # Paired swept wipers at the bottom of the front windscreen.
         rail(frame, [(s*.086, .7), (s*.15, .7), (s*.476, .905), (s*.44, .922)], .023, -2.443)
         band(frame, 0, 1.439, 1.206, .282, .044, s*2.408)
@@ -2702,21 +2720,21 @@ def rally_models():
         t = i/10
         string(.43+.167*t, 0, .001, .138*(1-t*t)**.5, .002)
 
-    # Wrist frame: +Z follows the handle and +X faces the elbow. Leave a
-    # bore around the grip, curl the fingers, then close the opposing thumb.
-    loft(hand, [[(x+w*cos(a), d*sin(a), z) for a in (tau*j/8 for j in range(8))]
-                for z,x,w,d in ((-.034,.023,.008,.013), (-.023,.028,.013,.025),
-                                (.02,.028,.013,.028), (.034,.023,.009,.017))])
-    for i,z in enumerate((-.025,-.009,.007,.025)):
-        # The index finger sits a little higher, apart from the other three.
-        # Follow the scaled 15.6 mm grip radius even as fingertips taper.
-        loft(hand, [[((.014+r*(1+cos(a)))*cos(t), (.014+r*(1+cos(a)))*sin(t),
-                      z+r*sin(a)+(-.001 if i==3 else .0005)*t) for a in (tau*j/6 for j in range(6))]
-                    for t,r in ((-.55,.01), (-1.35,.009), (-2.16,.009),
-                                (-2.99,.0085), (-3.78,.008), (-4.19,.006))])
+    # +Z runs up the grip from little finger to index. Taper the palm
+    # into the heel and stagger the knuckles along the handle bevel.
+    loft(hand, [[(x+w*cos(a), y+d*sin(a), z) for a in (tau*j/8 for j in range(8))]
+                for z,x,y,w,d in ((-.034,.024,.006,.008,.015), (-.021,.028,.003,.014,.026),
+                                  (.014,.028,-.003,.013,.028), (.029,.023,-.008,.008,.016))])
+    # Each finger curls diagonally towards the throat. Keep the inner
+    # radius fixed as the fingertips taper, with space for the other fist.
+    for z, size, reach in ((-.026,.87,3.83), (-.012,1,4.29), (.003,1.04,4.43), (.021,.96,4.1)):
+        loft(hand, [[((.014+size*r*(1+cos(a)))*cos(t), (.014+size*r*(1+cos(a)))*sin(t),
+                      z+size*r*sin(a)-.0022*(t+.46)) for a in (tau*j/6 for j in range(6))]
+                    for t,r in ((-.46,.0105), (-1.24,.01), (-2.1,.0095),
+                                (-2.86,.009), (-3.48,.008), (-reach,.0055))])
     loft(hand, [[(x,y+r*cos(a),z+r*sin(a)) for a in (tau*j/7 for j in range(7))]
-                for x,y,z,r in ((.031,.011,-.011,.014), (.017,.023,-.006,.014),
-                                (.001,.026,.001,.011), (-.013,.026,.008,.01), (-.019,.023,.012,.007))])
+                for x,y,z,r in ((.03,.011,-.01,.015), (.017,.024,-.009,.014),
+                                (.001,.028,-.003,.012), (-.015,.027,.005,.01), (-.021,.023,.013,.006))])
 
     # Toss hand. +Z runs from wrist to fingers and +Y faces into the cup.
     # Stagger the fingertips so the ball can roll off the index and middle.
@@ -3079,6 +3097,16 @@ for name, (mesh, bm) in parts.items():
                     inlay, plate, flashing, light, vanes, casing, intake, bag, straps, piping, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if name in ("busIvory", "busVents"):
+        # The open rings of the skylight face upwards. Omit the hidden
+        # undersides of the gutters, vent tray and raised louvres.
+        bm.normal_update()
+        for face in list(bm.faces):
+            z = face.calc_center_median().z
+            if face.normal.z < -.99 and 2.47 < z < 2.54:
+                bm.faces.remove(face)
+            elif face.normal.z < 0 and z > 2.49:
+                face.normal_flip()
     if name in ("railMask", "coachRoof", "coachIvory", "coachAluminium", "railLamps"):
         # The folds interlock, and the lenses only need a front face. Keep
         # the one-sided intake slats facing skywards after normal calculation.

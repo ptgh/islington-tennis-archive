@@ -23,7 +23,7 @@ export function pointerTarget(point, serve, side, style) {
 // Adjust from the original aim, never the last pointer event. The near
 // half gives fine control with the target clear of the player's thumb.
 export function dragTarget(start, point, target, side) {
-  return pointerTarget(start.x < 0 ? point : {
+  return pointerTarget(start.x < 0 && !start.relative ? point : {
     x: target.x + (point.x - start.x) * .5,
     y: target.y + (point.y - start.y) * .5,
   }, target.serve, side, target.style);
