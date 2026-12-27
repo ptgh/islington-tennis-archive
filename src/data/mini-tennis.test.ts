@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, racquetArc, serveRise, soleHeight, strokeOffset, strokeTiming } from '../scene/miniTennisMotion.ts';
+import { createSteps, racquetArc, returnDrive, serveRise, soleHeight, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -760,6 +760,21 @@ test('the grip follows the handle without snapping when the elbow crosses its ax
   assert.ok(new Vector3(0,1,0).applyQuaternion(hand.quaternion).distanceTo(overhead)<1e-7);
 });
 
+test('the grip holds its roll on repeated replay frames and aligns immediately on a fresh pose',()=>{
+  const hand=new Object3D(), axis=new Vector3(0,1,0), elbow=new Vector3(0,0,1);
+  const wrist=()=>new Vector3(1,0,0).applyQuaternion(hand.quaternion);
+  orientRallyGrip(hand,axis,elbow);
+  assert.ok(wrist().distanceTo(elbow)<1e-7);
+  elbow.set(1,0,0);
+  orientRallyGrip(hand,axis,elbow,1/150);
+  const moving=hand.quaternion.clone();
+  assert.ok(wrist().distanceTo(elbow)>1);
+  orientRallyGrip(hand,axis,elbow,0);
+  assert.ok(moving.angleTo(hand.quaternion)<1e-7);
+  orientRallyGrip(hand,axis,elbow,undefined);
+  assert.ok(wrist().distanceTo(elbow)<1e-7);
+});
+
 test('a disconnected gamepad leaves the other end assigned, even with sparse browser indices',()=>{
   const start=assignPads([1,3],[null,null],false);
   assert.deepEqual(start,[1,3]);
@@ -939,6 +954,42 @@ test('the Blender tread stays on the ground from heel strike to toe push-off',()
   }finally{Object.values(kit).forEach(g=>g.dispose())}
 });
 
+test('a late return joins the forward swing while an unplayed ball stays short of contact',()=>{
+  for(const duration of [.096,.125,.155,.17]){
+    assert.equal(returnDrive(duration,duration,false),0);
+    assert.equal(returnDrive(0,duration,true),1);
+    assert.ok(returnDrive(-.1,duration,false)<.85);
+    let previous=0;
+    for(let i=0;i<=30;i++){
+      const until=duration*(1-i/30);
+      const waiting=returnDrive(until,duration,false);
+      const striking=returnDrive(until,duration,true);
+      assert.ok(waiting>=previous && waiting<=striking);
+      assert.ok(striking-waiting<.05 || until<.04,'same preparation until the last few frames');
+      previous=waiting;
+    }
+  }
+});
+
+test('a manual sprint across the ball changes sides through the ready pose',()=>{
+  for(const fps of [30,60,120])for(const side of [-1,1]){
+    const start=turnSide(undefined,.09-.25*side,0,.24,0);
+    assert.equal(start,-side);
+    let wing=start;
+    for(let i=0;i<fps/5;i++){
+      const dt=1/fps;
+      const x=.09+side*(3*i*dt-.25);
+      const next=turnSide(wing,x,-3*side,.24-i*dt,dt);
+      assert.equal(turnSide(wing,x,-3*side,.24-i*dt,0),wing);
+      const angle=(w:number)=>racquetArc(w,.15,'drive',false,0);
+      assert.ok(Math.abs(angle(next)-angle(wing))<21*dt,'no racquet flip');
+      assert.ok((next-wing)*side>=0);
+      wing=next;
+    }
+    assert.equal(wing,side);
+  }
+});
+
 test('serve extension meets the timed toss and mirrored strokes wrap or block before recovery',()=>{
   for(const at of [.22,.515,.55,.62]){
     assert.equal(serveRise(0,at),0);
@@ -969,5 +1020,24 @@ test('the racquet drives through impact without stopping or jumping at the ball'
     const approach=-strokeOffset(1-dt/before,before,false)/dt;
     const finish=strokeOffset(dt/after,after,true)/dt;
     assert.ok(approach>.999 && Math.abs(approach-finish)<.001);
+  }
+});
+
+test('a sprint stop keeps the loaded foot planted until the recovering shoe lands',()=>{
+  for(const side of [-1,1])for(const fps of [30,60,120]){
+    const step=createSteps(), stop=fps*8/15;
+    for(let i=0;i<stop;i++)step(i/fps,side*6.25*i/fps,0,0,false);
+    const x=side*6.25*stop/fps;
+    const {feet}=step(stop/fps,x,0,0,false);
+    const support=feet.find(f=>f.side===side)!;
+    const other=feet.find(f=>f.side!==side)!;
+    assert.ok(support.lift<1e-8 && other.lift>.08);
+    const anchor={...support};
+    for(let i=1;i<=fps/5;i++){
+      step((stop+i)/fps,x,0,side*.095,true);
+      assert.ok(feet.some(f=>f.lift<1e-8),'no second hop when braking');
+      if(other.lift>1e-8)assert.ok(Math.hypot(support.x-anchor.x,support.z-anchor.z)<1e-8);
+    }
+    assert.ok(feet.every(f=>f.lift<1e-8 && f.side*f.x>.12),'complete the adjustment before impact');
   }
 });

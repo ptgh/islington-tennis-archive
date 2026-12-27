@@ -14,13 +14,29 @@ export function strokeOffset(u:number,seconds:number,after:boolean){
   return seconds*(after?u*(1-u)**2:-u*u*(1-u))
 }
 
+// Take the racquet out of the backswing as the ball arrives. If the player
+// hasn't pressed hit, slow to a check swing short of the contact point.
+export function returnDrive(until:number,duration:number,committed:boolean) {
+  const u=MathUtils.clamp(1-until/duration,0,1)
+  return committed ? u : u-Math.max(0,u-.6)**2/.8
+}
+
+// A running player can pass through the path of the ball during the unit
+// turn. Lead the choice of side a little and pass through the ready pose.
+export function turnSide(previous:number|undefined,offset:number,lateral:number,until:number,dt:number) {
+  const side=offset-lateral*MathUtils.clamp(until,0,.12)>.09 ? 1 : -1
+  return previous===undefined ? side : previous+MathUtils.clamp(side-previous,-dt*14,dt*14)
+}
+
 // Swing starts at .35 on impact. Block a volley and recover immediately,
 // but give the looping strokes time to wrap around the far shoulder.
 export function strokeTiming(swing:number,stroke:string|undefined,serving:boolean) {
   const punch=!serving && (stroke==='volley'||stroke==='drop')
   const duration=serving?.4:punch?.26:stroke==='topspin'?.41:.39
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
-  const weight=swing<0?0:1-smoothstep(swing,.35+duration-.035,punch?.9:1)
+  // Blend out long finishes before the recovery stride carries the hand
+  // across the chest, especially on a one-handed backhand slice.
+  const weight=swing<0?0:1-smoothstep(swing,.35+duration*(punch?.86:stroke==='slice'?.55:.72),punch?.9:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
 
@@ -44,7 +60,7 @@ export function racquetArc(wing:number,slope:number,stroke:string|undefined,serv
   const finish=stroke==='volley'?.31:stroke==='slice'?-.43:stroke==='drop'?.03:
     stroke==='lob'?1.25:stroke==='topspin'?2.7:2.36
   const angle=lerp(Math.atan(slope),finish,through)
-  return wing>0 ? angle : Math.PI-angle
+  return Math.PI/2+wing*(angle-Math.PI/2)
 }
 
 const shoe=(side:number)=>({
@@ -153,19 +169,23 @@ export function createSteps(){
       }else{
         // Absorb small weight shifts on planted shoes. If the player is
         // still edging across, step just ahead of the hips, one foot at a time.
+        let adjusting=feet.some(f=>f.air)
         for(const foot of feet){
           const tx=foot.side*.194+.06*dx/dt,tz=-foot.side*stance+.06*dz/dt
           const narrow=plant && foot.x*foot.side<.14
-          if(moving && (foot.air || narrow)){
-            takeOff(foot)
+          if(moving && foot.air){
+            // Finish a descending stride promptly so the supporting leg
+            // can adjust after this shoe takes the player's weight.
+            takeOff(foot,plant ? .7*smoothstep(foot.air,.4,.8) : 0)
             foot.air=0
           }else if(!foot.air){
             foot.x-=dx
             foot.z-=dz
-            if(feet.some(f=>f.air) || (!narrow && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
+            if(adjusting || (!narrow && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
             takeOff(foot)
+            adjusting=true
           }
-          const t=Math.min(1,foot.air+dt*(plant?11:7.5))
+          const t=Math.min(1,foot.air+dt*(plant?11:7.5)/(1-foot.takeOff))
           swingTo(foot,tx,tz,foot.side*.15+stance*3,t,.035,dt)
         }
         moving=false

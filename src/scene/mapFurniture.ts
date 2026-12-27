@@ -442,8 +442,9 @@ const previousWrist=new THREE.Vector3()
 
 /** Lock the fingers around the handle (+Y), with the heel of the hand
  * towards the elbow (+X). Ease only the roll as the elbow crosses the
- * handle axis. Smoothing the whole pose would pull fingers off the grip. */
-export function orientRallyGrip(hand:THREE.Object3D,axis:THREE.Vector3,direction:THREE.Vector3,dt=0){
+ * handle axis. Omit dt to initialise a pose. A repeated frame has zero
+ * elapsed time, so keep the existing roll around the handle. */
+export function orientRallyGrip(hand:THREE.Object3D,axis:THREE.Vector3,direction:THREE.Vector3,dt?:number){
   previousWrist.set(1,0,0).applyQuaternion(hand.quaternion).projectOnPlane(axis)
   if(previousWrist.lengthSq()<.0025){
     palmNormal.set(0,0,1).applyQuaternion(hand.quaternion)
@@ -454,7 +455,7 @@ export function orientRallyGrip(hand:THREE.Object3D,axis:THREE.Vector3,direction
   if(wristAxis.lengthSq()<.0025)wristAxis.copy(previousWrist)
   else {
     wristAxis.normalize()
-    if(dt>0){
+    if(dt!==undefined && dt>=0){
       palmNormal.crossVectors(axis,previousWrist)
       const roll=Math.atan2(wristAxis.dot(palmNormal),wristAxis.dot(previousWrist))
       wristAxis.copy(previousWrist).applyAxisAngle(axis,THREE.MathUtils.clamp(roll,-24*dt,24*dt))

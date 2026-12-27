@@ -122,19 +122,70 @@ sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
 stop_post = model("stopPost", (.065, .105, .095), 19)
 enamel = model("stopEnamel", (.9, .86, .74), 19)
 trim = model("stopTrim", (.57, .045, .03), 19)
-sweep(stop_post, [(0, 0, .10, 0), (0, .15, .10, 0), (0, .22, .065, 0),
-                  (0, .54, .065, 0), (0, .61, .048, 0), (0, 2.31, .048, 0),
-                  (0, 2.34, .075, 0), (0, 2.39, .075, 0)], 8)
-board(stop_post, 0, 2.85, 1, 1.08, .108, bevel=.065)
-board(enamel, 0, 2.85, .94, 1, .120, bevel=.045)
-board(trim, 0, 2.48, .94, .125, .126)
-# Shallow double-sided timetable case with a projecting rain hood.
+sweep(stop_post, [(0, 0, .10, 0), (0, .11, .10, 0), (0, .17, .074, 0),
+                  (0, .54, .065, 0), (0, .61, .048, 0), (0, 2.24, .048, 0),
+                  (0, 2.28, .075, 0), (0, 2.31, .052, 0)], 8)
+# The ground and flag close both ends of the pole.
+for face in list(stop_post.faces):
+    if len(face.verts) == 8:
+        stop_post.faces.remove(face)
+sweep(trim, [(0, 2.048, .052, 0), (0, 2.154, .052, 0)], 8)
+
+
+def flag_outline(w, low, high, r):
+    # Two short facets carry the radius around each corner.
+    d = .293 * r
+    return [(-w+r, low), (w-r, low), (w-d, low+d), (w, low+r),
+            (w, high-r), (w-d, high-d), (w-r, high), (-w+r, high),
+            (-w+d, high-d), (-w, high-r), (-w, low+r), (-w+d, low+d)]
+
+
+rail(stop_post, flag_outline(.5, 2.31, 3.39, .10), .108)
 board(stop_post, 0, 1.47, .49, .76, .136, bevel=.035)
-board(stop_post, 0, 1.86, .54, .055, .195)
-board(enamel, 0, 1.47, .43, .69, .15)
-board(trim, 0, 1.75, .43, .12, .16)
-for h in (1.58, 1.46, 1.34, 1.22):
-    board(stop_post, -.025 if h == 1.22 else 0, h, .29 if h == 1.22 else .34, .031, .16)
+# Shallow pitched hood projects over the timetable on both sides.
+hood = len(stop_post.verts)
+rail(stop_post, [(-.0975, 1.833), (.0975, 1.833), (.0975, 1.86),
+                 (0, 1.888), (-.0975, 1.86)], .54)
+bmesh.ops.rotate(stop_post, cent=Vector(), matrix=Matrix.Rotation(tau/4, 3, 'Z'),
+                 verts=list(stop_post.verts)[hood:])
+for bm in (stop_post, trim):
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+
+
+def stop_panel(mesh, depth, corners):
+    # Print directly onto the two exposed faces, reading the same way
+    # on each side. No hidden ends on the ink strokes or paper inserts.
+    for side in (-1, 1):
+        mesh.faces.new([mesh.verts.new((side*x, -side*depth, z)) for x, z in corners])
+
+
+def stop_rule(mesh, depth, left, right, bottom, top):
+    stop_panel(mesh, depth, [(left, bottom), (right, bottom), (right, top), (left, top)])
+
+
+stop_panel(enamel, .060, flag_outline(.47, 2.35, 3.35, .065))
+# Cut a small front-view bus out of the red stripe, leaving the cream
+# enamel visible through it. Keep the stripe behind the roundel.
+for left, right in [(-.47, -.065), (.065, .47)]:
+    stop_rule(trim, .064, left, right, 2.417, 2.543)
+stop_rule(trim, .064, -.065, .065, 2.524, 2.543)
+stop_rule(trim, .064, -.065, .065, 2.417, 2.433)
+stop_rule(trim, .064, -.049, .049, 2.474, 2.509)
+stop_rule(trim, .064, -.039, .039, 2.433, 2.448)
+for x in (-.041, .041):
+    stop_rule(trim, .064, x-.009, x+.009, 2.454, 2.466)
+
+# A route strip and paired timetable columns suggest printed information
+# without inventing individual route numbers or departure times.
+stop_rule(enamel, .075, -.215, .215, 1.125, 1.815)
+stop_rule(trim, .080, -.215, .215, 1.69, 1.81)
+for i, end in enumerate((.18, .144, .161, .114)):
+    h = 1.6 - .128*i
+    if i:
+        stop_rule(trim, .080, -.16, -.145, h+.024, h+.104)
+    stop_rule(trim, .080, -.179, -.126, h-.024, h+.024)
+    stop_rule(stop_post, .080, -.09, -.014, h-.018, h+.018)
+    stop_rule(stop_post, .080, .012, end, h-.018, h+.018)
 
 
 # Both faces of the roundel share the same draw as the pole and enamel.
@@ -2898,7 +2949,7 @@ match_board()
 export = {}
 for name, (mesh, bm) in parts.items():
     if name in ("busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
-                "fanFeatures", "fanGlasses"):
+                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim"):
         # Single-sided glazing, lettering and facial details already face out.
         bm.normal_update()
     elif bm in (cord, hoop):
