@@ -8,13 +8,14 @@ export function pointReplay() {
     count = next = 0;
     clip = null;
   }
-  function record({time,phase,who,ball,queuedHit}) {
+  function record({time,phase,who,ball,queuedHit,lastBounce}) {
     // A strike replaces contact, land and meet. Keep those immutable
     // references so the rig recognises one continuous follow-through.
     const frame = frames[next] ??= {who:[{},{}],ball:{}};
     frame.time = time;
     frame.phase = phase;
     frame.queuedHit = queuedHit;
+    frame.lastBounce = lastBounce;
     for (const [i,p] of who.entries()) {
       const {x,y,vx,vy,swing,serving,moved,stroke,shot,contact} = p;
       Object.assign(frame.who[i],{x,y,vx,vy,swing,serving,moved,stroke,shot,contact});

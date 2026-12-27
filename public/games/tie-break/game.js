@@ -2,7 +2,7 @@
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
-import { movePlayer, inReach, contactDepth, receivingStance } from './footwork.js';
+import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
 import { pointReplay } from './replay.js';
@@ -179,7 +179,7 @@ const G = {
   follow: false,
   bounce: null, landings: [], misses: [], previousMisses: [], focus: undefined, shotTarget: null, paused: false, returns: 0, best: readBest(), autoServe: false, queuedHit: false,
   phase: 'serve-wait', score: [0, 0], first: 0, server: 0, faults: 0, side: 1, rally: 0, longest: 0,
-  ball: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
+  ball: null, lastBounce: null, timer: 0, time: 0, status: '', clap: 0, spark: 0, sparkAt: null, dust: [],
   who: [
     { x: BASE_X, y: 0, shot: 'drive', aimPoint: null, swing: -1, serving: false, moved: 0, dir: Math.PI },
     { x: -BASE_X, y: 0, shot: 'drive', aimPoint: null, swing: -1, serving: false, moved: 0, dir: 0, stretch: 0, react: 0, tx: -BASE_X, ty: 0 },
@@ -345,6 +345,7 @@ function startPoint() {
   renderHud();
 }
 function readyServe() {
+  G.lastBounce = null;
   replay.reset();
   for (const p of G.who) p.vx = p.vy = p.moved = 0;
   const srv = G.who[G.server], rcv = G.who[1 - G.server], sign = G.server === 0 ? 1 : -1;
@@ -468,7 +469,10 @@ function botReturn() {
   // Crosscourt to line needs a second ball on the same wing as the serve.
   if (G.follow) return strike(1, 7.8, G.side * (changing() ? -2.5 : 1.9), 1.28, 'rally');
   const rival = G.match && opponents[G.level];
-  if (gap > (rival ? rival.reach : BOT_REACH) || (rival && !inReach(bot,b,-1))) { b.passed = G.time; return; }
+  if (gap > (rival ? rival.reach : BOT_REACH) || (rival && !inReach(bot,b,-1))) {
+    if (b.landed) pointEnd(0, G.match && b.kind === 'serve' ? 'ace' : 'winner');
+    return;
+  }
   const s = clamp(bot.stretch, 0, 1), miss = (.02 + .26 * s * s * s + pace() * .03) * (rival ? rival.error : 1);
   const T = lerp(SLOW_T, FAST_T, pace());
   if (Math.random() < miss) {
@@ -502,6 +506,7 @@ function selectedTarget(serve = false, i = 0) {
   return target;
 }
 function aim() {
+  if (G.match && G.phase === 'rally' && G.ball.hit) return null;
   if (canAimFollow()) return G.queuedHit ? G.shotTarget : selectedTarget();
   if (returning() && (G.phase === 'serve-wait' || G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
     return G.queuedHit ? G.shotTarget : selectedTarget();
@@ -517,10 +522,6 @@ function activeRetry() {
   return retryGuide(G.previousMisses, targets[G.drill.length], G.follow);
 }
 function isIn(target) { return targetIsIn(target, G.side, COURT_Y); }
-// Arriving near the planned stance alone is insufficient on a late swing.
-function canReturn(p,b) {
-  return !G.match || (Math.hypot(p.tx-p.x,p.ty-p.y) <= (b.volley ? .95 : 1.05) && inReach(p,b));
-}
 function returnShot(target,by=0) {
   if (volleying()) return strike(0, target.x, target.y, .68 - target.x * .014, 'volley');
   if (G.match) {
@@ -585,11 +586,13 @@ function tap(point,i=0) {
       G.queuedHit = true;
       return;
     }
-    if (b.meet && b.t < b.meet.at) { G.queuedHit = true; return; }
-    if (b.t >= b.wS && b.t <= b.wE && (!G.match || b.volley || b.landed)) {
-      if (!canReturn(G.who[0],b)) return;
-      return returnShot(G.shotTarget);
+    if (G.match) {
+      const action = assistedReturn(G.who[0],b,true);
+      if (action === 'hit') return returnShot(G.shotTarget);
+      G.queuedHit = action === 'wait';
+      return;
     }
+    if (b.t >= b.wS && b.t <= b.wE) return returnShot(G.shotTarget);
     if (canQueueReturn(G.phase, b)) G.queuedHit = true;
   }
 }
@@ -697,6 +700,7 @@ function land(b) {
   sound('bounce', .7);
   for (let k = 0; k < 6; k++) G.dust.push({ x: b.x, y: b.y, z: .1, vx: (Math.random() - .5) * 2.4 + b.vx * .06, vy: (Math.random() - .5) * 2.4 + b.vy * .06, vz: 1 + Math.random() * 1.4, life: .32 });
   if (b.judged || G.phase !== 'rally') return;
+  if (G.match) G.lastBounce = {x:b.x, y:b.y, time:G.time};
   b.judged = true;
   const far = b.by === 0 ? b.x < 0 : b.x > 0;
   if (b.kind === 'serve') {
@@ -707,7 +711,9 @@ function land(b) {
   }
   if ((returning() || G.follow) && b.by === 0) return scoreBounce(b, far && Math.abs(b.x) <= COURT_X && Math.abs(b.y) <= COURT_Y);
   if (!far) return pointEnd(1 - b.by, G.match || b.by === 0 ? 'net' : 'rival netted it');
-  if (Math.abs(b.x) > COURT_X || Math.abs(b.y) > COURT_Y) pointEnd(1 - b.by, G.match || b.by === 0 ? 'out' : 'rival hit it out');
+  if (Math.abs(b.x) > COURT_X || Math.abs(b.y) > COURT_Y) return pointEnd(1 - b.by, G.match || b.by === 0 ? 'out' : 'rival hit it out');
+  // Neither side wins a passing shot until the untouched ball lands in.
+  if (b.hit) pointEnd(b.by, b.by === 0 ? 'winner' : 'missed');
 }
 function stepBall(b, dt) {
   if (b.held) return;
@@ -825,22 +831,23 @@ function update(dt) {
         return returnShot(G.shotTarget,receiver);
       }
     } else if (b.by === 1 && !b.hit) {
-      if ((volleying() || b.volley) && b.t >= b.wS) {
-        if (G.queuedHit && canReturn(me,b)) return returnShot(G.shotTarget);
-        return pointEnd(1, 'missed');
-      }
-      const meetAt = b.meet?.at ?? b.wS+.12;
-      if (G.queuedHit && b.t >= meetAt && (!G.match || b.landed)) {
-        if (!canReturn(me,b)) return pointEnd(1,'missed');
+      if (G.match) {
+        const action = assistedReturn(me,b,G.queuedHit);
+        if (action === 'hit') return returnShot(G.shotTarget);
+        if (action === 'passed') b.hit = true;
+        if (action === 'miss') return pointEnd(1, b.kind === 'serve' ? 'ace' : 'missed');
+      } else if (volleying() && b.t >= b.wS) {
+        return G.queuedHit ? returnShot(G.shotTarget) : pointEnd(1, 'missed');
+      } else if (G.queuedHit && b.t >= b.wS+.12) {
         return returnShot(G.shotTarget);
       }
       if (!G.match && b.t >= b.wS) { me.tx = b.x + REACH_X; me.ty = b.y + REACH_Y; }
-      if (b.meet && b.t > meetAt) me.tx = Math.min(12.55,b.x+contactDepth);
+      if (b.meet && b.t > b.meet.at) me.tx = Math.min(12.55,b.x+contactDepth);
       const left = b.wS - b.t;
       const speed = G.match ? 8.6 : PLAYER_SPEED;
       moveTo(me, me.tx, me.ty, left > .02 ? Math.min(speed, Math.hypot(me.tx - me.x, me.ty - me.y) / left) : speed, dt);
       moveTo(bot, G.attack ? -4.2 : -BASE_X, bot.y * .3, G.attack ? botSpeed() : 2.6, dt);
-      if (b.landed && b.t > b.wE) {
+      if (!G.match && b.landed && b.t > b.wE) {
         b.hit = true;
         return pointEnd(1, b.kind === 'serve' ? 'ace' : 'missed');
       }
@@ -849,10 +856,7 @@ function update(dt) {
       else if (!G.manual) moveTo(me, G.rush ? 4.2 : BASE_X, 0, 6, dt);
       if (b.t < bot.react) bot.moved = 0;
       else moveTo(bot, bot.tx, bot.ty, plusOne() ? 6 : botSpeed(), dt);
-      if ((b.landed || b.volley) && b.t >= b.tc) {
-        botReturn();
-        if (G.ball.passed != null) pointEnd(0, G.match && b.kind === 'serve' ? 'ace' : 'winner');
-      }
+      if ((b.landed || b.volley) && b.t >= b.tc) botReturn();
     }
   } else if (G.phase === 'fault-wait') {
     if (G.timer > .95) readyServe();
@@ -1318,22 +1322,28 @@ function renderControls() {
     hint = G.twoPlayer ? playerNames()[G.server] + ' · Hit again for power' : G.server ? 'Get ready to return' : 'Hit again at the top for power';
   } else if (G.match && G.phase === 'rally') {
     hint = G.ball.by === 0 ? (G.rush ? 'Moving to the net' : 'Choose your next shot') :
-      G.queuedHit ? (G.ball.volley ? 'Volley ready' : 'Return ready') :
+      G.queuedHit ? (G.ball.volley ? 'Volley ready' : shotLabel(G.shotTarget.style) + ' queued') :
       (usingPad ? 'Aim and press A / ✕' : coarsePointer.matches ? 'Tap a target' : 'Aim and hit') + (G.ball.volley ? ' to volley' : ' to return');
   } else if (G.phase === 'serve-wait' && G.server === 0) {
     const action = coarsePointer.matches ? 'Tap the court' : 'Click the court or press Space';
     hint = G.faults ? 'Second serve · ' + action : action + ' to serve';
   } else if (G.phase === 'over') hint += G.match ? (usingPad || G.twoPlayer ? ' · View for stats · A / ✕ for rematch' : ' · Match for stats · Tap for rematch') : ' · Select the court to play again';
   else if (G.phase === 'rally' && G.rally === 1) hint = 'Aim on the far side to return the ball';
-  if (G.manual && !G.paused && G.phase === 'rally') {
+  if (G.match && G.manual && !G.paused && G.phase === 'rally') {
     if (G.twoPlayer) {
       const receiver = playerNames()[1-G.ball.by];
       hint = receiver + (G.queuedHit ? ' · Swing ready · Get in reach' : ' · Aim and hit to return');
       if (!G.queuedHit && G.contactHint && G.time-G.contactAt < .43) hint = playerNames()[G.ball.by] + ' · ' + G.contactHint;
-    } else if (G.queuedHit) hint = 'Swing ready · Get in reach';
+    } else if (G.queuedHit) hint = shotLabel(G.shotTarget.style) + ' queued · Get in reach';
     else if (G.ball.by === 0 && G.contactHint && G.time-G.contactAt < .58) hint = G.ball.style==='smash' ? G.contactHint : G.contactHint + ' · ' + (G.ball.style==='volley'?'Drive':G.ball.style);
     else if (G.ball.by === 0) hint = usingPad ? 'Left stick to move · RB to sprint' : coarsePointer.matches ? 'Drag the stick to move' : 'WASD to move · Shift to sprint';
     else hint = usingPad ? 'Right stick to aim · RT to hit' : coarsePointer.matches ? 'Move and tap to hit' : 'Move and press Space to hit';
+  }
+  if (G.match && !G.paused && !replay.active && G.phase === 'rally') {
+    if (G.ball.hit) hint = 'Watching the bounce';
+    else if (!G.twoPlayer && G.queuedHit && G.shotTarget.style !== currentShot(0)) {
+      hint = shotLabel(G.shotTarget.style) + ' queued · ' + shotLabel(currentShot(0)) + ' next';
+    }
   }
   if (G.match && !G.paused && G.conditions === 'breeze' && hint.length < 33 &&
       (G.phase === 'serve-wait' || G.phase === 'rally')) hint += ' · Wind →';
@@ -1620,7 +1630,7 @@ if (withMatches) connectPad((i,pressed,x,y,dt,sticks) => {
   // in the near player's coordinates, so store it there until selection.
   const target = active && aim();
   if (target && !G.queuedHit && (G.phase !== 'toss' || returning()) && (x || y)) {
-    if (G.twoPlayer && !G.baseline) [x,y] = [(x-y)*Math.SQRT1_2,(x+y)*Math.SQRT1_2];
+    if (G.match && !G.baseline) [x,y] = [(x-y)*Math.SQRT1_2,(x+y)*Math.SQRT1_2];
     const depth = (target.x+y*dt*(target.serve ? 4 : 9))*endOf(i);
     G.who[i].aimPoint = pointerTarget({x:depth,y:target.y-x*dt*10},target.serve,G.side);
   }

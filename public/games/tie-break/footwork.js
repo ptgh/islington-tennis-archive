@@ -36,3 +36,13 @@ export function inReach(p,b,end = 1) {
   if (!b.landed && (b.kind === 'serve' || p.x*end > 7)) return false;
   return Math.hypot((ahead-.42)/.77,(p.y-b.y)/1.42) <= 1;
 }
+
+// A queued groundstroke can still connect on a final recovery step. A
+// volley has one interception instant, but a passing ball still has to land.
+export function assistedReturn(p,b,queued) {
+  if (!b.volley && !b.landed) return 'wait';
+  if (!b.volley && b.t > b.wE) return 'miss';
+  if (b.t < (b.meet?.at ?? b.wS+.12)) return 'wait';
+  if (queued && Math.hypot(p.tx-p.x,p.ty-p.y) <= (b.volley ? .95 : 1.05) && inReach(p,b)) return 'hit';
+  return b.volley ? 'passed' : 'wait';
+}

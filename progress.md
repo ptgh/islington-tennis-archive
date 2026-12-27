@@ -200,3 +200,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Adjusted short-screen court framing to account for the horizontal zoom strip and the transport row. Checked Islington Tennis Centre in All views and both individual views across 11 screen sizes in WebKit and Chromium. Rechecked the production build in WebKit. No measured overlap between the selected pitch or view numbers and controls.
 - All 471 tests and the production build passed. Existing Zod annotation and large chunk warnings remain. Browser checks covered six Practice launches, Match settings, a full tie-break, faults, restarting, simulated controllers, weather and indoor and outdoor cameras. The Forecast layout check used sample data.
 - Follow-up for device testing: check Safari toolbar resizing and touch targets on a physical phone. At 640 × 320 a short scroll reveals the bottom of the Practice diagram.
+
+## 27 December 2026 · Passing shots and terrace details
+- A queued assisted return can use the last recovery step within the original contact window. A ball past either net player must land before it wins the point. Show the queued and next shot separately, align solo controller aim with the angled view and mark the actual first bounce briefly in 3D and replay.
+- Rebuilt four front doors and the chimney in Blender. Preserved their bounds and all other meshes. The Highbury check measured 688,890 triangles in 70 draws after simplifying the new detail to meet the original budget.
+- On very short screens, fit the map tools above the selected court and temporarily hide the visit bar behind open panels. Checked six menus at three small sizes, including a simulated bottom inset.
+- Production build and all 473 tests passed. WebKit at 390 × 790 and Chromium at 1280 × 800 verified a queued slice with topspin selected next, landing, replay, unchanged score and skip to serve. Phone and controller checks used emulation. Physical device checks remain open.

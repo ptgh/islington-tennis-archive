@@ -157,17 +157,38 @@ for y, z, length, radius in [(0.085, .83, .094, .06), (.153, .70, .075, .021)]:
         matrix=Matrix.Translation((0, y, z)) @ Matrix.Rotation(tau/4, 4, 'X'))
 rail(winder, [(-.014,.695), (.014,.695), (.014,.84), (-.014,.84)], .022, .123)
 
+def loft(mesh, profiles):
+    rings = [[mesh.verts.new(p) for p in profile] for profile in profiles]
+    for low, high in zip(rings, rings[1:]):
+        for j in range(len(low)):
+            mesh.faces.new((low[j-1], low[j], high[j], high[j-1]))
+    for end in (rings[0], rings[-1]):
+        mesh.faces.new(end)
+
+
+def courses(mesh, rows):
+    """Rectangular stone or brick courses, ordered from foot to crown."""
+    loft(mesh, [[(l, front, z), (r, front, z), (r, back, z), (l, back, z)]
+                for z, l, r, front, back in rows])
+
+
 # The ridge is 45 cm above the base. Model the cap and both pots together
 # so a complete chimney can be instanced at each checked ridge position.
 stack = model("chimney", (.51, .26, .17), 3.5)
-rail(stack, [(-.65, 0), (.65, 0), (.65, 1.5), (-.65, 1.5)], .75)
+# Corbel the last brick courses out to a weathered stone coping.
+courses(stack, [(0, -.59, .59, -.315, .315), (1.24, -.59, .59, -.315, .315),
+                (1.32, -.65, .65, -.375, .375), (1.5, -.65, .65, -.375, .375)])
 cap = model("capstone", (.60, .50, .39), 3.5)
-rail(cap, [(-.775, 1.5), (.775, 1.5), (.775, 1.7), (-.775, 1.7)], .95)
+courses(cap, [(1.5, -.775, .775, -.475, .475), (1.614, -.775, .775, -.475, .475),
+              (1.7, -.62, .62, -.32, .32)])
 pot = model("pot", (.57, .23, .11), 3.5)
-for x in (-.38, .38):
+for x, collar in [(-.38, 2.184), (.38, 2.123)]:
     start = len(pot.verts)
-    sweep(pot, [(0, 1.7, .145, 0), (0, 2.134, .117, 0), (0, 2.174, .15, 0),
-                (0, 2.28, .15, 0), (0, 2.28, .096, 0), (0, 2.15, .096, 0)], 7)
+    sweep(pot, [(0, 1.7, .145, 0), (0, collar, .11, 0),
+                (0, 2.28, .15, 0), (0, 2.28, .096, 0)], 7)
+    # A recessed dark centre replaces a separate inner wall and floor.
+    mouth = next(f for f in pot.faces if len(f.verts) == 7 and f.calc_center_median().z > 2)
+    bmesh.ops.poke(pot, faces=[mouth])["verts"][0].co.z = 2.13
     bmesh.ops.translate(pot, vec=Vector((x, 0, 0)), verts=list(pot.verts)[start:])
 
 # A little pedestal table and two facing chairs. Keep the feet inside a
@@ -374,12 +395,14 @@ rail(kerb, [(-.09, 0), (.09, 0), (.09, .086), (.056, .12),
 # and the top of the hood stays below the shortest regular storey.
 case = model("doorcase", (.8, .74, .61), 13.5)
 for side in (-1, 1):
-    rail(case, [(side*.425, .12), (side*.57, .12),
-                (side*.57, 2.27), (side*.425, 2.27)], .405, -.2025)
-# A splayed lintel with a projecting square-edged cornice. Keep the lip
-# inside the step depth and below the string course on short storeys.
-rail(case, [(-.58, 2.27), (.58, 2.27), (.74, 2.38),
-            (.74, 2.47), (-.74, 2.47), (-.74, 2.38)], .60, -.30)
+    # One continuous inner reveal and a flared foot. Keep these sparse:
+    # over 850 doors can be visible in a single cell.
+    rail(case, [(side*.425, .12), (side*.62, .12), (side*.56, .36),
+                (side*.56, 2.27), (side*.425, 2.27)], .405, -.2025)
+# The hood splays forwards as well as sideways. Pitch its upper edge back
+# to the wall, keeping the drip inside the step depth.
+courses(case, [(2.27, -.56, .56, -.405, 0), (2.396, -.74, .74, -.60, 0),
+               (2.47, -.67, .67, -.505, 0)])
 rail(case, [(-.645, 0), (.645, 0), (.645, .12), (-.645, .12)], .62, -.31)
 inlay = model("transom", (.12, .20, .19), 13.5)
 plate = model("letterplate", (.74, .47, .18), 13.5)
@@ -388,12 +411,14 @@ for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]
                   [(-width, bottom), (width, bottom), (width, top), (-width, top)]])
 
 # Gilt spokes in the fanlight and a faceted brass boss below it.
+plate.faces.new([plate.verts.new((x, -.38, z)) for x, z in
+                 [(-.013, 2.10), (.013, 2.10), (.013, 2.27), (-.013, 2.27)]])
 for sign in (-1, 1):
     plate.faces.new([plate.verts.new((sign*x, -.38, z)) for x, z in
                      [(.037, 2.10), (.073, 2.10), (.26, 2.27), (.219, 2.27)][::sign]])
-boss = [plate.verts.new((.066*cos(i*tau/6), -.37, 1.39+.084*sin(i*tau/6))) for i in range(6)]
+boss = [plate.verts.new((.066*cos(i*tau/4), -.37, 1.39+.084*sin(i*tau/4))) for i in range(4)]
 tip = plate.verts.new((0, -.452, 1.395))
-for i in range(6):
+for i in range(4):
     plate.faces.new((boss[i-1], boss[i], tip))
 
 # Bench accessories share its origin. Three paving flags fit inside the
@@ -2323,15 +2348,6 @@ def rail_models():
 rail_models()
 
 
-def loft(mesh, profiles):
-    rings = [[mesh.verts.new(p) for p in profile] for profile in profiles]
-    for low, high in zip(rings, rings[1:]):
-        for j in range(len(low)):
-            mesh.faces.new((low[j-1], low[j], high[j], high[j-1]))
-    for end in (rings[0], rings[-1]):
-        mesh.faces.new(end)
-
-
 def rally_models():
     """Fitted to the miniature skeleton. The shoe and frame pivot at ankle and fist."""
     polo = model("rallyPolo", (.125, .28, .21), 243)
@@ -2919,11 +2935,13 @@ for name, (mesh, bm) in parts.items():
         for face in list(bm.faces):
             if abs(face.normal.z) > .87:
                 bm.faces.remove(face)
-    if bm is stack or bm is pot:
-        # Hidden ends against the roof and capstone never reach the camera.
+    if bm is stack or bm is pot or bm is cap:
+        # The view stays above the roof. Omit the underside of the coping
+        # and the hidden ends against the roof and capstone.
         for face in list(bm.faces):
-            if (bm is stack and abs(face.normal.z) > .99) or (
-                    bm is pot and all(v.co.z < 1.701 for v in face.verts)):
+            if ((bm is stack and abs(face.normal.z) > .99) or
+                    (bm is cap and face.normal.z < -.99) or
+                    (bm is pot and all(v.co.z < 1.701 for v in face.verts))):
                 bm.faces.remove(face)
     if bm is case or bm is kerb:
         # Omit the buried base, faces against the wall and hidden jamb ends.

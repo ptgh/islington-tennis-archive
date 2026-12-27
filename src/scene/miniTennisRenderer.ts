@@ -14,6 +14,7 @@ type Point = { x:number; y:number; z:number }
 type Player = { x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string; shot?:string }
 type State = StadiumState & {
   who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
+  lastBounce?:{x:number; y:number; time:number}|null
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Point & {at:number}; strikeAt:number }
 }
 type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; focus:0|1|null; replay:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
@@ -762,6 +763,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     transparent:true,depthWrite:false,opacity:.72,toneMapped:false
   })))
   feet.forEach(ring=>{ring.rotation.x=-Math.PI/2;scene.add(ring)})
+  const reducedMotion=game.matchMedia('(prefers-reduced-motion: reduce)')
+  const imprint=new T.Mesh(new T.RingGeometry(.76,1,40),new T.MeshBasicMaterial({
+    color:'#fffbe4',transparent:true,depthWrite:false,toneMapped:false
+  }))
+  imprint.rotation.x=-Math.PI/2
+  scene.add(imprint)
   // A soft contact shadow directly below the ball separates height from
   // the angled sun shadow, especially when a return passes the net.
   const shade=document.createElement('canvas')
@@ -932,6 +939,17 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     shadow.position.set(ball.position.x,.009,ball.position.z)
     shadow.scale.setScalar(radius*2.75+b.z*.13)
     shadow.material.opacity=.68/(1+b.z*.95)
+    // Keep the actual landing on the court through a quick return. Use
+    // simulation time so the mark stays put on pause and in slow motion.
+    const mark=state.lastBounce
+    const age=mark?(state.time-mark.time)/.29:1
+    imprint.visible=!!state.match && age>=0 && age<1
+    if(imprint.visible && mark) {
+      imprint.position.set(mark.x*projection.x,.013,mark.y*projection.y)
+      const scale=focus!=null ? .24 : T.MathUtils.clamp(11/pixelsPerUnit(imprint.position),.22,.55)
+      imprint.scale.setScalar(scale*(reducedMotion.matches?1:.72+.52*smoothstep(age,0,.7)))
+      imprint.material.opacity=.88*(1-smoothstep(age,.14,1))
+    }
     const size=T.MathUtils.clamp(.86*ppm,21,33)
     const markerScale=(sprite:T.Sprite)=>size/pixelsPerUnit(sprite.position)
     aim.visible=focus==null && !!target && (paired || state.phase!=='rally' || b.by===1)

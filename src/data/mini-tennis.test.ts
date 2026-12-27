@@ -16,16 +16,19 @@ const {pointReplay}=await import(new URL('../../public/games/tie-break/replay.js
 test('a long point replays the last stroke at half speed with the original contact, then shows the landing',()=>{
   const replay=pointReplay();
   const contact={x:10,y:2,z:1};
-  const live={who:[{x:0,contact},{x:-11}],ball:{by:1,t:0,x:0},time:0,phase:'rally',score:[0,0]};
+  const landing={x:-9,y:1.2,time:5.8};
+  const live={who:[{x:0,contact},{x:-11}],ball:{by:1,t:0,x:0},time:0,phase:'rally',score:[0,0],lastBounce:null as typeof landing|null};
   for(let i=0;i<=900;i++){
     live.time=i/150;
     live.ball.by=i<750?1:0;
     live.ball.t=live.time-(i<750?3:5);
     live.ball.x=i;
+    live.lastBounce=live.time>=landing.time?landing:null;
     live.who[0].x=i/100;
     replay.record(live);
   }
   live.score[0]++;
+  live.lastBounce=null;
   live.ball.x=live.who[0].x=0;
   assert.ok(replay.begin());
   const start=replay.sample();
@@ -37,6 +40,7 @@ test('a long point replays the last stroke at half speed with the original conta
   const impact=replay.sample();
   assert.equal(impact.focus,0);
   assert.equal(impact.frame.ball.x,750);
+  assert.equal(impact.frame.lastBounce,null);
   assert.equal(impact.frame.who[0].x,7.5);
   assert.equal(impact.frame.who[0].contact,contact);
   assert.ok(replay.advance(.5));
@@ -44,6 +48,7 @@ test('a long point replays the last stroke at half speed with the original conta
   assert.equal(replay.advance(2),false);
   assert.equal(replay.sample().progress,1);
   assert.equal(replay.sample().frame.ball.x,900);
+  assert.deepEqual(replay.sample().frame.lastBounce,landing);
   assert.equal(replay.sample().frame.score,undefined);
   assert.deepEqual(live.score,[1,0]);
 });
@@ -667,7 +672,26 @@ test('portrait play fits the mapped court across the screen from either end',()=
   }
 });
 
-const {movePlayer,inReach,receivingStance}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+const {movePlayer,inReach,receivingStance,assistedReturn}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+
+test('a queued return waits for the last recovery step without extending reach or time',()=>{
+  const ball={x:8,y:4,z:.48,landed:true,meet:{at:.85},t:.85,wE:1.03};
+  const player={x:8.72,y:2.67,tx:8.72,ty:3.06};
+  assert.equal(assistedReturn(player,ball,true),'wait');
+  player.y+=.06;
+  assert.equal(assistedReturn(player,{...ball,t:.86},true),'hit');
+  assert.equal(assistedReturn(player,{...ball,t:.86},false),'wait');
+  assert.equal(assistedReturn(player,{...ball,t:.84},true),'wait');
+  assert.equal(assistedReturn(player,{...ball,t:1.04},true),'miss');
+});
+
+test('a missed volley passes the player before the bounce can decide the point',()=>{
+  const ball={x:2.8,y:3.8,z:2,volley:true,landed:false,meet:{at:.76},t:.76,wE:.76};
+  const player={x:3.62,y:3.24,tx:3.62,ty:3.24};
+  assert.equal(assistedReturn(player,ball,true),'hit');
+  assert.equal(assistedReturn(player,ball,false),'passed');
+  assert.equal(assistedReturn({...player,y:0},ball,true),'passed');
+});
 
 test('both players leave room on the incoming side and take volleys farther in front',()=>{
   for(const end of [1,-1])for(const side of [-1,1]){
