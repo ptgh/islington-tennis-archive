@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, racquetArc, returnDrive, serveRise, soleHeight, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { createSteps, racquetArc, returnDrive, serveRise, smashStep, soleHeight, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -1039,5 +1039,44 @@ test('a sprint stop keeps the loaded foot planted until the recovering shoe land
       if(other.lift>1e-8)assert.ok(Math.hypot(support.x-anchor.x,support.z-anchor.z)<1e-8);
     }
     assert.ok(feet.every(f=>f.lift<1e-8 && f.side*f.x>.12),'complete the adjustment before impact');
+  }
+});
+
+test('a volley steps towards the net with the opposite shoe on either wing',()=>{
+  for(const fps of [30,60,120])for(const side of [-1,1]){
+    const update=createSteps();
+    for(let i=0;i<=fps;i++){
+      const t=i/fps;
+      const step=.095*Math.min(1,t/.24);
+      const {feet}=update(t,0,0,side*step,t>.28,step);
+      const front=feet.find(f=>f.side===-side)!;
+      const back=feet.find(f=>f.side===side)!;
+      assert.ok(Math.abs(back.z)<1e-6 && back.lift===0,'push from a stable back foot');
+      if(t>=.32)assert.ok(front.z>.16 && front.lift<1e-8,'arrive before impact');
+    }
+  }
+});
+
+test('a low volley keeps the head above the grip on both wings',()=>{
+  for(const side of [-1,1])for(const through of [0,.25,.5,.75,1]){
+    assert.ok(Math.sin(racquetArc(side,-.72,'volley',false,through))>.15);
+  }
+  assert.ok(Math.sin(racquetArc(1,-.72,'slice',false,0))<0);
+});
+
+test('a high smash rises off the toes and absorbs the landing, a low putaway stays grounded',()=>{
+  const high=2.38;
+  for(const fps of [30,60,120]){
+    const peak=smashStep(high,0);
+    assert.ok(peak.lift>.055 && peak.lift<.07);
+    for(let i=-Math.floor(.32*fps);i<.32*fps;i++){
+      const t=i/fps, pose=smashStep(high,t);
+      assert.deepEqual(pose,smashStep(high,t),'same pose in a paused replay');
+      assert.equal(smashStep(1.76,t).lift,0);
+      assert.ok(pose.lift>=0 && pose.lift<=peak.lift);
+      assert.ok(Math.abs(pose.lift-smashStep(high,t+1/fps).lift)*fps<1.1);
+    }
+    assert.ok(smashStep(high,-.205).bend>0 && smashStep(high,.157).bend>0);
+    assert.deepEqual(smashStep(high,.3),{drive:0,lift:0,bend:0});
   }
 });

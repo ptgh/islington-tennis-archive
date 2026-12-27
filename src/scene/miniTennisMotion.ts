@@ -49,6 +49,17 @@ export function serveRise(t:number,strikeAt:number) {
   return extension===strikeAt ? rise : .925*rise+.075*smoothstep(t,extension,strikeAt)
 }
 
+// Time is relative to contact. Judge the height in court metres so a
+// change of camera or player scale cannot turn a grounded putaway into a jump.
+export function smashStep(height:number,t:number) {
+  const high=smoothstep(height,1.93,2.35)
+  const drive=smoothstep(t,-.2,-.08)*(1-smoothstep(t,.055,.16))
+  const lift=high*4.905*Math.max(0,.112**2-t*t)
+  const bend=.054*(1-smoothstep(Math.abs(t+.205),0,.106))+
+    (.018+.044*high)*(1-smoothstep(Math.abs(t-.157),0,.088))
+  return {drive,lift,bend}
+}
+
 // Describe the handle-to-head direction as an angle in the string plane
 // and a forward component. Interpolating through the camera axis instead
 // would flip the frame over when the handle crossed the chest.
@@ -59,7 +70,8 @@ export function racquetArc(wing:number,slope:number,stroke:string|undefined,serv
   }
   const finish=stroke==='volley'?.31:stroke==='slice'?-.43:stroke==='drop'?.03:
     stroke==='lob'?1.25:stroke==='topspin'?2.7:2.36
-  const angle=lerp(Math.atan(slope),finish,through)
+  const start=stroke==='volley'?Math.max(.18,Math.atan(slope)):Math.atan(slope)
+  const angle=lerp(start,finish,through)
   return Math.PI/2+wing*(angle-Math.PI/2)
 }
 
@@ -99,7 +111,7 @@ function swingTo(foot:Shoe,x:number,z:number,yaw:number,t:number,height:number,d
 export function createSteps(){
   const feet=[shoe(-1),shoe(1)]
   let lastX=0,lastZ=0,lastTime=-1,phase=0,moving=false,turn=0,pace=0
-  return (time:number,x:number,z:number,stance:number,plant:boolean)=>{
+  return (time:number,x:number,z:number,stance:number,plant:boolean,advance=0)=>{
     const dt=time-lastTime, dx=x-lastX, dz=z-lastZ, travel=Math.hypot(dx,dz)
     const reset=lastTime<0 || dt<0 || dt>.16 || travel>dt*11+.01
     lastTime=time;lastX=x;lastZ=z
@@ -108,7 +120,7 @@ export function createSteps(){
       moving=false
       for(const foot of feet){
         foot.x=foot.side*.194
-        foot.z=-foot.side*stance
+        foot.z=advance-foot.side*stance
         foot.yaw=foot.side*.15+stance*3
         foot.lift=foot.pitch=foot.air=0
       }
@@ -171,7 +183,9 @@ export function createSteps(){
         // still edging across, step just ahead of the hips, one foot at a time.
         let adjusting=feet.some(f=>f.air)
         for(const foot of feet){
-          const tx=foot.side*.194+.06*dx/dt,tz=-foot.side*stance+.06*dz/dt
+          // On a volley the opposite foot steps into the shot. Offset the
+          // whole stance so the other foot can keep its existing foothold.
+          const tx=foot.side*.194+.06*dx/dt,tz=advance-foot.side*stance+.06*dz/dt
           const narrow=plant && foot.x*foot.side<.14
           if(moving && foot.air){
             // Finish a descending stride promptly so the supporting leg

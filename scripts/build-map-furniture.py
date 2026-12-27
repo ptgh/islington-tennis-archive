@@ -70,16 +70,28 @@ for y in (-.898, .898):
 
 housing = model("housing", (.09, .14, .12), 1)
 glass = model("lens", (.82, .81, .7), 1)
+# Only the socket shoulder needs a cap. The upper post runs from
+# inside the socket to the crossbar.
 for h, base, tip, bottom in [(.62, .115, .094, 0), (5.98, .071, .046, .62)]:
-    bmesh.ops.create_cone(housing, cap_ends=True, cap_tris=False, segments=8,
+    bmesh.ops.create_cone(housing, cap_ends=bottom == 0, cap_tris=False, segments=8,
                           radius1=base, radius2=tip, depth=h,
                           matrix=Matrix.Translation((0, 0, bottom+h/2)))
+for face in list(housing.faces):
+    if all(v.co.z == 0 for v in face.verts):
+        housing.faces.remove(face)
 rail(housing, [(-.14, 6.52), (.06, 6.52), (.06, 6.655), (-.14, 6.655)], 1.35)
 for y in (-.355, .355):
-    # Paired downward-facing lamps with projecting hoods, facing local -X.
-    rail(housing, [(-.505, 6.817), (-.234, 6.401), (-.091, 6.499),
-                   (-.134, 6.728), (-.336, 6.863)], .624, y)
-    board(glass, -.371, 6.607, .423, .035, .552, -1.0, y)
+    # Folded visor and stepped heat sink above the mounting bar.
+    rail(housing, [(-.505, 6.805), (-.228, 6.401), (-.091, 6.499),
+                   (-.091, 6.609), (-.199, 6.766), (-.278, 6.712),
+                   (-.382, 6.863), (-.475, 6.863), (-.505, 6.843)], .624, y)
+    # Six flush panels face down towards local -X. Keep the original glass
+    # bounds so floodlightGlow still finds the same centre in the scene.
+    for at in (y-.192, y, y+.192):
+        for top, bottom in [((-.50, 6.79), (-.38, 6.615)),
+                            ((-.366, 6.595), (-.246, 6.42))]:
+            glass.faces.new([glass.verts.new((x, at+side, z)) for (x, z), side in
+                             [(top, -.084), (top, .084), (bottom, .084), (bottom, -.084)]])
 
 # Tapered street standard with a swan neck. Centre the lantern one metre
 # towards the street, 4.8 m above the foot, matching the map's light pools.
@@ -2948,7 +2960,7 @@ match_board()
 # Three.js. Normals and timber UVs are derived once when the map is created.
 export = {}
 for name, (mesh, bm) in parts.items():
-    if name in ("busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
+    if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
                 "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim"):
         # Single-sided glazing, lettering and facial details already face out.
         bm.normal_update()

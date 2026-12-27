@@ -219,3 +219,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Sampled twelve controlled feeds at 60 fps. On the late forehand the largest single-frame movement of the strings during the final 0.2 seconds before contact fell from 74 cm to 18 cm. In a separate sprint across the ball the largest single-frame shoulder turn fell from 85° to 10°.
 - Refined the shared bus stop in Blender with rounded double-sided signs, a bus symbol and an illustrative timetable. Only stopPost, stopEnamel and stopTrim changed. Each stop uses 424 triangles, down from 428, across 861 existing locations.
 - All 482 tests and the production build passed. Browser checks covered a timed serve, manual sprint, two players, venue changes, full screen, real-time replay, faults and restart. Phones and gamepads were simulated. Physical-device checks remain open.
+
+## 27 December 2026 · Volleys, overheads and court floodlights
+- Step into a volley with the opposite shoe, bend for a low ball, keep the racquet head up and release the off hand for a backhand block. A high smash now loads through the knees, rises and lands according to contact height. A low putaway stays grounded.
+- Checked 12 controlled feeds against 05493fc. The ball, player coordinates, rally, phase and match state matched in all 947 samples. On the wide overhead the gap from the ball centre to the strings at impact fell from 111 mm to 34 mm, with the rear foot following the hip to avoid stretching the leg.
+- Rebuilt the shared floodlights in Blender with six panels per lamp and stepped housings. The two exported parts retain the mast and lens bounds. Triangle count fell from 140 to 138 per mast.
+- Production build and 485 tests passed, including volley steps on both sides at 30, 60 and 120 fps. Browser checks covered manual movement, timed serve, venue changes and real-time replay. Check touch timing on a physical phone when available.
