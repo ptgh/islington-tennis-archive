@@ -497,42 +497,54 @@ for i in range(4):
 # existing 1.02 m clearance radius. Their surface sits at the foot of the seat.
 flags = model("benchFlags", (.4, .38, .33), 20)
 for y in (-.62, 0, .62):
-    board(flags, 0, -.038, .8, .076, .614, at=y, bevel=.016)
+    # Carry the chamfer down to the paving bed to save two faces per slab.
+    rail(flags, [(-.4, -.076), (.4, -.076), (.384, 0), (-.384, 0)], .614, y)
+flags.normal_update()
+for face in list(flags.faces):
+    c = face.calc_center_median()
+    if c.z < -.075 or (abs(face.normal.y) > .99 and abs(c.y) < .4):
+        flags.faces.remove(face)  # Buried bases and narrow joins between flags.
 
 # A soft-sided holdall, contrasting end panels, webbing and one folded handle.
 # Rest the base on the slats and keep the back clear of the inclined backrest.
 bag = model("courtBag", (.6, .16, .07), 20)
 straps = model("bagStraps", (.06, .11, .13), 20)
 piping = model("bagPiping", (.9, .76, .45), 20)
-board(bag, -.035, .64, .34, .314, .69, at=-.48, bevel=.085)
-for y in (-.835, -.125):
-    board(straps, -.035, .635, .335, .30, .024, at=y, bevel=.08)
-for y in (-.645, -.315):
-    board(piping, -.035, .642, .352, .32, .046, at=y, bevel=.088)
-    board(straps, -.035, .644, .358, .322, .027, at=y, bevel=.09)
-# The zip is just a ribbon on the top of the bag. Leave the triangle
-# allowance for a drinks flask and two practice balls on the spare slat.
-piping.faces.new([piping.verts.new((x, y, .799)) for x, y in
-                  [(-.045, -.82), (-.025, -.82), (-.025, -.14), (-.045, -.14)]])
-ends = set(straps.verts)
-sweep(straps, [(.315, .79, .017, 0), (.38, .905, .018, 55),
-               (.58, .905, .018, 125), (.645, .79, .017, 180)], 4)
-bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)),
-                    verts=[v for v in straps.verts if v not in ends])
+sweep(straps, [(.315, .79, .018, 0), (.38, .879, .022, 55),
+               (.57, .9, .022, 125), (.645, .79, .018, 180)], 3)
+bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)), verts=list(straps.verts))
+bmesh.ops.recalc_face_normals(straps, faces=list(straps.faces))
 
-# The camera always looks down on these benches. Spend the triangles of
-# buried paving bases and covered bag seams on a racquet on the spare slats.
-for bm in (flags, bag, piping, straps):
-    for face in list(bm.faces):
-        c = face.calc_center_median()
-        if (bm is flags and c.z < -.075) or (bm is bag and (len(face.verts) == 6 or c.z < .49)):
-            bm.faces.remove(face)
-        elif bm is flags and len(face.verts) == 6 and abs(c.y) < .4:
-            bm.faces.remove(face)  # Narrow joins between flags.
-        elif bm in (piping, straps) and c.z < .49:
-            bm.faces.remove(face)
-        elif bm in (straps, piping) and len(face.verts) == 6 and .5 < c.z < .7 and -.69 < c.y < -.27:
-            bm.faces.remove(face)
+# A full canvas belly tapers into the dark end panels. The straps follow
+# the same section, leaving the underside against the timber open.
+def bag_ring(mesh, y, scale, section=slice(None)):
+    profile = [(-.133, -.157), (-.17, -.04), (-.147, .078), (-.068, .152),
+               (.058, .152), (.152, .074), (.164, -.157)]
+    return [mesh.verts.new((-.035 + x*scale, y, max(.483, .64 + z*scale)))
+            for x, z in profile[section]]
+
+
+def bag_band(mesh, a, b):
+    for i in range(1, len(a)):
+        mesh.faces.new((a[i-1], a[i], b[i], b[i-1]))
+
+
+bag_band(bag, bag_ring(bag, -.807, 1), bag_ring(bag, -.153, 1))
+for end, seam in [(-.847, -.807), (-.113, -.153)]:
+    cap_ring = bag_ring(straps, end, .88)
+    join = bag_ring(straps, seam, 1)
+    if end < seam:
+        bag_band(straps, cap_ring, join)
+    else:
+        bag_band(straps, join, cap_ring)
+    straps.faces.new(cap_ring[::-1] if end < seam else cap_ring)
+for y in (-.645, -.315):
+    bag_band(straps, bag_ring(straps, y-.029, 1.04), bag_ring(straps, y+.029, 1.04))
+    bag_band(piping, bag_ring(piping, y-.011, 1.07, slice(1, 5)),
+             bag_ring(piping, y+.011, 1.07, slice(1, 5)))
+# The zip runs just beneath the webbing.
+piping.faces.new([piping.verts.new((x, y, .795)) for x, y in
+                  [(-.045, -.807), (-.025, -.807), (-.025, -.153), (-.045, -.153)]])
 
 flask = model("courtFlask", (.15, .36, .35), 20)
 balls = model("courtBalls", (.82, .92, .12), 20)
@@ -543,11 +555,16 @@ for face in list(flask.faces):
     if face.calc_center_median().z < .484:
         flask.faces.remove(face)
 for x, y in [(-.184, .756), (-.175, .835)]:
-    rim = [balls.verts.new((x+.036*cos(i*tau/4), y+.036*sin(i*tau/4), .519)) for i in range(4)]
-    for sign in (-1, 1):
-        tip = balls.verts.new((x, y, .519+.036*sign))
-        for i in range(4):
-            balls.faces.new((rim[(i-sign) % 4], rim[i], tip))
+    # Two staggered rings round the silhouette from both court and map.
+    rim = [balls.verts.new((x+.034*cos(i*tau/8), y+.034*sin(i*tau/8),
+                           .506 if i % 2 else .532)) for i in range(8)]
+    top = balls.verts.new((x, y, .555))
+    foot = balls.verts.new((x, y, .483))
+    for i in range(0, 8, 2):
+        balls.faces.new((rim[i-2], rim[i], top))
+        balls.faces.new((rim[i], rim[i-2], rim[i-1]))
+        balls.faces.new((rim[i-1], rim[i+1], rim[i]))
+        balls.faces.new((rim[i+1], rim[i-1], foot))
 
 hoop = model("racquetHoop", (.045, .19, .14), 20)
 cord = model("racquetCord", (.94, .81, .60), 20)
@@ -595,25 +612,21 @@ for original, name in (("racquetHoop", "parkHoop"), ("racquetCord", "parkCord"))
     for v in target.verts:
         v.co.z -= bottom
 
-# A folded terry towel over the back slat. Two woven stripes follow the
-# fall of the cloth. The four-sided bag handle above pays for these faces.
+# The cloth lies flat across the top slat and gathers towards the front
+# hem. Both edges of the woven stripe follow the same loose pleat.
 towel = model("courtTowel", (.98, .93, .8), 20)
 stripe = model("towelStripe", (.09, .29, .28), 20)
-profile = [(.198, .594), (.252, .891), (.274, .934), (.337, .934),
-           (.367, .89), (.342, .705), (.349, .654), (.361, .628)]
-for mesh, a, b in ((towel, 0, 1), (stripe, 1, 2), (towel, 2, 3),
-                  (towel, 3, 4), (towel, 4, 5), (stripe, 5, 6), (towel, 6, 7)):
-    x1, z1 = profile[a]
-    x2, z2 = profile[b]
+folds = []
+for y, dx, dz in [(.17, .009, .024), (.327, -.038, 0), (.442, .012, .012), (.61, -.009, .032)]:
+    folds.append([(.19 + dx, y, .584 + dz), (.196 + dx, y, .619 + dz),
+                  (.204 + dx, y, .663 + dz), (.264, y, .934)])
+for a, b in zip(folds, folds[1:]):
+    for i, mesh in enumerate((towel, stripe, towel)):
+        mesh.faces.new([mesh.verts.new(co) for co in (a[i], a[i+1], b[i+1], b[i])])
+profile = [(.264, .934), (.337, .934), (.367, .89), (.342, .705), (.349, .654), (.361, .628)]
+for (x, z), (u, h), mesh in zip(profile, profile[1:], (towel, towel, towel, stripe, towel)):
     mesh.faces.new([mesh.verts.new(co) for co in (
-        (x1, .17, z1), (x2, .17, z2), (x2, .61, z2), (x1, .61, z1))])
-    # The back edge of each hem is visible from the opposite baseline.
-    if a in (0, 6):
-        tip = a if a == 0 else b
-        x, z = profile[tip]
-        dx = .012 if a == 0 else -.012
-        mesh.faces.new([mesh.verts.new(co) for co in (
-            (x, .17, z), (x, .61, z), (x+dx, .61, z-.01), (x+dx, .17, z-.01))])
+        (x, .17, z), (u, .17, h), (u, .61, h), (x, .61, z))])
 
 # Six-metre station shopfront, fitted to the width of each recorded entrance.
 # The three shallow treads stay inside the original landing. Negative Y faces
@@ -3027,7 +3040,7 @@ for name, (mesh, bm) in parts.items():
             if face.normal.z < 0 and face.calc_center_median().z > .49:
                 face.normal_flip()
     elif bm not in park_fans + canal_fans + boat_fans and bm not in (towel, stripe, trim, shade_cloth, shade_edge, roundel, window, town_sash, bay, surround,
-                    inlay, plate, flashing, light, vanes, casing, intake, flask, balls,
+                    inlay, plate, flashing, light, vanes, casing, intake, bag, straps, piping, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if name in ("railMask", "coachRoof", "coachIvory", "coachAluminium", "railLamps"):

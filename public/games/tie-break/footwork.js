@@ -1,3 +1,5 @@
+const bound = (n,min,max) => Math.max(min,Math.min(max,n));
+
 // Court x points towards the near baseline. Convert screen directions to court
 // coordinates before applying acceleration, so diagonal input never runs faster.
 export function movePlayer(p, right, down, baseline, sprint, servingSide, dt, end = 1) {
@@ -8,7 +10,6 @@ export function movePlayer(p, right, down, baseline, sprint, servingSide, dt, en
   const factor = Math.min(1,(right || down ? 62 : 94)*dt / (Math.hypot(dx,dy) || 1));
   p.vx += dx*factor;
   p.vy += dy*factor;
-  const bound = (n,min,max) => Math.max(min,Math.min(max,n));
   const nextX = p.x+p.vx*dt, nextY = p.y+p.vy*dt;
   p.x = end*bound(end*nextX,1.1,12.55);
   p.y = servingSide ? servingSide*bound(servingSide*nextY,.5,4.45) : bound(nextY,-6.1,6.1);
@@ -42,6 +43,7 @@ export function inReach(p,b,end = 1) {
 export function prepareReturn(p,b,end,gravity,radius) {
   const bounce = b.landed ? Infinity : Math.max(0,b.T-b.t);
   const ball = {kind:b.kind,landed:b.landed,x:0,y:0,z:0};
+  const receiver = {x:p.x,y:p.y};
   // Match the 150 Hz game clock so successive previews point to the
   // same contact tick throughout the whole 0.46 s shoulder turn.
   for (let n=0;n<=70;n++) {
@@ -57,7 +59,14 @@ export function prepareReturn(p,b,end,gravity,radius) {
       ball.y = b.y + (b.vy + (b.landed ? 0 : .5*b.acceleration*t))*t;
       ball.z = b.z + (b.vz-.5*gravity*t)*t;
     }
-    if (inReach(p,ball,end)) return {...ball,at:b.t+t,volley:!ball.landed};
+    // Anticipate the current stride, including on a diagonal chase.
+    // Recheck every tick so braking or reversing releases the stretch.
+    if (n && (p.vx || p.vy)) {
+      const lead = Math.min(t,.38);
+      receiver.x = end*bound(end*(p.x+(p.vx || 0)*lead),1.1,12.55);
+      receiver.y = bound(p.y+(p.vy || 0)*lead,-6.1,6.1);
+    }
+    if (inReach(receiver,ball,end)) return {...ball,at:b.t+t,volley:!ball.landed};
   }
 }
 

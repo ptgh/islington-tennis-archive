@@ -17,6 +17,26 @@ export function pivotShoe(yaw:number,push:number,turn:number) {
     z:.12*Math.cos(yaw)-reach*Math.cos(heading)}
 }
 
+// Carry the frame below the eyes, with two hands during the split and
+// adjustment steps. Only open up the arms for a longer chase.
+export function racquetCarry(pace:number,turn:number,step:number) {
+  const run=smoothstep(pace,.58,.96)
+  return {
+    x:.058+.14*turn+run*(.19+.14*turn),
+    y:.843+.032*step-.055*run,
+    z:.492+.04*step-.048*turn*turn,
+    angle:1.4-.18*turn-run*(.36+.14*turn),
+    guide:1-smoothstep(pace,.75,1)
+  }
+}
+
+// A change of direction can make a ball reachable halfway into a turn.
+// Ease into that pose with the time left, still reaching the ball on time.
+export function returnPreparation(until:number,age:number,missed:number) {
+  const entry=smoothstep(age,0,Math.min(.15,Math.max(.001,age+until)))
+  return entry*(1-smoothstep(until,.17,.46))*(1-smoothstep(-until,.06,.26))*(1-smoothstep(missed,0,.21))
+}
+
 // Set the strings relative to the incoming ball in the player's frame.
 // A drop is caught with a short swing, a slice starts above the ball,
 // and a topspin drive loops down before brushing up through contact.
@@ -230,6 +250,10 @@ export function createSteps(){
         // Absorb small weight shifts on planted shoes. If the player is
         // still edging across, step just ahead of the hips, one foot at a time.
         let adjusting=feet.some(f=>f.air)
+        // Braking in the flight phase of a sprint leaves both shoes up.
+        // Finish the more advanced stride in 50 ms to take the weight.
+        const landing=moving && feet[0].air && feet[1].air
+          ? (feet[0].air>feet[1].air ? feet[0] : feet[1]) : null
         for(const foot of feet){
           // On a volley the opposite foot steps into the shot. Offset the
           // whole stance so the other foot can keep its existing foothold.
@@ -238,7 +262,7 @@ export function createSteps(){
           if(moving && foot.air){
             // Finish a descending stride promptly so the supporting leg
             // can adjust after this shoe takes the player's weight.
-            takeOff(foot,plant ? .7*smoothstep(foot.air,.4,.8) : 0)
+            takeOff(foot,plant ? .7*smoothstep(foot.air,.4,.8) : foot===landing ? .625 : 0)
             foot.air=0
           }else if(!foot.air){
             foot.x-=dx
@@ -248,7 +272,8 @@ export function createSteps(){
             adjusting=true
           }
           const t=Math.min(1,foot.air+dt*(plant?11:7.5)/(1-foot.takeOff))
-          swingTo(foot,tx,tz,foot.side*.15+stance*3,t,.035,dt)
+          // A descending shoe already has clearance. Avoid lifting it again.
+          swingTo(foot,tx,tz,foot.side*.15+stance*3,t,foot.takeOff ? 0 : .035,dt)
         }
         moving=false
       }

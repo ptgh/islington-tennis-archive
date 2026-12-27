@@ -5,7 +5,7 @@ import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails,
 import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
-import { createSteps, groundSet, pivotShoe, racquetArc, returnDrive, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from './miniTennisMotion.ts'
+import { createSteps, groundSet, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -527,8 +527,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const secondGrip=mesh(body,grip,skin)
     secondGrip.scale.z=-1
     const steps=createSteps()
-    let contact:Point|undefined, impact=new V(), previous=-1, crouch=0, sideways=0, forward=0
-    let sideOfBall:number|undefined, lastReach:Meeting|undefined, reachTime=0
+    let contact:Point|undefined, impact=new V(), previous=-1, crouch=0, sideways=0, forward=0, guiding=1
+    let sideOfBall:number|undefined, lastReach:Meeting|undefined, reachTime=0, turnStart=0
     const reachPoint=new V()
     return (state:State,p:Projection)=>{
       const person=state.who[i],b=state.ball,s=i?1:-1
@@ -542,6 +542,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         contact=undefined
         lastReach=undefined
         sideOfBall=undefined
+        guiding=1
         crouch=sideways=forward=0
       }
       const dt=reset ? 0 : T.MathUtils.clamp(state.time-previous,0,.08)
@@ -573,6 +574,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // stretch in body space instead of snapping the arm back to the chest.
       if(!incoming || !manual)lastReach=undefined
       else if(b.preview){
+        if(!lastReach || b.t-reachTime>.21)turnStart=b.t-(reset?.15:dt)
         lastReach=b.preview
         reachTime=b.t
         reachPoint.copy(local(b.preview))
@@ -580,7 +582,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const missed=lastReach ? b.t-reachTime : 0
       const plan=incoming ? (manual?lastReach:b.meet) : undefined
       const until=plan ? plan.at-(lastReach?reachTime:b.t) : 0
-      const prepare=plan?(1-smoothstep(until,.17,.46))*(1-smoothstep(-until,.06,.26))*(1-smoothstep(missed,0,.21)):
+      const prepare=plan?returnPreparation(until,lastReach?reachTime-turnStart:.15,missed):
         incoming&&!manual?smoothstep(ball.z,-.4,.2)*(1-smoothstep(ball.z,1.6,4.5)):0
       const selected=incoming && !state.queuedHit?person.shot:person.stroke
       const volley=incoming && (b.volley||plan?.volley)
@@ -601,6 +603,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       else if(!missed && (!hit || sideOfBall===undefined)){
         const lateral=manual ? -s*(person.vy??0)*p.y/size : 0
         sideOfBall=turnSide(sideOfBall,target.x,lateral,until,dt)
+      }
+      if(lastReach && !missed){
+        // Meet a running shot relative to the next stride. Reaching for
+        // the world-space mark from here would pull the arms past it.
+        const lead=T.MathUtils.clamp(until,0,.16)/size
+        reachPoint.x+=s*(person.vy??0)*p.y*lead
+        reachPoint.z-=s*(person.vx??0)*p.x*lead
       }
       const wing=sideOfBall??1
       const committed=!state.match || !human || state.queuedHit
@@ -684,14 +693,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
 
       // Wind up on the incoming side. Let the string bed meet the ball,
       // then finish across the body, high on spin and short for a volley.
-      const strings=new V(.4-.36*ready,.91+.09*ready+.016*Math.sin(state.time*4+i),.53)
+      const rest=racquetCarry(running,turn,step)
+      const strings=new V(rest.x,rest.y+hop-crouch+.009*Math.sin(state.time*4+i),rest.z)
       // Reach across for a lob over the other shoulder instead of pulling
       // the hips sideways to keep the racquet vertical.
       const smashAngle=smash?T.MathUtils.clamp(.18-target.x,-.62,.85):0
-      // Carry the frame in front of the chest on a chase. The racquet
-      // arm and the opposite knee advance together.
-      const carry=running*travel
-      strings.lerp(new V(.32+.33*turn,.905+.048*step,.45+.118*step-.1*turn*turn),carry)
       if(service){
         // Bring the head up, drop it behind the shoulder, then extend.
         strings.set(.39+.17*toss-.24*drop,.68+.67*toss-.66*drop,.4-.53*toss-.27*drop).lerp(ball,rise)
@@ -700,6 +706,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           stroke==='volley'?new V(.47*wing,T.MathUtils.clamp(target.y+.14,.74,1.18),.42):
           stroke==='drop'?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),.29):
           new V(.72*wing,groundSet(stroke,target.y,prepare,drive),.04-.17*wing)
+        // Keep the high slice take-back close enough for the guide hand.
+        if(stroke==='slice' && wing<0){
+          set.x-=.08*wing
+          set.z+=.075*wing
+        }
         set.z+=.44*(1-wing*wing)
         strings.lerp(set,prepare).lerp(target,meet)
       }
@@ -739,9 +750,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const set=service?.25+toss-1.88*drop:overhead?1.21:open||compact?.61:.47-.69*drive
       const setAngle=Math.PI/2+wing*(set-Math.PI/2)
       const active=service?1:hit?swing:prepare
-      const angle=T.MathUtils.lerp(1.7-carry*(.67+.32*turn),T.MathUtils.lerp(setAngle,square,hit?1:meet),active)
+      const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)
       const depth=service ? .93-1.45*toss : hit||compact ? .18 : -.42
-      const tiltZ=T.MathUtils.lerp(.89-.25*carry,depth,active)
+      const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)
       const axis=new V(Math.cos(angle),Math.sin(angle),T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)).normalize()
       if(steer){
         facing.applyAxisAngle(up,steer)
@@ -770,7 +781,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       racket.quaternion.setFromRotationMatrix(basis.makeBasis(axis,across,direction.crossVectors(axis,across)))
       // Turn the forearm over after contact. Keep the face quiet for a
       // block volley and slightly open through the cut of a slice.
-      racket.rotateX(wing*finish*(overhead?.93:stroke==='topspin'?.82:open?-.27:compact?0:.45))
+      racket.rotateX(.48*travel+wing*finish*(overhead?.93:stroke==='topspin'?.82:open?-.27:compact?0:.45))
+      const backhand=overhead?0:(1-wing)*.5
+      // Keep both hands together when a shuffle turns into a backhand.
+      // Allow a few frames to bring the free arm back after braking.
+      guiding+=T.MathUtils.clamp(rest.guide-guiding,-8*dt,7*dt)
+      const guide=travel*T.MathUtils.lerp(guiding,1,backhand*smoothstep(prepare,0,.12))
+      const carry=travel-guide
       for(const [index,{side,thigh,calf,foot,shorts,sock,sleeve,upper,lower,wrist,hand,shade}] of limbs.entries()){
         const shoe=feet[index]
         const trail=side===1 ? serveDrive+.72*finish*(person.serving?1:0)+.5*toe : 0
@@ -812,7 +829,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         shade.material.opacity=.24*(1-smoothstep(ankle.y-soleHeight(pitch),0,.09))
         const shoulder=side===1?shoulderPivot:joint(-.186,.78)
         const palm=side===1?hold:new V(-.23-.16*wind+.15*carry*turn,
-          .59+.17*wind+carry*(.13-.062*step),.25+.19*wind-.17*step*travel)
+          .59+.17*wind+carry*(.04-.062*step),.25+.19*wind-.17*step*carry)
         // The free arm gauges a high ball, or reaches across during a
         // forehand turn, then folds in as the hitting arm comes through.
         if(side<0 && overhead && !service){
@@ -837,17 +854,20 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         }
         // Guide a backhand slice by the throat, then release it into
         // the cut. On a two-handed drive the second hand stays on the grip.
-        const cut=stroke==='slice'
-        const support=overhead?0:(stroke==='volley'||cut?prepare*(1-accelerating):prepare+swing)*(1-wing)*.5
         if(side<0){
-          if(ready||support){
-            const gripAt=.089+.06*(cut ? Math.min(1,ready+support) : ready)
-            palm.lerp(hold.clone().addScaledVector(axis,gripAt*racketScale),Math.min(1,ready+support))
+          const cut=stroke==='slice'||stroke==='volley'
+          const support=(cut?prepare*(1-accelerating):prepare+swing)*backhand
+          const weight=Math.min(1,guide+support)
+          const gripAt=(.089+.05*(cut ? weight : guide))*racketScale
+          const gripPoint=hold.clone().addScaledVector(axis,gripAt)
+          if(weight){
+            palm.lerp(gripPoint,Math.min(1,weight/.9))
             // Reach from the shoulder for the last few centimetres.
             const reach=direction.subVectors(palm,shoulder)
-            shoulder.add(reach.setLength(T.MathUtils.clamp(reach.length()-span,0,.02)*support))
+            shoulder.add(reach.setLength(T.MathUtils.clamp(reach.length()-span,0,.048)*weight))
           }
           palm.sub(shoulder).clampLength(0,span).add(shoulder)
+          secondGrip.visible=weight>.8 && palm.distanceToSquared(gripPoint)<.018**2
         }
         const elbow=shoulder.clone().lerp(palm,.5)
         const arm=direction.subVectors(palm,shoulder)
@@ -862,12 +882,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         hand.position.copy(palm)
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)
         else {
-          secondGrip.visible=ready+support>.88
-          hand.visible=!secondGrip.visible
           if(secondGrip.visible){
             secondGrip.position.copy(palm)
-            orientRallyGrip(secondGrip,axis,direction,gripDt)
+            orientRallyGrip(secondGrip,axis,direction,hand.visible?undefined:gripDt)
           }else hand.quaternion.setFromUnitVectors(up,direction.negate())
+          hand.visible=!secondGrip.visible
         }
       }
     }

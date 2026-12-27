@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, groundSet, pivotShoe, racquetArc, returnDrive, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { createSteps, groundSet, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,dragTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,dragTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim,padAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 const {pointReplay}=await import(new URL('../../public/games/tie-break/replay.js',import.meta.url).href);
 
@@ -257,6 +257,37 @@ test('changing placement keeps the original lob deep and drop shot short',()=>{
       assert.equal(moved.y,side*3.95);
     }
   }
+});
+
+test('arrow taps fine-tune serves and queued returns without changing the stroke or the repeat step',()=>{
+  const serve={x:-4,y:-2,serve:true};
+  assert.equal(moveAim(serve,'ArrowUp',1,true).x,-4.2);
+  assert.equal(moveAim(serve,'ArrowUp',1).x,-4.6);
+  const lob={x:-7.5,y:1,serve:false,style:'lob',queuedAt:.3};
+  assert.equal(moveAim(lob,'ArrowDown',1,true).x,-7.5);
+  assert.equal(moveAim(lob,'ArrowLeft',1,true).y,1.2);
+  assert.deepEqual(lob,{x:-7.5,y:1,serve:false,style:'lob',queuedAt:.3});
+});
+
+test('diagonal pad aim follows screen axes at both ends and retains analog precision on stretched courts',()=>{
+  for(const camera of [{x:1,y:1,elevation:Math.PI/6},{x:1.22,y:.72,elevation:1.1}]){
+    for(const end of [-1,1])for(const serve of [true,false])for(const [x,y] of [[0,-1],[1,0],[-.3,.4]]){
+      const target={x:-4.3*end,y:-2,serve};
+      const spot=padAim(target,x,y,.03,1,end,camera);
+      const dx=spot.x*end-target.x,dy=spot.y-target.y;
+      const right=dx*camera.x-dy*camera.y,down=(dx*camera.x+dy*camera.y)*Math.sin(camera.elevation);
+      assert.ok(right*x+down*y>0 && Math.abs(right*y-down*x)<1e-10);
+      assert.ok(Math.abs(Math.hypot(dx,dy)-.03*(serve?6:9.5)*Math.hypot(x,y))<1e-10);
+    }
+  }
+});
+
+test('pad adjustments respect the queued shot limits and the far player’s baseline direction',()=>{
+  const drop={x:4.5,y:0,serve:false,style:'drop',queuedAt:.15};
+  assert.equal(padAim(drop,0,1,.05,1,-1).x,-4.6);
+  assert.equal(padAim(drop,0,-1,.05,1,-1).x,-4.05);
+  assert.equal(padAim(drop,1,0,.05,1,-1).y,-.5);
+  assert.deepEqual(drop,{x:4.5,y:0,serve:false,style:'drop',queuedAt:.15});
 });
 
 test('bounce cues bring keyboard aim closer to the target from either side',()=>{
@@ -729,6 +760,33 @@ test('portrait play fits the mapped court across the screen from either end',()=
 
 const {movePlayer,inReach,receivingStance,assistedReturn,prepareReturn}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
 
+test('a moving receiver turns early for a crossing shot without extending live reach',()=>{
+  for(const end of [-1,1])for(const side of [-1,1]){
+    let first=Infinity,contact=Infinity;
+    for(let tick=0;tick<65;tick++){
+      const t=tick/150;
+      const player=Object.freeze({x:end*9.4,y:side*(3.75-7.3*t),vx:0,vy:-side*7.3});
+      const ball=Object.freeze({t,kind:'rally',landed:true,x:end*(5.9+9*t),y:0,z:.22+4.1*t-7*t*t,vx:end*9,vy:0,vz:4.1-14*t});
+      const preview=prepareReturn(player,ball,end,14,.22);
+      if(preview){
+        first=Math.min(first,t);
+        assert.ok(Math.abs(preview.at-49/150)<1e-8);
+      }
+      if(inReach(player,ball,end)){
+        contact=t;
+        assert.equal(preview.at,t);
+        break;
+      }
+      if(!tick){
+        assert.equal(prepareReturn({...player,vy:0},ball,end,14,.22),undefined);
+        assert.equal(prepareReturn({...player,vy:-player.vy},ball,end,14,.22),undefined);
+      }
+    }
+    assert.equal(contact,49/150);
+    assert.ok(contact-first>.28,'make room for a backswing before live contact');
+  }
+});
+
 test('manual preparation anticipates high volleys on either side and waits for a service bounce',()=>{
   for(const end of [-1,1]){
     const p={x:end*5,y:0};
@@ -1037,6 +1095,37 @@ test('a late return joins the forward swing while an unplayed ball stays short o
   }
 });
 
+test('the ready racquet clears the eyes and stays in both hands through small steps',()=>{
+  for(const pace of [0,.25,.5,.7])for(const side of [-1,1]){
+    const pose=racquetCarry(pace,side*pace,side*pace);
+    assert.equal(pose.guide,1);
+    const head=new Vector3(pose.x,pose.y,pose.z);
+    const axis=new Vector3(Math.cos(pose.angle),Math.sin(pose.angle),1.02-.24*pace).normalize();
+    const grip=head.clone().addScaledVector(axis,-.43*.82);
+    const support=grip.clone().addScaledVector(axis,.139*.82);
+    assert.ok(head.y+.178*.82<1.03 && head.z>.43,'head of the frame below eye line and in front');
+    assert.ok(grip.y>.52 && support.y>grip.y && head.y>support.y);
+    if(!pace){
+      assert.ok(grip.distanceTo(new Vector3(.136,.8,.05))<.428);
+      assert.ok(support.distanceTo(new Vector3(-.136,.8,.05))<.428);
+    }
+  }
+  assert.equal(racquetCarry(1,1,1).guide,0);
+});
+
+test('a late running preview eases into the turn without delaying contact',()=>{
+  for(const fps of [30,60,120])for(const lead of [.12,.23,.31,.46]){
+    let last=0;
+    for(let i=0;i/fps<lead;i++){
+      const weight=returnPreparation(lead-i/fps,i/fps,0);
+      assert.ok(weight>=last && weight-last<=13/fps);
+      last=weight;
+    }
+    assert.equal(returnPreparation(0,lead,0),1);
+    assert.equal(returnPreparation(.08,lead,.21),0);
+  }
+});
+
 test('a manual sprint across the ball changes sides through the ready pose',()=>{
   for(const fps of [30,60,120])for(const side of [-1,1]){
     const start=turnSide(undefined,.09-.25*side,0,.24,0);
@@ -1153,6 +1242,32 @@ test('a sprint stop keeps the loaded foot planted until the recovering shoe land
       if(other.lift>1e-8)assert.ok(Math.hypot(support.x-anchor.x,support.z-anchor.z)<1e-8);
     }
     assert.ok(feet.every(f=>f.lift<1e-8 && f.side*f.x>.12),'complete the adjustment before impact');
+  }
+});
+
+test('braking mid-stride grounds one shoe promptly and settles the other without a second hop',()=>{
+  for(const fps of [30,60,120])for(const side of [-1,1]){
+    // Release at different points in the running cycle on the 150 Hz game clock.
+    for(let release=30;release<=84;release++){
+      const step=createSteps(),player={x:10,y:0,vx:0,vy:0,moved:0};
+      let tick=0,stopped=-1,grounded=false;
+      for(let frame=0;frame<=fps;frame++){
+        while(tick<Math.floor(frame*150/fps)){
+          movePlayer(player,tick<release?side:0,0,true,true,0,1/150);
+          tick++;
+          if(!player.moved && stopped<0)stopped=tick;
+        }
+        const {feet}=step(tick/150,player.y/1.565,0,0,false);
+        if(stopped<0)continue;
+        const down=feet.some(f=>f.lift<1e-8);
+        if(grounded || tick-stopped>=8)assert.ok(down,'support the player from the first frame at or after 53 ms');
+        grounded=down;
+        for(const foot of feet){
+          assert.ok(Math.hypot(foot.x-.07*foot.side,foot.z)<.38,'stay within leg reach');
+          if(tick-stopped>=45)assert.ok(foot.lift<1e-8 && foot.x*foot.side>.1,'recover a balanced stance');
+        }
+      }
+    }
   }
 });
 

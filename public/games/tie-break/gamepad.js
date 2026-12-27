@@ -85,7 +85,7 @@ export function connectPad(play, paired, onChange) {
       } else {
         // A menu/pause button changes the whole screen. Consume its frame
         // once, while still sampling both players' button edges.
-        handled = !!play(i,pressed,x,y,Math.min(.05,(time-last)/1000),{mx,my,rx,ry,sprint:held[5]});
+        handled = !!play(i,pressed,x,y,Math.min(.05,(time-last)/1000),{mx,my,rx,ry,sprint:held[5],hitting:held[0]||held[7]});
       }
     }
     last = time;

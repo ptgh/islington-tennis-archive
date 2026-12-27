@@ -1,6 +1,6 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, dragTarget, canQueueReturn, volleyContact,
-  drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
+  drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim, padAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
 import { connectPad } from './gamepad.js';
@@ -519,6 +519,19 @@ function aim() {
   if (G.drill) return null;
   if (G.phase === 'rally') return G.queuedHit ? G.shotTarget : selectedTarget(false,G.twoPlayer ? 1-G.ball.by : 0);
   return null;
+}
+function adjustableTarget(i, adjustReturn) {
+  if (aimDrag || (G.phase === 'toss' && !returning())) return;
+  if (G.queuedHit && !(adjustReturn && G.match && G.phase === 'rally' && G.ball.by !== i)) return;
+  return aim();
+}
+function setAim(i, spot) {
+  G.who[i].aimPoint = spot;
+  // Keep the return's original stroke and queue time until contact.
+  if (G.queuedHit) {
+    G.shotTarget.x = spot.x * endOf(i);
+    G.shotTarget.y = spot.y;
+  }
 }
 function activeRetry() {
   if (!G.previousMisses.length || G.queuedHit || G.autoServe || !aim()) return;
@@ -1177,10 +1190,7 @@ function pointAt(event) {
     // noticeable on the small close-up inset.
     if (aimDrag.still && Math.hypot(event.clientX-aimDrag.x,event.clientY-aimDrag.y)<3) return;
     aimDrag.still = false;
-    const spot = dragTarget(start,point,target,G.side);
-    G.who[0].aimPoint = spot;
-    // Only adjust placement. Preserve the shot and original queue time.
-    if (!target.serve) Object.assign(G.shotTarget,spot);
+    setAim(0,dragTarget(start,point,target,G.side));
   } else if (!embeddedCourt || !G.match || point.x < 0) {
     // Crossing the near court to choose a shot mustn't pull aim into the net.
     G.who[0].aimPoint = point;
@@ -1203,9 +1213,11 @@ canvas.addEventListener('pointerdown', e => {
   const start = pointAt(e);
   const adjustable = embeddedCourt && G.match && !G.paused && !!start;
   const serve = adjustable && choosingServe();
-  const incoming = adjustable && G.phase === 'rally' && G.ball.by === 1 && !G.queuedHit;
-  // Queue on press so a last-second return never waits for release.
-  if (!serve) tap(G.who[0].aimPoint);
+  const incoming = adjustable && G.phase === 'rally' && G.ball.by === 1 && !G.ball.hit;
+  // A fresh press can correct a return after the first drag ended. Only
+  // the first press starts the swing, even when the ball arrives mid-drag.
+  if (incoming && G.queuedHit) setAim(0,dragTarget(start,start,G.shotTarget,G.side));
+  else if (!serve) tap(G.who[0].aimPoint);
   if (serve || (incoming && G.queuedHit)) {
     aimDrag = { id:e.pointerId, start, ball:G.ball, target:serve ? selectedTarget(true) : {...G.shotTarget},
       still:e.pointerType === 'touch', x:e.clientX, y:e.clientY };
@@ -1264,11 +1276,12 @@ document.addEventListener('keydown', e => {
     if (G.drill[index] === false) { e.preventDefault(); restart([targets[index]]); }
     return;
   }
-  if (e.key.startsWith('Arrow') && !G.paused && !G.queuedHit && (G.phase !== 'toss' || returning())) {
-    const target = aim();
+  if (e.key.startsWith('Arrow') && !G.paused) {
+    const target = adjustableTarget(0,true);
     if (target) {
       e.preventDefault();
-      G.who[0].aimPoint = moveAim(target, e.key, G.side);
+      const fine = G.match && !e.repeat && (target.serve || G.queuedHit);
+      setAim(0,moveAim(target,e.key,G.side,fine));
       draw();
     }
   }
@@ -1690,13 +1703,10 @@ if (withMatches) connectPad((i,pressed,x,y,dt,sticks) => {
       y = sticks.ry;
     } else if (pressed(5)) approach.click();
   }
-  // Aim in screen directions at either end. pointerTarget bounds depth
-  // in the near player's coordinates, so store it there until selection.
-  const target = active && aim();
-  if (target && !G.queuedHit && (G.phase !== 'toss' || returning()) && (x || y)) {
-    if (G.match && !G.baseline) [x,y] = [(x-y)*Math.SQRT1_2,(x+y)*Math.SQRT1_2];
-    const depth = (target.x+y*dt*(target.serve ? 4 : 9))*endOf(i);
-    G.who[i].aimPoint = pointerTarget({x:depth,y:target.y-x*dt*10},target.serve,G.side);
+  const target = active && (x || y) && adjustableTarget(i,sticks.hitting);
+  if (target) {
+    const diagonal = G.match && !G.baseline && projection;
+    setAim(i,padAim(target,x,y,dt,G.side,endOf(i),diagonal));
   }
   const hit = pressed(0) || (G.match && pressed(7));
   const between = G.phase === 'point-end' || G.phase === 'over';

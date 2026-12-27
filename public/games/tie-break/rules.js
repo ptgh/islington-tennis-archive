@@ -138,8 +138,24 @@ export function targetCorrection(landing, target) {
   return dy > 0 ? 'Aim right' : 'Aim left';
 }
 
-export function moveAim(point, key, side) {
-  const dx = key === 'ArrowUp' ? -.6 : key === 'ArrowDown' ? .6 : 0;
-  const dy = key === 'ArrowLeft' ? .6 : key === 'ArrowRight' ? -.6 : 0;
-  return pointerTarget({ x: point.x + dx, y: point.y + dy }, point.serve, side);
+export function moveAim(point, key, side, fine = false) {
+  const step = fine ? .2 : .6;
+  const dx = key === 'ArrowUp' ? -step : key === 'ArrowDown' ? step : 0;
+  const dy = key === 'ArrowLeft' ? step : key === 'ArrowRight' ? -step : 0;
+  return pointerTarget({ x: point.x + dx, y: point.y + dy }, point.serve, side, point.style);
+}
+
+// Undo the diagonal camera's elevation and the mapped court's stretch.
+// Normalise after unprojection to retain the original stick deflection.
+export function padAim(point, x, y, dt, side, end, diagonal) {
+  let dx = y * (point.serve ? 4 : 9), dy = -x * 10;
+  if (diagonal) {
+    const v = y / Math.sin(diagonal.elevation);
+    const along = (v + x) / diagonal.x, across = (v - x) / diagonal.y;
+    const speed = (point.serve ? 6 : 9.5) * Math.hypot(x,y) / (Math.hypot(along,across) || 1);
+    dx = along * speed;
+    dy = across * speed;
+  }
+  // Aim is stored in the receiver's half-relative coordinates at either end.
+  return pointerTarget({x:(point.x + dx*dt)*end, y:point.y + dy*dt}, point.serve, side, point.style);
 }
