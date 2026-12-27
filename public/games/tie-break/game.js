@@ -2,7 +2,7 @@
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
-import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn } from './footwork.js';
+import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
 import { pointReplay } from './replay.js';
@@ -434,6 +434,8 @@ function strike(by, x, y, T, kind, style = 'drive') {
   renderHud();
   G.phase = 'rally';
   sound(kind === 'serve' ? 'serve' : 'hit', .4 + pace() * .6);
+  // A power serve or a late tap can strike between simulation ticks.
+  if (courtRenderer && G.match && autoReplay) replay.record(G);
   if (G.twoPlayer) return;
   if (by === 0) planBot();
   else if (!G.match) {
@@ -1383,8 +1385,12 @@ function tick(dt) {
   }
   const playing = G.phase === 'toss' || G.phase === 'rally';
   update(step);
+  if (courtRenderer && G.manual && G.match && G.phase === 'rally' && (G.twoPlayer || G.ball.by===1)) {
+    const receiver = 1-G.ball.by;
+    G.ball.preview = prepareReturn(G.who[receiver],G.ball,endOf(receiver),GRAVITY,BALL_R);
+  }
   if (!courtRenderer || !G.match || !autoReplay) return;
-  if (playing || G.phase === 'toss') replay.record(G);
+  if ((playing || G.phase === 'toss') && !(G.phase === 'rally' && G.ball.t === 0)) replay.record(G);
   // Give the point call a beat before cutting to the final shot.
   if ((G.phase === 'point-end' || G.phase === 'over') &&
       G.timer >= .32 && replay.begin()) {

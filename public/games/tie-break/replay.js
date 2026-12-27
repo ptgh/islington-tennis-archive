@@ -20,8 +20,8 @@ export function pointReplay() {
       const {x,y,vx,vy,swing,serving,moved,stroke,shot,contact} = p;
       Object.assign(frame.who[i],{x,y,vx,vy,swing,serving,moved,stroke,shot,contact});
     }
-    const {x,y,z,by,held,t,T,wS,tc,landed,land,volley,meet,strikeAt} = ball;
-    Object.assign(frame.ball,{x,y,z,by,held,t,T,wS,tc,landed,land,volley,meet,strikeAt});
+    const {x,y,z,by,held,t,T,wS,tc,landed,land,volley,meet,preview,strikeAt} = ball;
+    Object.assign(frame.ball,{x,y,z,by,held,t,T,wS,tc,landed,land,volley,meet,preview,strikeAt});
     next = (next+1) % frames.length;
     count = Math.min(frames.length,count+1);
   }
@@ -31,12 +31,20 @@ export function pointReplay() {
     const strike = last.time-last.ball.t;
     const start = Math.max(at(0).time,strike-.52);
     if (!(last.time > start)) return false;
-    clip = {start, end:last.time, time:start, strike, hitter:last.ball.by, index:0};
+    // In a power serve the second tap can precede the automatic strike.
+    // Replay the toss towards that actual instant, even on an early tap.
+    for (let i=count-2;i>=0 && at(i).time>=start;i--) {
+      const frame=at(i);
+      if (frame.phase==='toss') frame.ball.strikeAt=frame.ball.t+strike-frame.time;
+    }
+    // Leave a point-ending bounce visible long enough to present it.
+    const hold = last.lastBounce?.time===last.time ? .095 : 0;
+    clip = {start, end:last.time, hold, time:start, strike, hitter:last.ball.by, index:0};
     return true;
   }
   function advance(dt) {
-    clip.time = Math.min(clip.end,clip.time+dt*.5);
-    return clip.time < clip.end;
+    clip.time += dt*.5;
+    return clip.time < clip.end+clip.hold;
   }
   function sample() {
     while (clip.index+1 < count && at(clip.index+1).time <= clip.time) {
@@ -46,7 +54,7 @@ export function pointReplay() {
       if (current.ball.t === 0 && clip.time-current.time < .8*.5/30) break;
       clip.index++;
     }
-    const progress = (clip.time-clip.start)/(clip.end-clip.start);
+    const progress = Math.min(1,(clip.time-clip.start)/(clip.end-clip.start));
     // Cut to the baseline in time to see the bounce, even on a net error.
     const close = clip.time < clip.strike+Math.min(.23,(clip.end-clip.strike)*.48);
     return {frame:at(clip.index),progress,focus:close ? clip.hitter : null};

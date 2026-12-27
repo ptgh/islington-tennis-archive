@@ -37,6 +37,30 @@ export function inReach(p,b,end = 1) {
   return Math.hypot((ahead-.42)/.77,(p.y-b.y)/1.42) <= 1;
 }
 
+// Let a manual player set the racquet before the ball arrives. Sample only
+// the short preparation window. The live contact test still decides the hit.
+export function prepareReturn(p,b,end,gravity,radius) {
+  const bounce = b.landed ? Infinity : Math.max(0,b.T-b.t);
+  const ball = {kind:b.kind,landed:b.landed,x:0,y:0,z:0};
+  // Match the 150 Hz game clock so successive previews point to the
+  // same contact tick throughout the whole 0.46 s shoulder turn.
+  for (let n=0;n<=70;n++) {
+    const t = n/150;
+    if (t >= bounce) {
+      const dt = t-bounce;
+      ball.landed = true;
+      ball.x = b.land.x + b.v2x*dt;
+      ball.y = b.land.y + b.v2y*dt;
+      ball.z = radius + ((gravity*bounce-b.vz)*b.rebound-.5*gravity*dt)*dt;
+    } else {
+      ball.x = b.x + b.vx*t;
+      ball.y = b.y + (b.vy + (b.landed ? 0 : .5*b.acceleration*t))*t;
+      ball.z = b.z + (b.vz-.5*gravity*t)*t;
+    }
+    if (inReach(p,ball,end)) return {...ball,at:b.t+t,volley:!ball.landed};
+  }
+}
+
 // A queued groundstroke can still connect on a final recovery step. A
 // volley has one interception instant, but a passing ball still has to land.
 export function assistedReturn(p,b,queued) {

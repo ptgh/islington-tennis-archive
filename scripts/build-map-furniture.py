@@ -42,22 +42,31 @@ def rail(bm, profile, length, at=0):
 def board(bm, x, height, width, thickness, length, tilt=0, at=0, bevel=.008):
     # Round the two exposed longitudinal edges with a single chamfer.
     w, h = width / 2, thickness / 2
-    outline = [(-w, -h), (w, -h), (w, h-bevel), (w-bevel, h),
-               (-w+bevel, h), (-w, h-bevel)]
+    outline = [(-w, -h), (w, -h), (w, h), (-w, h)]
+    if bevel:
+        outline[2:] = [(w, h-bevel), (w-bevel, h), (-w+bevel, h), (-w, h-bevel)]
     rot = Matrix.Rotation(tilt, 2)
     rail(bm, [(x+dx, height+dz) for dx, dz in (rot @ Vector(p) for p in outline)], length, at)
 
 
 wood = model("timber", (.39, .24, .13), -1)
 iron = model("frame", (.07, .12, .09), -1)
+# Keep the eased edges on the front seat slat and top of the backrest.
+# Square the inset boards to leave room in the mesh budget for armrests.
 for i in range(4):
-    board(wood, (i-1.5)*.135, .455, .121, .056, 1.84)
+    board(wood, (i-1.5)*.135, .455, .121, .056, 1.84, bevel=.008 if i == 0 else 0)
 for i in range(3):
-    board(wood, .247+i*.024, .596+i*.133, .116, .045, 1.84, 1.395)
+    board(wood, .247+i*.024, .596+i*.133, .116, .045, 1.84, 1.395, bevel=.008 if i == 2 else 0)
 for y in (-.68, .68):
-    rail(iron, [(-.28, 0), (-.205, .427), (.27, .427), (.36, .915),
+    # Rake the stanchions against the backs of all three slats.
+    rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.322, .915),
                 (.414, .915), (.305, .363), (-.146, .363), (-.21, 0)], .065, y)
     rail(iron, [(.155, .363), (.215, .363), (.293, 0), (.222, 0)], .065, y)
+# Cast arms turn down into the leading board. Their inner faces start
+# at 880 mm, beyond the courtside holdall, drinks flask and spare balls.
+for y in (-.898, .898):
+    rail(iron, [(-.217, .478), (-.239, .612), (-.205, .678), (-.112, .704),
+                (.267, .71), (.263, .669), (-.182, .653), (-.16, .478)], .036, y)
 
 housing = model("housing", (.09, .14, .12), 1)
 glass = model("lens", (.82, .81, .7), 1)
@@ -2934,6 +2943,12 @@ for name, (mesh, bm) in parts.items():
         bm.normal_update()
         for face in list(bm.faces):
             if abs(face.normal.z) > .87:
+                bm.faces.remove(face)
+    if name in ("timber", "frame"):
+        # The seat undersides and iron feet face down towards the ground.
+        floor = .427 if name == "timber" else 0
+        for face in list(bm.faces):
+            if all(v.co.z < floor + .001 for v in face.verts):
                 bm.faces.remove(face)
     if bm is stack or bm is pot or bm is cap:
         # The view stays above the roof. Omit the underside of the coping

@@ -14,6 +14,39 @@ export function strokeOffset(u:number,seconds:number,after:boolean){
   return seconds*(after?u*(1-u)**2:-u*u*(1-u))
 }
 
+// Swing starts at .35 on impact. Block a volley and recover immediately,
+// but give the looping strokes time to wrap around the far shoulder.
+export function strokeTiming(swing:number,stroke:string|undefined,serving:boolean) {
+  const punch=!serving && (stroke==='volley'||stroke==='drop')
+  const duration=serving?.4:punch?.26:stroke==='topspin'?.41:.39
+  const finish=MathUtils.clamp((swing-.35)/duration,0,1)
+  const weight=swing<0?0:1-smoothstep(swing,.35+duration-.035,punch?.9:1)
+  return {finish,through:smoothstep(finish,0,1),weight,duration}
+}
+
+// A power serve can leave at the apex. Be nearly extended by then, keeping
+// the final reach for contact. The replay also knows the actual strike time.
+export function serveRise(t:number,strikeAt:number) {
+  const load=Math.min(.32,strikeAt*.53)
+  const extension=Math.min(.52,strikeAt)
+  const rise=smoothstep(t,load,extension)
+  return extension===strikeAt ? rise : .925*rise+.075*smoothstep(t,extension,strikeAt)
+}
+
+// Describe the handle-to-head direction as an angle in the string plane
+// and a forward component. Interpolating through the camera axis instead
+// would flip the frame over when the handle crossed the chest.
+export function racquetArc(wing:number,slope:number,stroke:string|undefined,serving:boolean,through:number) {
+  if(serving || stroke==='smash') {
+    const kick=serving && stroke==='topspin'
+    return lerp(1.44,kick?-.72:3.73,through)
+  }
+  const finish=stroke==='volley'?.31:stroke==='slice'?-.43:stroke==='drop'?.03:
+    stroke==='lob'?1.25:stroke==='topspin'?2.7:2.36
+  const angle=lerp(Math.atan(slope),finish,through)
+  return wing>0 ? angle : Math.PI-angle
+}
+
 const shoe=(side:number)=>({
   side,x:0,z:0,yaw:0,lift:0,pitch:0,
   fromX:0,fromZ:0,fromYaw:0,fromLift:0,fromPitch:0,air:0,takeOff:0,
@@ -29,14 +62,19 @@ function takeOff(foot:Shoe,phase=0){
   foot.takeOff=phase
 }
 
-function swingTo(foot:Shoe,x:number,z:number,yaw:number,t:number,height:number){
-  const arc=Math.sin(Math.PI*t), w=smoothstep(t,0,1)
-  foot.x=lerp(foot.fromX,x,w)
-  foot.z=lerp(foot.fromZ,z,w)
-  foot.yaw=lerp(foot.fromYaw,yaw,w)
-  foot.lift=foot.fromLift*(1-w)+height*arc
+function swingTo(foot:Shoe,x:number,z:number,yaw:number,t:number,height:number,dt:number,lagX=0,lagZ=0){
+  const s=Math.sin(Math.PI*t), arc=s*(.4+.6*s), w=smoothstep(t,0,1)
+  // A reversal moves the target across the entire stance. Bound the
+  // swing and pivot in player space without dragging a planted shoe.
+  const dx=lerp(foot.fromX,x,w)-lagX-foot.x, dz=lerp(foot.fromZ,z,w)-lagZ-foot.z
+  const rate=Math.min(1,dt*7/Math.hypot(dx,dz))
+  foot.x+=dx*rate
+  foot.z+=dz*rate
+  foot.yaw+=MathUtils.clamp(lerp(foot.fromYaw,yaw,w)-foot.yaw,-dt*15,dt*15)
+  // An interrupted recovery already has some clearance.
+  foot.lift=foot.fromLift*(1-w)+Math.max(0,height-foot.fromLift)*arc
   foot.pitch=foot.fromPitch*(1-w)+height*arc*(4.5-6*t)
-  foot.air=t<1?t:0
+  foot.air=t<1-1e-8?t:0
 }
 
 /** The two court axes are expressed in the player's frame, in model units.
@@ -64,23 +102,28 @@ export function createSteps(){
       const ease=1-Math.exp(-dt*18)
       pace=lerp(pace,run,ease)
       // Small side steps stay open to the net. Turn into a longer chase.
-      turn=lerp(turn,lateral*(.25+.96*smoothstep(speed,.55,3.15)),ease)
+      turn=lerp(turn,lateral*(.25*smoothstep(speed,.1,.55)+.96*smoothstep(speed,.55,3.15)),ease)
       // Switch out of the running cycle as a player brakes for the hit.
       // Keep striding on running shots and when sprinting out of the turn.
-      if(speed>.06 && !(plant && speed<1.6)){
-        const cadence=Math.min(2.82,1.24+.29*speed,speed*3.8)
-        const ground=Math.min(.5,.48*cadence/speed)
+      if(speed>.55 && !(plant && speed<1.6)){
+        const cadence=Math.min(2.82,1.24+.29*speed)
+        const ground=Math.min(.5,(.48-.18*(1-run)*Math.abs(lateral))*cadence/speed)
         const reach=.5*speed*ground/cadence
         const width=.19-.088*run
         // Push off the outside foot, with separate tracks for the two
         // shoes on a shuffle. A sprint turns the hips into the stride.
-        if(!moving)phase=(dx>0?0:.5)+Math.min(.21,ground*.68)
+        if(!moving){
+          const leadRight=feet[0].air || feet[1].air ? feet[1].lift>feet[0].lift : dx>0
+          phase=(leadRight?0:.5)+Math.min(.21,ground*.68)
+        }
         const before=phase
         phase=(phase+cadence*dt)%1
         for(const foot of feet){
           const start=(before+(foot.side>0?.5:0))%1
           const t=(phase+(foot.side>0?.5:0))%1
-          if(t<ground && (!moving||!foot.air)){
+          // Release early if the hips would otherwise outrun the support leg.
+          const release=Math.hypot(foot.x-foot.side*.07-dx,foot.z-dz)>.36
+          if(t<ground && (!moving||!foot.air) && !release){
             foot.x-=dx
             foot.z-=dz
             // A new chase can interrupt the final recovery step.
@@ -90,44 +133,52 @@ export function createSteps(){
             continue
           }
           if(!moving || !foot.air){
-            const supported=Math.max(0,1-(t-ground)/(cadence*dt))
+            const supported=release?0:Math.max(0,1-(t-ground)/(cadence*dt))
             foot.x-=dx*supported
             foot.z-=dz*supported
-            takeOff(foot,Math.max(start,ground))
+            takeOff(foot,t<ground ? start : Math.max(start,ground))
           }
           // Changing pace alters the next stance, never the fraction
           // already travelled through this swing.
           const u=t<start?1:(t-foot.takeOff)/(1-foot.takeOff)
-          const track=width*Math.cos(turn)+.046*Math.abs(lateral)*(1-run)
+          const track=width*Math.cos(turn)+.052*Math.abs(lateral)
+          // Match the ground velocity at both ends, including any part
+          // of the frame after touchdown. Keep the heel close mid-stride.
+          const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
           swingTo(foot,foot.side*track+reach*lateral,
             -foot.side*width*Math.sin(turn)+reach*forward,turn+foot.side*.12,
-            u,.041+.105*run)
-          // Match the ground velocity at take-off and touchdown, including
-          // the portion of a frame that fell after the sole landed.
-          const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u))*speed/cadence
-          foot.x-=lag*lateral
-          foot.z-=lag*forward
+            u,.037+.105*pace,dt,lag*lateral,lag*forward)
         }
         moving=true
       }else{
-        // Finish the last stride, then bring one shoe at a time back
-        // under the hips. Leave the loaded foot planted through impact.
+        // Absorb small weight shifts on planted shoes. If the player is
+        // still edging across, step just ahead of the hips, one foot at a time.
         for(const foot of feet){
-          const tx=foot.side*.194,tz=-foot.side*stance
-          const narrow=plant && foot.x*foot.side<.165
+          const tx=foot.side*.194+.06*dx/dt,tz=-foot.side*stance+.06*dz/dt
+          const narrow=plant && foot.x*foot.side<.14
           if(moving && (foot.air || narrow)){
             takeOff(foot)
             foot.air=0
           }else if(!foot.air){
             foot.x-=dx
             foot.z-=dz
-            if(plant || feet.some(f=>f.air) || Math.hypot(foot.x-tx,foot.z-tz)<.065)continue
+            if(feet.some(f=>f.air) || (!narrow && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
             takeOff(foot)
           }
           const t=Math.min(1,foot.air+dt*(plant?11:7.5))
-          swingTo(foot,tx,tz,foot.side*.15+stance*3,t,Math.max(.01,.046-foot.fromLift))
+          swingTo(foot,tx,tz,foot.side*.15+stance*3,t,.035,dt)
         }
         moving=false
+      }
+      // Give the recovering foot room to pass a loaded or crossing shoe.
+      const [a,b]=feet, sx=b.x-a.x, sz=b.z-a.z, gap=Math.hypot(sx,sz)
+      if(gap<.115 && (a.air || b.air)){
+        const scale=Math.min(.115-gap,dt*3)/(gap||1)
+        const weight=a.air ? b.air ? .5 : 1 : 0
+        a.x-=sx*scale*weight
+        a.z-=sz*scale*weight
+        b.x+=sx*scale*(1-weight)
+        b.z+=sz*scale*(1-weight)
       }
     }
     return {feet,turn,pace,step:Math.cos(phase*2*Math.PI)*pace}

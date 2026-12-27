@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, soleHeight, strokeOffset } from '../scene/miniTennisMotion.ts';
+import { createSteps, racquetArc, serveRise, soleHeight, strokeOffset, strokeTiming } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -51,6 +51,24 @@ test('a long point replays the last stroke at half speed with the original conta
   assert.deepEqual(replay.sample().frame.lastBounce,landing);
   assert.equal(replay.sample().frame.score,undefined);
   assert.deepEqual(live.score,[1,0]);
+});
+
+test('a power serve replays the chosen toss height and keeps a decisive landing visible',()=>{
+  const replay=pointReplay();
+  const toss={by:0,t:.22,strikeAt:.62};
+  const snapshot={who:[{},{}],phase:'toss'};
+  replay.record({...snapshot,ball:toss,time:1.22});
+  replay.record({...snapshot,time:1.41,phase:'rally',ball:{by:0,t:0}});
+  replay.record({...snapshot,time:2,phase:'point-end',ball:{by:0,t:.59},lastBounce:{x:-6.1,y:1,time:2}});
+  assert.ok(replay.begin());
+  assert.ok(Math.abs(replay.sample().frame.ball.strikeAt-.41)<1e-6);
+  assert.equal(toss.strikeAt,.62);
+  replay.advance(.39);
+  assert.equal(replay.sample().frame.ball.t,0);
+  assert.ok(replay.advance(1.2));
+  assert.equal(replay.sample().progress,1);
+  assert.equal(replay.sample().frame.lastBounce.x,-6.1);
+  assert.equal(replay.advance(.21),false);
 });
 
 test('a replay cannot repeat or carry a previous serve across a reset',()=>{
@@ -672,7 +690,24 @@ test('portrait play fits the mapped court across the screen from either end',()=
   }
 });
 
-const {movePlayer,inReach,receivingStance,assistedReturn}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+const {movePlayer,inReach,receivingStance,assistedReturn,prepareReturn}=await import(new URL('../../public/games/tie-break/footwork.js',import.meta.url).href);
+
+test('manual preparation anticipates high volleys on either side and waits for a service bounce',()=>{
+  for(const end of [-1,1]){
+    const p={x:end*5,y:0};
+    const b=Object.freeze({x:end*2,y:0,z:2.2,vx:end*12,vy:0,vz:-.6,acceleration:0,t:.5,T:1,kind:'rally',landed:false});
+    const overhead=prepareReturn(p,b,end,14,.22);
+    assert.ok(overhead.volley && overhead.z>1.75 && overhead.at>b.t);
+    assert.equal(inReach(p,b,end),false);
+    assert.equal(inReach(p,overhead,end),true);
+    assert.equal(prepareReturn(p,{...b,kind:'serve'},end,14,.22),undefined);
+    assert.equal(prepareReturn({...p,y:3},b,end,14,.22),undefined);
+    const serve={...b,kind:'serve',T:.68,vz:-4,land:{x:end*4.16,y:0},v2x:end*7,v2y:0,rebound:.62};
+    const ground=prepareReturn(p,serve,end,14,.22);
+    assert.ok(ground.at>serve.T && !ground.volley && ground.landed && ground.z>.31);
+    assert.equal(inReach(p,ground,end),true);
+  }
+});
 
 test('a queued return waits for the last recovery step without extending reach or time',()=>{
   const ball={x:8,y:4,z:.48,landed:true,meet:{at:.85},t:.85,wE:1.03};
@@ -837,6 +872,44 @@ test('planted feet hold their court positions through a chase, brake and recover
   }
 });
 
+test('a sprint reversal redirects the recovering shoe without jumping across the stance',()=>{
+  for(const fps of [30,60,120]){
+    const update=createSteps();
+    let previous=update(0,0,0,0,false).feet.map(f=>({...f})),x=0;
+    for(let frame=1;frame<=fps;frame++){
+      const t=frame/fps;
+      x+=(t<.39||t>=.78?1:-1)*6.25/fps;
+      const {feet}=update(t,x,0,0,false);
+      for(const [i,f] of feet.entries()){
+        const old=previous[i];
+        assert.ok(Math.hypot(f.x-old.x,f.z-old.z)*fps<9,'no jump when the target changes ends');
+        assert.ok(Math.abs(f.yaw-old.yaw)*fps<18,'turn the toes over several frames');
+        assert.ok(Math.hypot(f.x-.07*f.side,f.z)<.4,'stay inside leg reach');
+      }
+      previous=feet.map(f=>({...f}));
+    }
+  }
+});
+
+test('small weight shifts stay grounded and a moving plant takes short adjustment steps',()=>{
+  for(const side of [-1,1])for(const fps of [30,60,120]){
+    const update=createSteps();
+    let peak=0;
+    for(let frame=0;frame<=fps;frame++){
+      const t=frame/fps;
+      const x=side*(.2*Math.min(t,.2)+.88*Math.max(0,Math.min(.6,t-.2)));
+      const {feet}=update(t,x,0,side*.095,t>.2);
+      if(t<=.2||t===1)assert.ok(feet.every(f=>f.lift<1e-8));
+      assert.ok(feet.some(f=>f.lift<1e-8),'always keep one supporting foot');
+      for(const f of feet){
+        assert.ok(Math.hypot(f.x-.07*f.side,f.z)<.35,'release before the hips outrun the shoe');
+        peak=Math.max(peak,f.lift);
+      }
+    }
+    assert.ok(peak>.015&&peak<.05);
+  }
+});
+
 test('a final adjustment step braces the outside leg before a wide return',()=>{
   for(const side of [-1,1])for(const fps of [30,60,120]){
     const update=createSteps();
@@ -864,6 +937,29 @@ test('the Blender tread stays on the ground from heel strike to toe push-off',()
       assert.ok(Math.abs(lowest)<1e-6,'tread contact at pitch '+a);
     }
   }finally{Object.values(kit).forEach(g=>g.dispose())}
+});
+
+test('serve extension meets the timed toss and mirrored strokes wrap or block before recovery',()=>{
+  for(const at of [.22,.515,.55,.62]){
+    assert.equal(serveRise(0,at),0);
+    assert.equal(serveRise(at,at),1);
+    for(let t=.005;t<at;t+=.005)assert.ok(serveRise(t,at)>=serveRise(t-.005,at));
+  }
+  assert.ok(serveRise(.515,.62)>.9);
+  for(const stroke of ['drive','topspin','slice','drop','volley','lob']){
+    const hit=strokeTiming(.35,stroke,false);
+    assert.equal(hit.through,0);
+    assert.equal(hit.weight,1);
+    assert.equal(strokeTiming(-1,stroke,false).weight,0);
+    for(const u of [0,.25,.5,.75,1]){
+      const arc=(wing:number)=>racquetArc(wing,.48,stroke,false,u);
+      assert.ok(Math.abs(arc(-1)+arc(1)-Math.PI)<1e-8);
+    }
+  }
+  assert.ok(strokeTiming(.72,'volley',false).weight<strokeTiming(.72,'drive',false).weight);
+  const finish=(shot:string)=>racquetArc(1,.2,shot,false,1);
+  assert.ok(finish('topspin')>finish('drive') && finish('drive')>Math.PI/2);
+  assert.ok(finish('slice')<0 && finish('volley')<Math.PI/4);
 });
 
 test('the racquet drives through impact without stopping or jumping at the ball',()=>{
