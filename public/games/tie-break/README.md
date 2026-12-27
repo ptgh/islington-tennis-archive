@@ -17,6 +17,8 @@ The map opens one set by default. Match opens the scorecard, three opponent leve
 
 Tap the opposite service box or press Space to serve. Drag on your half to adjust the lime target at half speed and release to start the toss. Hit again near the top of the toss for power. Pick flat, kick or slice on serve. During a rally, choose drive, topspin, slice, lob or drop with the buttons or keys 1–5. With Assisted movement your player tracks the ball automatically and V toggles a net approach. Choose a target before the incoming ball reaches you.
 
+In the map game, a press prepares a return immediately. Keep holding to adjust the target before contact. Drag on the far court to place the ball directly or on your half for finer control. Lifting your finger fixes the target. Your chosen shot and timing stay the same.
+
 In Match → Movement choose Manual to move with the left stick or WASD. Hold RB or Shift to sprint. Use the right stick, D-pad or arrows to aim. On touch screens drag the pad and tap the court with a second finger. Move along your half of the baseline before the toss. During rallies, press hit to prepare the swing and get within reach of the ball. Moving forward lets you volley after the serve return. Changing only movement keeps the score.
 
 For local singles, open Match → Two players. Press a button on each standard gamepad and wait for both to show connected. P1 plays the near end in green and P2 plays the far end in coral. Both move manually, aim with the right stick or D-pad and hit with the bottom face button or right trigger. The receiver must let serves bounce. A high drive volley becomes an overhead. Losing either controller pauses play. Reconnect and press Start to continue. Full view gives both players a longer view down the court.

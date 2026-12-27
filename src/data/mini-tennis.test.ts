@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { createSteps, racquetArc, returnDrive, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { createSteps, groundSet, pivotShoe, racquetArc, returnDrive, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
 
-const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,serveDragTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
+const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,dragTarget,canQueueReturn,volleyContact,serveTargets,returnTargets,drillTargets,practiceFocus,retryRing,retryGuide,targetRadius,hitsTarget,targetCorrection,moveAim}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href);
 
 const {pointReplay}=await import(new URL('../../public/games/tie-break/replay.js',import.meta.url).href);
 
@@ -225,16 +225,37 @@ test('missed shots retain the original feed side through consecutive retries',()
 test('dragging from the near court fine-tunes a serve without crossing the service lines',()=>{
   for(const side of [1,-1]){
     const start={x:8,y:1.5},target={x:-4.4,y:-side*2.3,serve:true};
-    assert.deepEqual(serveDragTarget(start,start,target,side),target);
-    const fine=serveDragTarget(start,{x:7,y:1.9},target,side);
+    assert.deepEqual(dragTarget(start,start,target,side),target);
+    const fine=dragTarget(start,{x:7,y:1.9},target,side);
     assert.equal(fine.x,-4.9);
     assert.ok(Math.abs(fine.y-target.y-.2)<1e-6);
     for(const sign of [1,-1]){
-      const edge=serveDragTarget(start,{x:sign*60,y:sign*60},target,side);
+      const edge=dragTarget(start,{x:sign*60,y:sign*60},target,side);
       assert.equal(edge.x,sign>0?-3.4:-5.2);
       assert.equal(edge.y,-side*(sign===side?.8:3.8));
     }
     assert.deepEqual(target,{x:-4.4,y:-side*2.3,serve:true});
+  }
+});
+
+test('a held return tracks the far court directly and adjusts from a fixed anchor on the near half',()=>{
+  const shot={x:-7.2,y:-2.5,serve:false,style:'drive',queuedAt:.3};
+  const start={x:6,y:2},far={x:-9,y:3.5};
+  assert.deepEqual(dragTarget(far,{x:-5,y:-1},shot,1),{x:-5,y:-1,serve:false});
+  assert.deepEqual(dragTarget(start,{x:4,y:3},shot,1),{x:-8.2,y:-2,serve:false});
+  assert.deepEqual(dragTarget(start,start,shot,1),{x:-7.2,y:-2.5,serve:false});
+  assert.deepEqual(shot,{x:-7.2,y:-2.5,serve:false,style:'drive',queuedAt:.3});
+});
+
+test('changing placement keeps the original lob deep and drop shot short',()=>{
+  for(const side of [1,-1])for(const x of [7,-8]){
+    const start={x,y:0};
+    for(const style of ['drop','lob']){
+      const shot={...pointerTarget(start,false,side,style),style};
+      const moved=dragTarget(start,{x:style==='drop'?-20:20,y:side*30},shot,side);
+      assert.equal(moved.x,style==='drop'?-4.6:-7.5);
+      assert.equal(moved.y,side*3.95);
+    }
   }
 });
 
@@ -968,6 +989,35 @@ test('the Blender tread stays on the ground from heel strike to toe push-off',()
       assert.ok(Math.abs(lowest)<1e-6,'tread contact at pitch '+a);
     }
   }finally{Object.values(kit).forEach(g=>g.dispose())}
+});
+
+test('the outside shoe pivots around its toe as the heel comes up on either wing',()=>{
+  for(const side of [-1,1])for(const fps of [30,60,120]){
+    const yaw=.435*side;
+    const toe=new Vector3(.12*Math.sin(yaw),0,.12*Math.cos(yaw));
+    for(let frame=0;frame<=fps;frame++){
+      const u=frame/fps,push=.32*Math.sin(Math.PI*u),turn=-side*.52*u;
+      const {x,z,heading}=pivotShoe(yaw,push,turn);
+      const foot=new Object3D();
+      foot.position.set(x,soleHeight(push),z);
+      foot.rotation.set(push,heading,0,'YXZ');
+      assert.ok(foot.localToWorld(new Vector3(0,-.04,.12)).distanceTo(toe)<1e-8);
+      assert.ok(Math.abs(heading-yaw-turn)<1e-8);
+    }
+  }
+});
+
+test('groundstrokes prepare for ball height and a drop has a shorter cut than a slice',()=>{
+  for(const height of [.36,.6,.86,1.12]){
+    const drop=groundSet('drop',height,1,0),slice=groundSet('slice',height,1,0);
+    assert.ok(drop<slice && slice>height);
+    const spin=groundSet('topspin',height,1,.5);
+    assert.ok(spin>0 && spin<height && spin<groundSet('drive',height,1,.5));
+    assert.ok(groundSet('topspin',height,.5,0)>spin);
+  }
+  for(const style of ['drive','slice','drop','topspin','lob']){
+    assert.ok(groundSet(style,1.1,1,0)>groundSet(style,.36,1,0));
+  }
 });
 
 test('a late return joins the forward swing while an unplayed ball stays short of contact',()=>{

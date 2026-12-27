@@ -8,6 +8,26 @@ export function soleHeight(pitch:number) {
   return .04*Math.cos(pitch)+(pitch>0?.12:-.052)*Math.sin(pitch)
 }
 
+// The forefoot carries the turn. Offset the ankle by the change in the
+// toe's horizontal reach as the heel rises and the shoe turns in.
+export function pivotShoe(yaw:number,push:number,turn:number) {
+  const heading=yaw+turn
+  const reach=.12*Math.cos(push)-.04*Math.sin(push)
+  return {heading,x:.12*Math.sin(yaw)-reach*Math.sin(heading),
+    z:.12*Math.cos(yaw)-reach*Math.cos(heading)}
+}
+
+// Set the strings relative to the incoming ball in the player's frame.
+// A drop is caught with a short swing, a slice starts above the ball,
+// and a topspin drive loops down before brushing up through contact.
+export function groundSet(stroke:string|undefined,height:number,prepare:number,drive:number) {
+  if(stroke==='drop')return MathUtils.clamp(height+.18,.48,1.08)
+  if(stroke==='slice')return MathUtils.clamp(height+.36,.64,1.26)
+  const spin=stroke==='topspin'||stroke==='lob'
+  const set=MathUtils.clamp(height-(spin?.19:.12),.39,.94)
+  return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*Math.sin(Math.PI*drive)
+}
+
 // Cubic Hermite offset for the racquet head. The set and finish ease to
 // rest, but the incoming and outgoing curves share a velocity at impact.
 export function strokeOffset(u:number,seconds:number,after:boolean){

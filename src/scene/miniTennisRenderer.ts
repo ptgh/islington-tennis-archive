@@ -5,7 +5,7 @@ import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails,
 import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
-import { createSteps, racquetArc, returnDrive, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from './miniTennisMotion.ts'
+import { createSteps, groundSet, pivotShoe, racquetArc, returnDrive, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -19,7 +19,7 @@ type State = StadiumState & {
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Meeting; preview?:Meeting; strikeAt:number }
 }
 type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; focus:0|1|null; replay:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
-type Draw = (state:State, aim:Point|null, classic:boolean)=>void
+type Draw = (state:State, aim:Point|null, classic:boolean, adjusting?:boolean)=>void
 type Game = Window & { attachCourt?:(draw:Draw|null,elevation?:number,portrait?:number)=>Projection }
 const { smoothstep } = T.MathUtils
 const V = T.Vector3
@@ -621,7 +621,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const net=!!smash || stroke==='volley'
       const stepIn=net ? .095*Math.max(prepare,swing*(1-smoothstep(finishTime,.45,1))) : 0
       const lift=serve ? serve.lift/size : smash ? smash.lift*smashWeight/size : meet*T.MathUtils.clamp((target.y-1.52)*.54,0,.205)
-      const low=meet*(1-smoothstep(target.y,.19,.68))
+      // Get down to low groundstrokes during the turn. Waiting until the
+      // strings reach the ball leaves no time for the knees to extend.
+      const low=(meet+(net||overhead?0:.68*wind))*(1-smoothstep(target.y,.19,.68))
       // Stagger the server's feet. The receiver waits with knees flexed
       // and a hand on the throat until committing to a side.
       const stance=service?1-toss:0
@@ -644,6 +646,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         -s*(b.land.y-contact.y)*p.y/Math.max(1,Math.abs(b.land.x-contact.x)*p.x),-.55,.55) : 0
       const steer=line*swing*Math.sin(Math.PI*finishTime)
       const compact=stroke==='volley'||stroke==='drop'
+      const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish)
       const coil=service?.121*wind*(1-(serve?.toe??0)):.082*wind
       const load=coil+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend
@@ -653,7 +656,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step),
         -.17*sideways-.12*wing*wind+(overhead?.29*meet:0))
       const transfer=T.MathUtils.clamp(target.x*.22,-.14,.14)*meet
-      torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish)
+      torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish+.068*pivot)
         .sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
       // Sink into a wide plant rather than stretching a straight leg.
       // Ease out as the trailing shoe catches up under the hips.
@@ -693,21 +696,18 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // Bring the head up, drop it behind the shoulder, then extend.
         strings.set(.39+.17*toss-.24*drop,.68+.67*toss-.66*drop,.4-.53*toss-.27*drop).lerp(ball,rise)
       } else if(prepare){
-        const high=stroke==='slice'||stroke==='drop'
         const set=stroke==='smash'?new V(.4,1.53,-.15):
-          stroke==='volley'?new V(.47*wing,T.MathUtils.clamp(target.y+.14,.74,1.18),.42):new V(.72*wing,high?1.11:.62,.04-.17*wing)
+          stroke==='volley'?new V(.47*wing,T.MathUtils.clamp(target.y+.14,.74,1.18),.42):
+          stroke==='drop'?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),.29):
+          new V(.72*wing,groundSet(stroke,target.y,prepare,drive),.04-.17*wing)
         set.z+=.44*(1-wing*wing)
-        // Loop up on the unit turn and drop below the ball for topspin.
-        if(!high && !overhead && stroke!=='volley'){
-          set.y+=.32*Math.sin(Math.PI*prepare)-.16*(stroke==='topspin'?1:.5)*Math.sin(Math.PI*drive)
-        }
         strings.lerp(set,prepare).lerp(target,meet)
       }
       if(hit){
         const end=sliceServe?new V(-.54,.63,.55):overhead?new V(kick?.48:-.42,.55,.49):
           stroke==='volley'?new V(.41*wing,T.MathUtils.clamp(hit.y-.05,.62,1.06),.72):
-          stroke==='drop'?new V(.47*wing,.75,.54):
-          stroke==='slice'?new V(.54*wing,.49,.65):
+          stroke==='drop'?new V(.47*wing,T.MathUtils.clamp(hit.y+.02,.31,1.02),.54):
+          stroke==='slice'?new V(.54*wing,T.MathUtils.clamp(hit.y-.14,.27,.76),.65):
           stroke==='lob'?new V(.16*wing,1.36,.57):new V(-.47*wing,stroke==='topspin'?1.19:1.05,.38)
         hit.lerp(end,through)
         const arc=Math.sin(Math.PI*through)
@@ -780,10 +780,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // its lift on top of the jump and bounce twice before landing.
         const stride=serve ? Math.max(shoe.lift*(1-serve.toe),lift) : shoe.lift+lift
         const clearance=stride+hop+.081*trail
-        // Raise the heel on the loaded side, pivoting about the toe.
-        const roll=push?.12*(1-Math.cos(push))+.04*Math.sin(push):0
-        const ankle=new V(shoe.x+roll*Math.sin(shoe.yaw),soleHeight(pitch)+clearance,
-          shoe.z+roll*Math.cos(shoe.yaw)-.16*trail)
+        // Unwind the outside foot with the hip. Let the stride take over
+        // as that shoe leaves the ground for recovery.
+        const turnIn=-side*pivot*Math.max(0,side*wing)*(1-smoothstep(shoe.lift,0,.08))
+        const {heading,x,z}=pivotShoe(shoe.yaw,push,turnIn)
+        const ankle=new V(shoe.x+x,soleHeight(pitch)+clearance,shoe.z+z-.16*trail)
         const hip=joint(.095*side,.4)
         // Let airborne shoes follow the rotating hips on a serve or
         // wide smash, keeping the knees slightly bent.
@@ -797,7 +798,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // heading. Adding bend straight ahead lengthened the trailing shin.
         const leg=direction.subVectors(ankle,hip)
         const bend=Math.sqrt(Math.max(.0006,.263**2-.25*leg.lengthSq()))
-        const pole=new V(Math.sin(shoe.yaw),0,Math.cos(shoe.yaw))
+        const pole=new V(Math.sin(heading),0,Math.cos(heading))
         knee.add(pole.projectOnPlane(leg).setLength(bend))
         thigh(hip,knee);calf(knee,ankle);foot.position.copy(ankle)
         shorts.position.copy(hip)
@@ -805,9 +806,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         shorts.quaternion.setFromUnitVectors(up,direction.subVectors(hip,knee).normalize())
         sock.position.copy(ankle)
         sock.quaternion.setFromUnitVectors(up,direction.subVectors(knee,ankle).normalize())
-        foot.rotation.set(pitch,shoe.yaw,0,'YXZ')
-        shade.position.set(ankle.x+.04*Math.sin(shoe.yaw),.002,ankle.z+.04*Math.cos(shoe.yaw))
-        shade.rotation.set(-Math.PI/2,shoe.yaw,0,'YXZ')
+        foot.rotation.set(pitch,heading,0,'YXZ')
+        shade.position.set(ankle.x+.04*Math.sin(heading),.002,ankle.z+.04*Math.cos(heading))
+        shade.rotation.set(-Math.PI/2,heading,0,'YXZ')
         shade.material.opacity=.24*(1-smoothstep(ankle.y-soleHeight(pitch),0,.09))
         const shoulder=side===1?shoulderPivot:joint(-.186,.78)
         const palm=side===1?hold:new V(-.23-.16*wind+.15*carry*turn,
@@ -819,8 +820,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           palm.lerp(new V(-.095,.76,.21),meet+.46*finish)
         }
         if(side<0 && !overhead && wing>0){
-          palm.lerp(new V(.14,.86,.42),wind*wing)
-          palm.lerp(new V(-.13,.78,.25),wing*(meet+.65*finish))
+          // The guide arm tracks the height of the feed, then draws
+          // towards the ribs to make space for the racquet to come through.
+          const height=T.MathUtils.clamp(target.y,.4,1.1)
+          palm.lerp(new V(.14,.64+.26*height,.46),wind*wing)
+          palm.lerp(new V(-.18,.57+.16*height,.36),wing*meet)
+          palm.lerp(new V(-.15,.79,.29),wing*finish)
         }
         if(side<0 && stroke==='slice' && !overhead)palm.lerp(new V(-.55,.81,-.12),finish)
         if(side<0 && stroke==='volley' && wing<0)palm.lerp(new V(-.53,.69,-.14),-wing*(meet+.75*finish))
@@ -830,9 +835,20 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           palm.lerp(new V(-.16,1.32,.26),b.held?0:smoothstep(b.t,0,Math.min(.22,strikeAt*.48)))
           palm.lerp(new V(-.095,.76,.21),rise)
         }
-        const support=!overhead && stroke!=='slice'?(stroke==='volley'?prepare*(1-accelerating):prepare+swing)*(1-wing)*.5:0
-        if(side<0 && (ready||support))palm.lerp(hold.clone().addScaledVector(axis,(.089+.06*ready)*racketScale),Math.min(1,ready+support))
-        if(side<0)palm.sub(shoulder).clampLength(0,span).add(shoulder)
+        // Guide a backhand slice by the throat, then release it into
+        // the cut. On a two-handed drive the second hand stays on the grip.
+        const cut=stroke==='slice'
+        const support=overhead?0:(stroke==='volley'||cut?prepare*(1-accelerating):prepare+swing)*(1-wing)*.5
+        if(side<0){
+          if(ready||support){
+            const gripAt=.089+.06*(cut ? Math.min(1,ready+support) : ready)
+            palm.lerp(hold.clone().addScaledVector(axis,gripAt*racketScale),Math.min(1,ready+support))
+            // Reach from the shoulder for the last few centimetres.
+            const reach=direction.subVectors(palm,shoulder)
+            shoulder.add(reach.setLength(T.MathUtils.clamp(reach.length()-span,0,.02)*support))
+          }
+          palm.sub(shoulder).clampLength(0,span).add(shoulder)
+        }
         const elbow=shoulder.clone().lerp(palm,.5)
         const arm=direction.subVectors(palm,shoulder)
         const flex=Math.sqrt(Math.max(.0006,.216**2-.25*arm.lengthSq()))
@@ -979,7 +995,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   }
   let stadium:ReturnType<typeof createMatchStadium>|undefined
   let hall:ReturnType<typeof indoorHall>|undefined,acrylic:T.CanvasTexture|undefined
-  function draw(state:State,target:Point|null,classic:boolean){
+  function draw(state:State,target:Point|null,classic:boolean,adjusting=false){
     if(canvas.hidden!==classic)canvas.hidden=classic
     const venue=state.match?state.venue:'local'
     if(current!==venue || immersive!==projection.immersive || paired!==!!state.twoPlayer || renderedElevation!==projection.elevation) {
@@ -1067,10 +1083,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const markerScale=(sprite:T.Sprite)=>size/pixelsPerUnit(sprite.position)
     aim.visible=focus==null && !!target && (paired || state.phase!=='rally' || b.by===1)
     box.visible=aim.visible && state.phase==='serve-wait'
-    guide.visible=aim.visible && state.phase!=='toss' && !state.queuedHit
+    const locked=state.queuedHit && !adjusting
+    guide.visible=aim.visible && state.phase!=='toss' && !locked
     if(aim.visible && target) {
       aim.position.set(target.x*projection.x,.012,target.y*projection.y)
-      aim.scale.setScalar(markerScale(aim)*(state.queuedHit ? .8 : 1))
+      aim.scale.setScalar(markerScale(aim)*(locked ? .8 : 1))
       if(box.visible)box.position.set(3*Math.sign(target.x),.006,2.3*Math.sign(target.y))
       if(guide.visible){
         const from=box.visible ? b : b.meet??b.preview??state.who[1-b.by]

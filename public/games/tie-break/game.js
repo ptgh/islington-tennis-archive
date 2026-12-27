@@ -1,5 +1,5 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, serveDragTarget, canQueueReturn, volleyContact,
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, dragTarget, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
@@ -216,13 +216,13 @@ const run = document.getElementById('run');
 const heldKeys = new Set();
 const padRun = [null,null];
 let touchRun, pads = [null,null], pairing = false, padLost = false;
-let serveDrag = null;
+let aimDrag = null;
 const hasBoth = () => !pads.includes(null);
 const endOf = i => i ? -1 : 1;
 const playerNames = () => G.twoPlayer ? ['P1','P2'] : ['You','Rival'];
 const victory = i => G.twoPlayer ? playerNames()[i] + ' wins' : i ? 'Rival wins' : 'You win';
 function releaseFeet() {
-  serveDrag = null;
+  aimDrag = null;
   padRun.fill(null);
   touchRun = null;
   heldKeys.clear();
@@ -332,6 +332,7 @@ const botSpeed = () => G.match ? opponents[G.level].speed : 4.2;
 
 /* ---------- points ---------- */
 function startPoint() {
+  aimDrag = null;
   const n = totalPoints();
   G.collection = null;
   G.bounce = null;
@@ -503,11 +504,7 @@ function botReturn() {
 function selectedTarget(serve = false, i = 0) {
   // Re-centre for the short keyboard window between a serve and the return.
   const start = G.follow ? { x: -8.4, y: 0 } : { x: -SHOT_X, y: G.twoPlayer && !serve ? 0 : -G.side * 2.3 };
-  const target = pointerTarget(G.who[i].aimPoint ?? start, serve, G.side);
-  if (G.match && !serve) {
-    if (G.who[i].shot === 'drop') target.x = Math.max(-4.6,target.x);
-    if (G.who[i].shot === 'lob') target.x = Math.min(-7.5,target.x);
-  }
+  const target = pointerTarget(G.who[i].aimPoint ?? start, serve, G.side, G.match && G.who[i].shot);
   target.x *= endOf(i);
   return target;
 }
@@ -571,6 +568,8 @@ function tap(point,i=0) {
     // Touch releases the pointer before the toss finishes. Lock the chosen spot now.
     G.shotTarget = selectedTarget(true,i);
     if (G.match) G.shotTarget.style = G.serve;
+    // A serve spot is too short for the next groundstroke.
+    if (embeddedCourt && G.match && !G.twoPlayer) G.who[i].aimPoint = null;
     G.autoServe = true;
     return toss();
   }
@@ -1038,7 +1037,7 @@ function draw() {
     else if (projection.focus !== null) drawLocator(target);
     // Display the recorded motion with the awarded score. No second
     // physics update, crowd cue, ball collection or scoring event.
-    courtRenderer(clip ? {...G,...clip.frame,collection:null,clap:0,timer:0} : G, target, !!G.classic);
+    courtRenderer(clip ? {...G,...clip.frame,collection:null,clap:0,timer:0} : G, target, !!G.classic, !!aimDrag);
   }
   if (models && !G.drill) {
     // The pixel surface is now just the input target. Clear it once on
@@ -1151,8 +1150,10 @@ function courtPoint(event) {
   if (closeUp && G.match && courtRenderer) {
     const box = locator.getBoundingClientRect();
     const u = (event.clientX-box.left)/box.width, v = (event.clientY-box.top)/box.height;
-    return u>=0 && u<=1 && v>=0 && v<=1
-      ? {x:(v-.5)*29,y:(.5-u)*16}
+    // Keep one scale for the whole drag, even if it leaves the inset.
+    const inset = aimDrag ? aimDrag.start.inset : u>=0 && u<=1 && v>=0 && v<=1;
+    return inset
+      ? {x:(v-.5)*29,y:(.5-u)*16,inset:true}
       : {x:-11+11*(event.clientY-rect.top)/rect.height,y:4.6-9.2*(event.clientX-rect.left)/rect.width};
   }
   if (projection.immersive && projection.pick) {
@@ -1166,17 +1167,28 @@ function courtPoint(event) {
 }
 function pointAt(event) {
   if (G.twoPlayer || replay.active) return;
+  if (embeddedCourt && G.match && G.phase === 'toss' && !G.server) return;
   const point = courtPoint(event);
-  if (serveDrag?.relative) {
-    G.who[0].aimPoint = serveDragTarget(serveDrag.start,point,serveDrag.target,G.side);
-  } else if (!embeddedCourt || !G.match || point.x < 0 || serveDrag) {
+  if (aimDrag) {
+    const {start,target,ball} = aimDrag;
+    if (ball !== G.ball || G.paused || G.ball.hit) return;
+    if (!target.serve && (!G.queuedHit || G.phase !== 'rally')) return;
+    // A tap can drift a couple of pixels as a finger lifts, especially
+    // noticeable on the small close-up inset.
+    if (aimDrag.still && Math.hypot(event.clientX-aimDrag.x,event.clientY-aimDrag.y)<3) return;
+    aimDrag.still = false;
+    const spot = dragTarget(start,point,target,G.side);
+    G.who[0].aimPoint = spot;
+    // Only adjust placement. Preserve the shot and original queue time.
+    if (!target.serve) Object.assign(G.shotTarget,spot);
+  } else if (!embeddedCourt || !G.match || point.x < 0) {
     // Crossing the near court to choose a shot mustn't pull aim into the net.
     G.who[0].aimPoint = point;
   }
   return point;
 }
 canvas.addEventListener('pointermove', event => {
-  if (serveDrag ? event.pointerId !== serveDrag.id : !event.isPrimary && !touchRun) return;
+  if (aimDrag ? event.pointerId !== aimDrag.id : !event.isPrimary && !touchRun) return;
   pointAt(event);
   if (G.paused || manualClock) draw();
 });
@@ -1185,27 +1197,31 @@ canvas.addEventListener('pointerleave', () => {
 });
 canvas.addEventListener('pointerdown', e => {
   // A second finger can hit while the first one is steering.
-  if (G.twoPlayer || serveDrag || e.button !== 0 || (!e.isPrimary && !touchRun)) return;
+  if (G.twoPlayer || aimDrag || e.button !== 0 || (!e.isPrimary && !touchRun)) return;
   e.preventDefault();
   canvas.focus({ preventScroll: true });
   const start = pointAt(e);
-  if (embeddedCourt && G.match && !G.paused && choosingServe() && start) {
-    serveDrag = { id:e.pointerId, start, relative:start.x>=0, target:selectedTarget(true) };
+  const adjustable = embeddedCourt && G.match && !G.paused && !!start;
+  const serve = adjustable && choosingServe();
+  const incoming = adjustable && G.phase === 'rally' && G.ball.by === 1 && !G.queuedHit;
+  // Queue on press so a last-second return never waits for release.
+  if (!serve) tap(G.who[0].aimPoint);
+  if (serve || (incoming && G.queuedHit)) {
+    aimDrag = { id:e.pointerId, start, ball:G.ball, target:serve ? selectedTarget(true) : {...G.shotTarget},
+      still:e.pointerType === 'touch', x:e.clientX, y:e.clientY };
     canvas.setPointerCapture(e.pointerId);
-  } else tap(G.who[0].aimPoint);
+  }
   draw();
 });
 canvas.addEventListener('pointerup', e => {
-  if (serveDrag?.id !== e.pointerId) return;
-  if (choosingServe() && !G.paused) {
-    pointAt(e);
-    tap();
-  }
-  serveDrag = null;
+  if (aimDrag?.id !== e.pointerId) return;
+  pointAt(e);
+  if (aimDrag.target.serve && choosingServe() && !G.paused) tap();
+  aimDrag = null;
   draw();
 });
 canvas.addEventListener('lostpointercapture', e => {
-  if (serveDrag?.id === e.pointerId) serveDrag = null;
+  if (aimDrag?.id === e.pointerId) aimDrag = null;
 });
 document.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keyboard; });
 document.addEventListener('keydown', e => {
@@ -1357,7 +1373,7 @@ function renderControls() {
   else if (G.match && G.phase === 'serve-wait') {
     const situation = pressure(G.match,playerNames());
     const action = G.twoPlayer ? G.status + ' · A / ✕' : G.server ? (G.faults ? 'Rival’s second serve' : 'Rival to serve') :
-      (G.faults ? 'Second serve · ' : '') + (usingPad ? 'A / ✕ to serve' : serveDrag ? 'Release to serve' :
+      (G.faults ? 'Second serve · ' : '') + (usingPad ? 'A / ✕ to serve' : aimDrag ? 'Release to serve' :
         coarsePointer.matches ? 'Tap or drag to serve' : 'Click, drag or press Space to serve');
     const sameServer = G.twoPlayer && situation.endsWith(' · ' + playerNames()[G.server]);
     hint = sameServer ? situation + (G.faults ? ' · Second serve' : '') + ' · A / ✕ to serve' :
@@ -1367,7 +1383,7 @@ function renderControls() {
   } else if (G.match && G.phase === 'rally') {
     hint = G.ball.by === 0 ? (G.rush ? 'Moving to the net' : 'Choose your next shot') :
       G.queuedHit ? (G.ball.volley ? 'Volley ready' : shotLabel(G.shotTarget.style) + ' queued') :
-      (usingPad ? 'Aim and press A / ✕' : coarsePointer.matches ? 'Tap a target' : 'Aim and hit') + (G.ball.volley ? ' to volley' : ' to return');
+      (usingPad ? 'Aim and press A / ✕' : coarsePointer.matches ? 'Tap or drag' : 'Aim and hit') + (G.ball.volley ? ' to volley' : ' to return');
   } else if (G.phase === 'serve-wait' && G.server === 0) {
     const action = coarsePointer.matches ? 'Tap the court' : 'Click the court or press Space';
     hint = G.faults ? 'Second serve · ' + action : action + ' to serve';

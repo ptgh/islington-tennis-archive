@@ -991,16 +991,21 @@ gate = model("parkGate", (.027, .13, .101), 73)
 fittings = model("gateFittings", (.55, .59, .49), 73)
 gate_trim = model("gateTrim", (.81, .69, .41), 73)
 for sign in (-1, 1):
-    board(gate, sign*.792, 1.19, .10, 2.38, .12)
-    board(gate, sign*.673, 1.092, .069, 2.10, .072)
-    board(gate_trim, sign*.792, 2.299, .11, .086, .134)
+    board(gate, sign*.792, 1.086, .10, 2.172, .12, bevel=0)
+    board(gate, sign*.673, 1.092, .069, 2.10, .072, bevel=0)
+    board(gate_trim, sign*.792, 2.118, .11, .086, .134, bevel=0)
 for z, height in [(.166, .247), (1.045, .063), (2.097, .084)]:
-    board(gate, 0, z, 1.283, height, .071)
+    board(gate, 0, z, 1.283, height, .071, bevel=0)
 rail(gate, [(-.64, .29), (-.556, .29), (.64, 1.979), (.64, 2.06)], .046, -.046)
+# The hinge pins bridge the gap between the leaf and the jamb. Turn the
+# end of the brass lever back towards the plate.
 for z in (.39, 1.84):
-    board(fittings, -.72, z, .195, .123, .152)
-board(fittings, .673, 1.068, .175, .245, .094, at=-.04)
-board(gate_trim, .581, 1.123, .224, .046, .077, at=-.119)
+    board(fittings, -.72, z, .195, .089, .098, bevel=0)
+    bmesh.ops.create_cone(fittings, cap_ends=True, segments=6, radius1=.037,
+        radius2=.037, depth=.182, matrix=Matrix.Translation((-.725, -.039, z)))
+board(fittings, .673, 1.068, .175, .245, .094, at=-.04, bevel=0)
+rail(gate_trim, [(.469, 1.05), (.51, 1.05), (.523, 1.10), (.693, 1.10),
+                 (.693, 1.146), (.49, 1.146)], .077, -.119)
 
 # King's Cross. A recessed pair of doors and a fanlight, with a segmented
 # stone arch and a projecting key. The six openings share this single bay.
@@ -1988,14 +1993,25 @@ def courtside_models():
         bmesh.ops.translate(fabric, vec=(0, 0, 2.7), verts=list(fabric.verts))
 
     # Keep the centre of the gate open between the two side panels.
-    screen = model("gateScreen", (.029, .128, .088), 400)
-    railcap = model("gateCoping", (.815, .728, .476), 400)
+    screen = model("gateScreen", (.029, .128, .088), 73)
+    railcap = model("gateCoping", (.815, .728, .476), 73)
     for side in [-1, 1]:
-        band(screen, side*1.128, .76, .58, 1.45, .139)
-        board(railcap, side*1.128, 1.49, .609, .073, .175)
+        # Recess the centre of the painted panel behind a bevelled stile.
+        loft(screen, [[(side*1.128 + u, y, .76 + v)
+                       for u, v in [(-w, -h), (w, -h), (w, h), (-w, h)]]
+                      for w, h, y in [(.29, .725, .069), (.29, .725, -.069),
+                                      (.205, .625, -.069), (.166, .574, -.033)]])
+        board(railcap, side*1.128, 1.49, .609, .073, .175, bevel=0)
         band(screen, side*1.395, 1.09, .075, 2.18, .108)
-    board(screen, 0, 2.255, 2.9, .191, .435, at=-.127, bevel=.047)
-    band(railcap, 0, 2.235, 2.898, .055, .046, -.35)
+    # Fold the roof down to a brass drip edge. Keep the projection within
+    # the original eaves so the same canopy clears the court windscreen.
+    courses(screen, [(2.16, -1.388, 1.388, -.243, .09),
+                     (2.244, -1.438, 1.438, -.342, .09),
+                     (2.28, -1.438, 1.438, -.342, .09),
+                     (2.38, -1.31, 1.31, -.122, .056)])
+    courses(railcap, [(2.203, -1.411, 1.411, -.297, .082),
+                      (2.242, -1.45, 1.45, -.373, .082),
+                      (2.261, -1.45, 1.45, -.373, .082)])
 
 
 courtside_models()

@@ -9,22 +9,24 @@ export function targetIsIn(target, side, courtWidth = 4.6) {
   return Math.abs(target.y) <= courtWidth && (!target.serve || Math.sign(target.y) === -side);
 }
 // A little margin keeps mouse and touch placement forgiving at the lines.
-export function pointerTarget(point, serve, side) {
+export function pointerTarget(point, serve, side, style) {
   const x = Number.isFinite(point.x) ? point.x : -7.2;
   const y = Number.isFinite(point.y) ? point.y : 0;
+  const deep = serve ? -5.2 : style === 'drop' ? -4.6 : -9.8;
+  const short = serve ? -3.4 : style === 'lob' ? -7.5 : -2.8;
   return {
-    x: Math.max(serve ? -5.2 : -9.8, Math.min(serve ? -3.4 : -2.8, x)),
+    x: Math.max(deep, Math.min(short, x)),
     y: serve ? -side * Math.max(.8, Math.min(3.8, -side * y)) : Math.max(-3.95, Math.min(3.95, y)),
     serve,
   };
 }
-// A drag from the near court adjusts the chosen serve at half speed.
-// Work in court coordinates so diagonal, portrait and full views agree.
-export function serveDragTarget(start, point, target, side) {
-  return pointerTarget({
+// Adjust from the original aim, never the last pointer event. The near
+// half gives fine control with the target clear of the player's thumb.
+export function dragTarget(start, point, target, side) {
+  return pointerTarget(start.x < 0 ? point : {
     x: target.x + (point.x - start.x) * .5,
     y: target.y + (point.y - start.y) * .5,
-  }, true, side);
+  }, target.serve, side, target.style);
 }
 // A click anywhere during the incoming flight readies exactly one return.
 export function canQueueReturn(phase, ball) {

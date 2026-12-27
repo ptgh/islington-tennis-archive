@@ -232,3 +232,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Highlighted the receiving service box and added five dots pointing into the lime sight. Tap the far court or drag from your own half at half speed and release to toss. Returns still fire on press. Checked placement in the diagonal, portrait and full views, plus the six-serve drill.
 - Rebuilt flower borders in Blender. Park path beds use 461 triangles each, down from 480 across 2,909 placements. Courtside planting fell from 382 to 372 triangles and club planters from 341 to 322.
 - The production build and 489 tests passed. Browser checks covered pointer cancellation, serves, manual movement, shot selection and replay. One local WebKit run failed during map start-up. Repeat runs passed. Phones and gamepads were simulated.
+
+## 27 December 2026 · Groundstrokes, return placement and court gates
+- Pivot the outside foot around the toe, bend earlier for a low ball and prepare the racquet at the incoming height. In six controlled feeds, 595 samples of ball flight, player positions, targets and scoring matched b133204.
+- Press to queue a return immediately. Hold and drag until release or contact to adjust placement. Dragging on your half moves the target at half speed. Keep the original shot and timing when picking the next shot. Keep the inset scale through the whole drag and clear serve aim before the first return.
+- Rebuilt the shared court entrance in Blender with a folded canopy, recessed panels, hinges and latch. Kept the original bounds and reduced each gate from 392 to 368 triangles.
+- The production build and all 493 tests passed. Browser checks covered portrait and landscape, close-up and full views, movement, replay, the six-serve drill and retrying a failed 3D load without a pixel court flash. Phones and gamepads were simulated. Physical devices remain untested.
