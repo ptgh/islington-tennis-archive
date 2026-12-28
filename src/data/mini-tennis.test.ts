@@ -1945,3 +1945,37 @@ test('a running lob brings the head below the face on the backhand and eases the
     assert.equal(previous,Math.PI/2);
   }
 });
+
+test('steering after a thumb wobble reaches the same inset target regardless of intermediate events',()=>{
+  for(const side of [-1,1])for(const touchHeight of [72,113,225])for(const style of ['serve','drop','lob']){
+    const start={x:4,y:0,inset:true,touchHeight},unit=29/touchHeight
+    const target={x:style==='lob'?-9:-4.5,y:-2*side,serve:style==='serve',style}
+    const steer=(path:number[])=>{
+      const drag={start,target,still:true,x:0,y:0}
+      return path.map(across=>moveDrag(drag,{...start,x:4+8*unit,y:-across*unit*side},side,
+        {clientX:across*side,clientY:8,pointerType:'touch',type:'pointermove'}))
+    }
+    const direct=steer([6,0]),sampled=steer([2,6,0])
+    assert.ok(Math.abs(sampled[1].y-direct[0].y)<1e-6)
+    assert.ok(Math.abs(sampled[2].y-target.y)<1e-6)
+    assert.ok(Math.abs(sampled[2].x-target.x-.4)<1e-6)
+    const edge=steer([2,50,49])
+    assert.ok(Math.abs(edge[2].y-edge[1].y-.5*unit*side)<1e-6)
+  }
+})
+
+test('diagonal recovery from a volley keeps the shoes apart when the runner brakes',()=>{
+  for(const fps of [30,60,75,120])for(const side of [-1,1]){
+    const update=createSteps();
+    let x=0,z=0;
+    for(let i=0;i<fps;i++){
+      const t=i/fps;
+      const step=4.15*Math.max(0,Math.min(1,t/.14,(.38-t)/.14))/fps;
+      x+=side*step;
+      z-=.25*step;
+      const advance=.095*Math.max(0,1-7*t);
+      const {feet:[a,b]}=update(t,x,z,side*advance,t<.12,advance);
+      assert.ok(Math.hypot(a.x-b.x,a.z-b.z,a.lift-b.lift)>.095,'shoe clearance through the turn');
+    }
+  }
+});

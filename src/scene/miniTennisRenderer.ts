@@ -909,7 +909,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const cut=stroke==='slice'||stroke==='volley'
       // Free the guide hand before the short volley punch so it can
       // counterbalance the block without snapping away from the throat.
-      const releaseWeight=block && plan ? smoothstep(until,.015,.17) : 1-accelerating
+      const releaseWeight=block && plan ? smoothstep(until,.015,.206) : 1-accelerating
       const support=(cut ? prepare*releaseWeight : prepare+swing)*backhand
       const weight=Math.min(1,guide+support)
       const gripAt=(.089+.05*(cut ? weight : guide))*racketScale
@@ -1000,7 +1000,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // arm behind the body to balance the long forward reach.
         // Pass outside the shoulder so the elbow stays open through the cut.
         if(side<0 && slice && backhand)palm.lerp(new V(-.51,.81,-.31),backhand*(finish+.62*meet))
-        if(side<0 && block && wing<0)palm.lerp(new V(-.5,.68-.16*low,-.1),-wing*(meet+.75*finish))
+        if(side<0 && block && wing<0){
+          // Open from the shoulder as the fingers leave the throat. Waiting
+          // for the punch folds the wrist back against the shoulder first.
+          const open=plan ? prepare*(1-releaseWeight) : meet+.75*finish
+          palm.lerp(new V(-.5,.68-.16*low,-.1),-wing*open)
+          if(plan)palm.x+=wing*.56*open*(1-open)
+        }
         if(side<0 && service){
           // Cradle the ball above the fingers, then release it on the toss.
           palm.set(ball.x,1.15/size-.052,ball.z)

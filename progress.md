@@ -363,3 +363,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Fine touch adjustments resist sideways drift during a depth change. In portrait and landscape emulation, a two-pixel sideways wobble moved the target about 0.10 court units, down from 0.26–0.27.
 - Map players take another shuffle on wider runs and keep the planted foot steadier. Rebuilt the shared Wimbledon and Queen’s seats in Blender with a contoured back and rolled front at the same triangle count.
 - Search brings the first matching item into view in Courts, Coaching, Gear and On tour. Checked phone layouts in emulated WebKit and Chromium. All 552 tests and the production build passed.
+
+## 28 December 2026 · Wide volleys and the turn back to centre
+- Both players keep separate shoe tracks through touchdown, return to a balanced stance after diagonal runs and open the free arm earlier on a backhand volley. In 1,024 simulated recoveries, 52 previously fell below the spacing threshold. All now pass. Across 92 recorded feeds, player positions, targets, ball, landing and scores matched.
+- Touch steering now returns to the starting line after a small wobble, a longer drag and a reversal. Checked serves, lobs, drops and queued shots in portrait and landscape Chromium emulation.
+- Map and club players watch the bounce while their shoulders turn. The shared Blender kit has a folded collar and twin stripes at the same triangle count.
+- Reopening a diary entry from Whole world brings the city pin into focus. WebKit and Chromium checks covered five screen sizes each. The production build and all 555 tests passed.

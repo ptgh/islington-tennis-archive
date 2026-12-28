@@ -487,3 +487,37 @@ test('moving the camera target preserves lighting direction and night lighting s
   assert.ok(sun.color.b > sun.color.r)
   assert.deepEqual(sun.target.position.toArray(), b.toArray())
 })
+
+test('both map players follow the flight and dip their heads for the bounce at either court scale', () => {
+  for (const scale of [.1, 1.25]) {
+    const court = { center:new THREE.Vector3(12,0,-4), scale, rotation:-.67, halfLength:11.8, singles:4.1 }
+    const life = createTownLife([court], [], () => new THREE.Vector3(), [], false)
+    const meshes: THREE.InstancedMesh[] = []
+    life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
+    const joints = meshes.find(m => m.geometry.type === 'SphereGeometry')!
+    const matrix = new THREE.Matrix4(), heads: number[] = []
+    for (let i = 0; i < joints.count; i++) {
+      joints.getMatrixAt(i, matrix)
+      const size = new THREE.Vector3().setFromMatrixScale(matrix).divideScalar(scale)
+      if (size.distanceTo(new THREE.Vector3(.105,.105,.105)) < .0001) heads.push(i)
+    }
+    assert.equal(heads.length, 2)
+    const gaze = (index:number) => {
+      joints.getMatrixAt(index, matrix)
+      return new THREE.Vector3(0,0,1).transformDirection(matrix)
+    }
+    const previous = heads.map(gaze)
+    for (let frame = 1; frame <= 8*96; frame++) {
+      life.animate(1/60, true, false)
+      for (const [i, head] of heads.entries()) {
+        const looking = gaze(head)
+        assert.ok(looking.angleTo(previous[i]) < .12, 'keep the gaze steady through the shoulder turn')
+        if (frame%96 === 42) assert.ok(looking.y > 0, 'look up over the net')
+        if (frame%96 === 73 && Math.floor(frame/96)%2 !== i) assert.ok(looking.y < -.06, 'watch the bounce')
+        previous[i] = looking
+      }
+    }
+    life.animate(1, false, false)
+    assert.deepEqual(heads.map(gaze), previous)
+  }
+})

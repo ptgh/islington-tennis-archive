@@ -2749,15 +2749,24 @@ def rally_models():
                 (.592, .155, .108, .002), (.728, .196, .129, .008),
                 (.786, .211, .131, .01), (.824, .199, .115, .009),
                 (.855, .154, .098, .006), (.889, .082, .068, .005)], 12)
+    # The waistband and twin stripes follow the twelve facets of the polo.
     oval(whites, [(.476, .169, .117, 0), (.496, .165, .114, 0)], 12)
-    oval(whites, [(.755, .206, .133, .009), (.767, .209, .134, .01)], 12)
-    oval(whites, [(.857, .156, .103, .006), (.886, .099, .079, .007),
-                  (.911, .079, .07, .009)], 12)
+    oval(whites, [(.747, .204, .133, .009), (.752, .205, .133, .009)], 12)
+    oval(whites, [(.759, .207, .134, .009), (.77, .21, .134, .01)], 12)
+
+    # Cut the collar back at the shoulders. Fold each point down over
+    # the chest and leave the placket clear between the two lapels.
+    collar = [
+        [(.011, -.111, .865), (.059, -.144, .808), (.057, -.132, .811), (.011, -.097, .864)],
+        [(.039, -.068, .897), (.095, -.103, .853), (.089, -.078, .854), (.028, -.041, .895)],
+        [(.067, -.042, .91), (.106, -.064, .872), (.097, -.046, .868), (.042, -.025, .902)],
+        [(.079, -.006, .911), (.112, -.006, .88), (.103, -.006, .875), (.049, 0, .903)],
+        [(.069, .032, .911), (.098, .04, .88), (.091, .031, .875), (.042, .025, .903)],
+        [(.039, .055, .911), (.056, .071, .88), (.051, .058, .875), (.024, .042, .903)],
+        [(0, .062, .911), (0, .082, .88), (0, .067, .875), (0, .049, .903)],
+    ]
+    loft(whites, collar + [[(-x, y, z) for x, y, z in row] for row in collar[-2::-1]])
     for s in (-1, 1):
-        # Roll each collar tip down the front of the shirt.
-        loft(whites, [[(s*x, y+dy, z) for x, y, z in
-                       ((.005, -.1, .87), (.081, -.061, .893), (.064, -.13, .812))]
-                      for dy in (-.007, .007)])
         # The map keeps these fixed trouser legs in its whites batch.
         loft(fixed, [[(s*x, y, z) for x, y in ((seam, -.096), (.114, -.108), (w-.018, -.082),
                                              (w, 0), (w-.018, .082), (.114, .108), (seam, .096))]
@@ -3364,6 +3373,12 @@ for name, (mesh, bm) in parts.items():
         bm.normal_update()
         for face in list(bm.faces):
             if abs(face.normal.z) > .87:
+                bm.faces.remove(face)
+    if name == "rallyWhites":
+        # Remove the buried caps of the waistband and chest stripes
+        # after orienting the fabric outwards.
+        for face in list(bm.faces):
+            if len(face.verts) == 12:
                 bm.faces.remove(face)
     if name == "standBracket":
         # Both ends terminate inside the tier and pan.

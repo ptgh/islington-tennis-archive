@@ -371,6 +371,7 @@ export function createSteps(){
         foot.fromYaw=foot.lift=foot.pitch=foot.air=0
       }
     }else if(dt>0){
+      const [a,b]=feet, leftAir=a.air, rightAir=b.air
       const speed=travel/dt, run=Math.min(1,speed/4.2)
       const lateral=dx/(travel||1), forward=dz/(travel||1)
       const ease=1-Math.exp(-dt*18)
@@ -438,8 +439,11 @@ export function createSteps(){
         // When both feet need to move, open the stance in the direction
         // of travel first. Keep the rig's left and right indices stable.
         const leadX=.06*dx/dt,leadZ=.06*dz/dt
+        // After a cut both shoes can be on one side of the hips. Move the
+        // inside foot first so the support shoe has space to settle.
+        const rightFirst=leadX>0 || (leadX===0 && b.x<0)
         for(let i=0;i<2;i++){
-          const foot=feet[leadX>0 ? 1-i : i]
+          const foot=feet[rightFirst ? 1-i : i]
           // On a volley the opposite foot steps into the shot. Offset the
           // whole stance so the other foot can keep its existing foothold.
           const tx=foot.side*.194+leadX,tz=advance-foot.side*stance+leadZ
@@ -465,7 +469,10 @@ export function createSteps(){
             // impact. Hold it through the block unless still chasing.
             const gap=Math.hypot(foot.x-tx,foot.z-tz)
             if(adjusting || (brace && speed<.75 && gap<.23))continue
-            if(!stepIn && !narrow && !twisted && gap<(plant?.155:.086))continue
+            // A slightly wider, square landing can take weight straight
+            // away. Don't lift it again just to pull it closer to the hip.
+            const settled=speed<.1 && foot.side*foot.x>.194 && Math.abs(foot.z-tz)<.08
+            if(!stepIn && !narrow && !twisted && gap<(plant?.155:settled?.13:.086))continue
             takeOff(foot)
             adjusting=true
           }
@@ -475,15 +482,19 @@ export function createSteps(){
         }
         moving=false
       }
-      // Give the recovering foot room to pass a loaded or crossing shoe.
-      const [a,b]=feet, sx=b.x-a.x, sz=b.z-a.z, gap=Math.hypot(sx,sz)
-      if(gap<.115 && (a.air || b.air)){
-        const scale=Math.min(.115-gap,dt*3)/(gap||1)
-        const weight=a.air ? b.air ? .5 : 1 : 0
-        a.x-=sx*scale*weight
-        a.z-=sz*scale*weight
-        b.x+=sx*scale*(1-weight)
-        b.z+=sz*scale*(1-weight)
+      // Keep separate tracks across the direction the shoes point. Pushing
+      // radially apart lets a swinging foot flip sides when braking diagonally.
+      const sx=b.x-a.x, sz=b.z-a.z
+      const yaw=(a.yaw+b.yaw)*.5, right=Math.cos(yaw), back=-Math.sin(yaw)
+      const gap=sx*right+sz*back
+      // Include the touchdown frame before the foothold becomes fixed.
+      if(gap<.115 && (a.air || b.air || leftAir || rightAir)){
+        const shift=.115-gap
+        const weight=a.air && b.air ? .5 : a.air || (!b.air && leftAir) ? 1 : 0
+        a.x-=right*shift*weight
+        a.z-=back*shift*weight
+        b.x+=right*shift*(1-weight)
+        b.z+=back*shift*(1-weight)
       }
     }
     return {feet,turn,pace,step:Math.cos(phase*2*Math.PI)*pace}

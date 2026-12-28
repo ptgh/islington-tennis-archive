@@ -19,7 +19,7 @@ type Figure = {
   knees: THREE.Group[]
   phase: number
 }
-type Player = Figure & { grip: THREE.Object3D; feet: THREE.Object3D[]; hittingArm: number }
+type Player = Figure & { head: THREE.Group; grip: THREE.Object3D; feet: THREE.Object3D[]; hittingArm: number }
 type Courtside = { seat: THREE.Matrix4; role: 'park' | 'wimbledon' | 'queens' }
 type BallCrew = { club: 'wimbledon' | 'queens'; frame: THREE.Matrix4; doubles: number; fenceZ: number }
 export type RallyCourt = {
@@ -101,19 +101,26 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     return node
   }
 
-  function figure(shirt: string, phase: number, racket = false): Figure {
+  function figure(shirt: string, phase: number, head?: THREE.Group): Figure {
     const body = new THREE.Group()
     activity.add(body)
+    const racket = !!head
+    if (head) {
+      head.position.y = 1.035
+      body.add(head)
+    }
+    const face = head ?? body, y = head ? 0 : 1.035
     const skin = ['#a66f4c', '#dbaf84', '#815b43', '#c58e68'][figures.length % 4]
     const hair = ['#493e34', '#75634b', '#c2ae85', '#393d37', '#b1ada1'][figures.length % 5]
     part(body, roundParts, skin, 0, .935, 0, .052, .045, .052)
-    part(body, roundParts, skin, 0, 1.035, 0, .105, .105, .105)
+    part(face, roundParts, skin, 0, y, 0, .105, .105, .105)
     // Opaque hair masses share the existing batch; no face textures or extra
     // draw calls. Different cuts break up the repeated bare-head silhouette.
     const cap = racket && figures.length % 2 === 0
-    part(body, roundParts, cap ? '#f6efd9' : hair, -.006, 1.105, -.010, .106, .055, .103)
-    if(figures.length%3!==1)part(body, roundParts, hair, 0, 1.04, -.075, .090, .080, .040)
-    if(figures.length%3===2)part(body, roundParts, hair, 0, 1.015, -.125, .045, .065, .050)
+    part(face, roundParts, cap ? '#f6efd9' : hair, -.006, y+.07, -.010, .106, .055, .103)
+    if (cap) part(face, roundParts, '#f6efd9', 0, y+.049, .086, .092, .011, .067)
+    if(figures.length%3!==1)part(face, roundParts, hair, 0, y+.005, -.075, .090, .080, .040)
+    if(figures.length%3===2)part(face, roundParts, hair, 0, y-.02, -.125, .045, .065, .050)
     const legColour = racket ? skin : ['#536154','#455c69','#736653'][figures.length%3]
     if (racket) {
       part(body, shirtParts, shirt, 0, 0, 0)
@@ -149,10 +156,11 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
   }
 
   function player(shirt: string, phase: number, hittingArm: number): Player {
-    const person = figure(shirt, phase, true)
+    const head = new THREE.Group()
+    const person = figure(shirt, phase, head)
     const grip = part(person.elbows[hittingArm], racketParts, '#ffffff', 0, -.16, .005)
     const feet = person.knees.map(knee => part(knee, shoeParts, '#ffffff', 0, -.176, 0))
-    return { ...person, grip, feet, hittingArm }
+    return { ...person, head, grip, feet, hittingArm }
   }
 
   // The furniture is in metres even where rally players are enlarged. Use
@@ -332,7 +340,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
   })
 
   let activityTime = 0
-  const sight = new THREE.Vector3()
+  const sight = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
   function updateActivity(time: number) {
     for (const match of matches) {
       const { flight, stanceZ, hitX, stanceX } = match
@@ -428,6 +436,18 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
           head.rotation.set(-.58*Math.atan2(sight.y,Math.hypot(sight.x,sight.z)),
             .74*Math.atan2(sight.x,sight.z),0,'YXZ')
         }
+      }
+      // Track the bounce in each player's turning frame. Let the shoulders
+      // turn past the ball without twisting the neck on the follow-through.
+      for (let i = 0; i < match.players.length; i++) {
+        const {root, head} = match.players[i]
+        if (!root.scale.x) continue
+        const forward = match.rotation + i * Math.PI
+        sight.subVectors(match.ball.position, root.position).applyAxisAngle(up, -forward)
+          .divideScalar(match.scale).sub(head.position)
+        const yaw = Math.atan2(sight.x, Math.hypot(.85, sight.z)) - (root.rotation.y - forward)
+        const tilt = Math.atan2(sight.y, Math.hypot(sight.x, sight.z))
+        head.rotation.set(-.58*tilt, THREE.MathUtils.clamp(.8*yaw, -1, 1), 0, 'YXZ')
       }
       if (match.spectators?.root.visible) match.spectators.follow(match.ball.position,time,point?.dead)
       if (match.watcher) {

@@ -43,17 +43,24 @@ export function moveDrag(drag, point, side, pointer) {
     const {clientX:x,clientY:y} = pointer;
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
     if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<3) return;
-    // Use the fine depth scale for incidental sideways travel too. Once
-    // the thumb steers across the inset, keep full speed even on reversal.
-    if (drag.still) drag.thumbX = drag.start.touchHeight ? drag.x : undefined;
-    if (drag.thumbX !== undefined && Math.abs(x-drag.thumbX)>=3) drag.thumbX = undefined;
+    if (drag.still) drag.thumb = drag.start.touchHeight ? {x:drag.x, aim:drag.target.y} : undefined;
     drag.still = false;
     drag.x = x;
     drag.y = y;
   }
-  const {start,target} = drag;
-  const spot = dragTarget(start,point,target,side,drag.thumbX !== undefined);
+  const {start,target,thumb} = drag;
+  const spot = dragTarget(start,point,target,side,!!thumb);
   if (start.relative || start.x >= 0) {
+    // Show small wobbles at fine speed. Track the full sideways motion
+    // from touchdown too, so steering back to centre cancels the wobble
+    // regardless of how many intermediate moves the phone reported.
+    if (thumb) {
+      thumb.aim = dragTarget(start,point,{...target,y:thumb.aim},side).y;
+      if (Math.abs(drag.x-thumb.x)>=3) {
+        spot.y = thumb.aim;
+        drag.thumb = undefined;
+      }
+    }
     drag.start = {...point,relative:true};
     drag.target = {...target,...spot};
   }
