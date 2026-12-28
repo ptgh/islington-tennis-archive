@@ -11,6 +11,10 @@ export function courtSound(context) {
     if (context.state !== 'closed') bank.set(name,take);
   }
   for (const name of ['strike','bounce','applause']) load(name).catch(() => {});
+  function track(source) {
+    playing.add(source);
+    source.onended = () => playing.delete(source);
+  }
   function clear() {
     for (const source of playing) source.stop();
     playing.clear();
@@ -23,10 +27,10 @@ export function courtSound(context) {
     const hit = kind === 'serve' || kind === 'hit';
     const name = applause ? 'applause' : hit ? 'strike' : 'bounce';
     const buffer = bank.get(name);
-    if (!buffer) return;
+    if (!buffer) return false;
     const b = game.ball, now = context.currentTime;
     const source = context.createBufferSource(), gain = context.createGain();
-    const filter = context.createBiquadFilter(), pan = context.createStereoPanner();
+    const filter = context.createBiquadFilter(), pan = context.createStereoPanner?.();
     source.buffer = buffer;
     const count = hit ? 4 : 3;
     const take = ((last.get(name) ?? 0) + 1 + Math.floor(Math.random()*(count-1))) % count;
@@ -40,17 +44,20 @@ export function courtSound(context) {
       : hit ? (.68+.6*speed)*(b.by ? .76 : 1) : net ? .22 : intensity*(grass ? .47 : .7);
     filter.type = 'lowpass';
     filter.frequency.value = applause ? 13000 : hit ? 7600 + speed*6200 : net ? 830 : grass ? 1400 : 2950;
-    pan.pan.value = applause ? 0 : Math.max(-.55, Math.min(.55, (game.baseline ? 0 : b.x*.029)-b.y*.05));
+    if (pan) pan.pan.value = applause ? 0 : Math.max(-.55, Math.min(.55, (game.baseline ? 0 : b.x*.029)-b.y*.05));
     const t = now + (applause ? .13 : 0);
     const duration = applause ? Math.min(buffer.duration/rate, game.clap) : (slot-.005)/rate;
     gain.gain.setValueAtTime(level,t);
     gain.gain.setValueAtTime(level,t+duration*(applause ? .46 : .8));
     gain.gain.linearRampToValueAtTime(0,t+duration);
-    source.connect(filter).connect(pan).connect(gain).connect(context.destination);
-    playing.add(source);
-    source.onended = () => playing.delete(source);
+    source.connect(filter);
+    if (pan) filter.connect(pan);
+    (pan || filter).connect(gain);
+    gain.connect(context.destination);
     source.start(t,applause ? 0 : slot*take);
     source.stop(t+duration);
+    track(source);
+    return true;
   }
-  return { play, clear };
+  return { play, clear, track };
 }

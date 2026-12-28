@@ -14,6 +14,30 @@ const {MAP_EDGE,serverForPoint,matchWinner,targetIsIn,pointerTarget,dragTarget,m
 
 const {pointReplay}=await import(new URL('../../public/games/tie-break/replay.js',import.meta.url).href);
 
+const {courtSound}=await import(new URL('../../public/games/tie-break/courtSound.js',import.meta.url).href);
+
+test('missing court recordings signal an impact fallback, and muting stops only active sources',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>new Response(new Uint8Array([0])));
+  let decodes=0;
+  const effects=courtSound({async decodeAudioData(){decodes++; throw Error('unavailable codec');}});
+  const game={venue:'local',faults:0};
+  assert.equal(effects.play('serve',1,game),false);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(decodes,3);
+  for(const kind of ['serve','hit','net','bounce'])assert.equal(effects.play(kind,1,game),false);
+  assert.equal(effects.play('point',1,game),undefined);
+  assert.equal(effects.play('point',1,{venue:'wimbledon',faults:2}),undefined);
+
+  let stopped=0;
+  const finished={stop:()=>assert.fail('already finished'),onended:()=>{}};
+  effects.track(finished);
+  finished.onended();
+  effects.track({stop:()=>stopped++});
+  effects.clear();
+  effects.clear();
+  assert.equal(stopped,1);
+});
+
 test('a long point replays the last stroke at half speed with the original contact, then shows the landing',()=>{
   const replay=pointReplay();
   const contact={x:10,y:2,z:1};

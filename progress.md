@@ -381,3 +381,8 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Drives and topspin shots extend longer before the elbows fold. The hitting hand unwinds more gradually after a slice or drop. Ball, landing, targets, player positions and scores matched the previous release across 92 recorded returns and 11,268 frames.
 - Touch aiming near a line no longer carries a small wobble into the next turn. The Blender racquet has a tapered guard and wrapped grip with 16 fewer triangles. The shared bench gained rounded arms at the same triangle count.
 - Club links reveal the selected On tour heading and keep compatible filters. Checked both London clubs and simulated portrait and short landscape layouts in Chromium and WebKit. The production build and all 561 tests passed.
+
+## 28 December 2026 · Mobile browser sound
+- Sound remains opt-in. The button confirms a running context with a short bounce, offers Retry sound after a blocked start and recovers interrupted or closed sessions during play.
+- The game requests playback only for enabled, running audio when the browser session is automatic. Mute, pause and page exit release it. Existing impact synthesis covers delayed or failed recordings. Local venues and double faults stay free of applause.
+- The build and 562 tests passed. In simulated mobile WebKit and Chromium the embedded match produced a measurable serve signal with and without working clip decoding. Tested interruptions, retry, pause, mute and page exit. The analyser used a silent output and simulated audio session policy. Physical iPhone speaker and Silent mode behaviour remain unverified.

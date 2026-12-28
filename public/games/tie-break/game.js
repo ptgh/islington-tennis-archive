@@ -583,7 +583,7 @@ function returnShot(target,by=0) {
 function tap(point,i=0) {
   if (G.paused) { setPaused(false); return; }
   if (replay.active) return finishReplay(true);
-  ensureAudio();
+  if (audio?.state !== 'running') ensureAudio();
   if (G.phase === 'over') {
     if (G.timer > .5) resetMatch(G.drill ? retryRing(G.misses, point) : undefined);
     return;
@@ -1296,9 +1296,13 @@ canvas.addEventListener('pointerdown', e => {
   draw();
 });
 canvas.addEventListener('pointerup', e => {
-  if (aimDrag?.id !== e.pointerId) return;
-  pointAt(e);
-  if (aimDrag.target.serve && choosingServe() && !G.paused) tap();
+  const aiming = aimDrag?.id === e.pointerId;
+  if (aiming) pointAt(e);
+  // Touch release may grant permission even when pointerdown did not.
+  // A serve already resumes audio inside tap().
+  if (aiming && aimDrag.target.serve && choosingServe() && !G.paused) tap();
+  else if (!muted && audio?.state !== 'running') ensureAudio();
+  if (!aiming) return;
   aimDrag = null;
   draw();
 });
@@ -1363,16 +1367,68 @@ document.addEventListener('keydown', e => {
 
 /* ---------- sound ---------- */
 let audio = null, muted = true, noiseBuffer = null, effects = null;
-function ensureAudio() {
-  if (muted) return;
-  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
-  const AC = window.AudioContext || window.webkitAudioContext;
-  if (!AC) return;
-  try { audio = new AC(); } catch { return; }
-  effects = courtSound(audio);
-  noiseBuffer = audio.createBuffer(1, audio.sampleRate / 4, audio.sampleRate);
-  const data = noiseBuffer.getChannelData(0);
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+let previewBounce = false, ownsPlayback = false;
+function mediaPlayback(enable) {
+  // Use the media channel only for explicitly enabled game audio. Some
+  // phones silence default Web Audio even with media volume turned up.
+  if (!enable && !ownsPlayback) return;
+  try {
+    const session = navigator.audioSession;
+    if (enable && session?.type === 'auto') {
+      session.type = 'playback';
+      ownsPlayback = true;
+    } else if (!enable && ownsPlayback) {
+      if (session?.type === 'playback') session.type = 'auto';
+      ownsPlayback = false;
+    }
+  } catch { /* Optional API. Keep Web Audio available. */ }
+}
+function updateSound() {
+  // Stay muted until the first explicit request succeeds. Court touches
+  // can recover an interrupted session, but cannot opt in after a failure.
+  if (previewBounce && audio?.state === 'running' && !G.paused) muted = false;
+  const active = !muted && !G.paused && audio?.state === 'running';
+  const retry = (previewBounce || !muted) && !G.paused && !active;
+  const label = retry ? 'Retry sound' : muted ? 'Turn sound on' : 'Turn sound off';
+  muteButton.setAttribute('aria-label', label);
+  muteButton.title = label;
+  muteButton.querySelector('span').textContent = retry ? label : muted ? 'Sound off' : G.paused ? 'Paused' : 'Sound on';
+  muteButton.setAttribute('aria-pressed', String(!muted && !retry));
+  mediaPlayback(active);
+  if (active && previewBounce) {
+    previewBounce = false;
+    sound('bounce', .55);
+  }
+}
+function ensureAudio(preview = false) {
+  if (G.paused || (muted && !preview)) return;
+  if (preview) previewBounce = true;
+  let opening;
+  try {
+    if (!audio || audio.state === 'closed') {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      opening = new AC();
+      noiseBuffer = opening.createBuffer(1, opening.sampleRate / 4, opening.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      effects = courtSound(opening);
+      audio = opening;
+      audio.onstatechange = updateSound;
+    }
+    // Resume inside the gesture, including a newly suspended context and
+    // Safari's interrupted state. A blocked request can stay pending.
+    audio.resume().then(updateSound, updateSound);
+  } catch {
+    // Discard partial setup rather than exposing a running but silent context.
+    if (opening && opening !== audio) opening.close().catch(() => {});
+  }
+  updateSound();
+}
+function suspendSound() {
+  previewBounce = false;
+  effects?.clear();
+  if (audio && audio.state !== 'closed') audio.suspend().catch(() => {});
+  updateSound();
 }
 function burst(at, length, level, freq) {
   const src = audio.createBufferSource(), gain = audio.createGain(), filter = audio.createBiquadFilter();
@@ -1382,10 +1438,17 @@ function burst(at, length, level, freq) {
   gain.gain.exponentialRampToValueAtTime(.0005, at + length);
   src.connect(filter).connect(gain).connect(audio.destination);
   src.start(at); src.stop(at + length + .01);
+  effects.track(src);
 }
 function sound(kind, amount = .6) {
-  if (!audio || muted) return;
-  if (!G.classic) return effects.play(kind,amount,G);
+  if (muted || G.paused || audio?.state !== 'running') return;
+  // Use the existing impact synthesis while the clips load or if decoding
+  // fails. Keep the 3D game's venue-specific applause rules.
+  if (!G.classic) {
+    try { if (effects.play(kind,amount,G)) return; }
+    catch { /* A failed clip must not interrupt play. */ }
+    if (kind === 'point') return;
+  }
   const now = audio.currentTime;
   if (kind === 'point' && amount > .6) {
     for (let k = 0; k < 9; k++) burst(now + .05 + k * .09 + Math.random() * .05, .05, .05 + Math.random() * .05, 1500 + Math.random() * 1200);
@@ -1406,16 +1469,17 @@ function sound(kind, amount = .6) {
   gain.gain.exponentialRampToValueAtTime(.0005, now + spec[2]);
   osc.connect(gain).connect(audio.destination);
   osc.start(now); osc.stop(now + spec[2] + .01);
+  effects.track(osc);
 }
 const muteButton = document.getElementById('mute');
 muteButton.addEventListener('click', event => {
-  muted = !muted;
-  muteButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
-  muteButton.title = muted ? 'Turn sound on' : 'Turn sound off';
-  muteButton.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
-  if (!muted && !G.paused) ensureAudio();
-  else { effects?.clear(); audio?.suspend(); }
-  muteButton.setAttribute('aria-pressed', String(!muted));
+  if (G.paused) {
+    muted = !muted;
+    updateSound();
+  } else if (!muted && audio?.state === 'running') {
+    muted = true;
+    suspendSound();
+  } else ensureAudio(true);
   // Keep arrows and Space on the court after a tap or click. Keyboard
   // activation has zero click detail and should leave focus on Sound.
   if (event.detail > 0 && embeddedCourt && G.match && !G.twoPlayer && !G.paused) canvas.focus({preventScroll:true});
@@ -1508,7 +1572,7 @@ function setPaused(value) {
   pauseButton.querySelector('span').textContent = value ? 'Resume' : 'Pause';
   canvas.setAttribute('aria-label', value ? 'Mini tennis paused' : 'Mini tennis court');
   if (raf) cancelAnimationFrame(raf); raf = 0; accumulator = 0; renderControls();
-  if (value) audio?.suspend(); else { if (!muted) ensureAudio(); schedule(); }
+  if (value) suspendSound(); else { if (!muted) ensureAudio(); schedule(); }
 }
 function finishReplay(skip) {
   replay.reset();
@@ -1807,7 +1871,10 @@ window.addEventListener('blur', () => {
   try { if (window.parent !== window && window.parent.document.hasFocus()) return; } catch { /* Other origins cannot share focus state. */ }
   if (G.phase !== 'over' || replay.active) setPaused(true);
 });
-window.addEventListener('pagehide', () => { cancelAnimationFrame(raf); audio?.close(); });
+window.addEventListener('pagehide', () => {
+  setPaused(true);
+  if (audio && audio.state !== 'closed') audio.close().catch(() => {});
+});
 document.addEventListener('courtviewchange',()=>{fitCourt();draw();});
 // Switching back to a local pitch can resize the iframe but leave the
 // stage the same size once the broadcast padding has gone.
