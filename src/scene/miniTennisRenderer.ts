@@ -6,7 +6,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -24,6 +24,8 @@ type Draw = (state:State, aim:Point|null, classic:boolean, adjusting?:boolean)=>
 type Game = Window & { attachCourt?:(draw:Draw|null,elevation?:number,portrait?:number)=>Projection }
 const { smoothstep } = T.MathUtils
 const V = T.Vector3
+const look=(v:Point)=>T.MathUtils.clamp(Math.atan2(v.x,Math.max(.38,v.z)),-.84,.84)
+const tilt=(v:Point)=>T.MathUtils.clamp(Math.atan2(v.y-1.04,Math.max(.52,Math.hypot(v.x,v.z))),-.49,.91)
 
 // Texture the inset once. The markings and the hit test use the same axes.
 function paintCourt(surface:string) {
@@ -599,6 +601,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const steps=createSteps()
     let contact:Point|undefined, impact=new V(), previous=-1, crouch=0, sideways=0, forward=0, guiding=1
     let sideOfBall:number|undefined, lastReach:Meeting|undefined, reachTime=0, turnStart=0
+    let headTurn=0,headNod=0
     const reachPoint=new V()
     return (state:State,p:Projection)=>{
       const person=state.who[i],b=state.ball,s=i?1:-1
@@ -617,6 +620,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         lastReach=undefined
         sideOfBall=undefined
         guiding=1
+        headTurn=headNod=0
         crouch=sideways=forward=0
       }
       const dt=reset ? 0 : T.MathUtils.clamp(state.time-previous,0,.08)
@@ -779,14 +783,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const riseFromFeet=soleHeight(heel)-.04+hop-crouch
       torso.position.y+=riseFromFeet
 
-      // Keep the eyes at contact for the first part of the follow-through.
-      // The shoulders are already turning as the eyes pick up the flight.
-      const gaze=hit ? hit.clone().lerp(ball,smoothstep(finishTime,.26,.82)) : ball
-      const look=T.MathUtils.clamp(Math.atan2(gaze.x,Math.max(.38,gaze.z)),-.84,.84)
-      const tilt=T.MathUtils.clamp(Math.atan2(gaze.y-1.04,Math.max(.52,Math.hypot(gaze.x,gaze.z))),-.49,.91)
-      const track=1-Math.exp(-dt*18)
-      head.rotation.set(T.MathUtils.lerp(head.rotation.x,-.69*tilt-.55*torso.rotation.x,track),
-        T.MathUtils.lerp(head.rotation.y,.73*look-.68*torso.rotation.y,track),-.72*torso.rotation.z,'YXZ')
+      // Blend sight angles before the follow-through moves the frame
+      // away from the impact point. Track fast departures without a jerk.
+      const followBall=smoothstep(finishTime,.3,.95)
+      const track=1-Math.exp(-dt*(hit?14:18))
+      headTurn=T.MathUtils.lerp(headTurn,.73*(hit?T.MathUtils.lerp(look(hit),look(ball),followBall):look(ball)),track)
+      headNod=T.MathUtils.lerp(headNod,-.69*(hit?T.MathUtils.lerp(tilt(hit),tilt(ball),followBall):tilt(ball)),track)
 
       // Wind up on the incoming side. Let the string bed meet the ball,
       // then finish across the body, high on spin and short for a volley.
@@ -897,13 +899,15 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Two .216 segments leave a little flex at .428. Reach with the
       // shoulder and transfer weight instead of lengthening the forearm.
       const span=.428
-      lean.setLength(T.MathUtils.clamp(lean.length()-span+.023*wide,0,.25)*meet)
+      lean.setLength(T.MathUtils.clamp(shoulderReach(lean.length()+.023*wide,span),0,.25)*meet)
       shoulderPivot.add(lean)
       // Let the chest tip into a stretch while keeping the hips nearer
       // the planted foot. Preserve the solved hitting shoulder exactly.
       torso.rotation.x+=lean.z
       torso.rotation.z-=lean.x
       torso.position.add(direction.subVectors(shoulderPivot,joint(.186,.78)))
+      // Allow the shoulders to turn beneath a steady head.
+      head.rotation.set(headNod-.62*torso.rotation.x,headTurn-.8*torso.rotation.y,-.72*torso.rotation.z,'YXZ')
       // Keep both hands together when a shuffle turns into a backhand.
       // Allow a few frames to bring the free arm back after braking.
       guiding+=T.MathUtils.clamp(rest.guide-guiding,-8*dt,7*dt)
@@ -1026,7 +1030,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
             else if(hit && !overhead)recoverGuide(palm,weight)
             // Reach from the shoulder for the last few centimetres.
             const reach=direction.subVectors(palm,shoulder)
-            shoulder.add(reach.setLength(T.MathUtils.clamp(reach.length()-span,0,.048)*weight))
+            shoulder.add(reach.setLength(T.MathUtils.clamp(shoulderReach(reach.length(),span),0,.048)*weight))
           }
           palm.sub(shoulder).clampLength(0,span).add(shoulder)
           secondGrip.visible=weight>.8 && palm.distanceToSquared(gripPoint)<.018**2

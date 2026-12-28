@@ -40,12 +40,21 @@ export function moveDrag(drag, point, side, pointer) {
   if (pointer) {
     // A thumb can drift a couple of CSS pixels on lift, enough to move
     // the inset target visibly. Keep every live adjustment once moving.
-    const {clientX:x,clientY:y} = pointer;
+    let {clientX:x,clientY:y} = pointer;
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
     if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<3) return;
     if (drag.still) drag.thumb = drag.start.touchHeight ? {
       x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
     } : undefined;
+    // Keep a final nudge along the active inset axis without letting
+    // lift drift engage the other axis at full speed.
+    if (lifting && drag.thumb?.along && Math.abs(x-drag.x)<3) {
+      x = drag.x;
+      point = {...point,y:drag.start.y};
+    } else if (lifting && drag.thumb?.across && Math.abs(y-drag.y)<3) {
+      y = drag.y;
+      point = {...point,x:drag.start.x};
+    }
     drag.still = false;
     drag.x = x;
     drag.y = y;

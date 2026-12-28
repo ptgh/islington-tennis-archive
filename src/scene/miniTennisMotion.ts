@@ -213,6 +213,16 @@ export function serveWrist(hold:Vector3,shoulder:Vector3,toss:number,drop:number
   return hold
 }
 
+// Lead the last part of the reach with the shoulder. A hard stop at
+// full arm span straightens the elbow in a single frame. Join the two
+// parts of the reach with a quadratic tangent to both.
+export function shoulderReach(distance:number,span:number) {
+  const extra=distance-span
+  const ease=.064
+  if(extra>=ease)return extra
+  return Math.max(0,extra+ease)**2/(4*ease)
+}
+
 // As the hand draws back in, the preferred elbow direction can briefly
 // line up with the arm and reverse. Limit the swivel around the arm, not
 // the motion of the hand. The elbow stays on the same two-bone circle.
@@ -303,6 +313,9 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
 export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {
   if(side===1)bevel.set(0,-.88,-.48)
   else bevel.set(0,1,-.08)
+  // The upper hand travels back up the handle during recovery. Keep
+  // the heel on its bevel until the fingers begin to release.
+  if(side<0)support=Math.sqrt(support)
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,.08,.85))
 }
 
@@ -471,7 +484,9 @@ export function createSteps(){
           if(moving && foot.air){
             // A stop just before touchdown should not drag that foot to
             // neutral. Let it take the weight until the other shoe lands.
-            if(foot.air>.9 && speed<.55 && foot.side*foot.x>.1){
+            // When both shoes are airborne the leading one can still
+            // be under the hips. Land there and open on the next step.
+            if(foot.air>.9 && speed<.55 && (foot.side*foot.x>.1 || foot===landing)){
               foot.x-=dx
               foot.z-=dz
               foot.air=foot.pitch=foot.lift=0

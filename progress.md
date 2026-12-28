@@ -386,3 +386,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Sound remains opt-in. The button confirms a running context with a short bounce, offers Retry sound after a blocked start and recovers interrupted or closed sessions during play.
 - The game requests playback only for enabled, running audio when the browser session is automatic. Mute, pause and page exit release it. Existing impact synthesis covers delayed or failed recordings. Local venues and double faults stay free of applause.
 - The build and 562 tests passed. In simulated mobile WebKit and Chromium the embedded match produced a measurable serve signal with and without working clip decoding. Tested interruptions, retry, pause, mute and page exit. The analyser used a silent output and simulated audio session policy. Physical iPhone speaker and Silent mode behaviour remain unverified.
+
+## 28 December 2026 · Landing and balance
+- Both players land the descending shoe under the hip after a late stop and open the stance on the following step. Checked 654 two-foot flight landings at 30, 60, 75 and 120 fps.
+- The shoulders extend gradually, the upper hand stays on its bevel longer and the head tracks the ball independently of the shoulder turn. Compared 92 returns with the previous motion across 11,268 frames. Player locations, targets, ball, landings and scores matched.
+- A thumb lifting after an inset drag can still adjust depth without a one-pixel wobble moving the aim sideways. Blender court kits gained a bag zip and flared spare grips. Roof fans gained guard stays and louvre supports. Each model fits the 300-triangle budget.
+- London icons fit short landscape views. Returning to On tour reveals the chosen city and keeps menu focus. Verified nine simulated WebKit sizes and three Chromium sizes. All 566 tests and the production build passed.

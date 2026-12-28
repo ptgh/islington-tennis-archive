@@ -456,7 +456,8 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     try{return readTourFavourites(localStorage.getItem(tourKey));}catch{return [];}
   });
   const [saveError,setSaveError]=useState(false);
-  const [eventId,setEventId]=useState(()=>upcomingTournaments(now)[0]?.id??'');
+  // The first listed event is the preview until a visitor picks a destination.
+  const [eventId,setEventId]=useState('');
   const upcoming=upcomingTournaments(now);
   const favourites=upcoming.filter(t=>saved.includes(t.id));
   const months=view==='season'?tourMonths(upcoming):[];
@@ -500,7 +501,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     }else dialog?.querySelector<HTMLButtonElement>('.close-button')?.focus({preventScroll:true});
     return()=>{dialog?.close();if(returnFocus instanceof HTMLElement&&returnFocus.isConnected)returnFocus.focus({preventScroll:true});};
   },[]);
-  function switchView(next:AtlasView){
+  function switchView(next:AtlasView,linkedEvent?:string){
     // Tapping On tour again returns to the selected destination, which
     // can sit below the fold when the phone is turned sideways.
     if(next==='season'&&view==='season'&&selected){browseMap();return;}
@@ -509,6 +510,12 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     setView(next);
     contentRef.current?.scrollTo({top:0});
     dialogRef.current?.querySelector<HTMLButtonElement>(`[data-view="${next}"]`)?.focus({preventScroll:true});
+    // Keep the tool row visible on first visit. On return, bring a chosen
+    // city into view on short screens without taking focus from the menu.
+    if(linkedEvent)revealEvent(linkedEvent);
+    else if(next==='season'&&eventId)requestAnimationFrame(()=>{
+      contentRef.current?.querySelector('.atlas-city[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+    });
   }
   function showIndoor(){setProposal(undefined);plan.visit('islington-tennis-centre');setLocalView('courts');switchView('local');}
   function pickBooking(id:string,start?:CourtStart,request?:BookingProposal){
@@ -560,8 +567,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     if(!events.includes(event))setFilter('all');
     if(month&&!spansMonth(event,month))setMonth('');
     if(tourQuery&&!searchTournaments([event],tourQuery).length)setTourQuery('');
-    switchView('season');
-    revealEvent(id);
+    switchView('season',id);
   }
   function browseMap(stop?:Tournament|'world'){
     // A region opens its map. Only a city or diary entry should take the

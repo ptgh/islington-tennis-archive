@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -381,6 +381,29 @@ test('a lifting thumb keeps the last visible aim without filtering fine adjustme
     assert.equal(move(78,'pointerup','mouse').y,1-8*step);
   }
 });
+
+test('lifting after an inset adjustment keeps the quiet axis steady during a final nudge',()=>{
+  for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const style of ['serve','drop','lob','drive','topspin','slice']){
+    const unit=29/touchHeight,start={x:5,y:0,inset:true,touchHeight}
+    const serve=style==='serve',target={x:serve||style==='drop'?-4:style==='lob'?-9:-7.2,y:-side,serve,style}
+    for(const depth of [true,false]){
+      const quiet=depth?'y':'x',active=depth?'x':'y'
+      const steer=(offset:number,type:string)=>{
+        const drag={start,target,still:true,x:0,y:0}
+        const move=(travel:number,drift:number,event:string)=>{
+          const dx=depth?travel:drift,dy=-side*(depth?drift:travel)
+          return moveDrag(drag,{...start,x:start.x+dx*unit,y:dy*unit},side,
+            {clientX:-dy,clientY:dx,pointerType:'touch',type:event})
+        }
+        return [move(8,2,'pointermove'),move(12,offset,type)]
+      }
+      const [prior,lift]=steer(3,'pointerup')
+      assert.equal(lift[quiet],prior[quiet])
+      assert.equal(lift[active],steer(3,'pointermove')[1][active])
+      assert.deepEqual(steer(5,'pointerup'),steer(5,'pointermove'),'keep intentional diagonal steering')
+    }
+  }
+})
 
 test('changing placement keeps the original lob deep and drop shot short',()=>{
   for(const side of [1,-1])for(const x of [7,-8]){
@@ -2117,4 +2140,61 @@ test('drives extend through contact before wrapping and a slice releases the bev
     last=roll;
   }
   assert.equal(last,Math.PI/2);
+});
+
+test('a late stop with both feet airborne lands under the hip before reopening the stance',()=>{
+  for(const fps of [30,60,75,120])for(const side of [-1,1]){
+    let landings=0;
+    for(let stop=34;stop<100;stop++){
+      const step=createSteps();
+      let tick=0,x=0;
+      const feet=step(0,0,0,0,false).feet;
+      for(let frame=1;frame<=fps;frame++){
+        const time=tick/150, start=x;
+        const shoe=feet[0].air>feet[1].air?feet[0]:feet[1];
+        const check=feet.every(f=>f.air>0) && shoe.air>.9;
+        const mark=x+shoe.x,depth=shoe.z;
+        for(;tick<Math.floor(frame*150/fps);tick++){
+          x+=side*4.2*Math.max(0,Math.min(1,tick/21,(stop-tick)/18))/150;
+        }
+        step(tick/150,x,0,0,false);
+        if(check && Math.abs(x-start)<.55*(tick/150-time)){
+          assert.equal(shoe.air,0);
+          assert.ok(Math.hypot(x+shoe.x-mark,shoe.z-depth)<.01,'hold the descending shoe on its mark');
+          landings++;
+        }
+      }
+      assert.ok(feet.every(f=>f.side*f.x>.12 && f.lift<1e-6));
+    }
+    assert.ok(landings>0);
+  }
+});
+
+test('the guiding hand keeps its bevel longer than the lower hand during backhand recovery',()=>{
+  const frame=new Object3D();
+  frame.rotation.set(.2,.4,2.5);
+  const wrist=new Vector3(0,0,-1).applyQuaternion(frame.quaternion);
+  for(const side of [-1,1]){
+    const at=(weight:number)=>backhandGrip(wrist.clone(),frame.quaternion,side,weight);
+    assert.deepEqual(at(0),wrist);
+    assert.equal(at(.75).distanceTo(at(1))<1e-6,side<0);
+    assert.ok(at(.24).distanceTo(at(1))>at(.5).distanceTo(at(1)));
+  }
+});
+
+test('the shoulder starts extending before the arm straightens and preserves full reach',()=>{
+  const span=.428;
+  assert.equal(shoulderReach(.3,span),0);
+  assert.equal(shoulderReach(.61,span),.61-span);
+  let previous=0;
+  for(let i=0;i<=200;i++){
+    const distance=.328+i/1000;
+    const reach=shoulderReach(distance,span);
+    assert.ok(reach>=previous && reach-previous<=.001001);
+    assert.ok(distance-reach<=span+1e-8);
+    previous=reach;
+  }
+  const centred=shoulderReach(span,span);
+  assert.ok(centred>0 && centred<.02);
+  assert.ok(Math.abs(2*centred-shoulderReach(span-.001,span)-shoulderReach(span+.001,span))<.00001);
 });

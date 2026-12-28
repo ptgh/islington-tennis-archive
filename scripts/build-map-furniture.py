@@ -595,7 +595,12 @@ for end, sign in [(-.84, -1), (-.12, 1)]:
     straps.faces.new([straps.verts.new(p) for p in edge[::sign]])
     sections.insert(0 if sign < 0 else len(sections), edge)
 for i, (a,b) in enumerate(zip(sections, sections[1:])):
+    # One continuous canvas panel against the bench back. The webbing
+    # terminates at its upper seam, leaving four triangles for the zip.
+    if 1 <= i <= 3:
+        a, b = a[:-1], b[:-1]
     bag_band(straps if i % 2 else bag, a, b)
+bag_band(bag, sections[1][-2:], sections[4][-2:])
 
 # The handle ends tuck into the webbing. Fold the contrasting binding
 # over each shoulder, with a shallow zipped pocket between the straps.
@@ -613,6 +618,12 @@ def binding(at, slope):
 
 for y, slope in [(-.645, -.014), (-.315, .014)]:
     bag_band(piping, binding(y-.009, slope), binding(y+.009, slope))
+# Centre the track beneath the handle and turn the pull towards the
+# court. Both lie above the crown and clear of the two shoulder bands.
+straps.faces.new([straps.verts.new((x, y, .794)) for x, y in
+                  [(-.05, -.615), (-.02, -.615), (-.02, -.345), (-.05, -.345)]])
+piping.faces.new([piping.verts.new((x, y, .798)) for x, y in
+                  [(-.03, -.395), (-.042, -.374), (-.095, -.395), (-.079, -.428)]])
 for mesh, x, low, high, heel, lip in [(straps, -.214, .544, .682, .123, .104),
                                      (piping, -.217, .633, .649, .095, .093)]:
     mesh.faces.new([mesh.verts.new((x+.19*(.694-z), y-.48, z))
@@ -648,6 +659,7 @@ def face_up(mesh, corners, z):
     mesh.faces.new([mesh.verts.new((x, y, z)) for x, y in corners])
 
 # 69 cm frame, elliptical head, split throat and a contrasting wrap.
+# Carry the ivory of the grip up to both shoulders of the beam.
 rim = []
 for i in range(14):
     a = tau * i / 14
@@ -656,15 +668,21 @@ for i in range(14):
 for i, current in enumerate(rim):
     prev = rim[i-1]
     for j in (0, 1):
-        hoop.faces.new((prev[j], prev[j+1], current[j+1], current[j]))
+        face = (prev[j], prev[j+1], current[j+1], current[j])
+        if i in (1, 7) and j == 0:
+            cord.faces.new([cord.verts.new(v.co) for v in face])
+        else:
+            hoop.faces.new(face)
 for side in (-1, 1):
-    face_up(hoop, [(side*x, y) for x, y in ((0, .18), (.021, .18), (.10, .425), (.078, .42))], .505)
-rail(cord, [(-.019, .484), (.019, .484), (.019, .513), (-.019, .513)], .205, .1075)
+    face_up(hoop, [(side*x, y) for x, y in ((0, .207), (.016, .207), (.10, .425), (.078, .42))], .505)
+# Flare the butt towards the end tape. Both spare frames use this grip.
+loft(cord, [[(x, y, z) for x, z in [(-w, .484), (w, .484), (w, .513), (-w, .513)]]
+            for y, w in [(.005, .024), (.21, .017)]])
 bmesh.ops.recalc_face_normals(cord, faces=list(cord.faces))
 # Binding tape at the butt and throat. Cut each string just inside the
 # outer rim so the shorter crosses still meet the faceted frame.
-for y, offset in [(.006, 0), (.175, .012)]:
-    face_up(hoop, [(-.02, y), (.02, y+offset), (.02, y+offset+.021), (-.02, y+.021)], .515)
+for y, offset, w in [(.006, 0, .023), (.175, .012, .017)]:
+    face_up(hoop, [(-w, y), (w, y+offset), (w, y+offset+.021), (-w, y+.021)], .515)
 for k in range(6):
     x = (k-2.5)*.032
     dy = .151*sqrt(1-(x/.119)**2)
@@ -754,6 +772,9 @@ board(intake, 0, .08, 1.95, .16, 1.95, bevel=0)
 board(casing, 0, 1.04, 2.06, .12, 2.06, bevel=.045)
 for bm in (casing, intake):
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+for face in list(intake.faces):
+    if face.normal.z < -.99:
+        intake.faces.remove(face)
 
 
 def extractor_face(bm, turn, points):
@@ -778,6 +799,9 @@ def vent_panel(turn):
     for h in (.36, .55, .74):
         extractor_face(vanes, turn, ((-.74, -.91, h), (.74, -.91, h),
                                      (.74, -.78, h+.06), (-.74, -.78, h+.06)))
+    # A pressed centre rib supports the louvre ends on each face.
+    for x, y, u, v in [(-.046, -.91, 0, -.941), (0, -.941, .046, -.91)]:
+        extractor_face(casing, turn, ((x, y, .25), (u, v, .25), (u, v, .89), (x, y, .89)))
 
 
 for i in range(4):
@@ -808,12 +832,14 @@ for i in range(6):
 outer, inner = rim(casing, .545, 1.29), rim(casing, .51, 1.29)
 for i in range(12):
     casing.faces.new((outer[i-1], outer[i], inner[i], inner[i-1]))
-# Four flat stays meet the midpoints of the polygonal guard and lip.
-guard_edge, lip_edge = .545*cos(tau/24), .785*cos(tau/24)
+# Four paired stays run from the outer lip to the hub over the blades.
+guard_edge, inside, lip_edge = [r*cos(tau/24) for r in (.545, .51, .785)]
 for i in range(4):
     turn = Matrix.Rotation(i*tau/4 + tau/24, 3, 'Z')
     extractor_face(casing, turn, ((guard_edge, -.023, 1.29), (lip_edge, -.023, 1.28),
                                   (lip_edge, .023, 1.28), (guard_edge, .023, 1.29)))
+    extractor_face(casing, turn, ((.13, -.023, 1.262), (inside, -.023, 1.29),
+                                  (inside, .023, 1.29), (.13, .023, 1.262)))
 
 # Umpire chair faces the net along -X. One folding A-frame, six treads,
 # slatted seat and a high writing shelf. Keep the feet within the apron.
