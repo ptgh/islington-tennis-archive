@@ -8,13 +8,15 @@ export const boroughGeography = geography
 const [west,south,east,north]=geography.bbox
 const nw=projectPoint(west,north),se=projectPoint(east,south)
 export const boroughBounds={minX:nw[0],minZ:nw[1],maxX:se[0],maxZ:se[1]}
-// The overview keeps its original extent. Allow the camera into the adjoining
-// York Bridge survey only, easing back to the regular edge at either end.
+// The image includes the York Bridge strip. Only that part of the western
+// edge extends past the main survey, for both camera travel and edge fading.
 const [parkWest,parkSouth,,parkNorth]=geography.yorkBridge
 const [parkX,parkTop]=projectPoint(parkWest,parkNorth)
 const parkBottom=projectPoint(parkWest,parkSouth)[1]
+export const overviewBounds={...boroughBounds,minX:parkX}
+export const yorkBridgeEdge={top:parkTop,bottom:parkBottom,taper:9}
 export function westernLimit(z:number){
- const t=Math.max(0,Math.min(1,(z-parkTop)/9,(parkBottom-z)/9))
+ const t=Math.max(0,Math.min(1,Math.min(z-parkTop,parkBottom-z)/yorkBridgeEdge.taper))
  return nw[0]+(parkX-nw[0])*t*t*(3-2*t)
 }
 export const boroughCourts=geography.courts.map(court=>{

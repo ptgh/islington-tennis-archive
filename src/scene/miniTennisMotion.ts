@@ -73,10 +73,18 @@ export function touchStep(drop:boolean,prepare:number,meet:number,finish:number)
   }
 }
 
-// Plant a shorter step for a drive. Keep some flex as the weight leaves
-// the outside leg, then extend through the finish.
+// Plant a shorter step for drives and lobs. Keep some flex as the weight
+// leaves the outside leg, then extend through the finish.
 export function driveStep(prepare:number,meet:number,finish:number) {
   return {advance:.043*Math.max(prepare,meet+.55*finish),bend:.036*meet}
+}
+
+// Lower the two-handed lob beside the shoulder before returning to ready.
+// A straight path takes the strings across the player's eyes on the run.
+export function recoverLob(strings:Vector3,backhand:number,swing:number) {
+  const arc=4*backhand*swing*(1-swing)
+  strings.x-=.2*arc
+  strings.y-=.16*arc
 }
 
 // Read a dipping pass during the split step. Lower the player with the
@@ -260,7 +268,9 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   if(stroke==='drive'||stroke==='topspin')weight=Math.sqrt(weight)
   if(stroke==='slice'||stroke==='lob'||stroke==='drop'||stroke==='volley')bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
-  return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(weight,.14,.76))
+  // Ease out over the full recovery as the high lob head comes down.
+  const grip=stroke==='lob'?smoothstep(weight,0,.85):smoothstep(weight,.14,.76)
+  return wrist.lerp(bevel.applyQuaternion(frame),grip)
 }
 
 export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {

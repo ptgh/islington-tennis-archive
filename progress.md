@@ -338,3 +338,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Kept miniature players’ feet planted through borough and Atlas swings. Refined the courtside towels and paving in Blender within the same triangle budget. Repeat exports matched.
 - Joined the borough outline at corners, improved day and night label contrast and moved City of London clear of the boundary.
 - The phone hub restores focus and scroll position. The On tour diary count jumps to the first matching event on short screens. All 538 tests and the production build passed. Phone checks used emulation. Physical iPhone play remains untested.
+
+## 28 December 2026 · York Bridge, court labels and lobs
+- Rebuilt the desktop and phone maps from all 300 source cells. Included the York Bridge extension behind the twelve Regent’s Park courts. Preserved courtyard openings, joined street edges, separated nearby court names and aligned the Atlas distance map with the wider image.
+- Updated the Blender rooftop extractors across the borough and both clubs without increasing triangle count. Repeat mesh exports and overview bakes matched.
+- Both players plant through the lob and recover with a steadier grip. The two-handed finish clears the face. A single arrow tap now makes a smaller adjustment before a lob or drop shot. Eight matched replays cover both hands and both wings.
+- On phones the court count jumps to results and Tour map returns to the event pin. Separated closely spaced German tour labels. All 542 tests and the production build passed. Phone checks used browser emulation.

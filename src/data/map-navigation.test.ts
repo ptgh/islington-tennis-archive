@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { clubCourtEye,clubOverviewEye,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
+import { clubCourtEye,clubOverviewEye,courtLabelLayout,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
 
 test('the borough overview eases away from Highbury and leaves a manual pan or orbit alone',()=>{
@@ -31,6 +31,26 @@ test('the borough overview eases away from Highbury and leaves a manual pan or o
  zoom(.4);
  assert.deepEqual(target,panned);
 });
+
+test('close court names clear the other dot and stagger when the edge blocks a side',()=>{
+ const waterlow={x:296,y:365,labelWidth:116},channing={x:346,y:380,labelWidth:178}
+ const pair=courtLabelLayout(1376,0,[],[waterlow,channing])
+ assert.deepEqual(pair.map(p=>[p.left,p.shift]),[[true,0],[false,0]])
+ assert.ok(pair.every(p=>p.box))
+ const [hill,school]=courtLabelLayout(390,0,[],[{x:39,y:547,labelWidth:122},{x:95,y:556,labelWidth:209}])
+ assert.ok(hill.box&&school.box&&hill.box.bottom<=school.box.top)
+ assert.equal(hill.left,false)
+})
+
+test('a crowded court keeps its dot and restores the name once clear of the directory and pins',()=>{
+ const site={x:545,y:200,labelWidth:160}
+ const pin={left:617,right:723,top:164,bottom:242}
+ assert.equal(courtLabelLayout(900,420,[pin],[site])[0].box,null)
+ assert.equal(courtLabelLayout(900,0,[pin],[site])[0].left,true)
+ const clear=courtLabelLayout(900,420,[],[site])[0]
+ assert.ok(clear.box&&clear.box.left>site.x)
+ assert.equal(clear.shift,0)
+})
 
 test('station names yield to court pins, neighbouring signs and the viewport edge',()=>{
  const stop=(x:number,y=80)=>({x,y,labelWidth:72})

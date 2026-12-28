@@ -1349,7 +1349,10 @@ document.addEventListener('keydown', e => {
     const target = adjustableTarget(0,true);
     if (target) {
       e.preventDefault();
-      const fine = G.match && !e.repeat && (target.serve || G.queuedHit);
+      // A normal tap covers a third of the drop shot's depth range. Allow
+      // fine placement before committing, keeping full travel on key repeat.
+      const style = currentShot(0);
+      const fine = G.match && !e.repeat && (target.serve || G.queuedHit || style === 'lob' || style === 'drop');
       setAim(0,moveAim(target,e.key,G.side,fine,courtRenderer && G.match && !G.baseline && projection));
       draw();
     }

@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -1788,5 +1788,32 @@ test('a lob lifts outside the shoulder and stays clear of the eyes through the f
       assert.ok(wing*Math.cos(angle)*.353>.16);
     }
     assert.ok(rise>.8);
+  }
+});
+
+test('a running lob brings the head below the face on the backhand and eases the grip on the forehand',()=>{
+  for(const fps of [30,60,120]){
+    const high=new Vector3(-.52,1.28,.5);
+    const run=racquetCarry(1,1,0);
+    const ready=new Vector3(run.x,run.y,run.z);
+    const frame=new Object3D(), wrist=new Vector3(0,-1,0);
+    let previous=0;
+    for(let tick=0;tick<=fps/2;tick++){
+      const {weight,through}=strokeTiming(.35+2*tick/fps,'lob',false);
+      const straight=ready.clone().lerp(high,weight);
+      const strings=straight.clone();
+      recoverLob(strings,0,weight);
+      assert.deepEqual(strings,straight,'no pull across the body on a forehand');
+      recoverLob(strings,1,weight);
+      if(weight===1 || weight===0)assert.deepEqual(strings,straight);
+      if(Math.abs(strings.x)<.2)assert.ok(strings.y<.9);
+      // Leave room below the 24 rad/s wrist limit for elbow movement.
+      const hold=weight*(1-through)+.72*weight*through;
+      const hand=singleGrip(wrist.clone(),frame.quaternion,'lob',hold);
+      const roll=Math.atan2(-hand.y,-hand.z);
+      assert.ok(roll>=previous && (roll-previous)*fps<18);
+      previous=roll;
+    }
+    assert.equal(previous,Math.PI/2);
   }
 });

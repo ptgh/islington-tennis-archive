@@ -742,15 +742,38 @@ board(stone, 0, 3.24, 6.82, .13, 1.18, at=-.59, bevel=.045)
 casing = model("extractorCase", (.45, .50, .47), 31)
 intake = model("extractorIntake", (.045, .073, .07), 31)
 vanes = model("extractorVanes", (.23, .30, .28), 31)
-board(intake, 0, .08, 1.95, .16, 1.95, bevel=.035)
-board(casing, 0, .57, 1.82, .84, 1.82, bevel=.07)
+board(intake, 0, .08, 1.95, .16, 1.95, bevel=0)
 board(casing, 0, 1.04, 2.06, .12, 2.06, bevel=.045)
-for side in (-1, 1):
-    rail(intake, [(-.71, .28), (.71, .28), (.71, .87), (-.71, .87)], .035, side*.916)
-    for h in (.43, .62, .81):
-        rail(casing, [(-.71, h-.032), (.71, h-.032), (.71, h+.032), (-.71, h+.032)], .09, side*.955)
 for bm in (casing, intake):
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+
+
+def extractor_face(bm, turn, points):
+    bm.faces.new([bm.verts.new(turn @ Vector(p)) for p in points])
+
+
+# Recess the louvres on all four faces. Single pitched slats replace
+# the solid bars. The map camera never sees the underside of the reveal.
+def vent_panel(turn):
+    def panel(width, depth, lo, hi):
+        return [casing.verts.new(turn @ Vector((x, -depth, z))) for x, z in
+                ((-width, lo), (width, lo), (width, hi), (-width, hi))]
+
+    outside = panel(.91, .91, .16, .98)
+    opening = panel(.74, .91, .25, .89)
+    recess = panel(.74, .78, .25, .89)
+    for i in range(4):
+        casing.faces.new((outside[i-1], outside[i], opening[i], opening[i-1]))
+        if i != 3:
+            casing.faces.new((opening[i-1], opening[i], recess[i], recess[i-1]))
+    intake.faces.new([intake.verts.new(v.co) for v in recess])
+    for h in (.36, .55, .74):
+        extractor_face(vanes, turn, ((-.74, -.91, h), (.74, -.91, h),
+                                     (.74, -.78, h+.06), (-.74, -.78, h+.06)))
+
+
+for i in range(4):
+    vent_panel(Matrix.Rotation(i*tau/4, 3, 'Z'))
 
 
 def rim(bm, radius, height):
@@ -766,13 +789,23 @@ well, lining = rim(intake, .785, 1.123), rim(intake, .785, 1.28)
 intake.faces.new(well)
 for i in range(12):
     intake.faces.new((lining[i-1], lining[i], well[i], well[i-1]))
-bmesh.ops.create_cone(casing, cap_ends=True, cap_tris=False, segments=8,
-                      radius1=.19, radius2=.16, depth=.16,
-                      matrix=Matrix.Translation((0, 0, 1.21)))
+# Seat the hub in the well and sweep the blades under a raised guard.
+bmesh.ops.create_cone(casing, cap_ends=True, cap_tris=False, segments=6,
+                      radius1=.19, radius2=.16, depth=.15,
+                      matrix=Matrix.Translation((0, 0, 1.19)))
 for i in range(6):
     turn = Matrix.Rotation(i*tau/6, 3, 'Z')
-    vanes.faces.new([vanes.verts.new(turn @ Vector(point)) for point in
-                     ((.12, -.04, 1.22), (.72, .08, 1.22), (.62, .38, 1.25), (.12, .05, 1.25))])
+    extractor_face(vanes, turn, ((.12, -.04, 1.19), (.51, -.05, 1.17), (.74, .07, 1.17),
+                                 (.68, .29, 1.23), (.52, .31, 1.25), (.12, .05, 1.24)))
+outer, inner = rim(casing, .545, 1.29), rim(casing, .51, 1.29)
+for i in range(12):
+    casing.faces.new((outer[i-1], outer[i], inner[i], inner[i-1]))
+# Four flat stays meet the midpoints of the polygonal guard and lip.
+guard_edge, lip_edge = .545*cos(tau/24), .785*cos(tau/24)
+for i in range(4):
+    turn = Matrix.Rotation(i*tau/4 + tau/24, 3, 'Z')
+    extractor_face(casing, turn, ((guard_edge, -.023, 1.29), (lip_edge, -.023, 1.28),
+                                  (lip_edge, .023, 1.28), (guard_edge, .023, 1.29)))
 
 # Umpire chair faces the net along -X. One folding A-frame, six treads,
 # slatted seat and a high writing shelf. Keep the feet within the apron.

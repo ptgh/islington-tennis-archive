@@ -12,10 +12,10 @@ import { localHour, localWeek, weeklyLinks } from '../data/localWeek';
 import { bookableVenues } from '../data/venues';
 import type { LocalActions } from './AtlasLocal';
 import { bookingDistance as distance, bookingChoices, bookingShortcuts, byListedStart, nearestStringer, listedStarts, origins, rankBookings, type BookingChoice, type BookingProposal, type BookingComparison } from '../data/nearbyBookings';
-import { boroughBounds, boroughGeography } from '../scene/boroughGeometry';
+import { boroughGeography, overviewBounds } from '../scene/boroughGeometry';
 import { Icon } from './Icon';
 
-const {minX,minZ,maxX,maxZ}=boroughBounds;
+const {minX,minZ,maxX,maxZ}=overviewBounds;
 const boundary=boroughGeography.boundary.map(([x,z])=>x+','+z).join(' ');
 function position({x,z}:{x:number;z:number}){
   return {left:100*(x-minX)/(maxX-minX)+'%',top:100*(z-minZ)/(maxZ-minZ)+'%'};

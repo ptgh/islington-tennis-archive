@@ -4,7 +4,7 @@ import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
 import {canonburyRail} from '../scene/stationRail'
-import { attachMapOrbitGesture, flightPlan, flightZoom, orbitMapCamera, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
+import { attachMapOrbitGesture, courtLabelLayout, flightPlan, flightZoom, orbitMapCamera, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
 import { CloseButton } from './CloseButton';
 import { destinationLabelHeight } from '../scene/destinationHighlight';
 import type { ViewSettings } from '../data/viewQuality'
@@ -389,6 +389,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const siteLabelWidths=new Map<string,number>()
     const phoneLayout=window.matchMedia('(max-width:760px)')
     const pinSpace:MapLabelBox[]=[]
+    const sitePoints:{x:number;y:number;labelWidth:number;pin:HTMLButtonElement}[]=[]
     const viewSpace:{x:number;y:number}[]=[]
     const stationPoints:{x:number;y:number;labelWidth:number;element:HTMLDivElement}[]=[]
     let animation = 0
@@ -825,10 +826,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         else viewSpace.push(point)
       }
       pinSpace.length=0
+      const showSiteNames=camera.zoom>=1.4
       for (const venue of venues) {
         const pin=markerRefs.current.get(venue.id)
         const point=project(world.anchors.get(venue.id)!,pin,runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
-        if (point && pin && runtime.showTransit) {
+        if (point && pin && (runtime.showTransit||showSiteNames)) {
           const {x,y}=point
           // Include the next-free chip on whichever side the pin actually uses.
           const chip=pin.querySelector('.town-pin__free') ? 104 : 0
@@ -851,29 +853,37 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
           label.style.setProperty('--east',`${width-point.x-8}px`)
         }
       }
-      const showSiteNames=camera.zoom>=1.4
       host.toggleAttribute('data-far',!showSiteNames)
+      sitePoints.length=0
       for (const site of otherCourtPins) {
         const pin=siteRefs.current.get(site.id)
         const visible=runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2||!!parkGuide(site.id))
         const point=project(new THREE.Vector3(site.x,.15,site.z),pin,!!visible,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
         if(!point||!pin)continue
         const {x,y}=point
-        // Let the name turn inwards without moving the court. Reserve its space when laying out stations.
-        let span=0
-        if(showSiteNames){
-          span=siteLabelWidths.get(site.id)??0
-          if(!span){
-            span=pin.querySelector<HTMLElement>('.court-site__label')?.offsetWidth??0
-            if(span)siteLabelWidths.set(site.id,span)
-          }
+        if(runtime.showTransit)pinSpace.push({left:x-11,right:x+11,top:y-14,bottom:y+14})
+        if(!showSiteNames){
+          // Overview dots reveal one name at a time, on the roomier side.
+          pin.toggleAttribute('data-label-left',x-inset>width-x)
+          pin.style.setProperty('--site-room',`${Math.floor(Math.max(width-x,x-inset)-19)}px`)
+          continue
         }
-        // Overview dots reveal one name at a time. Use the roomier side
-        // without measuring hidden labels or reserving space for every name.
-        const left=(!showSiteNames||width-x<span+20) && x-inset>width-x
-        pin.toggleAttribute('data-label-left',left)
-        if(!showSiteNames)pin.style.setProperty('--site-room',`${Math.floor(Math.max(width-x,x-inset)-19)}px`)
-        if(runtime.showTransit)pinSpace.push({left:x-11-(left?span:0),right:x+11+(left?0:span),top:y-14,bottom:y+14})
+        let span=siteLabelWidths.get(site.id)
+        if(!span){
+          span=pin.querySelector<HTMLElement>('.court-site__label')?.offsetWidth??0
+          if(span)siteLabelWidths.set(site.id,span)
+        }
+        sitePoints.push({x,y,labelWidth:span,pin})
+      }
+      if(sitePoints.length){
+        const layout=courtLabelLayout(width,inset,pinSpace,sitePoints)
+        sitePoints.forEach(({pin},i)=>{
+          const {left,shift,box}=layout[i]
+          pin.toggleAttribute('data-label-left',left)
+          pin.toggleAttribute('data-crowded',!box)
+          pin.style.setProperty('--site-shift',`${shift}px`)
+          if(box&&runtime.showTransit)pinSpace.push(box)
+        })
       }
       stationPoints.length=0
       for (const station of stationOrder) {

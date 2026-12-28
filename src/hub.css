@@ -111,6 +111,18 @@
 .app .directory-panel .search-box { padding: 0 0 0 12px; background: #fffdf6; gap: 8px; }
 .app .directory-panel .search-box input { flex: 1; height: 100%; padding: 0 8px 0 0; }
 .app .directory-panel .search-box input::-webkit-search-cancel-button { display: none; }
+.jump-to-courts { display: none; }
+/* On a short sheet the first matching venue sits below the filters. */
+@media(max-width:760px),(max-height:540px) {
+  .court-search-line { display: flex; gap: 8px; }
+  .court-search-line .search-box { min-width: 0; flex: 1; height: 44px; }
+  .jump-to-courts {
+    display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px;
+    border-radius: 12px; background: #e6ecdd; font-size: 12px; font-weight: 500;
+  }
+  .jump-to-courts:enabled:hover { background: #dde6d5; }
+  .jump-to-courts:disabled { background: transparent; color: #687967; cursor: default; }
+}
 .search-box .clear-search { flex: none; width: 42px; height: 42px; align-items: center; justify-content: center; }
 .app .directory-panel .service-tools .gear-racquet-entry {
   width: 100%; margin: 12px 0 0; padding: 12px; gap: 10px;

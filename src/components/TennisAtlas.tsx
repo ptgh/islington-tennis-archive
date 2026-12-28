@@ -81,10 +81,12 @@ function TourMap({events,selected,onSelect,onBrowse,onHome}:{events:Tournament[]
   const labelOffsets:Record<string,[number,number]>={
     Chengdu:[-12,-25], Beijing:[-19,-57], Seoul:[2,-65], Tokyo:[6,-56], Osaka:[31,39],
     Wuhan:[-4,-25], Shanghai:[35,-23], Hangzhou:[13,49], 'Hong Kong':[-37,25],
-    Rotterdam:[-61,-132], Rosmalen:[-61,-129], Hamburg:[-15,-109], Stockholm:[30,-58], 'Båstad':[54,-89],
+    Rotterdam:[-61,-132], Rosmalen:[-61,-129], Stockholm:[30,-58], 'Båstad':[54,-89],
     // Keep the British label below the Netherlands and in view across the UK stops.
     Britain:[-62,-62], Ilkley:[-62,-45], Nottingham:[-62,-57], Eastbourne:[-62,-69],
-    Basel:[-40,-90], Halle:[10,-56], Berlin:[-13,-104], 'Bad Homburg':[10,-29], Vienna:[36,-82],
+    // Keep the Germany group below the Alps label when its anchor moves north.
+    Hamburg:[35,20], Halle:[51,10], Berlin:[-10,6], 'Bad Homburg':[10,-29],
+    Basel:[-40,-90], Vienna:[36,-82],
     Montpellier:[-91,-62], Paris:[-83,-17], Rouen:[-74,-9], Strasbourg:[-130,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
     Madrid:[-40,-10], Barcelona:[-6,-5], 'Roquebrune-Cap-Martin':[42,11],
     'Santa Ponça':[-27,43], Rome:[29,60], Umag:[72,31], Turin:[-17,36], Bologna:[18,-18],
@@ -303,7 +305,7 @@ function PracticePlan({now,originId,surface,onPlan,onCompare,onHub}:{
   </>;
 }
 
-function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,onSaveStops,saveError}:{tourQuery:string;onPlayer:(player:string)=>void;onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:string[];onSave:()=>void;onSaveStops:(ids:string[])=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void}) {
+function EventDetails({event,events,tourQuery,onMap,onPlayer,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,onSaveStops,saveError}:{tourQuery:string;onMap:()=>void;onPlayer:(player:string)=>void;onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:string[];onSave:()=>void;onSaveStops:(ids:string[])=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void}) {
   const player=matchedEntry(event,tourQuery);
   const stops=player?searchTournaments(events,player):[];
   const allSaved=stops.every(t=>saved.includes(t.id));
@@ -338,7 +340,11 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
       </button>
     </div>
     {saveError&&<small role="status">Saved choices will only last until you close the atlas.</small>}
-    <h3 tabIndex={-1}>{event.name}</h3><p className="atlas-event-venue">{event.venue}<br/>{event.city}, {event.country}</p>
+    <h3 tabIndex={-1}>{event.name}</h3>
+    <p className="atlas-event-venue">
+      <span>{event.venue}<br/>{event.city}, {event.country}</span>
+      <button className="atlas-to-map" onClick={onMap}><Icon name="pin" size={16}/> Tour map</button>
+    </p>
     <div className="atlas-tour-clock" aria-label="Current local times">
       <Icon name="clock" size={16}/>
       {(event.country==='UK'?['London']:['London',event.city]).map(city=><span key={city}>{tourNames[city]??city} <strong>{tourClock(city,now)}</strong></span>)}
@@ -614,7 +620,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         <div className="atlas-feature">
           <TourMap key={selected?.id} events={listed} selected={selected} onSelect={chooseEvent} onBrowse={browseMap} onHome={onHome}/>
           {selected
-            ? <EventDetails tourQuery={tourQuery} onPlayer={name=>{setEventId(selected.id);setFilter('all');setMonth('');setTourQuery(name);}} saved={saved}
+            ? <EventDetails tourQuery={tourQuery} onMap={()=>browseMap()} onPlayer={name=>{setEventId(selected.id);setFilter('all');setMonth('');setTourQuery(name);}} saved={saved}
                 onSaveStops={ids=>saveDiary([...new Set([...saved,...ids])])} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
                 events={listed} onSelect={chooseEvent} event={selected} now={now} onClub={showClub}
                 comparison={comparison} onChange={setComparison} onHub={onHub}

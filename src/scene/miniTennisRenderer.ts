@@ -6,7 +6,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -644,7 +644,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const finish=swing*through
       const soft=slice||stroke==='drop'
       const ground=!overhead && (stroke==='drive'||stroke==='topspin')
-      const approach=ground ? driveStep(prepare,meet,finish) : soft ? touchStep(stroke==='drop',prepare,meet,finish) : null
+      const approach=ground || lob ? driveStep(prepare,meet,finish) : soft ? touchStep(stroke==='drop',prepare,meet,finish) : null
       const stepIn=net ? .095*Math.max(prepare,swing*(1-smoothstep(finishTime,.45,1))) : approach?.advance??0
       const lift=serve ? serve.lift/size : smash ? smash.lift*smashWeight/size : meet*T.MathUtils.clamp((target.y-1.52)*.54,0,.205)
       // Get down to low groundstrokes during the turn. Waiting until the
@@ -767,6 +767,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // stay in front. Otherwise the handle can cross the guide wrist.
         strings.x+=.045*backWrap-.17*wrap
         strings.z-=.31*backWrap
+        if(lob)recoverLob(strings,backhand,swing)
       }
       if(prepare || service || hit){
         // Brush up and out for a kick, across the ball for a slice.
@@ -965,7 +966,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
         else if(side===1 && !overhead && (cut || wing>0)){
-          const grip=block ? Math.max(prepare,meet+.82*finish) : meet+.82*finish+.8*wind
+          const grip=block || lob ? Math.max(prepare,meet+(lob?.72:.82)*finish) : meet+.82*finish+.8*wind
           singleGrip(direction,racket.quaternion,stroke,soft || ground ? Math.max(prepare,swing) : grip)
         }
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)

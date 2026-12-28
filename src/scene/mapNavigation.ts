@@ -3,6 +3,24 @@ import * as THREE from 'three';
 export type MapLabelBox = { left:number; right:number; top:number; bottom:number };
 type StationAnchor = { x:number; y:number; labelWidth:number };
 
+/** Keep every court dot in place. Swing its name to the other side, then
+ * stagger a close pair vertically. Leave the dot operable if neither fits. */
+export function courtLabelLayout(width:number, inset:number, occupied:MapLabelBox[], sites:StationAnchor[]) {
+  const boxes=sites.map(({x,y})=>({left:x-10,right:x+10,top:y-10,bottom:y+10}));
+  const reserved=[...occupied,...boxes];
+  return sites.map(({x,y,labelWidth})=>{
+    for(const shift of [0,-21,21]) for(const left of [false,true]){
+      const start=left?x-11-labelWidth:x+11;
+      const box={left:start,right:start+labelWidth,top:y+shift-14,bottom:y+shift+14};
+      if(box.left<inset+8 || box.right>width-8 || reserved.some(other=>
+        box.left<other.right && box.right>other.left && box.top<other.bottom && box.bottom>other.top))continue;
+      reserved.push(box);
+      return {left,shift,box};
+    }
+    return {left:x-inset>width-x,shift:0,box:null};
+  });
+}
+
 // Only follow an uninterrupted zoom from the home view. Panning even
 // slightly or orbiting takes the camera off this path until the next reset.
 export function zoomToBorough(camera:THREE.OrthographicCamera,target:THREE.Vector3,previous:number,

@@ -4,38 +4,85 @@ Requires Pillow in the authoring environment only. App builds use the saved WebP
 Re-run after scripts/import-islington-geography.py. North is image top.
 """
 from PIL import Image,ImageDraw
-import json,sys
+import json,math,sys
 from pathlib import Path
 PHONE_WIDTH=2048
-m=json.load(open('src/data/islington-geography.json'));west,south,east,north=m['bbox'];minx=(west+.115)*6900;maxx=(east+.115)*6900;minz=-(north-51.549)*11100;maxz=-(south-51.549)*11100
-W=4096;H=round(W*(maxz-minz)/(maxx-minx));im=Image.new('RGB',(W,H),'#a9b69b');d=ImageDraw.Draw(im)
+m=json.load(open('src/data/islington-geography.json'))
+west,south,east,north=m['bbox']
+park_west,park_south,_,park_north=m['yorkBridge']
+minx=(park_west+.115)*6900;maxx=(east+.115)*6900;minz=-(north-51.549)*11100;maxz=-(south-51.549)*11100
+ground='#a9b69b'
+W=4096;H=round(W*(maxz-minz)/(maxx-minx));im=Image.new('RGB',(W,H),ground);d=ImageDraw.Draw(im)
 def pts(p):return [((x-minx)/(maxx-minx)*W,(z-minz)/(maxz-minz)*H) for x,z in p]
 cells=[json.load(open('public/'+c['url'])) for c in m['cells']]
 pilot=json.load(open('src/scene/highbury-pilot.json'));pilot_ids=set(pilot['buildingIds'])
+def footprint(f,fill,outline=None,dx=0,dy=0):
+ # Keep the ground underneath islands, clearings and courtyards. A hole
+ # belongs to this polygon only, never erase other features inside it.
+ p=[(x+dx,z+dy) for x,z in pts(f['points'])]
+ if not f.get('holes'):
+  d.polygon(p,fill=fill,outline=outline)
+  return
+ xs,zs=zip(*p)
+ x,z=math.floor(min(xs)),math.floor(min(zs))
+ w,h=math.ceil(max(xs))-x+1,math.ceil(max(zs))-z+1
+ mask=Image.new('1',(w,h));brush=ImageDraw.Draw(mask)
+ brush.polygon([(a-x,b-z) for a,b in p],fill=1)
+ for hole in f['holes']:brush.polygon([(a+dx-x,b+dy-z) for a,b in pts(hole)],fill=0)
+ im.paste(fill,(x,z,x+w,z+h),mask)
+ if outline:d.polygon(p,outline=outline)
+
 for c in cells:
- for f in c['parks']:d.polygon(pts(f['points']),fill='#839c68')
- for f in c['water']:d.polygon(pts(f['points']),fill='#769e9b')
+ for f in c['parks']:footprint(f,'#80a35f','#74925e')
+for c in cells:
+ for f in c['water']:footprint(f,'#5d9caa','#4b8386')
+
+# Match boroughRoadProfile and the paving margins in buildBoroughTile.
+# Finish all pavements before laying asphalt, including across cell edges.
+def stroke(p,colour,width):
+ pixels=max(1,round(width*W/(maxx-minx)))
+ d.line(p,fill=colour,width=pixels,joint='curve')
+ radius=(pixels-1)/2
+ for x,z in (p[0],p[-1]):d.ellipse((x-radius,z-radius,x+radius,z+radius),fill=colour)
+
+streets=[]
 for c in cells:
  for f in c['roads']:
-  walking=f['kind'] in ['footway','path','pedestrian','steps','cycleway'];w=.18 if walking else .75 if f['kind'] in ['primary','secondary','tertiary','trunk'] else .42
-  d.line(pts(f['points']),fill='#c9c4b2',width=max(1,round((w+.24)/(maxx-minx)*W)))
-  if not walking:d.line(pts(f['points']),fill='#818b82',width=max(1,round(w/(maxx-minx)*W)))
- for f in c['railways']:d.line(pts(f['points']),fill='#73817a',width=max(1,round(.18/(maxx-minx)*W)))
-paint=['#bca58c','#c9b79d','#b69e86','#c1b297'];roofs=['#7b8880','#8a9286','#7b8985','#92998c']
+  kind=f['kind'];p=pts(f['points'])
+  if kind in ('footway','path','pedestrian','steps','cycleway','bridleway'):
+   stroke(p,'#d2cbb6',.21)
+  else:
+   main=kind in ('primary','secondary','tertiary','trunk','primary_link','secondary_link')
+   width=.75 if main else .32 if kind=='service' else .5
+   stroke(p,'#d2cbb6',width+.28)
+   streets.append((width,p))
+for width,p in sorted(streets,key=lambda s:s[0]):stroke(p,'#596967' if width==.75 else '#78817c',width)
+for c in cells:
+ for f in c['railways']:d.line(pts(f['points']),fill='#606e65',width=max(1,round(.18/(maxx-minx)*W)))
+# A shared shadow layer keeps neighbouring roofs intact on dense terraces.
+paint=['#bca58c','#c9b79d','#b69e86','#c1b297'];roofs=['#657674','#86887c','#62757c','#939584']
+for c in cells:
+ for f in c['buildings']:footprint(f,'#84917c',dx=2,dy=3)
 for c in cells:
  for f in c['buildings']:
-  p=pts(f['points']);offset=[(x+2,z+3) for x,z in p];d.polygon(offset,fill='#899582')
   is_pilot=f['id'] in pilot_ids
-  d.polygon(p,fill=pilot['roof'] if is_pilot else roofs[abs(f['id'])%4],outline=pilot['brick'] if is_pilot else paint[abs(f['id'])%4])
-  for hole in f.get('holes',[]):d.polygon(pts(hole),fill='#a9b69b')
+  footprint(f,pilot['roof'] if is_pilot else roofs[abs(f['id'])%4],pilot['brick'] if is_pilot else paint[abs(f['id'])%4])
 for c in cells:
  for f in c['trees']:
-  x,z=pts(f['points'])[0];d.ellipse((x-2,z-2,x+2,z+2),fill='#65804e')
+  x,z=pts(f['points'])[0]
+  d.ellipse((x-2,z-2,x+3,z+3),fill='#486d4c')
+  d.ellipse((x-2,z-2,x+1,z+1),fill='#719148')
 for f in m['courts']:d.polygon(pts(f['points']),fill='#4e8b86',outline='#dce4d1')
+# Only York Bridge was surveyed west of the main grid. Mask features that
+# extend beyond it, including on the small Atlas map without a shader.
+join=round(W*(west-park_west)/(east-park_west))
+d.rectangle((0,0,join-1,round(H*(north-park_north)/(north-south))-1),fill=ground)
+d.rectangle((0,round(H*(north-park_south)/(north-south)),join-1,H-1),fill=ground)
 # A bounded architecture pilot must not silently refresh unrelated older map
 # pixels. Full source imports still use the normal complete bake above.
 if '--highbury-pilot-only' in sys.argv:
  old=Image.open('public/map/islington-overview.png').convert('RGB');mask=Image.new('1',im.size);brush=ImageDraw.Draw(mask)
+ if old.size!=im.size:sys.exit('Rebuild the complete overview after changing the survey bounds')
  for c in cells:
   for f in c['buildings']:
    if f['id'] in pilot_ids:brush.polygon(pts(f['points']),fill=1)
@@ -46,5 +93,5 @@ print(W,H,Path('public/map/islington-overview.png').stat().st_size)
 im.save('public/map/islington-overview.webp',lossless=True,quality=100,method=6)
 print(W,H,Path('public/map/islington-overview.webp').stat().st_size)
 # Phones get a quarter of the pixels: less to download, a quarter of the GPU memory.
-phone=im.resize((PHONE_WIDTH,round(PHONE_WIDTH*H/W)),Image.LANCZOS);phone.save('public/map/islington-overview-phone.webp',quality=82,method=6)
+phone=im.resize((PHONE_WIDTH,round(PHONE_WIDTH*H/W)),Image.LANCZOS);phone.save('public/map/islington-overview-phone.webp',quality=76,method=6)
 print(phone.size,Path('public/map/islington-overview-phone.webp').stat().st_size)

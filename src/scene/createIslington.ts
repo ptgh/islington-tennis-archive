@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import {destinationGeometry,destinationOutline,raisedLandmarks} from './destinationHighlight.ts'
-import { boroughBounds, boroughGeography, courtsNearVenue, detailCellLimit, detailCellsInView, type BoroughCell } from './boroughGeometry.ts'
+import { boroughBounds, boroughGeography, courtsNearVenue, detailCellLimit, detailCellsInView, overviewBounds, yorkBridgeEdge, type BoroughCell } from './boroughGeometry.ts'
 import { createBoroughBoundary } from './createBoroughBoundary.ts'
 import { BOROUGH_SILL_THICKNESS, buildBoroughTile, createBoroughMaterials, createBoroughTile } from './createBoroughTile.ts'
 import { createBoroughCourts } from './createBoroughCourts.ts'
@@ -56,7 +56,7 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  }
  const materials=createBoroughMaterials(),anchors=new Map<string,THREE.Vector3>(),courtFocusAnchors=new Map<string,THREE.Vector3>()
  for(const venue of venues){const courts=courtsNearVenue(venue.lat,venue.lng),point=courts.length?new THREE.Vector3(courts.reduce((s,c)=>s+c.x,0)/courts.length,.15,courts.reduce((s,c)=>s+c.z,0)/courts.length):project(venue.lat,venue.lng);anchors.set(venue.id,point);courtFocusAnchors.set(venue.id,point.clone())}
- const bounds=boroughBounds,w=bounds.maxX-bounds.minX,h=bounds.maxZ-bounds.minZ
+ const bounds=overviewBounds,w=bounds.maxX-bounds.minX,h=bounds.maxZ-bounds.minZ
  let overviewFailed=false
  function showOverview(){
   if(disposed)return
@@ -65,19 +65,23 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  const texture=typeof document==='undefined'?null:new THREE.TextureLoader().load(sourceUrl(overviewPath),showOverview,undefined,()=>{if(!disposed){overviewFailed=true;notify()}})
  if(texture){texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8}
  const baseMaterial=new THREE.MeshStandardMaterial({color:texture?'#ffffff':'#a9b69b',map:texture,roughness:1})
- // The source data stops at a rectangle. Dissolve its last few hundred metres into
- // the surround, so the limit of the survey never reads as a straight cut.
+ // Match westernLimit at York Bridge. The rest of the survey still fades
+ // at the old edge, without a seam through the Regent's Park courts.
  const surroundColor=new THREE.Color('#a9b69b')
  baseMaterial.onBeforeCompile=shader=>{
   shader.uniforms.overviewSurround={value:surroundColor}
   shader.fragmentShader='uniform vec3 overviewSurround;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    #ifdef USE_MAP
-   vec2 overviewEdge=min(vMapUv,1.0-vMapUv)/vec2(${(OVERVIEW_EDGE_FADE/w).toFixed(5)},${(OVERVIEW_EDGE_FADE/h).toFixed(5)});
-   diffuseColor.rgb=mix(overviewSurround,diffuseColor.rgb,smoothstep(0.0,1.0,min(overviewEdge.x,overviewEdge.y)));
+   vec2 span=vec2(${w.toFixed(4)},${h.toFixed(4)});
+   vec2 local=vec2(vMapUv.x,1.0-vMapUv.y)*span;
+   float reach=min(local.y-${(yorkBridgeEdge.top-bounds.minZ).toFixed(4)},${(yorkBridgeEdge.bottom-bounds.minZ).toFixed(4)}-local.y);
+   float west=${(boroughBounds.minX-bounds.minX).toFixed(4)}*(1.0-smoothstep(0.0,${yorkBridgeEdge.taper.toFixed(1)},reach));
+   vec2 overviewEdge=min(local-vec2(west,0.0),span-local);
+   diffuseColor.rgb=mix(overviewSurround,diffuseColor.rgb,smoothstep(0.0,${OVERVIEW_EDGE_FADE.toFixed(1)},min(overviewEdge.x,overviewEdge.y)));
    #endif
   `)
  }
- baseMaterial.customProgramCacheKey=()=>'islington-overview-edge-v1'
+ baseMaterial.customProgramCacheKey=()=>'islington-overview-edge-v2'
  materials.finishes.applyGroundGrain(baseMaterial)
  const baseGeometry=new THREE.PlaneGeometry(w,h);baseGeometry.rotateX(-Math.PI/2)
  const base=new THREE.Mesh(baseGeometry,baseMaterial);base.name='Whole Islington continuous base';base.position.set((bounds.minX+bounds.maxX)/2,-.02,(bounds.minZ+bounds.maxZ)/2);base.receiveShadow=true;root.add(base)

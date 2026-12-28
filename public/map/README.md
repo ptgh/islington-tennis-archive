@@ -5,6 +5,7 @@ Derived from OpenStreetMap contributors, retrieved 30 October 2026.
 - Data source: https://api.openstreetmap.org/api/0.6/map
 - Islington boundary: https://api.openstreetmap.org/api/0.6/relation/51821/full
 - Source grid: sixteen extracts covering -0.152,51.516,-0.075,51.580.
+- The overview also includes the adjoining York Bridge extract (-0.1553,51.5246,-0.152,51.5273) around the Regent’s Park courts. The rest of the western edge retains the original survey limit.
 - Licence and attribution: https://www.openstreetmap.org/copyright (ODbL).
 
 The source rectangle includes all of the stored borough boundary and context for the neighbouring clubs; its totals are not borough-only counts. Only rendering geometry/tags are retained. The cell database is distributed under the ODbL. Rendered heights, roofs, facade decoration, planting and street furniture may be illustrative.

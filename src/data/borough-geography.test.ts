@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as THREE from 'three'
-import { boroughGeography, boroughBounds, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
+import { boroughGeography, boroughBounds, overviewBounds, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
 import lawns from '../scene/borough-lawns.json' with {type:'json'}
 import frontages from '../scene/borough-frontages.json' with {type:'json'}
 import courtyards from '../scene/borough-courtyards.json' with {type:'json'}
@@ -949,6 +949,17 @@ test('park models share geometry across visits, with canopy proxies and night-on
   }
  }finally{materials.dispose()}
  assert.equal(disposed.size,Object.keys(models).length)
+})
+
+test('the overview includes all twelve courts on the York Bridge extension',()=>{
+ const park=otherCourtPins.find(site=>site.id==='regents-park')!
+ assert.equal(park.courts.length,12)
+ const points=park.courts.flatMap(c=>c.points)
+ assert.ok(points.some(([x])=>x<boroughBounds.minX))
+ const {minX,minZ,maxX,maxZ}=overviewBounds
+ assert.ok(points.every(([x,z])=>x>=minX&&x<=maxX&&z>=minZ&&z<=maxZ))
+ const png=fs.readFileSync(path.join(dir,'map/islington-overview.png'))
+ assert.equal(png.readUInt32BE(20),Math.round(png.readUInt32BE(16)*(maxZ-minZ)/(maxX-minX)))
 })
 
 test('the desktop overview preserves full resolution losslessly and phones get a smaller map',()=>{
