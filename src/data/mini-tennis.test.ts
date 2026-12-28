@@ -307,6 +307,26 @@ test('small inset depth adjustments soften sideways thumb drift until the player
   }
 })
 
+test('a fine wobble inside a placement limit cannot bias the next turn on the inset',()=>{
+  for(const side of [-1,1])for(const touchHeight of [72,113,225])for(const style of ['serve','drop','lob','drive','topspin','slice']){
+    const unit=29/touchHeight,serve=style==='serve'
+    const target={x:serve?-4:style==='drop'?-3.5:-9,y:-(serve?3.69:3.84)*side,style,serve}
+    for(const depth of [false,true]){
+      if(depth && (serve || style==='drop' || style==='lob'))continue
+      const drag={start:{x:5,y:0,inset:true,touchHeight},target:depth?{...target,x:-9.69,y:0}:target,still:true,x:0,y:0}
+      const axis=depth?'x':'y',origin=drag.target[axis]
+      const steer=(d:number)=>{
+        const dx=depth?d:8,dy=side*(depth?8:d)
+        return moveDrag(drag,{...drag.start,x:5-dx*unit,y:-dy*unit},side,
+          {clientX:dy,clientY:-dx,pointerType:'touch',type:'pointermove'})[axis]
+      }
+      assert.ok(Math.abs(Math.abs(steer(2)-origin)-.1)<1e-6)
+      assert.ok(Math.abs(steer(0)-origin)<1e-6)
+      assert.ok(Math.abs(steer(-6)-origin-(depth?1:side)*3*unit)<1e-6)
+    }
+  }
+})
+
 test('fine aim reverses immediately at both limits and stays relative across the net',()=>{
   for(const side of [-1,1]){
     const serve={start:{x:2,y:0},target:{x:-4,y:-2*side,serve:true}};
@@ -2024,4 +2044,53 @@ test('braking near touchdown keeps the last stride on its landing mark on either
     }
     assert.ok(landings>10 && slide/landings<.015);
   }
+});
+
+test('the descending shoe settles before a diagonal retreat reaches the next foothold',()=>{
+  for(const fps of [30,60,75,120])for(const side of [-1,1]){
+    let distance=0, landings=0;
+    for(const angle of [.4,.6,.8,1,1.2])for(const speed of [2.6,3.3,4.2]){
+      const step=createSteps();
+      let tick=0, x=0, z=0;
+      const last=[{x:0,z:0,air:0},{x:0,z:0,air:0}];
+      for(let frame=0;frame<fps;frame++){
+        for(;tick<Math.floor(frame*150/fps);tick++){
+          const d=speed*Math.min(1,tick/21)/150;
+          x+=side*d*Math.sin(angle);
+          z-=d*Math.cos(angle);
+        }
+        const {feet}=step(tick/150,x,z,0,false);
+        feet.forEach((foot,i)=>{
+          const old=last[i];
+          if(frame>fps*.16 && old.air>.9 && !foot.air){
+            distance+=Math.hypot(x+foot.x-old.x,z+foot.z-old.z);
+            landings++;
+          }
+          last[i]={x:x+foot.x,z:z+foot.z,air:foot.air};
+        });
+      }
+    }
+    assert.ok(landings>25 && distance/landings<.021,'reduce drag on the last frame in the air');
+  }
+});
+
+test('drives extend through contact before wrapping and a slice releases the bevel gradually',()=>{
+  const finish=(stroke:string)=>strokeTiming(.35+.2,stroke,false);
+  assert.ok(finish('drive').through<.48 && finish('topspin').through<finish('drive').through);
+  for(const shot of ['drive','topspin']){
+    assert.equal(finish(shot).weight,1);
+    assert.equal(strokeTiming(1,shot,false).weight,0);
+    assert.deepEqual(strokeTiming(.55,shot,true),strokeTiming(.55,'slice',true));
+  }
+  const frame=new Object3D();
+  const wrist=new Vector3(0,-1,0);
+  let last=0;
+  for(let i=0;i<=120;i++){
+    const {weight}=strokeTiming(.35+i/60,'slice',false);
+    const grip=singleGrip(wrist.clone(),frame.quaternion,'slice',weight);
+    const roll=Math.atan2(-grip.y,-grip.z);
+    assert.ok(roll>=last && (roll-last)*120<20,'no sudden wrist turn as the slicing arm relaxes');
+    last=roll;
+  }
+  assert.equal(last,Math.PI/2);
 });

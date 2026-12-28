@@ -70,9 +70,11 @@ def back_point(along, up, depth):
 
 
 first = len(wood.verts)
-rail(wood, [(-.92, -.058), (.92, -.058), (.92, .042),
-            (.164, .057), (.093, .133), (-.093, .133),
-            (-.164, .057), (-.92, .042)], .045)
+# Scallop the top rail around the brass plaque. Keep the outer shoulders
+# low under the towel and round the ends over the cast arms.
+rail(wood, [(-.92, -.058), (.92, -.058), (.92, .033), (.871, .078),
+            (.167, .047), (.073, .133), (-.073, .133),
+            (-.167, .047), (-.871, .078), (-.92, .033)], .045)
 for v in list(wood.verts)[first:]:
     v.co = back_point(v.co.x, v.co.z, v.co.y)
 studs.faces.new([studs.verts.new(back_point(y, z, .0255)) for y, z in [
@@ -82,16 +84,14 @@ for y in (-.68, .68):
     for z in (0, -.135):
         studs.faces.new([studs.verts.new(back_point(y+dy, z+dz, .0255))
                          for dy, dz in [(-.017, 0), (0, .017), (.017, 0), (0, -.017)]])
-    # A continuous taper from heel to backrest saves eight triangles
-    # across both legs. Keep the tips below the new sloping rail.
+    # Splay the feet below a single pointed arch.
     rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.315, .875),
-                (.373, .875), (.293, 0), (.222, 0),
-                (.155, .241), (.006, .327), (-.132, .247), (-.21, 0)], .065, y)
+                (.373, .875), (.293, 0), (.222, 0), (.006, .327), (-.21, 0)], .065, y)
 # Cast arms turn down into the leading board. Their inner faces start
 # at 880 mm, beyond the courtside holdall, drinks flask and spare balls.
 for y in (-.898, .898):
-    rail(iron, [(-.217, .478), (-.239, .628), (-.162, .725),
-                (.267, .717), (.263, .677), (-.178, .653), (-.16, .478)], .036, y)
+    rail(iron, [(-.217, .478), (-.26, .619), (-.238, .687), (-.174, .725),
+                (.267, .717), (.263, .677), (-.185, .653), (-.16, .478)], .036, y)
 
 housing = model("housing", (.09, .14, .12), 1)
 fins = model("lampFins", (.26, .32, .28), 1)
@@ -267,8 +267,7 @@ def loft(mesh, profiles):
     for low, high in zip(rings, rings[1:]):
         for j in range(len(low)):
             mesh.faces.new((low[j-1], low[j], high[j], high[j-1]))
-    for end in (rings[0], rings[-1]):
-        mesh.faces.new(end)
+    return [mesh.faces.new(end) for end in (rings[0], rings[-1])]
 
 
 # Brass drum and crank. Mount a separate dark grip on the spindle.
@@ -2881,32 +2880,45 @@ def rally_models():
                 (.099,.044,.044,0), (.106,.044,.044,0)], 10)
     oval(stripe, [(.083,.043,.043,0), (.092,.045,.045,0)], 10)
 
-    # Slim graphite beam with a protective head guard. Keep the centre
-    # 430 mm along X in kit space so both rigs can aim the strings.
+    # Slim graphite beam with a tapered bumper. Both parts follow the
+    # same 28 facets, centred 430 mm along X for both players' strings.
     rim = []
-    for i in range(24):
-        a = tau*i/24
-        rim.append([frame.verts.new((.43 + w*cos(a), y, h*sin(a)))
+    for i in range(29):
+        a = tau*i/28
+        rim.append([(.43 + w*cos(a), y, h*sin(a))
                     for w, h, y in ((.174, .145, -.011), (.16, .132, -.011),
                                     (.16, .132, .011), (.174, .145, .011))])
-    for i, row in enumerate(rim):
-        prev = rim[i-1]
-        for j in range(4):
-            frame.faces.new((prev[j-1], prev[j], row[j], row[j-1]))
-    loft(handle, [[(.43+w*cos(a), y, h*sin(a)) for w, h, y in
-                   ((.172, .143, -.009), (.178, .149, -.009), (.178, .149, .009), (.172, .143, .009))]
-                  for a in (tau*i/24 for i in range(-5, 6))])
+    # Inlay the two green shoulder bands in the beam itself.
+    hidden = {frame: [], handle: []}
+    for mesh, first, last in ((frame, 0, 7), (handle, 7, 8), (frame, 8, 20),
+                              (handle, 20, 21), (frame, 21, 28)):
+        hidden[mesh].extend(loft(mesh, rim[first:last+1]))
+    guard = []
+    for i in range(-6, 7):
+        a = tau*i/28
+        depth = .011 if abs(i) < 6 else .005
+        guard.append([(.43+w*cos(a), y, h*sin(a)) for w, h, y in
+                      ((.172, .143, -depth), (.178, .149, -depth+.003),
+                       (.178, .149, depth-.003), (.172, .143, depth))])
+    loft(handle, guard)
     # The second fist sits at 89 mm on a drive and 139 mm when guiding
     # the throat. Keep the shaft narrow until the last finger clears it.
     for s in (-1, 1):
         rail(frame, [(.139, 0), (.139, s*.016), (.18, s*.02), (.206, s*.029),
                      (.319, s*.104), (.301, s*.078), (.213, s*.015), (.176, 0)], .021)
-    # Octagonal grip with a rolled butt, end stripe and finishing tape.
-    for mesh, rows in ((handle, ((-.08, .022), (-.075, .023), (-.066, .023),
-                                 (-.057, .019), (.148, .019))),
-                       (frame, ((-.074, .024), (-.069, .024))),
-                       (frame, ((.135, .021), (.149, .021)))):
-        loft(mesh, [[(x, r*cos(a), r*sin(a)) for a in (tau*i/8 for i in range(8))] for x, r in rows])
+    # Join the accent bands edge to edge with the octagonal grip. The
+    # diagonal tape clears the fingers and leaves the grip radius intact.
+    def bevel(x, radius, slope=0):
+        return [(x+slope*cos(a), radius*cos(a), radius*sin(a)) for a in
+                (tau*i/8 for i in range(8))]
+
+    butt = bevel(-.075, .024)
+    stripe_end = bevel(-.069, .024)
+    wrap = bevel(.134, .019, .005)
+    hidden[handle].append(loft(handle, [bevel(-.08, .022), butt])[1])
+    hidden[frame].extend(loft(frame, [butt, stripe_end]))
+    hidden[handle].extend(loft(handle, [stripe_end, bevel(-.057, .019), wrap]))
+    hidden[frame].append(loft(frame, [wrap, bevel(.149, .021)])[0])
 
     # Two outward faces per string instead of a box. Seat each end inside
     # the beam and stagger the 16 mains and 19 crosses to avoid flicker.
@@ -2950,9 +2962,10 @@ def rally_models():
     loft(free, [[(x+r*cos(a),y+r*sin(a),z) for a in (tau*j/6 for j in range(6))]
                 for z,x,y,r in ((-.026,-.014,.005,.01), (-.011,-.023,.01,.013),
                                 (.004,-.032,.02,.009), (.018,-.034,.027,.006))])
+    return {"rallyFrame": hidden[frame], "rallyGrip": hidden[handle]}
 
 
-rally_models()
+rally_caps = rally_models()
 
 
 def courtside_models(official):
@@ -3394,6 +3407,14 @@ for name, (mesh, bm) in parts.items():
         # after orienting the fabric outwards.
         for face in list(bm.faces):
             if len(face.verts) == 12:
+                bm.faces.remove(face)
+    for face in rally_caps.get(name, ()):
+        bm.faces.remove(face)
+    if name == "rallyGrip":
+        # The back of the bumper is buried in the beam.
+        for face in list(bm.faces):
+            if all(v.co.x > .43 and
+                    ((v.co.x-.43)/.172)**2 + (v.co.z/.143)**2 < 1.001 for v in face.verts):
                 bm.faces.remove(face)
     if name == "standBracket":
         # Both ends terminate inside the tier and pan.

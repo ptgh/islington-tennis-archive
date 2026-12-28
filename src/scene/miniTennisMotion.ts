@@ -166,7 +166,9 @@ export function turnSide(previous:number|undefined,offset:number,lateral:number,
 // but give the looping strokes time to wrap around the far shoulder.
 export function strokeTiming(swing:number,stroke:string|undefined,serving:boolean) {
   const punch=!serving && (stroke==='volley'||stroke==='drop')
-  const duration=serving?.4:punch?.26:stroke==='topspin'?.41:.39
+  // Give groundstrokes another beat to extend towards the target before
+  // the elbows fold across the chest. Keep the initial contact speed.
+  const duration=serving?.4:punch?.26:stroke==='topspin'?.46:stroke==='drive'?.43:.39
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
@@ -179,7 +181,7 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   const drive=!serving && (stroke==='drive' || stroke==='topspin')
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
-  const recover=drop?.68:punch?.62:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:drive?.56:.72
+  const recover=drop?.68:punch?.62:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:drive?.51:.72
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
@@ -289,11 +291,13 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   // Hold the bevel a little longer on a drive so the rotating elbow
   // cannot turn the hand over and back as the frame comes off the shoulder.
   if(stroke==='drive'||stroke==='topspin')weight=Math.sqrt(weight)
-  if(stroke==='slice'||stroke==='lob'||stroke==='drop'||stroke==='volley')bevel.set(0,0,-1)
+  const cut=stroke==='slice'||stroke==='drop'
+  const open=cut||stroke==='lob'||stroke==='volley'
+  if(open)bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
-  // Ease out over the full recovery on a lob or a compact block.
-  const grip=stroke==='lob'||stroke==='volley'?smoothstep(weight,0,.85):smoothstep(weight,.14,.76)
-  return wrist.lerp(bevel.applyQuaternion(frame),grip)
+  // Keep the bevel through the cut and unwind as the elbow folds.
+  const grip=open?smoothstep(weight,0,.85):smoothstep(weight,.14,.76)
+  return wrist.lerp(bevel.applyQuaternion(frame),cut?Math.sqrt(grip):grip)
 }
 
 export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {
@@ -423,9 +427,9 @@ export function createSteps(){
           // Match the ground velocity at both ends, including any part
           // of the frame after touchdown. Keep the heel close mid-stride.
           const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
-          // Set the landing spot as the sole comes down. Braking can
-          // otherwise pull a nearly grounded foot sideways in one frame.
-          const settle=release?0:smoothstep(foot.air,.76,.995)*smoothstep(pace-run,0,.18)
+          // On a retreat the next stride can pull a descending shoe
+          // backwards even at constant speed. Set its mark before landing.
+          const settle=release?0:smoothstep(foot.air,.76,.995)*Math.max(smoothstep(pace-run,0,.18),smoothstep(-forward,0,.45))
           const anchorX=foot.x-dx,anchorZ=foot.z-dz,heading=foot.yaw
           swingTo(foot,foot.side*track+reach*lateral*(1-cut),
             -foot.side*width*Math.sin(turn)*(1-cut)+reach*forward,turn+foot.side*.12,

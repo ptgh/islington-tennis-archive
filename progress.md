@@ -375,3 +375,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Small thumb movements on the aiming inset have less effect perpendicular to a drive, topspin or slice drag. Checked queued shots in portrait and short landscape.
 - Map and club rallies have soft shadows under the ball and shoes. Rebuilt the shared flower borders and planters in Blender with open petals at the original triangle count.
 - Filters at the end of the On tour diary returns focus to the heading and preserves search. Checked six viewport sizes in Chromium and WebKit. The production build and all 558 tests passed.
+
+## 28 December 2026 · Diagonal retreats and club links
+- Both players settle the descending shoe earlier on a diagonal retreat. Average slide in the final frame fell by 73–85% over 2,100 simulated landings at 30, 60, 75 and 120 fps.
+- Drives and topspin shots extend longer before the elbows fold. The hitting hand unwinds more gradually after a slice or drop. Ball, landing, targets, player positions and scores matched the previous release across 92 recorded returns and 11,268 frames.
+- Touch aiming near a line no longer carries a small wobble into the next turn. The Blender racquet has a tapered guard and wrapped grip with 16 fewer triangles. The shared bench gained rounded arms at the same triangle count.
+- Club links reveal the selected On tour heading and keep compatible filters. Checked both London clubs and simulated portrait and short landscape layouts in Chromium and WebKit. The production build and all 561 tests passed.

@@ -74,6 +74,10 @@ function showDiaryFilters(){
   heading?.closest('.atlas-calendar')?.scrollIntoView({block:'start'});
 }
 
+function spansMonth(t:Tournament,month:string){
+  return t.start&&t.end&&t.start.slice(0,7)<=month&&t.end.slice(0,7)>=month;
+}
+
 function TourMap({events,selected,world,onSelect,onBrowse,onHome}:{events:Tournament[];selected?:Tournament;world:boolean;onSelect:(t:Tournament)=>void;onBrowse:(stop:Tournament|'world')=>void;onHome:()=>void}) {
   const region=selected && !world ? tournamentRegion(selected) : 'world';
   // Regional close-ups separate neighbouring markers while preserving their geographic anchors.
@@ -468,7 +472,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     const visible=view==='season'?listed:favourites;
     if(filter==='saved'&&visible.length===1){setEventId(id);setFilter('all');}
   }
-  const inMonth=activeMonth?events.filter(t=>t.start&&t.end&&t.start.slice(0,7)<=activeMonth&&t.end.slice(0,7)>=activeMonth):events;
+  const inMonth=activeMonth?events.filter(t=>spansMonth(t,activeMonth)):events;
   const listed=view==='season'?searchTournaments(inMonth,tourQuery):[];
   const resultCount=`${listed.length} ${listed.length===1?'event':'events'}`;
   const resetEmpty=listed.length===0&&(!!activeMonth||!!tourQuery.trim()||filter!=='all');
@@ -549,7 +553,16 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     });
   }
   function showClub(id:IconicClubId){setClubId(id);switchView('court');}
-  function showEvent(id:string){setEventId(id);resetDiary();switchView('season');}
+  function showEvent(id:string){
+    const event=upcoming.find(t=>t.id===id);
+    if(!event)return;
+    // Coming back from a club, clear only choices that would hide its event.
+    if(!events.includes(event))setFilter('all');
+    if(month&&!spansMonth(event,month))setMonth('');
+    if(tourQuery&&!searchTournaments([event],tourQuery).length)setTourQuery('');
+    switchView('season');
+    revealEvent(id);
+  }
   function browseMap(stop?:Tournament|'world'){
     // A region opens its map. Only a city or diary entry should take the
     // visitor past the map to the event details on a phone.
@@ -574,7 +587,10 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     }
     // Reopening the same diary entry from Whole world should reveal its city too.
     setWorld(false);
-    setEventId(event.id);
+    revealEvent(event.id);
+  }
+  function revealEvent(id:string){
+    setEventId(id);
     // On phones the new details start below the map. Measure after the region changes.
     requestAnimationFrame(()=>{
       const content=contentRef.current;
