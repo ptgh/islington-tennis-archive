@@ -383,8 +383,9 @@ export function createMapCourtKit(club?:'wimbledon'|'queens',bagColour='#c25a36'
 export function createChangeoverShade(club:'wimbledon'|'queens'){
   return paintedModel('Atlas changeover parasols',[
     [parts.parasolPole,'#28443a'],[parts.parasolCream,'#fff5da'],
-    [parts.parasolCloth,club==='wimbledon'?'#285744':'#233e6c'],
-    [parts.planterLeaves,'#5e8d43'],[parts.planterBlooms,club==='wimbledon'?'#9066b5':'#df6253'],
+    [parts.parasolCloth,club==='wimbledon'?'#285744':'#233e6c'],[parts.parasolBrass,'#ceaa62'],
+    [parts.planterLeaves,'#6c964d'],[parts.planterSprigs,'#3e6a42'],[parts.planterHearts,'#f8bd4e'],
+    [parts.planterBlooms,club==='wimbledon'?'#9066b5':'#df6253'],
   ])
 }
 

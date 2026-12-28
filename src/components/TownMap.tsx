@@ -865,8 +865,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
             if(span)siteLabelWidths.set(site.id,span)
           }
         }
-        const left=width-x<span+20 && x-inset>width-x
-        if(showSiteNames)pin.toggleAttribute('data-label-left',left)
+        // Overview dots reveal one name at a time. Use the roomier side
+        // without measuring hidden labels or reserving space for every name.
+        const left=(!showSiteNames||width-x<span+20) && x-inset>width-x
+        pin.toggleAttribute('data-label-left',left)
+        if(!showSiteNames)pin.style.setProperty('--site-room',`${Math.floor(Math.max(width-x,x-inset)-19)}px`)
         if(runtime.showTransit)pinSpace.push({left:x-11-(left?span:0),right:x+11+(left?0:span),top:y-14,bottom:y+14})
       }
       stationPoints.length=0

@@ -1176,17 +1176,26 @@ function drawMarkers(models) {
 function steer(event) {
   const rect = run.getBoundingClientRect();
   const x = event.clientX-rect.left-rect.width/2, y = event.clientY-rect.top-rect.height/2;
-  const radius = Math.max(rect.width*.34, Math.hypot(x,y));
-  touchRun = {mx:x/radius,my:y/radius,sprint:Math.hypot(x,y)>=rect.width*.4};
+  // Rest a thumb near centre without creeping. Ease back into small steps
+  // and reach full speed at the same travel as before.
+  const distance = Math.hypot(x,y), neutral = event.pointerType === 'touch' ? rect.width*.06 : 0;
+  const scale = clamp((distance-neutral)/(rect.width*.34-neutral),0,1)/(distance || 1);
+  touchRun = {id:event.pointerId,mx:x*scale,my:y*scale,sprint:distance>=rect.width*.4};
   run.firstElementChild.style.transform = 'translate('+touchRun.mx*rect.width*.27+'px,'+touchRun.my*rect.width*.27+'px)';
 }
 run.addEventListener('pointerdown',event=>{
-  if (G.paused || replay.active) return;
+  if (touchRun || G.paused || replay.active) return;
   run.setPointerCapture(event.pointerId);
   steer(event);
 });
-run.addEventListener('pointermove',event=>{if(run.hasPointerCapture(event.pointerId) && !G.paused) steer(event);});
-run.addEventListener('lostpointercapture',()=>{touchRun=null;run.firstElementChild.style.transform='';});
+// A second touch can have implicit capture too. Only the steering thumb
+// can move or release the pad while the other hand aims.
+run.addEventListener('pointermove',event=>{if(touchRun?.id === event.pointerId && !G.paused) steer(event);});
+run.addEventListener('lostpointercapture',event=>{
+  if (touchRun?.id !== event.pointerId) return;
+  touchRun=null;
+  run.firstElementChild.style.transform='';
+});
 document.addEventListener('keyup',event=>heldKeys.delete(event.code));
 function courtPoint(event) {
   const rect = canvas.getBoundingClientRect();

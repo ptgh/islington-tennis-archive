@@ -308,3 +308,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Touching just beyond the net on the main court or inset now preserves fine aim. At full zoom-out the map frames the projected borough beside the desktop directory. Checked the outline, pins and manual pan on phones and at 800, 1024 and 1376 px desktop widths.
 - Checked 300 source cells and all 114 enclosures against the rally picker. Added Blender net tension cables, crank grips and dormer ridges, vents and glazing bars within the existing batches. Repeat exports matched.
 - On tour keeps diary controls in view during searches and returns focus to the selected event. Checked six WebKit phone sizes and Chromium. All 529 tests and the production build passed. Physical iPhone testing remains useful.
+
+## 28 December 2026 · Low volleys and tour maps
+- Both players set the volley grip and bend earlier for a dipping pass. They plant the opposite foot and keep the follow-through low. Across 16 feeds and 1,604 samples the ball, aim, player positions and score matched the previous game.
+- A resting thumb stays neutral on the movement pad. A second touch can aim without taking over the pad. Tested two simultaneous touches in Chromium and single-touch movement in WebKit.
+- At full borough zoom, hovering or focusing a dot reveals its name. On tour keeps the regional map visible until a city is selected. Checked all seven regions across six WebKit phone sizes and desktop Chromium. Refined the Blender canopies and flower planters shared by the show courts.
+- All 530 tests and the production build passed. Wrote the separate native iPhone scope and checked the sample Swift flight against the browser calculations. Physical iPhone play remains untested.

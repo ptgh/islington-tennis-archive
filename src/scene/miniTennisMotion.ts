@@ -73,6 +73,17 @@ export function touchStep(drop:boolean,prepare:number,meet:number,finish:number)
   }
 }
 
+// Read a dipping pass during the split step. Lower the player with the
+// racquet, then carry the block out at knee height before standing up.
+export function volleySet(height:number,prepare:number,meet:number,finish:number) {
+  const low=1-smoothstep(height,.19,.68)
+  return {
+    bend:low*Math.max(.82*prepare,meet+.68*finish),
+    start:MathUtils.clamp(height+.14,.74-.21*low,1.18),
+    end:MathUtils.clamp(height-.05,.62-.24*low,1.06)
+  }
+}
+
 // Drop the head below the hands into the forward swing. Keep the dip
 // small on low pickups, returning to the contact angle at full speed.
 export function topspinDip(drive:number,height:number) {
@@ -227,7 +238,7 @@ export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
 // Hold the same bevel through contact and the first part of the finish.
 // Rotate one bevel for open-faced shots, including the drop.
 export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefined,weight:number) {
-  if(stroke==='slice'||stroke==='lob'||stroke==='drop')bevel.set(0,0,-1)
+  if(stroke==='slice'||stroke==='lob'||stroke==='drop'||stroke==='volley')bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(weight,.14,.76))
 }

@@ -6,7 +6,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -647,14 +647,15 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const lift=serve ? serve.lift/size : smash ? smash.lift*smashWeight/size : meet*T.MathUtils.clamp((target.y-1.52)*.54,0,.205)
       // Get down to low groundstrokes during the turn. Waiting until the
       // strings reach the ball leaves no time for the knees to extend.
-      const low=(meet+(net||overhead?0:.68*wind))*(1-smoothstep(target.y,.19,.68))
+      const block=stroke==='volley'?volleySet(target.y,prepare,meet,finish):null
+      const low=block?.bend??(meet+(overhead?0:.68*wind))*(1-smoothstep(target.y,.19,.68))
       // Stagger the server's feet. The receiver waits with knees flexed
       // and a hand on the throat until committing to a side.
       const stance=service?1-toss:0
       const serveDrive=person.serving ? rise+release : 0
       // Settle the last shuffle during the take-back on a touch shot.
       // Waiting for contact can leave the leading shoe behind the hips.
-      const plant=meet>.12 || (soft && prepare>.55)
+      const plant=meet>.12 || ((soft || block!==null) && prepare>.55)
       const {feet,turn,pace:running,step}=steps(state.time,lateral*body.position.z/size,s*body.position.x/size,
         person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),plant,stepIn)
       // A small split step on the opponent's strike, then absorb the
@@ -725,7 +726,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         strings.copy(ball)
       } else if(prepare){
         const set=stroke==='smash'?new V(.4,1.53,-.15):
-          stroke==='volley'?new V(.47*wing,T.MathUtils.clamp(target.y+.14,.74,1.18),.42):
+          block?new V(.47*wing,block.start,.42):
           stroke==='drop'?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),.29):
           new V(.72*wing,groundSet(stroke,target.y,prepare,drive),.04-.17*wing)
         // Keep the raised frame beside the shoulder, out of the eye line.
@@ -739,7 +740,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       }
       if(hit){
         const end=sliceServe?new V(-.54,.63,.55):overhead?new V(kick?.48:-.42,.55,.49):
-          stroke==='volley'?new V(.41*wing,T.MathUtils.clamp(hit.y-.05,.62,1.06),.72):
+          block?new V(.41*wing,block.end,.72):
           stroke==='drop'?new V(.46*wing,T.MathUtils.clamp(hit.y-.035,.39,1.08),.55):
           slice?new V(.64*wing,T.MathUtils.clamp(hit.y-.055,.34,.94),.68):
           lob?new V((.36+.16*backhand)*wing,1.28,.65-.15*backhand):new V(-.47*wing,stroke==='topspin'?1.19:1.05,.38)
@@ -905,7 +906,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // Release the throat as the slice accelerates. Open the free
         // arm behind the body to balance the long forward reach.
         if(side<0 && slice)palm.lerp(new V(-.52,.79,-.18),finish+.52*meet*backhand)
-        if(side<0 && stroke==='volley' && wing<0)palm.lerp(new V(-.53,.69,-.14),-wing*(meet+.75*finish))
+        if(side<0 && block && wing<0)palm.lerp(new V(-.5,.68-.16*low,-.1),-wing*(meet+.75*finish))
         if(side<0 && service){
           // Cradle the ball above the fingers, then release it on the toss.
           palm.set(ball.x,1.15/size-.052,ball.z)
@@ -944,7 +945,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         hand.position.copy(palm)
         if(side===1 && (toss || release))serveGrip(direction,racket.quaternion,toss+release)
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
-        else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,meet+.82*finish+.8*wind)
+        else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,block ? Math.max(prepare,meet+.82*finish) : meet+.82*finish+.8*wind)
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)
         else {
           if(secondGrip.visible){

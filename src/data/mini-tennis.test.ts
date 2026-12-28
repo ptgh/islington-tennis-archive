@@ -5,7 +5,7 @@ import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangl
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -1002,7 +1002,7 @@ test('single-handed shots hold their bevel as the elbow and frame turn',()=>{
       assert.deepEqual(singleGrip(elbow.clone(),frame.quaternion,style,0),elbow);
       orientRallyGrip(hand,axis,singleGrip(elbow,frame.quaternion,style,.85));
       const heel=new Vector3(1,0,0).applyQuaternion(hand.quaternion).applyQuaternion(frame.quaternion.clone().invert());
-      const open=style==='slice'||style==='lob'||style==='drop';
+      const open=style==='slice'||style==='lob'||style==='drop'||style==='volley';
       assert.ok(heel.distanceTo(new Vector3(0,open?0:-1,-1).normalize())<1e-7);
     }
   }
@@ -1642,6 +1642,14 @@ test('a volley steps towards the net with the opposite shoe on either wing',()=>
     }
   }
 });
+
+test('a low volley loads before contact and finishes below a waist-high block',()=>{
+  const early=volleySet(.33,1,0,0), at=volleySet(.33,0,1,0), finish=volleySet(.33,0,0,1)
+  assert.ok(early.bend>.6 && at.bend>early.bend && finish.bend>.5 && finish.bend<at.bend)
+  assert.ok(early.start<.6 && finish.end>.33 && finish.end<.46)
+  assert.equal(volleySet(.8,1,0,0).bend,0)
+  assert.equal(volleySet(.33,0,0,0).bend,0)
+})
 
 test('a low volley keeps the head above the grip on both wings',()=>{
   for(const side of [-1,1])for(const through of [0,.25,.5,.75,1]){

@@ -802,40 +802,44 @@ for side in (-1, 1):
 shade_pole = model("parasolPole", (.09, .18, .13), 37)
 shade_edge = model("parasolCream", (.96, .9, .69), 37)
 shade_cloth = model("parasolCloth", (.05, .27, .16), 37)
+finial = model("parasolBrass", (.69, .46, .16), 37)
 leaves = model("planterLeaves", (.18, .41, .14), 37)
+sprigs = model("planterSprigs", (.09, .24, .10), 37)
 blooms = model("planterBlooms", (.4, .21, .64), 37)
+hearts = model("planterHearts", (.98, .61, .11), 37)
 board(shade_pole, .59, .055, .43, .11, .54)
 board(shade_pole, .59, 1.09, .065, 2.1, .065)
 rail(shade_pole, [(.62, 2.14), (.56, 2.10), (-.05, 2.39), (-.03, 2.46)], .058)
-board(shade_pole, 0, 2.56, .075, .27, .075)
+board(shade_pole, 0, 2.51, .075, .17, .075, bevel=0)
+loft(finial, [[(r*cos(i*tau/8), r*sin(i*tau/8), z) for i in range(8)]
+              for r, z in [(.067, 2.589), (.059, 2.638), (.026, 2.695)]])
 for n in range(8):
     mat = shade_cloth if n % 2 == 0 else shade_edge
+    contrast = shade_edge if n % 2 == 0 else shade_cloth
     def fabric_arc(radius, h, dip=0, fabric=mat):
         return [fabric.verts.new((cos((n+i*.5)*tau/8)*radius,
                                sin((n+i*.5)*tau/8)*radius, h-(dip if i==1 else 0))) for i in range(3)]
-    crown, seam = fabric_arc(.08, 2.52), fabric_arc(.71, 2.37, .016)
+    crown, seam = fabric_arc(.036, 2.52), fabric_arc(.71, 2.37, .016)
     rim, hem = fabric_arc(1.19, 2.15, .03), fabric_arc(1.19, 2.04, .08)
     vent, top = fabric_arc(.28, 2.53), fabric_arc(.036, 2.60)
-    # Narrow contrasting binding around the scalloped edge.
-    lip, binding = fabric_arc(1.196, 2.066, .08, shade_edge), fabric_arc(1.196, 2.042, .08, shade_edge)
-    for ix in range(2):
-        shade_edge.faces.new([lip[ix], binding[ix], binding[ix+1], lip[ix+1]])
-    for inner, outer in [(top, vent), (crown, seam), (seam, rim), (rim, hem)]:
+    # Piece a contrasting band into each gore, meeting the canvas edge
+    # to edge so the two colours never compete for the same surface.
+    band_top, band_base = fabric_arc(1.024, 2.238, .024), fabric_arc(1.066, 2.218, .026)
+    lip = fabric_arc(1.19, 2.067, .08)
+    for inner, outer in [(top, vent), (crown, seam), (seam, band_top), (band_base, rim), (rim, lip)]:
         for ix in range(2):
             mat.faces.new([inner[ix], outer[ix], outer[ix+1], inner[ix+1]])
+    for inner, outer in [(band_top, band_base), (lip, hem)]:
+        for ix in range(2):
+            contrast.faces.new([contrast.verts.new(v.co) for v in
+                                (inner[ix], outer[ix], outer[ix+1], inner[ix+1])])
 
 # Two low, tapered flower boxes. Gaps at the ends keep the steps clear.
 for side in (-1, 1):
     y = side * 1.57
     rail(shade_pole, [(-.20, 0), (.20, 0), (.28, .44), (-.28, .44)], 1.01, y)
     board(shade_pole, 0, .412, .575, .037, 1.035, at=y)
-    for i in range(5):
-        pos = (i-2)*.19+y
-        x = .065*(-1)**i
-        for material, dx, z, r in [(leaves, x, .49, .235), (blooms, -x, .64, .154),
-                                   (shade_edge, x*2.1, .57, .095)]:
-            bmesh.ops.create_icosphere(material, subdivisions=1, radius=r,
-                matrix=Matrix.Translation((dx, pos, z+.038*cos(4*i+side))))
+    board(finial, 0, .377, .55, .026, 1.022, at=y, bevel=0)
 
 
 # A gabled dormer facing -Y. The origin is on the sloping roof. Sink
@@ -925,6 +929,21 @@ def florets(mesh, base, radius, phase):
         petals.append(mesh.verts.new((x+r*cos(a), y+r*sin(a), z+r*(.52+.27*sin(a)))))
     for i in range(8):
         mesh.faces.new((petals[i-1], petals[i], centre))
+
+
+# Stagger two rows of flowers in each changeover planter. Seat the hearts
+# in the cups and turn the outer sprigs towards the edge of the trough.
+for side in (-1, 1):
+    for i in range(5):
+        y = side*1.57 + (i-2)*.19
+        phase = 4*i+side
+        buds = tuft(leaves, .027*sin(phase), y, .421, .364, .213, .633+.054*cos(phase), phase)
+        for sign, bud in zip((-1, 1), buds):
+            x, along, z = bud
+            mound(sprigs, x+.057*sign, y, .415, .175, .166, z-.431, phase, 6)
+            r = .138+.014*sin(phase+sign)
+            florets(shade_edge if (i+sign)%3==0 else blooms, bud, r, phase)
+            mound(hearts, x, along, z+.011, .04, .04, .044, phase, 5)
 
 
 mound(mulch, 0, 0, .012, 1.96, .76, .095, 0, 12)
@@ -3172,8 +3191,9 @@ export = {}
 for name, (mesh, bm) in parts.items():
     if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
                 "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams", "benchBrass",
-                "dormerGlass", "dormerVents", "dormerBars"):
-        # Glazing, lettering, facial details and string faces already point out.
+                "dormerGlass", "dormerVents", "dormerBars", "planterLeaves", "planterSprigs",
+                "planterHearts", "planterBlooms"):
+        # These open surfaces are already wound towards the viewer.
         bm.normal_update()
     elif bm in (cord, hoop):
         bm.normal_update()

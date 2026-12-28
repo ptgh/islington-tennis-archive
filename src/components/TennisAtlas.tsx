@@ -68,7 +68,7 @@ const filters:Record<TournamentFilter|'saved',string>={
   all:'All events',saved:'Saved',sessions:'Session times',players:'Player lists',slams:'Grand Slams',wta:'WTA draws',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',asia:'East Asia',africa:'North Africa',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',indoor:'Indoor events',
 };
 
-function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected?:Tournament;onSelect:(t:Tournament)=>void;onHome:()=>void}) {
+function TourMap({events,selected,onSelect,onBrowse,onHome}:{events:Tournament[];selected?:Tournament;onSelect:(t:Tournament)=>void;onBrowse:(stop?:Tournament)=>void;onHome:()=>void}) {
   const [world,setWorld]=useState(false);
   const region=selected && !world ? tournamentRegion(selected) : 'world';
   // Regional close-ups separate neighbouring markers while preserving their geographic anchors.
@@ -104,7 +104,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
   return <div className={`atlas-tour-map ${region}`}>
     <div className="atlas-map-tools">
       <button onClick={onHome}><span className="atlas-home-dot"/> Islington</button>
-      {region!=='world'&&<button onClick={()=>setWorld(true)}><Icon name="atlas" size={15}/> Whole world</button>}
+      {region!=='world'&&<button onClick={()=>{setWorld(true);onBrowse();}}><Icon name="atlas" size={15}/> Whole world</button>}
       <button onClick={()=>{
         const heading=document.getElementById('atlas-diary');
         heading?.focus({preventScroll:true});
@@ -132,7 +132,7 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
           {dy!==0&&<span className="atlas-city-anchor" aria-hidden="true" style={position(x,y)}><i style={{width:Math.hypot(dx,dy),transform:`rotate(${Math.atan2(dy,dx)}rad)`}}/></span>}
           <button className="atlas-city" aria-pressed={!!current}
           style={{...position(x,y),marginLeft:dx,marginTop:dy?dy+12:0}}
-          onClick={()=>{setWorld(false);onSelect(current??stops[0]);}}
+          onClick={()=>{setWorld(false);onBrowse(current??stops[0]);}}
           aria-label={`Explore ${stops.length} tournaments in ${label}`}>
           <span className="atlas-city-dot">{stops.length}</span><strong>{label}</strong>
         </button></Fragment>;
@@ -530,6 +530,19 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   }
   function showClub(id:IconicClubId){setClubId(id);switchView('court');}
   function showEvent(id:string){setEventId(id);resetDiary();switchView('season');}
+  function browseMap(stop?:Tournament){
+    // A region opens its map. Only a city or diary entry should take the
+    // visitor past the map to the event details on a phone.
+    if(stop)setEventId(stop.id);
+    requestAnimationFrame(()=>{
+      const content=contentRef.current;
+      const marker=content?.querySelector<HTMLButtonElement>('.atlas-city[aria-pressed=true]');
+      if(!content||!marker)return;
+      content.scrollTop=0;
+      marker.focus({preventScroll:true});
+      marker.scrollIntoView({block:'nearest'});
+    });
+  }
   function chooseEvent(event:Tournament){
     // A linked stop may be outside the current player, month or session list.
     const pair=tourPair(event);
@@ -588,7 +601,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         <div className="atlas-season-invite"><div><span className="atlas-eyebrow">FOLLOW THE SEASON</span><h3>From our courts to the world stage.</h3><p>Follow the tour from the Australian and New Zealand summer to the grass courts of London.</p></div><button className="atlas-round-link" onClick={()=>switchView('season')} aria-label="Explore upcoming tournaments"><Icon name="arrow" size={24}/></button></div>
       </>:<>
         <div className="atlas-feature">
-          <TourMap key={selected?.id} events={listed} selected={selected} onSelect={chooseEvent} onHome={onHome}/>
+          <TourMap key={selected?.id} events={listed} selected={selected} onSelect={chooseEvent} onBrowse={browseMap} onHome={onHome}/>
           {selected
             ? <EventDetails tourQuery={tourQuery} onPlayer={name=>{setEventId(selected.id);setFilter('all');setMonth('');setTourQuery(name);}} saved={saved}
                 onSaveStops={ids=>saveDiary([...new Set([...saved,...ids])])} onSave={()=>toggleSaved(selected.id)} saveError={saveError}
