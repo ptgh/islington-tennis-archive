@@ -363,20 +363,29 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         // foot in behind it. Short adjustments need a narrower shuffle.
         const distance = progress < .5 ? -start : end
         const step = progress < .5 ? recovery : approach
-        const moving = Math.sin(step*Math.PI) * Math.min(1, .4 + Math.abs(distance))
-        const phase = step*4*Math.PI
-        let spread = .19 + .18*split + .13*moving*Math.sin(phase)
-        const stride = -.46*side*Math.sign(distance)*moving*Math.cos(phase)
+        const width = Math.abs(distance)
+        const cycles = width > 1.29 ? 3 : 2
+        const phase = step*cycles*2*Math.PI
+        // The planted ankle travels back under the hip as the body moves.
+        // Round the changeover between feet and shorten the first and last steps.
+        const moving = THREE.MathUtils.smoothstep(Math.min(step, 1-step)*cycles, 0, .36)
+        const shift = moving*Math.asin(.94*Math.sin(phase))/(2*Math.PI*cycles)
+        const lead = -side*Math.sign(distance)
+        const stride = .46*lead*moving*Math.min(1, .4 + width)*Math.cos(phase)
         // Load both knees before the hop and cushion the landing. Lower
         // the hips by the bend of the planted leg so its sole stays down.
         const flex = .12 + .25*(1 - THREE.MathUtils.smoothstep(Math.abs(timing-.044), 0, .033))
         // Keep each ankle on its mark while the hip above it rotates.
         // Solve the new leg direction from the hip to the planted ankle.
         const reach = legLength*Math.cos(flex)
+        let spread = .19 + .18*split
         let swivel = 0
-        if (counter) {
-          const radius = .095 + reach*Math.sin(spread)
-          const x = radius*Math.cos(counter) - .095, z = radius*Math.sin(counter)
+        if (counter || shift) {
+          // Keep the trailing shoe on its own side even on a full-width run.
+          const radius = .095 + reach*Math.sin(spread) + .038*moving + shift*Math.min(width, .5*cycles)
+          const back = (progress < .5 ? .35 : -.35)*lead*shift
+          const x = radius*Math.cos(counter) - back*Math.sin(counter) - .095
+          const z = radius*Math.sin(counter) + back*Math.cos(counter)
           swivel = Math.atan2(z, x)
           spread = Math.asin(Math.hypot(x, z)/reach)
         }

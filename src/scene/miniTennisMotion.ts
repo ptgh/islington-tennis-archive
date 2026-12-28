@@ -119,8 +119,19 @@ export function topspinDip(drive:number,height:number) {
 // body. A straight blend back to ready can pass through the lower fist.
 const releasePath=new Vector3()
 export function releaseGuide(palm:Vector3,frame:Quaternion,weight:number,cut:boolean) {
-  const arc=smoothstep(weight,0,.72)*(1-smoothstep(weight,.72,.9))
-  if(arc)palm.addScaledVector(releasePath.set(0,1,cut?-.8:.22).applyQuaternion(frame),.052*arc)
+  const peak=cut?.72:.78
+  const arc=smoothstep(weight,0,peak)*(1-smoothstep(weight,peak,.9))
+  if(arc)palm.addScaledVector(releasePath.set(0,1,cut?-.8:.22).applyQuaternion(frame),(cut?.052:.073)*arc)
+  return palm
+}
+
+// Return over the lower fist before closing on the throat.
+// The player's local axes already account for handedness.
+export function recoverGuide(palm:Vector3,weight:number) {
+  const arc=smoothstep(weight,.12,.62)*(1-smoothstep(weight,.62,.9))
+  palm.x-=.038*arc
+  palm.y+=.04*arc
+  palm.z-=.023*arc
   return palm
 }
 

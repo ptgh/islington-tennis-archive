@@ -1063,20 +1063,33 @@ for y in (-.965, .965):
     rail(rim, [(-.072, .145), (.072, .145), (.072, 1.38), (-.072, 1.38)], .034, y)
 
 
-# One moulded seat, facing Blender +Y (courtwards). Taper the back at the
-# shoulders and roll the pan over its front edge. The foot rests on the tier.
+# One moulded seat, facing Blender +Y (courtwards). Keep the pan at
+# spectator height, rolling over the front and narrowing at the shoulders.
 shell = model("standShell", (.07, .21, .14), 51)
 bracket = model("standBracket", (.05, .09, .09), 51)
-rows = []
-for half, y, h in [(.265, .305, .281), (.298, .274, .343), (.310, .14, .351),
-                   (.310, -.17, .314), (.30, -.223, .696), (.264, -.253, .786),
-                   (.257, -.316, .784), (.30, -.256, .258), (.29, .283, .239)]:
-    rows.append([shell.verts.new((side*half, y, h)) for side in (-1, 1)])
-for i, (a, b) in enumerate(rows):
-    shell.faces.new((rows[i-1][0], rows[i-1][1], b, a))
+
+
+def seat_edge(half, y, h):
+    return [shell.verts.new((side*half, y, h)) for side in (-1, 1)]
+
+
+rows = [seat_edge(.266, .305, .274), seat_edge(.29, .26, .348),
+        seat_edge(.31, -.17, .314), seat_edge(.297, -.212, .685),
+        seat_edge(.226, -.25, .786), seat_edge(.216, -.316, .774),
+        seat_edge(.288, -.256, .258), seat_edge(.269, .252, .239)]
+for i in (0, 1, 2, 4, 5, 6, 7):
+    shell.faces.new((*rows[i-1], *reversed(rows[i])))
+# Recess the backrest more deeply at the shoulders. Split the side
+# panels at the hinge to keep the triangles clear of the bend.
+outer = [*rows[2], *reversed(rows[3])]
+inner = [*seat_edge(.196, -.20, .383), *reversed(seat_edge(.223, -.248, .632))]
+for i in range(4):
+    shell.faces.new((outer[i-1], outer[i], inner[i], inner[i-1]))
+shell.faces.new(inner)
 for side in (0, 1):
-    shell.faces.new([row[side] for row in rows])
-rail(bracket, [(-.164, 0), (.164, 0), (.084, .31), (-.084, .31)], .184, -.04)
+    for edge in [(0, 1, 2, 6, 7), (2, 3, 4, 5, 6)]:
+        shell.faces.new([rows[i][side] for i in edge])
+rail(bracket, [(-.164, 0), (.164, 0), (.084, .28), (-.084, .28)], .184, -.04)
 
 # Aisle insert in units of one row. Two half steps and one continuous
 # inclined rail repeat at the same pitch as the local stand.
@@ -3351,6 +3364,11 @@ for name, (mesh, bm) in parts.items():
         bm.normal_update()
         for face in list(bm.faces):
             if abs(face.normal.z) > .87:
+                bm.faces.remove(face)
+    if name == "standBracket":
+        # Both ends terminate inside the tier and pan.
+        for face in list(bm.faces):
+            if abs(face.normal.z) > .99:
                 bm.faces.remove(face)
     if name in ("timber", "frame"):
         # Omit seat undersides, iron feet and the ends of the armrests

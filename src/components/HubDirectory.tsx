@@ -1,5 +1,5 @@
 import { parkGuides } from '../data/parkGuides';
-import { DirectorySearch } from './DirectorySearch';
+import { DirectorySearch, focusFirstResult } from './DirectorySearch';
 import { SelectField } from './SelectField';
 import { COACHES_CHECKED, coachTel } from '../data/centre';
 import { CentreProgramme } from './CentreProgramme';
@@ -40,6 +40,7 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
   onService:(id:string)=>void; onRoute:(id:string)=>void; onRacquets:()=>void;
   filters:{search:string;level:string}; onFilters:(filters:{search:string;level:string})=>void;
 }) {
+  const list=useRef<HTMLDivElement>(null);
   if(section==='buses')return <BusDirectory onRoute={onRoute}/>;
   const coaching=section==='coaching';
   const matches=matchingServices(section,filters,venueId);
@@ -48,7 +49,7 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
     <div className="directory-heading court-heading"><h1 tabIndex={-1}>{coaching?'Find coaching':'Tennis gear'}</h1></div>
     <div className="directory-tools service-tools">
       <DirectorySearch id={inputId} label={coaching?'Search coaches, courts or skills':'Search shops, services or areas'}
-        value={filters.search} onChange={search=>onFilters({...filters,search})}/>
+        value={filters.search} onChange={search=>onFilters({...filters,search})} onSearch={()=>focusFirstResult(list.current,'.court-row')}/>
       {coaching&&<SelectField label="Coaching focus" value={filters.level} onChange={level=>onFilters({...filters,level})}
         options={coachingOptions}/>}
       {coaching&&venueId&&<button className="text-button" onClick={onClearVenue}>{venues.find(v=>v.id===venueId)?.name} · Show all coaching <Icon name="arrow" size={14}/></button>}
@@ -64,7 +65,7 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
         document.getElementById(inputId)?.focus();
       }}>Clear filters</button>}
     </div>
-    <div className="court-list hub-list" aria-label={coaching?'Coaching providers':'Tennis shops and services'}>
+    <div ref={list} className="court-list hub-list" aria-label={coaching?'Coaching providers':'Tennis shops and services'}>
       {matches.map(service=><button className="court-row" data-service-id={service.id} key={service.id} onClick={()=>onService(service.id)}>
         <span className="court-icon"><Icon name={coaching?'ball':'bag'} size={24}/></span>
         <span className="court-row-copy"><span className="court-name">{service.name}</span><span className="court-summary">{service.summary}</span><span className="outside-label">{service.area}</span></span>

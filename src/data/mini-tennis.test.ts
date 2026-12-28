@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -285,6 +285,25 @@ test('near-side touch drags on a small inset keep short depth ranges controllabl
     const drive={x:-8,y:0,serve:false,style:'drive'}
     assert.equal(dragTarget(start,point,drive,1).x,-8+(point.x-start.x)/2)
     assert.equal(dragTarget({...start,x:-8},{x:-4,y:0},{...drive,style:'drop'},1).x,-4)
+  }
+})
+
+test('small inset depth adjustments soften sideways thumb drift until the player steers',()=>{
+  for(const side of [-1,1])for(const touchHeight of [72,113,225])for(const style of ['serve','drop','lob']){
+    const start={x:4,y:0,inset:true,touchHeight},unit=29/touchHeight
+    const target={x:style==='lob'?-9:-4.5,y:-2*side,serve:style==='serve',style}
+    const drag={start,target,still:true,x:0,y:10}
+    const move=(across:number,down:number)=>moveDrag(drag,
+      {...start,x:start.x+down*unit,y:across*unit*side},side,
+      {clientX:-across*side,clientY:10+down,pointerType:'touch',type:'pointermove'})
+    const fine=move(2,8)
+    assert.ok(Math.abs(fine.x-target.x-.4)<1e-6)
+    assert.ok(Math.abs(fine.y-target.y-.1*side)<1e-6)
+    const back=move(0,10)
+    assert.ok(Math.abs(back.y-target.y)<1e-6)
+    const steer=move(3,10)
+    assert.ok(Math.abs(steer.y-back.y-1.5*unit*side)<1e-6)
+    assert.ok(Math.abs(move(2,10).y-steer.y+.5*unit*side)<1e-6)
   }
 })
 
@@ -1419,6 +1438,16 @@ test('the guide palm opens across the handle before withdrawing on a cut or back
     assert.ok(Math.abs(open.x-.085)<1e-7 && open.y>.045);
     assert.ok(cut?open.z<0:open.z>0);
   }
+});
+
+test('the returning guide hand clears the lower fist before closing on the throat',()=>{
+  // Relative palm positions on the way back from a forehand block.
+  for(const [weight,x,y,z] of [[.52,-.058,.028,-.043],[.61,-.04,.042,-.01],[.68,-.023,.054,.018],[.76,-.008,.063,.04]]){
+    const palm=recoverGuide(new Vector3(x,y,z),weight);
+    assert.ok(palm.length()>.086 && palm.y>y);
+  }
+  const grip=new Vector3(.021,.078,.071);
+  for(const weight of [0,.9,1])assert.deepEqual(recoverGuide(grip.clone(),weight),grip);
 });
 
 test('both drive stances plant before impact and keep the grip set during the turn',()=>{

@@ -1,14 +1,27 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { Icon } from './Icon';
 
-export function DirectorySearch({id, label, value, onChange, className = 'search-box', placeholder = label}: {
+export function focusFirstResult(list: HTMLElement | null, selector: string) {
+  const first = list?.querySelector<HTMLButtonElement>(selector);
+  first?.focus({preventScroll:true});
+  first?.scrollIntoView({block:'start'});
+}
+
+export function DirectorySearch({id, label, value, onChange, onSearch, className = 'search-box', placeholder = label}: {
   id: string; label: string; className?: string; placeholder?: string; value: string; onChange: (value: string) => void;
+  onSearch?: () => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   return <div className={className}>
     <Icon name="search" size={18}/>
     <input id={id} ref={input} type="search" aria-label={label} placeholder={placeholder}
-      value={value} onChange={event => onChange(event.target.value)}/>
+      value={value} onChange={event => onChange(event.target.value)}
+      enterKeyHint={onSearch ? 'search' : undefined}
+      onKeyDown={event => {
+        if (!onSearch || event.key !== 'Enter' || event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        onSearch();
+      }}/>
     {value && <button aria-label="Clear search" className="clear-search" onClick={() => {
       onChange('');
       input.current?.focus({preventScroll:true});

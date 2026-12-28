@@ -357,3 +357,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Both players carry the frame through the split step and bring it back closer to the body when braking. Ball flight, targets, positions and scores matched across 92 recorded feeds. At map scale each waiting player supports the throat and releases for the stroke.
 - Refitted the Blender doorway, fanlight and brass detail to a pitched stone hood shared across the borough and the London clubs. The assembly uses 55 triangles, down from 56.
 - Removing the only visible saved event keeps it open with the month and search intact. Checked phone layouts in emulated WebKit and Chromium. All 549 tests and the production build passed.
+
+## 28 December 2026 · Returning to ready and finding a court
+- Both players bring the free hand around the grip after a forehand and open the balancing arm on a backhand slice. Ball flight, placement, player positions and scores matched across 92 recorded practice feeds.
+- Fine touch adjustments resist sideways drift during a depth change. In portrait and landscape emulation, a two-pixel sideways wobble moved the target about 0.10 court units, down from 0.26–0.27.
+- Map players take another shuffle on wider runs and keep the planted foot steadier. Rebuilt the shared Wimbledon and Queen’s seats in Blender with a contoured back and rolled front at the same triangle count.
+- Search brings the first matching item into view in Courts, Coaching, Gear and On tour. Checked phone layouts in emulated WebKit and Chromium. All 552 tests and the production build passed.

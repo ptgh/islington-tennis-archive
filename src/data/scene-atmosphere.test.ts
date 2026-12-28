@@ -61,6 +61,37 @@ test('town and Atlas players land level and alternate support feet between split
   }
 })
 
+test('wide map returns keep the support shoe steady and the ankles apart during recovery', () => {
+  for (const scale of [.1, 1.25]) {
+    const life = createTownLife([{center:new THREE.Vector3(), rotation:.72, scale, groundY:0, singles:4.1}], [], () => new THREE.Vector3(), [], false)
+    let shoes!: THREE.InstancedMesh
+    life.root.traverse(node => {
+      if (node instanceof THREE.InstancedMesh && node.geometry.name === 'Court shoe') shoes = node
+    })
+    const matrix = new THREE.Matrix4()
+    const previous = Array.from({length:4}, () => new THREE.Vector3())
+    let slide = 0, planted = 0
+    for (let frame = 0; frame < 8*96; frame++) {
+      for (let index = 0; index < 4; index++) {
+        shoes.getMatrixAt(index, matrix)
+        const sole = new THREE.Vector3(0,-.04,0).applyMatrix4(matrix).divideScalar(scale)
+        const last = previous[index]
+        if (frame && sole.y < .0002 && last.y < .0002) {
+          slide += sole.distanceTo(last)
+          planted++
+        }
+        if (index % 2) {
+          const other = previous[index-1]
+          assert.ok(Math.hypot(sole.x-other.x,sole.z-other.z) > .19, 'keep separate shoe tracks')
+        }
+        last.copy(sole)
+      }
+      life.animate(1/60, true, false)
+    }
+    assert.ok(slide/planted < .006, 'limit average sole travel during ground contact at 60 fps')
+  }
+})
+
 test('map players keep both shoes planted as the shoulders turn through contact', () => {
   for (const scale of [.1, 1.25]) {
     const life = createTownLife([{center:new THREE.Vector3(), rotation:.72, scale}], [], () => new THREE.Vector3(), [], false)

@@ -22,7 +22,7 @@ export function pointerTarget(point, serve, side, style) {
 }
 // A far-court drag points directly at the ground. Relative drags move
 // at half speed with the target clear of the player's thumb.
-export function dragTarget(start, point, target, side) {
+export function dragTarget(start, point, target, side, fineAcross = false) {
   // The inset maps 29 units onto as little as a thumb's width. On the
   // three short depth ranges, four pixels should move at most one fine
   // arrow step. Keep the full lateral range reachable from the inset.
@@ -30,7 +30,7 @@ export function dragTarget(start, point, target, side) {
   const depth = narrow && start.touchHeight ? Math.min(.5, start.touchHeight / 29 * .05) : .5;
   return pointerTarget(start.x < 0 && !start.relative ? point : {
     x: target.x + (point.x - start.x) * depth,
-    y: target.y + (point.y - start.y) * .5,
+    y: target.y + (point.y - start.y) * (fineAcross ? depth : .5),
   }, target.serve, side, target.style);
 }
 // Discard travel beyond the placement limits. A thumb coming back from
@@ -43,12 +43,16 @@ export function moveDrag(drag, point, side, pointer) {
     const {clientX:x,clientY:y} = pointer;
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
     if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<3) return;
+    // Use the fine depth scale for incidental sideways travel too. Once
+    // the thumb steers across the inset, keep full speed even on reversal.
+    if (drag.still) drag.thumbX = drag.start.touchHeight ? drag.x : undefined;
+    if (drag.thumbX !== undefined && Math.abs(x-drag.thumbX)>=3) drag.thumbX = undefined;
     drag.still = false;
     drag.x = x;
     drag.y = y;
   }
   const {start,target} = drag;
-  const spot = dragTarget(start,point,target,side);
+  const spot = dragTarget(start,point,target,side,drag.thumbX !== undefined);
   if (start.relative || start.x >= 0) {
     drag.start = {...point,relative:true};
     drag.target = {...target,...spot};

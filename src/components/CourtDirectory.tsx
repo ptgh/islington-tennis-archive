@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { DirectorySearch } from './DirectorySearch';
+import { DirectorySearch, focusFirstResult } from './DirectorySearch';
 import { Icon } from './Icon';
 import type { Filter, Venue } from '../data/venues';
 import { CourtPlanner, CourtComparison, listedTimeLabel } from './CourtPlanner';
@@ -35,6 +35,7 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
   const hasFilters=filter!=='all'||refinements.length>0;
   const count=`${results.length} ${results.length===1?'place':'places'}`;
   const list=useRef<HTMLDivElement>(null);
+  const showResults=()=>focusFirstResult(list.current,'.court-row');
   function clearFilters(){onFilter('all');onFacility('all');onSavedOnly(false);onPlanner({...DEFAULT_PLANNER});}
   return <>
     <div className="directory-heading court-heading">
@@ -42,12 +43,8 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
     </div>
     <div className="directory-tools">
       <div className="court-search-line">
-        <DirectorySearch id="court-search" label="Search courts or neighbourhoods" placeholder="Court or area" value={query} onChange={onQuery}/>
-        <button className="jump-to-courts" disabled={!results.length} aria-label={`Show ${count} to play`} onClick={()=>{
-          const first=list.current?.querySelector<HTMLButtonElement>('.court-row');
-          first?.focus({preventScroll:true});
-          first?.scrollIntoView({block:'start'});
-        }}>{count} <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
+        <DirectorySearch id="court-search" label="Search courts or neighbourhoods" placeholder="Court or area" value={query} onChange={onQuery} onSearch={showResults}/>
+        <button className="jump-to-courts" disabled={!results.length} aria-label={`Show ${count} to play`} onClick={showResults}>{count} <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
       </div>
       <div className="filters" role="group" aria-label="Court access filters">
         {([['all','All courts'],['public','Public'],['restricted','Other access']] as const).map(([id,label])=><button key={id} aria-pressed={filter===id} onClick={()=>onFilter(id)}>{label}</button>)}

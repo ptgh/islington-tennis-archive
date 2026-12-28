@@ -6,7 +6,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -998,7 +998,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         }
         // Release the throat as the slice accelerates. Open the free
         // arm behind the body to balance the long forward reach.
-        if(side<0 && slice && backhand)palm.lerp(new V(-.34,.81,-.31),backhand*(finish+.62*meet))
+        // Pass outside the shoulder so the elbow stays open through the cut.
+        if(side<0 && slice && backhand)palm.lerp(new V(-.51,.81,-.31),backhand*(finish+.62*meet))
         if(side<0 && block && wing<0)palm.lerp(new V(-.5,.68-.16*low,-.1),-wing*(meet+.75*finish))
         if(side<0 && service){
           // Cradle the ball above the fingers, then release it on the toss.
@@ -1013,6 +1014,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           if(weight){
             palm.lerp(gripPoint,Math.min(1,weight/.9))
             if(backhand && (cut || hit))releaseGuide(palm,racket.quaternion,weight,cut)
+            else if(hit && !overhead)recoverGuide(palm,weight)
             // Reach from the shoulder for the last few centimetres.
             const reach=direction.subVectors(palm,shoulder)
             shoulder.add(reach.setLength(T.MathUtils.clamp(reach.length()-span,0,.048)*weight))
