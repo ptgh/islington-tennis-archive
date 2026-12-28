@@ -130,11 +130,13 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-event-detail .text-button{margin-top:12px;min-height:36px}
 .atlas-calendar-download small{display:block;font-size:11px;line-height:1.6;color:#65795f}
 .atlas-event-detail .atlas-filters{margin-bottom:14px}
-.atlas-save-diary{margin-top:12px;min-height:44px}
+.atlas-diary-actions{display:flex;align-items:center;gap:10px;margin-top:12px}
+.atlas-back-to-filters{flex:none;margin-left:auto}
+.atlas-save-diary{min-height:44px}
 .atlas-calendar{padding:29px 30px 20px;border-top:1px solid var(--line)}
 .atlas-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:18px}
-.atlas-jump-events{display:flex;align-items:center;gap:4px;min-height:44px;border-radius:12px;padding:0 7px;background:#e6ecdd;font-size:12px;font-weight:500}
-.atlas-jump-events:enabled:hover{background:#dde6d5}
+.atlas-jump-events,.atlas-back-to-filters{display:flex;align-items:center;gap:4px;min-height:44px;border-radius:12px;padding:0 7px;background:#e6ecdd;font-size:12px;font-weight:500}
+.atlas-jump-events:enabled:hover,.atlas-back-to-filters:hover{background:#dde6d5}
 .atlas-jump-events:disabled{background:transparent;color:#687967;cursor:default}
 .atlas-event-list>button:first-child{scroll-margin-top:6px}
 .atlas-filters{display:flex;gap:5px;flex-wrap:wrap}

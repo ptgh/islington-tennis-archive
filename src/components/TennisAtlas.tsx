@@ -68,6 +68,12 @@ const filters:Record<TournamentFilter|'saved',string>={
   all:'All events',saved:'Saved',sessions:'Session times',players:'Player lists',slams:'Grand Slams',wta:'WTA draws',london:'London',oceania:'Australia & NZ',gulf:'Gulf swing',asia:'East Asia',africa:'North Africa',south:'South America',north:'North America',usa:'USA',sunshine:'Sunshine Double',clay:'Clay season',grass:'Grass season',indoor:'Indoor events',
 };
 
+function showDiaryFilters(){
+  const heading=document.getElementById('atlas-diary');
+  heading?.focus({preventScroll:true});
+  heading?.closest('.atlas-calendar')?.scrollIntoView({block:'start'});
+}
+
 function TourMap({events,selected,world,onSelect,onBrowse,onHome}:{events:Tournament[];selected?:Tournament;world:boolean;onSelect:(t:Tournament)=>void;onBrowse:(stop:Tournament|'world')=>void;onHome:()=>void}) {
   const region=selected && !world ? tournamentRegion(selected) : 'world';
   // Regional close-ups separate neighbouring markers while preserving their geographic anchors.
@@ -108,11 +114,7 @@ function TourMap({events,selected,world,onSelect,onBrowse,onHome}:{events:Tourna
     <div className="atlas-map-tools">
       <button onClick={onHome}><span className="atlas-home-dot"/> Islington</button>
       {region!=='world'&&<button onClick={()=>onBrowse('world')}><Icon name="atlas" size={15}/> Whole world</button>}
-      <button onClick={()=>{
-        const heading=document.getElementById('atlas-diary');
-        heading?.focus({preventScroll:true});
-        heading?.closest('.atlas-calendar')?.scrollIntoView({block:'start'});
-      }}>Event diary <Icon name="arrow" size={15}/></button>
+      <button onClick={showDiaryFilters}>Event diary <Icon name="arrow" size={15}/></button>
     </div>
     <div className="atlas-world-canvas" role="group" aria-label="Tournament destinations">
       <img className="atlas-land" src="/atlas-world.svg" alt="" style={{
@@ -686,7 +688,10 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
             return <button key={event.id} aria-pressed={selected?.id===event.id} onClick={()=>chooseEvent(event)}><span className={`atlas-event-index ${event.surface.toLowerCase()}`}>{String(i+1).padStart(2,'0')}</span><span className="atlas-event-copy"><strong>{saved.includes(event.id)&&<Icon name="bookmark" size={15}/>}{event.name}</strong><span>{event.city} · {team?team.country+' · Group '+team.group:matchedEntry(event,tourQuery)??event.category}</span></span><span className="atlas-event-when">{tournamentDates(event)}<span>{next?'London time · '+sessionInLondon(event,next.date,next.time):tournamentStatus(event,now)}</span></span><Icon name="arrow" size={17}/></button>;
           })}</div>
           {!events.length&&!activeMonth&&!tourQuery.trim()&&<p role="status">{filter==='saved'?'No upcoming events saved. Choose All events, open a tournament and select Save.':'No upcoming events in this selection.'}</p>}
-          {diary&&<a className="text-button atlas-save-diary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(diary)}`} download={`tennis-${filter}.ics`}>Save confirmed events in this list (.ics) <Icon name="arrow" size={16}/></a>}
+          {listed.length>0&&<div className="atlas-diary-actions">
+            {diary&&<a className="text-button atlas-save-diary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(diary)}`} download={`tennis-${filter}.ics`}>Save confirmed events in this list (.ics) <Icon name="arrow" size={16}/></a>}
+            <button className="atlas-back-to-filters" aria-label="Back to filters" onClick={showDiaryFilters}>Filters <Icon name="arrow" size={15} style={{rotate:'-90deg'}}/></button>
+          </div>}
           <p className="atlas-calendar-note">Saved events stay in this browser. Dates checked {ATLAS_CHECKED}. Events stay listed through the final day in the host city. Downloads are saved copies. Check the official sites for changes.</p>
         </section>
       </>}

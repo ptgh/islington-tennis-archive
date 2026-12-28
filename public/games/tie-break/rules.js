@@ -22,15 +22,15 @@ export function pointerTarget(point, serve, side, style) {
 }
 // A far-court drag points directly at the ground. Relative drags move
 // at half speed with the target clear of the player's thumb.
-export function dragTarget(start, point, target, side, fineAcross = false) {
+export function dragTarget(start, point, target, side, fine = false) {
   // The inset maps 29 units onto as little as a thumb's width. On the
   // three short depth ranges, four pixels should move at most one fine
   // arrow step. Keep the full lateral range reachable from the inset.
   const narrow = target.serve || target.style === 'lob' || target.style === 'drop';
-  const depth = narrow && start.touchHeight ? Math.min(.5, start.touchHeight / 29 * .05) : .5;
+  const depth = (narrow || fine) && start.touchHeight ? Math.min(.5, start.touchHeight / 29 * .05) : .5;
   return pointerTarget(start.x < 0 && !start.relative ? point : {
     x: target.x + (point.x - start.x) * depth,
-    y: target.y + (point.y - start.y) * (fineAcross ? depth : .5),
+    y: target.y + (point.y - start.y) * (fine ? depth : .5),
   }, target.serve, side, target.style);
 }
 // Discard travel beyond the placement limits. A thumb coming back from
@@ -43,7 +43,7 @@ export function moveDrag(drag, point, side, pointer) {
     const {clientX:x,clientY:y} = pointer;
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
     if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<3) return;
-    if (drag.still) drag.thumb = drag.start.touchHeight ? {x:drag.x, aim:drag.target.y} : undefined;
+    if (drag.still) drag.thumb = drag.start.touchHeight ? {x:drag.x, y:drag.y, full:drag.target} : undefined;
     drag.still = false;
     drag.x = x;
     drag.y = y;
@@ -51,15 +51,18 @@ export function moveDrag(drag, point, side, pointer) {
   const {start,target,thumb} = drag;
   const spot = dragTarget(start,point,target,side,!!thumb);
   if (start.relative || start.x >= 0) {
-    // Show small wobbles at fine speed. Track the full sideways motion
-    // from touchdown too, so steering back to centre cancels the wobble
-    // regardless of how many intermediate moves the phone reported.
+    // Keep the quieter axis at fine speed until the thumb steers along it.
+    // Track full travel from touchdown so turning and coming back cancels
+    // the wobble regardless of how many moves the phone reported.
     if (thumb) {
-      thumb.aim = dragTarget(start,point,{...target,y:thumb.aim},side).y;
-      if (Math.abs(drag.x-thumb.x)>=3) {
-        spot.y = thumb.aim;
-        drag.thumb = undefined;
-      }
+      // A stroke switch resets the preview depth but keeps the same width.
+      const from = target.style === thumb.full.style ? thumb.full : {...target,y:thumb.full.y};
+      thumb.full = {...dragTarget(start,point,from,side),style:target.style};
+      thumb.across ||= Math.abs(drag.x-thumb.x)>=3;
+      thumb.along ||= Math.abs(drag.y-thumb.y)>=3;
+      if (thumb.across) spot.y = thumb.full.y;
+      if (thumb.along) spot.x = thumb.full.x;
+      if (thumb.across && thumb.along) drag.thumb = undefined;
     }
     drag.start = {...point,relative:true};
     drag.target = {...target,...spot};

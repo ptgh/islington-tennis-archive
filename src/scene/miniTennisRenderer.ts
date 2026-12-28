@@ -803,7 +803,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // Fold the elbow with the head behind the shoulder, then
         // extend into a smash as the guiding arm folds away.
         const set=smash?new V(.48,1.295,-.31):
-          block?new V(.47*wing,block.start,.42):
+          block?new V(.47*wing-.13*backhand,block.start,.42-.15*backhand):
           stroke==='drop'?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),.29):
           new V(.72*wing,groundSet(stroke,target.y,prepare,drive),.04-.17*wing)
         // Carry the frame closer and more upright during the unit turn.
@@ -871,7 +871,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Let the head lag behind the hands on a backhand, especially
       // when stretching across the body for a running ball.
       const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? .18-pickup*(2-drive) : smash?-.84:-.42
-      const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)
+      // Lead a backhand block with the knuckles, keeping the head to
+      // the side of the face rather than in line with the forearm.
+      const hingeBack=backhand*(block?.55:soft?.28:0)
+      const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)-hingeBack*prepare*(1-accelerating)
       const lag=overhead||net?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
       const driveZ=T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)-.29*wide
       // Fold the head back over the opposite shoulder on a forehand too.

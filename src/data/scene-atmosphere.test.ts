@@ -521,3 +521,39 @@ test('both map players follow the flight and dip their heads for the bounce at e
     assert.deepEqual(heads.map(gaze), previous)
   }
 })
+
+test('map and club contact shadows stay on the court and disappear with the rally', () => {
+  for (const scale of [.1, 1.25]) {
+    const groundY = scale === .1 ? .016 : .23
+    const court = { center:new THREE.Vector3(12,0,-4), scale, groundY, rotation:-.67, nightPlayable:false }
+    const life = createTownLife([court], [], () => new THREE.Vector3(), [], false)
+    const objects: THREE.InstancedMesh[] = []
+    life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) objects.push(node) })
+    const shade = objects.find(m => m.name === 'Rally contact shadows')!
+    const ball = objects.find(m => m.geometry.type === 'IcosahedronGeometry')!
+    const shoes = objects.find(m => m.geometry.name === 'Court shoe')!
+    assert.equal(shade?.count, 5)
+    assert.equal(shade.castShadow, false)
+    const matrix = new THREE.Matrix4(), source = new THREE.Matrix4()
+    const widths = []
+    for (const delta of [.8,.416]) {
+      life.animate(delta,true,false)
+      for (let i=0;i<5;i++){
+        shade.getMatrixAt(i,matrix)
+        if(i)shoes.getMatrixAt(i-1,source)
+        else ball.getMatrixAt(0,source)
+        const point = new THREE.Vector3(0,0,i?.034:0).applyMatrix4(source)
+        assert.ok(Math.hypot(matrix.elements[12]-point.x,matrix.elements[14]-point.z)<1e-5)
+        assert.ok(Math.abs(matrix.elements[13]-groundY)<.02*scale)
+        if(!i)widths.push(matrix.elements[0])
+      }
+    }
+    assert.ok(widths[1]>widths[0],'more contact shade at the bounce')
+    life.setPlaying?.(0)
+    assert.equal(shade.count,0)
+    life.setPlaying?.()
+    assert.equal(shade.count,5)
+    life.setNight?.(true)
+    assert.equal(shade.count,0)
+  }
+})

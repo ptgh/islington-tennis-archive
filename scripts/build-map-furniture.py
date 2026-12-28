@@ -980,15 +980,15 @@ def spire(mesh, base, radius, height, phase):
         mesh.faces.new((ring[i], ring[i-1], bottom))
 
 
-def florets(mesh, base, radius, phase):
+def florets(mesh, base, radius, phase, sides=8):
     x, y, z = base
     centre = mesh.verts.new((x, y, z))
     petals = []
-    for i in range(8):
-        a = phase+i*tau/8
+    for i in range(sides):
+        a = phase+i*tau/sides
         r = radius*(.56 if i % 2 else 1)
         petals.append(mesh.verts.new((x+r*cos(a), y+r*sin(a), z+r*(.52+.27*sin(a)))))
-    for i in range(8):
+    for i in range(sides):
         mesh.faces.new((petals[i-1], petals[i], centre))
 
 
@@ -1013,13 +1013,28 @@ for i in range(8):
     y = .145*sin(i*1.32)
     for sign in (-1, 1):
         base = .30 + .105*cos(1.59*i+sign)
-        buds = tuft(leaf if sign > 0 else sage, x, y+sign*.164, .045, .44, .35, base+.14, i+sign)
+        # Run the lighter growth through both rows, leaving a few tall
+        # spires at the back and turning open cups towards the path.
+        shade = leaf if sign*cos(1.9*i) > 0 else sage
+        buds = tuft(shade, x, y*.54+sign*.25, .045, .44, .444,
+                    base+.225+.066*sign, i+sign)
+        if sign < 0:
+            # Root a five-petal bloom on the ridge between the two tips.
+            # A small offset keeps neighbouring cups from touching.
+            phase = i*2.4
+            bud = buds[0].lerp(buds[1], .5+.13*sin(phase))
+            petals, heart = (flowers, spires) if i % 3 == 1 else (spires, flowers)
+            florets(petals, bud, .206+.019*cos(phase), phase, 10)
+            mound(heart, bud.x, bud.y, bud.z+.035, .086, .086, .061, phase, 3)
+            continue
         for k, bud in zip((-1, 1), buds):
-            if (i+sign) % 3:
-                if k > 0 or i % 3 == 0:
-                    spire(spires, bud, .098, base+.39+.13*sin(i*k+sign), i*k+sign)
-            else:
-                florets(flowers, bud, .141, i+k)
+            phase = i*k+1
+            if i % 3 == 2:
+                florets(flowers, bud, .144, phase, 6)
+            elif k > 0:
+                spire(spires, bud, .107, base+.420+.10*sin(phase), phase)
+            elif i % 3 == 0:
+                florets(spires, bud, .157, phase, 6)
 
 # Give the park beds a low bank of evergreens and a few lighter flowering
 # sprays behind the spires. All leaves fit the existing two-metre clearance.

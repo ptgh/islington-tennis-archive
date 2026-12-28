@@ -1979,3 +1979,49 @@ test('diagonal recovery from a volley keeps the shoes apart when the runner brak
     }
   }
 });
+
+test('inset groundstrokes soften incidental travel on either axis without slowing a deliberate turn',()=>{
+  for(const style of ['drive','topspin','slice'])for(const touchHeight of [72,113,225])for(const sign of [-1,1]){
+    const unit=29/touchHeight,start={x:5,y:0,inset:true,touchHeight}
+    const target={x:-7.2,y:0,style,serve:false}
+    for(const down of [true,false]){
+      const drag={start,target,still:true,x:0,y:0}
+      for(const offset of [2,6,1,0]){
+        const dx=sign*(down?8:offset),dy=sign*(down?offset:8)
+        const spot=moveDrag(drag,{...start,x:start.x+dx*unit,y:dy*unit},1,
+          {clientX:-dy,clientY:dx,pointerType:'touch',type:'pointermove'})
+        const depth=spot.x-target.x,across=spot.y-target.y
+        assert.ok(Math.abs((down?depth:across)-sign*4*unit)<1e-6)
+        assert.ok(Math.abs((down?across:depth)-sign*offset*(offset===2?.05:unit/2))<1e-6)
+      }
+    }
+  }
+})
+
+test('braking near touchdown keeps the last stride on its landing mark on either side',()=>{
+  for(const fps of [30,60,75,120]){
+    let landings=0, slide=0;
+    for(const side of [-1,1])for(const speed of [3.3,4.2])for(let stop=57;stop<=99;stop+=3){
+      const step=createSteps();
+      let tick=0, x=0;
+      let previous:{air:number;x:number;z:number}[]=[];
+      for(let frame=0;frame<=fps;frame++){
+        for(;tick<Math.floor(frame*150/fps);tick++){
+          x+=side*speed*Math.max(0,Math.min(1,tick/21,(stop-tick)/15))/150;
+        }
+        const {feet}=step(tick/150,x,0,0,false);
+        feet.forEach((foot,i)=>{
+          const last=previous[i];
+          if(tick>=stop-15 && tick<=stop && last?.air>.92 && !foot.air){
+            const travel=Math.hypot(x+foot.x-last.x,foot.z-last.z);
+            assert.ok(travel<.07,'land without a sideways jump');
+            slide+=travel;
+            landings++;
+          }
+        });
+        previous=feet.map(f=>({air:f.air,x:x+f.x,z:f.z}));
+      }
+    }
+    assert.ok(landings>10 && slide/landings<.015);
+  }
+});

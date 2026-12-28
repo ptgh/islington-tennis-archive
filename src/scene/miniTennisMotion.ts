@@ -423,9 +423,16 @@ export function createSteps(){
           // Match the ground velocity at both ends, including any part
           // of the frame after touchdown. Keep the heel close mid-stride.
           const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
+          // Set the landing spot as the sole comes down. Braking can
+          // otherwise pull a nearly grounded foot sideways in one frame.
+          const settle=release?0:smoothstep(foot.air,.76,.995)*smoothstep(pace-run,0,.18)
+          const anchorX=foot.x-dx,anchorZ=foot.z-dz,heading=foot.yaw
           swingTo(foot,foot.side*track+reach*lateral*(1-cut),
             -foot.side*width*Math.sin(turn)*(1-cut)+reach*forward,turn+foot.side*.12,
             u,.037+.105*pace,dt,lag*lateral,lag*forward)
+          foot.x=lerp(foot.x,anchorX,settle)
+          foot.z=lerp(foot.z,anchorZ,settle)
+          foot.yaw=lerp(foot.yaw,heading,settle)
         }
         moving=true
       }else{
@@ -458,6 +465,14 @@ export function createSteps(){
           // pointing down the sideline. Turn it on the next free step.
           const twisted=!plant && speed<.1 && Math.abs(foot.yaw-yaw)>.35
           if(moving && foot.air){
+            // A stop just before touchdown should not drag that foot to
+            // neutral. Let it take the weight until the other shoe lands.
+            if(foot.air>.9 && speed<.55 && foot.side*foot.x>.1){
+              foot.x-=dx
+              foot.z-=dz
+              foot.air=foot.pitch=foot.lift=0
+              continue
+            }
             // Finish a descending stride promptly so the supporting leg
             // can adjust after this shoe takes the player's weight.
             takeOff(foot,plant ? .7*smoothstep(foot.air,.4,.8) : foot===landing ? .625 : 0)

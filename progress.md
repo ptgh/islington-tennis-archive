@@ -369,3 +369,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Touch steering now returns to the starting line after a small wobble, a longer drag and a reversal. Checked serves, lobs, drops and queued shots in portrait and landscape Chromium emulation.
 - Map and club players watch the bounce while their shoulders turn. The shared Blender kit has a folded collar and twin stripes at the same triangle count.
 - Reopening a diary entry from Whole world brings the city pin into focus. WebKit and Chromium checks covered five screen sizes each. The production build and all 555 tests passed.
+
+## 28 December 2026 · Backhand preparation and braking
+- Both players set the racquet head behind the hand on backhand volleys, drops and slices. The descending shoe holds its landing spot when braking. Across 92 matched feeds, the ball, landing, targets, player positions and scores matched for all 11,268 frames.
+- Small thumb movements on the aiming inset have less effect perpendicular to a drive, topspin or slice drag. Checked queued shots in portrait and short landscape.
+- Map and club rallies have soft shadows under the ball and shoes. Rebuilt the shared flower borders and planters in Blender with open petals at the original triangle count.
+- Filters at the end of the On tour diary returns focus to the heading and preserves search. Checked six viewport sizes in Chromium and WebKit. The production build and all 558 tests passed.

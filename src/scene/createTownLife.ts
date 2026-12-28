@@ -39,6 +39,22 @@ const direction = (shot: number) => Math.sin(shot * .93)
 const baseline = (shot: number) => shot % 2 === 0 ? -1 : 1
 const strokeSide = (shot: number) => direction(shot) < -.2 ? -1 : 1
 
+// A soft patch directly below each sole and ball makes the bounce readable
+// even without directional shadows. Share one texture-free batch per view.
+function rallyShadows(count: number) {
+  const disc = new THREE.CircleGeometry(1, 12).rotateX(-Math.PI/2)
+  const colours = new THREE.BufferAttribute(new Float32Array(disc.getAttribute('position').count*4), 4)
+  for (let i=0; i<colours.count; i++) colours.setXYZW(i,1,1,1,i===0 ? 1 : 0)
+  disc.setAttribute('color',colours)
+  const shade = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({
+    vertexColors:true, transparent:true, color:'#0a231e', opacity:.46, depthWrite:false,
+  }), count*5)
+  shade.name = 'Rally contact shadows'
+  shade.frustumCulled = false
+  shade.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  return shade
+}
+
 // The left-hander faces local +Z. Mirror the joints for the right-hander,
 // keeping positive scales on the instanced meshes.
 function swing(player: Player, side: number, t: number) {
@@ -339,6 +355,9 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
     return { mesh, parts: batch.parts }
   })
 
+  const shadows = courtOnly ? rallyShadows(matches.length) : null
+  if (shadows) activity.add(shadows)
+  const stamp = new THREE.Matrix4(), sole = new THREE.Vector3()
   let activityTime = 0
   const sight = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
   function updateActivity(time: number) {
@@ -489,6 +508,27 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       for(const elbow of walker.figure.elbows)elbow.rotation.x=-.12-.12*pace
     }
     activity.updateMatrixWorld(true)
+    if (shadows) {
+      let index = 0
+      for (const {players,ball,groundY,scale} of matches) {
+        if (!players[0].root.scale.x) continue
+        const floor = groundY + .005*scale
+        if (ball.scale.x) {
+          const height = Math.max(0, (ball.position.y-groundY)/scale-ballRadius)
+          const radius = 1.65*ball.scale.x/(1+.58*height)
+          stamp.makeScale(radius,1,radius).setPosition(ball.position.x,floor,ball.position.z)
+          shadows.setMatrixAt(index++,stamp)
+        }
+        for (const player of players) for (const shoe of player.feet) {
+          sole.set(0,-.04,.034).applyMatrix4(shoe.matrixWorld)
+          const weight = 1-THREE.MathUtils.smoothstep((sole.y-groundY)/scale,0,.12)
+          stamp.copy(shoe.matrixWorld).scale(sight.set(.105*weight,1,.17*weight))
+          shadows.setMatrixAt(index++,stamp.setPosition(sole.x,floor,sole.z))
+        }
+      }
+      shadows.count = index
+      shadows.instanceMatrix.needsUpdate = true
+    }
     for (const { mesh, parts } of batches) {
       parts.forEach(({ node }, index) => mesh.setMatrixAt(index, node.matrixWorld))
       mesh.instanceMatrix.needsUpdate = true
