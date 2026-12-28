@@ -64,6 +64,9 @@ function swing(player: Player, side: number, t: number) {
   // face the net, then the frame sweeps forwards and up over the shoulder.
   const roll = Math.PI / 2 - .42 * (1 - stroke) - side * (1.42 * stroke - 1.1 * Math.max(0, sweep))
   player.grip.rotation.set(-arm.rotation.x - elbow.rotation.x, -arm.rotation.y - mirror * (turn + side * 1.25 * sweep), hit ? roll : Math.PI - roll)
+  // The feet turn into position during preparation. Only the upper
+  // body follows the racquet across the ball.
+  return mirror * side * .53 * sweep
 }
 
 /** Decorative, deterministic miniatures. These never represent live court use or vehicles. */
@@ -351,7 +354,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         const timing = Math.abs(progress - .5)
         const split = 1 - THREE.MathUtils.smoothstep(timing, 0, .036)
         const nextHit = progress < .5 ? lastHit : lastHit + 2
-        swing(player, strokeSide(nextHit), (strokes - nextHit) / 2)
+        const counter = swing(player, strokeSide(nextHit), (strokes - nextHit) / 2)
         player.root.rotation.y += match.rotation + i * Math.PI
         // Open the leading leg towards the ball and bring the other
         // foot in behind it. Short adjustments need a narrower shuffle.
@@ -359,19 +362,29 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         const step = progress < .5 ? recovery : approach
         const moving = Math.sin(step*Math.PI) * Math.min(1, .4 + Math.abs(distance))
         const phase = step*4*Math.PI
-        const spread = .19 + .18*split + .13*moving*Math.sin(phase)
+        let spread = .19 + .18*split + .13*moving*Math.sin(phase)
         const stride = -.46*side*Math.sign(distance)*moving*Math.cos(phase)
         // Load both knees before the hop and cushion the landing. Lower
         // the hips by the bend of the planted leg so its sole stays down.
         const flex = .12 + .25*(1 - THREE.MathUtils.smoothstep(Math.abs(timing-.044), 0, .033))
-        const height = legLength*Math.cos(flex)*Math.cos(spread) - stanceHeight + .048*split
+        // Keep each ankle on its mark while the hip above it rotates.
+        // Solve the new leg direction from the hip to the planted ankle.
+        const reach = legLength*Math.cos(flex)
+        let swivel = 0
+        if (counter) {
+          const radius = .095 + reach*Math.sin(spread)
+          const x = radius*Math.cos(counter) - .095, z = radius*Math.sin(counter)
+          swivel = Math.atan2(z, x)
+          spread = Math.asin(Math.hypot(x, z)/reach)
+        }
+        const height = reach*Math.cos(spread) - stanceHeight + .048*split
         at(player.root.position, x, height, side*(stanceZ + .35*(recovery - approach)))
         for (let leg = 0; leg < 2; leg++) {
           const sign = leg ? 1 : -1
           const bend = flex + Math.max(0, sign*stride)
-          player.legs[leg].rotation.set(-bend, 0, sign*spread, 'ZXY')
+          player.legs[leg].rotation.set(-bend, swivel, sign*spread, 'YZX')
           player.knees[leg].rotation.x = 2 * bend
-          player.feet[leg].rotation.set(-bend, 0, -sign*spread)
+          player.feet[leg].rotation.set(-bend, counter-swivel, -sign*spread, 'XZY')
         }
       })
       // Two parabolic arcs share a single bounce, one ball radius off the court.

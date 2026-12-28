@@ -547,14 +547,16 @@ for i in range(4):
 # Bench accessories share its origin. Three paving flags fit inside the
 # existing 1.02 m clearance radius. Their surface sits at the foot of the seat.
 flags = model("benchFlags", (.4, .38, .33), 20)
-for y in (-.62, 0, .62):
-    # Carry the chamfer down to the paving bed to save two faces per slab.
-    rail(flags, [(-.4, -.076), (.4, -.076), (.384, 0), (-.384, 0)], .614, y)
-flags.normal_update()
+# Share the chamfer around the perimeter. Only the three walking
+# surfaces need separate faces to retain the two narrow joints.
+rail(flags, [(-.4, -.076), (.4, -.076), (.384, 0), (-.384, 0)], 1.854)
+bmesh.ops.recalc_face_normals(flags, faces=list(flags.faces))
 for face in list(flags.faces):
-    c = face.calc_center_median()
-    if c.z < -.075 or (abs(face.normal.y) > .99 and abs(c.y) < .4):
-        flags.faces.remove(face)  # Buried bases and narrow joins between flags.
+    if abs(face.normal.z) > .99:
+        flags.faces.remove(face)
+for y in (-.62, 0, .62):
+    flags.faces.new([flags.verts.new((x, y+dy, 0)) for x, dy in
+                     [(-.384, -.307), (.384, -.307), (.384, .307), (-.384, .307)]])
 
 # A soft-sided holdall, contrasting end panels, webbing and one folded handle.
 # Rest the base on the slats and keep the back clear of the inclined backrest.
@@ -690,19 +692,20 @@ for target in (park_rim, parts["parkCord"][1]):
     for v in target.verts:
         v.co.z -= bottom
 
-# The cloth lies flat across the top slat and gathers towards the front
-# hem. Both edges of the woven stripe follow the same loose pleat.
+# The towel gathers below the rail. Carry a narrow bound edge and a
+# broad woven stripe through the same pleats, clear of the spare frame.
 towel = model("courtTowel", (.98, .93, .8), 20)
 stripe = model("towelStripe", (.09, .29, .28), 20)
 folds = []
-for y, dx, dz in [(.17, .009, .024), (.327, -.038, 0), (.442, .012, .012), (.61, -.009, .032)]:
-    folds.append([(.19 + dx, y, .584 + dz), (.196 + dx, y, .619 + dz),
-                  (.204 + dx, y, .663 + dz), (.264, y, .934)])
+for y, dx, dz in [(.17, .005, .049), (.327, -.058, .006), (.442, .01, .022), (.61, -.037, .062)]:
+    folds.append([(.162 + dx, y, .55 + dz), (.17 + dx, y, .568 + dz),
+                  (.177 + dx, y, .593 + dz), (.189 + dx, y, .64 + dz), (.264, y, .934)])
 for a, b in zip(folds, folds[1:]):
-    for i, mesh in enumerate((towel, stripe, towel)):
+    for i, mesh in enumerate((stripe, towel, stripe, towel)):
         mesh.faces.new([mesh.verts.new(co) for co in (a[i], a[i+1], b[i+1], b[i])])
-profile = [(.264, .934), (.337, .934), (.367, .89), (.342, .705), (.349, .654), (.361, .628)]
-for (x, z), (u, h), mesh in zip(profile, profile[1:], (towel, towel, towel, stripe, towel)):
+profile = [(.264, .934), (.337, .934), (.367, .89), (.342, .705),
+           (.349, .658), (.361, .633), (.372, .615)]
+for (x, z), (u, h), mesh in zip(profile, profile[1:], (towel, towel, towel, stripe, towel, stripe)):
     mesh.faces.new([mesh.verts.new(co) for co in (
         (x, .17, z), (u, .17, h), (u, .61, h), (x, .61, z))])
 
@@ -3207,7 +3210,7 @@ export = {}
 for name, (mesh, bm) in parts.items():
     if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
                 "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams", "benchBrass",
-                "dormerGlass", "dormerVents", "dormerBars", "planterLeaves", "planterSprigs",
+                "dormerGlass", "dormerVents", "dormerBars", "benchFlags", "planterLeaves", "planterSprigs",
                 "planterHearts", "planterBlooms"):
         # These open surfaces are already wound towards the viewer.
         bm.normal_update()

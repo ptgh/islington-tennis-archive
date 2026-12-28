@@ -73,6 +73,12 @@ export function touchStep(drop:boolean,prepare:number,meet:number,finish:number)
   }
 }
 
+// Plant a shorter step for a drive. Keep some flex as the weight leaves
+// the outside leg, then extend through the finish.
+export function driveStep(prepare:number,meet:number,finish:number) {
+  return {advance:.043*Math.max(prepare,meet+.55*finish),bend:.036*meet}
+}
+
 // Read a dipping pass during the split step. Lower the player with the
 // racquet, then carry the block out at knee height before standing up.
 export function volleySet(height:number,prepare:number,meet:number,finish:number) {
@@ -139,7 +145,10 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // finish to the upright carry as the player starts back to centre.
   const drop=punch && stroke==='drop'
   const sliceRecovery=serving?.55:.44
-  const recover=drop?.68:punch?.86:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:.72
+  // Give the frame time to come off the far shoulder while the player
+  // turns back towards the centre of the court.
+  const drive=!serving && (stroke==='drive' || stroke==='topspin')
+  const recover=drop?.68:punch?.86:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:drive?.56:.72
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:punch?.9:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
@@ -246,6 +255,9 @@ export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
 // Hold the same bevel through contact and the first part of the finish.
 // Rotate one bevel for open-faced shots, including the drop.
 export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefined,weight:number) {
+  // Hold the bevel a little longer on a drive so the rotating elbow
+  // cannot turn the hand over and back as the frame comes off the shoulder.
+  if(stroke==='drive'||stroke==='topspin')weight=Math.sqrt(weight)
   if(stroke==='slice'||stroke==='lob'||stroke==='drop'||stroke==='volley')bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(weight,.14,.76))

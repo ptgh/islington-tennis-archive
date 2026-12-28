@@ -1404,7 +1404,7 @@ function sound(kind, amount = .6) {
   osc.start(now); osc.stop(now + spec[2] + .01);
 }
 const muteButton = document.getElementById('mute');
-muteButton.addEventListener('click', () => {
+muteButton.addEventListener('click', event => {
   muted = !muted;
   muteButton.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
   muteButton.title = muted ? 'Turn sound on' : 'Turn sound off';
@@ -1412,6 +1412,9 @@ muteButton.addEventListener('click', () => {
   if (!muted && !G.paused) ensureAudio();
   else { effects?.clear(); audio?.suspend(); }
   muteButton.setAttribute('aria-pressed', String(!muted));
+  // Keep arrows and Space on the court after a tap or click. Keyboard
+  // activation has zero click detail and should leave focus on Sound.
+  if (event.detail > 0 && embeddedCourt && G.match && !G.twoPlayer && !G.paused) canvas.focus({preventScroll:true});
 });
 
 /* ---------- site controls and lifecycle ---------- */

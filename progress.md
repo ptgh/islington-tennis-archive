@@ -332,3 +332,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - A thumb just past the net in the close-up inset keeps the intended target without blocking short drops. Tested in emulation. Physical iPhone play remains untested.
 - Borough and Atlas rallies now use distinct free-arm movement on each wing. Refined the shared slate dormers and sash windows in Blender. Repeat exports matched.
 - Kept all six map angle controls in reach in short landscape, enlarged phone controls and separated crowded On tour targets on narrow phones. All 535 tests and the production build passed.
+
+## 28 December 2026 · Drives, planted feet and the event diary
+- Both players set the racquet earlier, plant through drives and topspin, and recover with steadier wrists. All 24 drive and topspin returns had both feet down at impact. Over 60 returns and 24 serves, 9,932 simulation samples matched the previous ball flight, aim, positions and score. Restored keyboard aiming after a pointer press on Sound.
+- Kept miniature players’ feet planted through borough and Atlas swings. Refined the courtside towels and paving in Blender within the same triangle budget. Repeat exports matched.
+- Joined the borough outline at corners, improved day and night label contrast and moved City of London clear of the boundary.
+- The phone hub restores focus and scroll position. The On tour diary count jumps to the first matching event on short screens. All 538 tests and the production build passed. Phone checks used emulation. Physical iPhone play remains untested.

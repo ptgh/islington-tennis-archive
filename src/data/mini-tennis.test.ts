@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
+import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -1364,6 +1364,34 @@ test('the guide palm opens across the handle before withdrawing on a cut or back
     const open=releaseGuide(palm.clone(),frame.quaternion,.72,cut).applyQuaternion(frame.quaternion.clone().invert());
     assert.ok(Math.abs(open.x-.085)<1e-7 && open.y>.045);
     assert.ok(cut?open.z<0:open.z>0);
+  }
+});
+
+test('both drive stances plant before impact and keep the grip set during the turn',()=>{
+  for(const fps of [30,60,120])for(const wing of [-1,1]){
+    const step=createSteps();
+    for(let tick=0;tick<=fps/2;tick++){
+      const time=tick/fps,until=.5-time,prepare=returnPreparation(until,.15,0);
+      const meet=prepare*MathUtils.smoothstep(returnDrive(until,.17,true),0,1);
+      const {advance,bend}=driveStep(prepare,meet,0);
+      const {feet}=step(time,0,0,wing*.095*prepare,prepare>.55,advance);
+      if(until<.06){
+        assert.ok(feet.every(f=>!f.air));
+        assert.ok(feet[wing===1?0:1].z>.11);
+        assert.ok(bend>.02 && bend<touchStep(false,prepare,meet,0).bend);
+      }
+    }
+  }
+  for(const stroke of ['drive','topspin']){
+    const frame=new Object3D(),bevel=new Vector3(0,-1,-1).normalize();
+    let last=1;
+    for(let i=0;i<=120;i++){
+      const {weight}=strokeTiming(.35+i/60,stroke,false);
+      assert.ok(weight<=last && (last-weight)*120<7.9);
+      if(weight>.6)assert.ok(singleGrip(new Vector3(0,-1,0),frame.quaternion,stroke,weight).distanceTo(bevel)<1e-7);
+      last=weight;
+    }
+    assert.equal(last,0);
   }
 });
 

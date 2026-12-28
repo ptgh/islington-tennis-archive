@@ -841,7 +841,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const inset=host.parentElement?.classList.contains('panel-open')?directoryRight:0
       for (const place of BOROUGH_NEIGHBOURS) {
         const label=neighbourRefs.current.get(place.name)
-        const point=project(new THREE.Vector3(place.x,0,place.z),label,camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,labelBottom)
+        // Let the long City label clear the southern tip at borough scale.
+        // Offset along map south so the spacing follows a rotated view.
+        const south=place.name==='City of London' ? 28*(camera.top-camera.bottom)/(height*camera.zoom) : 0
+        const point=project(new THREE.Vector3(place.x,0,place.z+south),label,camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,labelBottom)
         if(label&&point){
           if(point.x<inset-36){label.style.display='none';continue}
           label.style.setProperty('--west',`${inset+8-point.x}px`)

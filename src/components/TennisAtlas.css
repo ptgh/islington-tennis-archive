@@ -133,6 +133,10 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-save-diary{margin-top:12px;min-height:44px}
 .atlas-calendar{padding:29px 30px 20px;border-top:1px solid var(--line)}
 .atlas-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:18px}
+.atlas-jump-events{display:flex;align-items:center;gap:4px;min-height:44px;border-radius:12px;padding:0 7px;background:#e6ecdd;font-size:12px;font-weight:500}
+.atlas-jump-events:enabled:hover{background:#dde6d5}
+.atlas-jump-events:disabled{background:transparent;color:#687967;cursor:default}
+.atlas-event-list>button:first-child{scroll-margin-top:6px}
 .atlas-filters{display:flex;gap:5px;flex-wrap:wrap}
 .atlas-filters button{min-height:36px;border:1px solid #d5ddcb;border-radius:22px;font-size:12px;padding:7px 12px}
 .atlas-filters button[aria-pressed=true]{background:#244b3d;border-color:#244b3d;color:#fffdeb}
@@ -281,6 +285,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-event-tools .atlas-surface{text-wrap:balance}
 @container atlas-body (max-height:310px){
   .atlas-event-detail,.atlas-calendar{padding-top:12px}
+  .atlas-calendar{padding-inline:18px}
   .atlas-event-detail{padding-inline:14px}
   .atlas-event-detail .atlas-stop-options{margin-bottom:4px}
   .atlas-calendar-heading{gap:8px;margin-bottom:10px}
@@ -436,12 +441,16 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
  .atlas-event-detail{padding-inline:14px}
  .atlas-calendar{padding:12px 10px}
  .atlas-calendar-heading{gap:6px}
+ .atlas-calendar-heading h3{font-size:25px}
  .atlas-calendar-heading .atlas-filters button{padding-inline:6px}
  .atlas-calendar-heading .atlas-region:has(option:checked[value=""]){width:116px}
 }
 @container atlas-body (min-width:500px) and (max-width:620px){
  .atlas-calendar-heading .atlas-month{width:auto;margin:0}
  .atlas-search{flex:1;min-width:270px}
+}
+@container atlas-body (width > 620px){
+  .atlas-search{flex:1 1 275px;min-width:0;max-width:315px}
 }
 .park-links{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:space-between}
 .park-calendars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}

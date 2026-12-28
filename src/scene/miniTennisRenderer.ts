@@ -6,7 +6,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -643,8 +643,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const net=!!smash || stroke==='volley'
       const finish=swing*through
       const soft=slice||stroke==='drop'
-      const touch=soft ? touchStep(stroke==='drop',prepare,meet,finish) : null
-      const stepIn=net ? .095*Math.max(prepare,swing*(1-smoothstep(finishTime,.45,1))) : touch?.advance??0
+      const ground=!overhead && (stroke==='drive'||stroke==='topspin')
+      const approach=ground ? driveStep(prepare,meet,finish) : soft ? touchStep(stroke==='drop',prepare,meet,finish) : null
+      const stepIn=net ? .095*Math.max(prepare,swing*(1-smoothstep(finishTime,.45,1))) : approach?.advance??0
       const lift=serve ? serve.lift/size : smash ? smash.lift*smashWeight/size : meet*T.MathUtils.clamp((target.y-1.52)*.54,0,.205)
       // Get down to low groundstrokes during the turn. Waiting until the
       // strings reach the ball leaves no time for the knees to extend.
@@ -654,9 +655,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // and a hand on the throat until committing to a side.
       const stance=service?1-toss:0
       const serveDrive=person.serving ? rise+release : 0
-      // Settle the last shuffle during the take-back on a touch shot.
+      // Settle the last shuffle during the take-back.
       // Waiting for contact can leave the leading shoe behind the hips.
-      const plant=meet>.12 || ((soft || block!==null) && prepare>.55)
+      const plant=meet>.12 || ((approach!==null || block!==null) && prepare>.55)
       const {feet,turn,pace:running,step}=steps(state.time,lateral*body.position.z/size,s*body.position.x/size,
         person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),plant,stepIn)
       // A small split step on the opponent's strike, then absorb the
@@ -670,7 +671,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const travel=(1-prepare)*(1-swing)*(service?0:1)
       // On a drive, carry the hitting elbow up on the forehand and
       // the supporting elbow across on the two-handed backhand.
-      const follow=!overhead && (stroke==='drive'||stroke==='topspin') ? finish : 0
+      const follow=ground ? finish : 0
       const wrap=follow*Math.max(0,wing), backWrap=follow*Math.max(0,-wing)
       const guideLift=backWrap+(lob?.7*backhand*finish:0)
       // Extend along the outgoing line before wrapping around the shoulder.
@@ -681,7 +682,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const compact=stroke==='volley'||stroke==='drop'
       const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish)
       const coil=service?.121*wind*(1-(serve?.toe??0)):(lob?.112:.082)*wind
-      const load=coil+(touch?.bend??0)+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
+      const load=coil+(approach?.bend??0)+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend
       // Keep the hitting shoulder in front through a backhand cut. A
       // forehand slice opens towards the net with a shorter follow-through.
@@ -735,6 +736,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           block?new V(.47*wing,block.start,.42):
           stroke==='drop'?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),.29):
           new V(.72*wing,groundSet(stroke,target.y,prepare,drive),.04-.17*wing)
+        // Carry the frame closer and more upright during the unit turn.
+        // Unwind before impact so the strings still meet the recorded ball.
+        if(ground){
+          set.y+=.17*wind
+          set.x-=.09*wing*wind
+        }
         // Keep the raised frame beside the shoulder, out of the eye line.
         if(slice && wing<0){
           set.x-=.105*wing
@@ -785,7 +792,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Keep the drop pickup in front with the second hand on the grip.
       const pickup=stroke==='drop' ? .24*Math.max(0,-wing) : 0
       const set=service?.25+toss-2.38*drop:overhead?1.21:
-        slice?.61+.23*backhand:open||compact?.61-pickup:.47-.69*drive
+        slice?.61+.23*backhand:open||compact?.61-pickup:.47-.69*drive+(ground?.48*wind:0)
       const setAngle=Math.PI/2+wing*(set-Math.PI/2)
       const active=service?1:hit?swing:prepare
       const roll=stroke==='topspin'?.28*wrap:0
@@ -959,7 +966,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
         else if(side===1 && !overhead && (cut || wing>0)){
           const grip=block ? Math.max(prepare,meet+.82*finish) : meet+.82*finish+.8*wind
-          singleGrip(direction,racket.quaternion,stroke,soft ? Math.max(prepare,swing) : grip)
+          singleGrip(direction,racket.quaternion,stroke,soft || ground ? Math.max(prepare,swing) : grip)
         }
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)
         else {

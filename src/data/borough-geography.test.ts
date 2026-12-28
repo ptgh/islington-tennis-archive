@@ -15,7 +15,7 @@ import { avenueTreeSites, benchSites, flowerBorderSites } from '../scene/borough
 import { dormerSites } from '../scene/boroughRoofDetails.ts'
 import parkDetails from '../scene/borough-park-details.json' with {type:'json'}
 import borders from '../scene/borough-borders.json' with {type:'json'}
-import { BOROUGH_NEIGHBOURS, boundaryStrength, washGeometry, washStrength } from '../scene/createBoroughBoundary.ts'
+import { BOROUGH_NEIGHBOURS, boundaryStrength, createBoroughBoundary, washGeometry, washStrength } from '../scene/createBoroughBoundary.ts'
 import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGeometry.ts'
 import { projectPoint } from '../scene/courtGeometry.ts'
 import { createBoroughMaterials, createBoroughTile } from '../scene/createBoroughTile.ts'
@@ -642,6 +642,26 @@ test('3D detail appears only once its budget nearly fills the view',()=>{
  assert.deepEqual(detailCellsInView(cells.slice(0,24),target,20),[],'too many cells: flat overview, not a patch')
  const shown=detailCellsInView(cells.slice(0,23),target,20)
  assert.equal(shown.length,20);assert.equal(shown[0].x,0);assert.equal(shown.at(-1)!.x,19*40)
+})
+
+test('the borough stroke shares its corners and closes the travelling highlight without a gap',()=>{
+ const boundary=createBoroughBoundary()
+ try{
+  const line=boundary.root.getObjectByName('Islington boundary line') as THREE.Mesh
+  const side=line.geometry.getAttribute('edgeSide'),along=line.geometry.getAttribute('edgeAlong')
+  const points=boroughGeography.boundary
+  assert.equal(side.count,2*points.length)
+  const offset=(i:number)=>new THREE.Vector2(side.getX(i),side.getY(i))
+  assert.equal(along.getX(0),0)
+  assert.equal(along.getX(side.count-2),1)
+  assert.deepEqual(offset(0),offset(side.count-2))
+  for(let i=0;i<points.length;i++){
+   const normal=offset(2*i)
+   assert.ok(normal.length()>=.999 && normal.length()<=2.001)
+   assert.ok(normal.add(offset(2*i+1)).length()<1e-6)
+   if(i)assert.ok(along.getX(2*i)>along.getX(2*i-2))
+  }
+ }finally{boundary.dispose()}
 })
 
 test('the wash covers everything outside the real boundary and nothing inside it',()=>{

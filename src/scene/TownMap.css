@@ -80,9 +80,9 @@
 .map-destination--wildlife{--label-lift:calc(-100% - 26px);--stem-top:-26px;--stem-height:33px}
 
 .borough-neighbour{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
-.borough-neighbour span{display:block;transform:translate(clamp(var(--west),-50%,var(--east) - 100%),-50%);font:500 11px 'DM Sans',sans-serif;letter-spacing:.32em;text-transform:uppercase;white-space:nowrap;color:#354436;opacity:.78;text-shadow:0 0 6px #f4eedc}
-@media(max-width:760px){.borough-neighbour span{letter-spacing:.22em;font-size:10px}}
-.town-map--night .borough-neighbour span{color:#dfe4d2;opacity:.5;text-shadow:0 0 6px #14242a}
+.borough-neighbour span{display:block;transform:translate(clamp(var(--west),-50%,var(--east) - 100%),-50%);font:600 11px 'DM Sans',sans-serif;letter-spacing:.28em;text-transform:uppercase;white-space:nowrap;color:#243c32;opacity:.9;text-shadow:0 0 2px #f4eedc,0 0 6px #f4eedc}
+@media(max-width:760px){.borough-neighbour span{letter-spacing:.18em;font-size:10px}}
+.town-map--night .borough-neighbour span{color:#e9ecd9;opacity:.8;text-shadow:0 0 2px #14242a,0 0 6px #14242a}
 /* Positioned every frame by transform, so the global button transition must not apply. */
 .court-site{position:absolute;left:0;top:0;display:block;width:0;height:0;padding:0;border:0;background:none;z-index:2;cursor:pointer;pointer-events:auto;transition:none}
 .court-site__dot{position:absolute;left:-6px;top:-6px;width:12px;height:12px;border-radius:50%;background:#4e8b86;border:2px solid #fbfaf0;box-shadow:0 1px 4px #1b332540;transition:scale .15s}

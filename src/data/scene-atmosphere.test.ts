@@ -61,6 +61,37 @@ test('town and Atlas players land level and alternate support feet between split
   }
 })
 
+test('map players keep both shoes planted as the shoulders turn through contact', () => {
+  for (const scale of [.1, 1.25]) {
+    const life = createTownLife([{center:new THREE.Vector3(), rotation:.72, scale}], [], () => new THREE.Vector3(), [], false)
+    const meshes: THREE.InstancedMesh[] = []
+    life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
+    const shoes = meshes.find(m => m.geometry.name === 'Court shoe')!
+    const bodies = meshes.find(m => m.geometry.name === 'Rally whites')!
+    const matrix = new THREE.Matrix4()
+    let time = 0
+    for (const shot of [1, 2, 4, 5]) {
+      const player = shot % 2
+      const pose = (phase: number) => {
+        const next = (shot + phase) * 1.6
+        life.animate(next - time, true, false)
+        time = next
+        bodies.getMatrixAt(player, matrix)
+        const facing = new THREE.Vector3().setFromMatrixColumn(matrix, 2).normalize()
+        const feet = [0,1].map(leg => {
+          shoes.getMatrixAt(2*player+leg, matrix)
+          return new THREE.Vector3(0,-.04,.1).applyMatrix4(matrix)
+        })
+        return { facing, feet }
+      }
+      const before = pose(-.18), hit = pose(0), after = pose(.18)
+      assert.ok(before.facing.angleTo(after.facing) > .9)
+      for (const side of [0,1]) for (const frame of [before,after])
+        assert.ok(frame.feet[side].distanceTo(hit.feet[side]) < .002*scale, 'steady toes through the swing')
+    }
+  }
+})
+
 test('both map players lead forehands and counterbalance backhands with the free hand', () => {
   for (const scale of [.1, 1.25]) {
     const rotation = -.73, center = new THREE.Vector3(15, 0, -27)

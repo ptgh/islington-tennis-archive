@@ -33,17 +33,29 @@ export function washGeometry(ring:number[][]){
  const geometry=new THREE.ShapeGeometry(shape);geometry.rotateX(-Math.PI/2);geometry.translate(0,WASH_HEIGHT,0);return geometry
 }
 
-/** Each edge is a quad whose width is added in the vertex shader, so zooming costs no rebuild. */
+/** Share the two sides of each bend so the line stays closed as its width changes. */
 function ribbonGeometry(ring:number[][]){
  const positions:number[]=[],sides:number[]=[],along:number[]=[],indices:number[]=[]
- let travelled=0
- const perimeter=ring.slice(1).reduce((sum,b,i)=>sum+Math.hypot(b[0]-ring[i][0],b[1]-ring[i][1]),0)
- for(let i=1;i<ring.length;i++){
-  const a=ring[i-1],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);if(!length)continue
-  const nx=-dz/length,nz=dx/length,first=positions.length/3
-  const start=travelled/perimeter;travelled+=length;const end=travelled/perimeter
-  for(const [point,side,place] of [[a,1,start],[a,-1,start],[b,1,end],[b,-1,end]] as const){positions.push(point[0],.07,point[1]);sides.push(nx*side,nz*side);along.push(place)}
-  indices.push(first,first+1,first+2,first+1,first+3,first+2)
+ const distance=[0]
+ const normals=ring.slice(1).map(([x,z],i)=>{
+  const normal=new THREE.Vector2(ring[i][1]-z,x-ring[i][0])
+  distance.push(distance[i]+normal.length())
+  return normal.normalize()
+ })
+ const perimeter=distance[normals.length]
+ const join=new THREE.Vector2()
+ for(let i=0;i<ring.length;i++){
+  // Bisect the corner, limiting the mitre at sharp turns. Duplicate only
+  // the seam so the highlight has both the start and the end of its lap.
+  const incoming=normals[(i+normals.length-1)%normals.length],outgoing=normals[i%normals.length]
+  join.addVectors(incoming,outgoing).normalize()
+  join.divideScalar(Math.max(.5,join.dot(outgoing)))
+  const [x,z]=ring[i],place=distance[i]/perimeter
+  positions.push(x,.07,z,x,.07,z)
+  sides.push(join.x,join.y,-join.x,-join.y)
+  along.push(place,place)
+  const first=2*i
+  if(i<normals.length)indices.push(first,first+1,first+2,first+1,first+3,first+2)
  }
  const geometry=new THREE.BufferGeometry()
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3))
