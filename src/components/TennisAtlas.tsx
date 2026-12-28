@@ -460,8 +460,9 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   }
   function toggleSaved(id:string){
     saveDiary(saved.includes(id)?saved.filter(item=>item!==id):[...saved,id]);
-    // Keep the current tournament in view when the last saved stop is removed.
-    if(filter==='saved'&&favourites.length===1){setEventId(id);setFilter('all');}
+    // A month or search can leave just one visible stop in a longer saved diary.
+    const visible=view==='season'?listed:favourites;
+    if(filter==='saved'&&visible.length===1){setEventId(id);setFilter('all');}
   }
   const inMonth=activeMonth?events.filter(t=>t.start&&t.end&&t.start.slice(0,7)<=activeMonth&&t.end.slice(0,7)>=activeMonth):events;
   const listed=view==='season'?searchTournaments(inMonth,tourQuery):[];

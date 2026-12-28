@@ -776,7 +776,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       crouch=T.MathUtils.lerp(crouch,Math.min(.094,compression),1-Math.exp(-dt*bendRate))
       // The leg extends before leaving the court. Carry the hips up with
       // the ankle as the lead heel comes off the ground.
-      torso.position.y+=soleHeight(heel)-.04+hop-crouch
+      const riseFromFeet=soleHeight(heel)-.04+hop-crouch
+      torso.position.y+=riseFromFeet
 
       // Keep the eyes at contact for the first part of the follow-through.
       // The shoulders are already turning as the eyes pick up the flight.
@@ -791,7 +792,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // then finish across the body, high on spin and short for a volley.
       const rest=racquetCarry(running,turn,step)
       const dip=stroke==='topspin' && prepare ? topspinDip(drive,target.y)*prepare : 0
-      const strings=new V(rest.x,rest.y+hop-crouch+.009*Math.sin(state.time*4+i),rest.z)
+      // Carry the ready grip with the shoulders as the split step lands.
+      const strings=new V(rest.x,rest.y+riseFromFeet-split.bend+.009*Math.sin(state.time*4+i),rest.z)
       // Reach across for a lob over the other shoulder instead of pulling
       // the hips sideways to keep the racquet vertical.
       const smashAngle=smash?T.MathUtils.clamp(.18-target.x,-.62,.85):0

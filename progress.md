@@ -351,3 +351,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Added shaped windscreen panels with stitched hems, timber planter details and inset points on scoreboards. Reshaped the shared Blender holdall within the same 88 triangles.
 - Included illustrative garden plots, courtyard beds, small shrubs and avenue trees in both overview sizes using the existing placement rules. Excluded recorded trunks inside buildings. Repeat image and model exports matched.
 - Empty On tour searches and Saved diaries now offer reachable recovery actions. All 546 tests and the production build passed. Phone checks used browser emulation.
+
+## 28 December 2026 · Court movement and saved tournaments
+- Manual movement follows the same camera axes as aim on angled courts. Checked 3,648 runs at both ends of 114 courts and a straight run on Highbury Fields View 10.
+- Both players carry the frame through the split step and bring it back closer to the body when braking. Ball flight, targets, positions and scores matched across 92 recorded feeds. At map scale each waiting player supports the throat and releases for the stroke.
+- Refitted the Blender doorway, fanlight and brass detail to a pitched stone hood shared across the borough and the London clubs. The assembly uses 55 triangles, down from 56.
+- Removing the only visible saved event keeps it open with the month and search intact. Checked phone layouts in emulated WebKit and Chromium. All 549 tests and the production build passed.

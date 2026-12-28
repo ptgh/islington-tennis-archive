@@ -48,21 +48,24 @@ function swing(player: Player, side: number, t: number) {
   const turn = (side > 0 ? .22 : -.83) * stroke - side * .53 * sweep
   player.root.rotation.y = mirror * turn
   const arm = player.arms[hit], elbow = player.elbows[hit]
-  arm.rotation.set(-.78 - .62 * stroke - .45 * sweep, mirror * (-.52 + (side > 0 ? .56 : .17) * stroke), 0, 'YXZ')
+  // At rest, centre the grip and set the other wrist on the finishing
+  // tape, .139 along the shaft. Blend out into the existing hitting pose.
+  const lerp = THREE.MathUtils.lerp
+  arm.rotation.set(-.78 - .62 * stroke - .45 * sweep, mirror * lerp(-.7, side > 0 ? .04 : -.35, stroke), 0, 'YXZ')
   elbow.rotation.x = -.98 + .64 * stroke
   // Reach forward during the forehand coil, then fold the free arm in.
   // On a one-handed backhand it opens behind the body for balance.
   const free = player.arms[1-hit], balance = player.elbows[1-hit]
   if (side > 0) {
-    free.rotation.set(-.92 - .14 * stroke + .27 * sweep, mirror * (.78 - .78 * stroke - .10 * sweep), 0, 'YXZ')
-    balance.rotation.x = -.82 - .24 * sweep
+    free.rotation.set(lerp(-1.23, -1.06, stroke) + .27 * sweep, mirror * (lerp(.75, 0, stroke) - .10 * sweep), 0, 'YXZ')
+    balance.rotation.x = lerp(-.994, -.82, stroke) - .24 * sweep
   } else {
-    free.rotation.set(-.92 - .22 * stroke - .42 * sweep, mirror * (.78 - 2.06 * stroke - .48 * sweep), 0, 'YXZ')
-    balance.rotation.x = -.82 + .43 * stroke + .15 * sweep
+    free.rotation.set(lerp(-1.23, -1.14, stroke) - .42 * sweep, mirror * (lerp(.75, -1.28, stroke) - .48 * sweep), 0, 'YXZ')
+    balance.rotation.x = lerp(-.994, -.39, stroke) + .15 * sweep
   }
   // Compensate for the forearm and shoulder turn. At impact the strings
   // face the net, then the frame sweeps forwards and up over the shoulder.
-  const roll = Math.PI / 2 - .42 * (1 - stroke) - side * (1.42 * stroke - 1.1 * Math.max(0, sweep))
+  const roll = Math.PI / 2 + .12 * (1 - stroke) - side * (1.42 * stroke - 1.1 * Math.max(0, sweep))
   player.grip.rotation.set(-arm.rotation.x - elbow.rotation.x, -arm.rotation.y - mirror * (turn + side * 1.25 * sweep), hit ? roll : Math.PI - roll)
   // The feet turn into position during preparation. Only the upper
   // body follows the racquet across the ball.

@@ -1188,6 +1188,31 @@ test('manual movement is camera relative, bounded, and independent of the aiming
   assert.ok(p.moved>9&&p.y>0&&p.x>7,'screen down follows the diagonal map camera');
 });
 
+test('manual runs follow the screen at both ends of an angled court without changing pace',()=>{
+  for(const camera of [{x:1.104,y:.837,elevation:Math.PI/6},{x:1,y:1,elevation:Math.PI/6},{x:1.2,y:.78,elevation:1.2}]){
+    for(const end of [-1,1])for(const sprint of [true,false])for(const [right,down] of [[0,-1],[1,0],[-.3,.4],[1,-1]]){
+      const p={x:end*7,y:0,vx:0,vy:0,moved:0};
+      for(let tick=0;tick<60;tick++)movePlayer(p,right,down,false,sprint,0,1/150,end,camera);
+      const dx=(p.x-end*7)*camera.x,dy=p.y*camera.y;
+      const screenX=dx-dy,screenY=(dx+dy)*Math.sin(camera.elevation);
+      assert.ok(screenX*right+screenY*down>0 && Math.abs(screenX*down-screenY*right)<1e-10);
+      assert.ok(Math.abs(p.moved-(sprint?9.8:7.3)*Math.min(1,Math.hypot(right,down)))<1e-10);
+    }
+  }
+});
+
+test('the angled court correction leaves baseline views and pre-serve steps alone',()=>{
+  const camera={x:1.104,y:.837,elevation:Math.PI/6};
+  for(const end of [-1,1])for(const baseline of [true,false])for(const side of baseline?[0,end]:[end]){
+    const original={x:end*11.4,y:end*1.6,vx:0,vy:0,moved:0},projected={...original};
+    for(let tick=0;tick<30;tick++){
+      movePlayer(original,.3,.4,baseline,false,side,1/150,end);
+      movePlayer(projected,.3,.4,baseline,false,side,1/150,end,camera);
+    }
+    assert.deepEqual(projected,original);
+  }
+});
+
 test('manual contact must reach the live ball and respect the service bounce',()=>{
   const player={x:4,y:-.5};
   const ball={x:3,y:0,z:1.3,kind:'serve',landed:false};
@@ -1529,6 +1554,23 @@ test('the ready racquet clears the eyes and stays in both hands through small st
     }
   }
   assert.equal(racquetCarry(1,1,1).guide,0);
+});
+
+test('the guide hand settles smoothly when braking from a lateral run',()=>{
+  for(const fps of [30,60,120])for(const side of [-1,1]){
+    const steps=createSteps();
+    let x=0,last=0;
+    for(let tick=0;tick<=fps;tick++){
+      const speed=Math.min(4.2,Math.max(0,4.2-22*(tick/fps-.5)));
+      x+=side*speed/fps;
+      const {pace,turn,step}=steps(tick/fps,x,0,0,false);
+      const pose=racquetCarry(pace,turn,step);
+      const axisX=Math.cos(pose.angle)/Math.hypot(1,1.02-.24*pace);
+      const hand=pose.x-(.43-.139)*.82*axisX;
+      if(tick>fps/2)assert.ok(Math.abs(hand-last)<3/fps,'no sideways snap back to ready');
+      last=hand;
+    }
+  }
 });
 
 test('a late running preview eases into the turn without delaying contact',()=>{

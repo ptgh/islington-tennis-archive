@@ -238,7 +238,7 @@ function footwork(dt,i=0) {
   const {mx,my,sprint} = (!G.twoPlayer && touchRun) || padRun[i] || {
     mx:key('KeyD')-key('KeyA'), my:key('KeyS')-key('KeyW'), sprint:key('ShiftLeft')||key('ShiftRight')
   };
-  movePlayer(p,mx,my,G.baseline,sprint,side,dt,endOf(i));
+  movePlayer(p,mx,my,G.baseline,sprint,side,dt,endOf(i),courtRenderer && G.match && projection);
   if (side) G.ball.y = p.y-forehandSide(p,endOf(i))*.42;
 }
 const choosingServe = (i=0) => G.phase === 'serve-wait' && G.server === i;

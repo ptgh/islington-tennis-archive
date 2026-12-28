@@ -517,28 +517,34 @@ rail(kerb, [(-.09, 0), (.09, 0), (.09, .086), (.056, .12),
 # Depth is measured outwards from the wall. The transom clears the door
 # and the top of the hood stays below the shortest regular storey.
 case = model("doorcase", (.8, .74, .61), 13.5)
+
+
+def hood_height(x):
+    # The underside falls 1 in 4 from the flat centre to the drip edge.
+    return 2.278 - .25 * max(0, abs(x) - .181)
+
+
+# Fit the jambs, glass and brass spokes to the same pitched hood.
 for side in (-1, 1):
-    # One continuous inner reveal and a flared foot. Keep these sparse:
-    # over 850 doors can be visible in a single cell.
-    rail(case, [(side*.425, .12), (side*.62, .12), (side*.56, .36),
-                (side*.56, 2.27), (side*.425, 2.27)], .405, -.2025)
-# The hood splays forwards as well as sideways. Pitch its upper edge back
-# to the wall, keeping the drip inside the step depth.
-courses(case, [(2.27, -.56, .56, -.405, 0), (2.396, -.74, .74, -.60, 0),
-               (2.47, -.67, .67, -.505, 0)])
+    rail(case, [(side*.425, .12), (side*.565, .12), (side*.565, hood_height(.565)),
+                (side*.425, hood_height(.425))], .405, -.2025)
+rail(case, [(x, hood_height(x)) for x in (-.737, -.181, .181, .737)] +
+           [(.737, 2.245), (0, 2.49), (-.737, 2.245)], .60, -.30)
 rail(case, [(-.645, 0), (.645, 0), (.645, .12), (-.645, .12)], .62, -.31)
 inlay = model("transom", (.12, .20, .19), 13.5)
 plate = model("letterplate", (.74, .47, .18), 13.5)
-for bm, width, bottom, top in [(inlay, .425, 2.1, 2.27), (plate, .16, .82, .90)]:
-    bm.faces.new([bm.verts.new((x, -.365, z)) for x, z in
-                  [(-width, bottom), (width, bottom), (width, top), (-width, top)]])
+inlay.faces.new([inlay.verts.new((x, -.365, 2.1)) for x in (-.425, .425)] +
+                [inlay.verts.new((x, -.365, hood_height(x))) for x in (.425, .181, -.181, -.425)])
+plate.faces.new([plate.verts.new((x, -.365, z)) for x, z in
+                 [(-.16, .82), (.16, .82), (.16, .90), (-.16, .90)]])
 
 # Gilt spokes in the fanlight and a faceted brass boss below it.
 plate.faces.new([plate.verts.new((x, -.38, z)) for x, z in
-                 [(-.013, 2.10), (.013, 2.10), (.013, 2.27), (-.013, 2.27)]])
+                 [(-.013, 2.10), (.013, 2.10), (.013, hood_height(0)), (-.013, hood_height(0))]])
 for sign in (-1, 1):
     plate.faces.new([plate.verts.new((sign*x, -.38, z)) for x, z in
-                     [(.037, 2.10), (.073, 2.10), (.26, 2.27), (.219, 2.27)][::sign]])
+                     [(.037, 2.10), (.073, 2.10),
+                      (.297, hood_height(.297)), (.253, hood_height(.253))][::sign]])
 boss = [plate.verts.new((.066*cos(i*tau/4), -.37, 1.39+.084*sin(i*tau/4))) for i in range(4)]
 tip = plate.verts.new((0, -.452, 1.395))
 for i in range(4):
@@ -3370,7 +3376,7 @@ for name, (mesh, bm) in parts.items():
             z = face.calc_center_median().z
             if z == 0 or (bm is case and (face.normal.y > .99 or
                     (face.normal.z < -.99 and z < .2) or
-                    (face.normal.z > .99 and 2.2 < z < 2.3))):
+                    (face.normal.z > .96 and 2.1 < z < 2.3))):
                 bm.faces.remove(face)
     bm.to_mesh(mesh)
     bm.free()

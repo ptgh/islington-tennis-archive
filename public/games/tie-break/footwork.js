@@ -1,11 +1,16 @@
+import { diagonalStep } from './rules.js';
+
 const bound = (n,min,max) => Math.max(min,Math.min(max,n));
 
 // Court x points towards the near baseline. Convert screen directions to court
 // coordinates before applying acceleration, so diagonal input never runs faster.
-export function movePlayer(p, right, down, baseline, sprint, servingSide, dt, end = 1) {
+export function movePlayer(p, right, down, baseline, sprint, servingSide, dt, end = 1, camera) {
   const speed = (servingSide ? 4 : sprint ? 9.8 : 7.3) / Math.max(1,Math.hypot(right,down));
-  const x = baseline ? down : (down+right)*Math.SQRT1_2;
-  const y = baseline ? -right : (down-right)*Math.SQRT1_2;
+  // Follow the same screen axes as the aiming stick. Before the toss the
+  // server can only shuffle along the baseline, regardless of camera tilt.
+  const [x,y] = baseline ? [down,-right] :
+    camera && !servingSide ? diagonalStep(right,down,1,camera) :
+    [(down+right)*Math.SQRT1_2,(down-right)*Math.SQRT1_2];
   const dx = (servingSide ? 0 : x*speed)-p.vx, dy = y*speed-p.vy;
   const factor = Math.min(1,(right || down ? 62 : 94)*dt / (Math.hypot(dx,dy) || 1));
   p.vx += dx*factor;

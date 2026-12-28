@@ -43,9 +43,11 @@ export function rollOff(hip:Vector3,ankle:Vector3,heading:number,pitch:number) {
 // Carry the frame below the eyes, with two hands during the split and
 // adjustment steps. Only open up the arms for a longer chase.
 export function racquetCarry(pace:number,turn:number,step:number) {
-  const run=smoothstep(pace,.58,.96)
+  // Spread the change of carry over the deceleration into a shuffle.
+  // A narrow band here whips both wrists sideways as the feet brake.
+  const run=smoothstep(pace,.5,1)
   return {
-    x:.058+.14*turn+run*(.19+.14*turn),
+    x:.058+.14*turn+run*(.15+.07*turn),
     y:.843+.032*step-.055*run,
     z:.492+.04*step-.048*turn*turn,
     angle:1.4-.18*turn-run*(.36+.14*turn),

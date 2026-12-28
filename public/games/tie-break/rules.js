@@ -175,7 +175,7 @@ export function moveAim(point, key, side, fine = false, diagonal) {
 
 // Undo the diagonal camera's elevation and the mapped court's stretch.
 // Normalise after unprojection to retain the original stick deflection.
-function diagonalStep(x,y,distance,diagonal) {
+export function diagonalStep(x,y,distance,diagonal) {
   const v = y / Math.sin(diagonal.elevation);
   const along = (v + x) / diagonal.x, across = (v - x) / diagonal.y;
   const scale = distance * Math.hypot(x,y) / (Math.hypot(along,across) || 1);

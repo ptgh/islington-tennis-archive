@@ -92,7 +92,7 @@ test('map players keep both shoes planted as the shoulders turn through contact'
   }
 })
 
-test('both map players lead forehands and counterbalance backhands with the free hand', () => {
+test('both map players support the throat at the split, then release for each stroke', () => {
   for (const scale of [.1, 1.25]) {
     const rotation = -.73, center = new THREE.Vector3(15, 0, -27)
     const life = createTownLife([{center, rotation, scale}], [], () => new THREE.Vector3(), [], false)
@@ -100,6 +100,7 @@ test('both map players lead forehands and counterbalance backhands with the free
     life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
     const joints = meshes.find(m => m.geometry.type === 'SphereGeometry')!
     const bodies = meshes.find(m => m.geometry.name === 'Rally whites')!
+    const rackets = meshes.find(m => m.geometry.name === 'Rally racquet')!
     const matrix = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0)
     // The wrists share the joint batch. Each pair is ordered from -X to +X.
     const wrists: number[] = []
@@ -112,15 +113,24 @@ test('both map players lead forehands and counterbalance backhands with the free
     let time = 0
     for (const shot of [1, 2, 4, 5]) {
       const player = shot % 2
-      const hand = (phase: number) => {
+      const wrist = (phase: number) => {
         const next = (shot + phase) * 1.6
         life.animate(next - time, true, false)
         time = next
+        joints.getMatrixAt(player ? wrists[3] : wrists[0], matrix)
+        return new THREE.Vector3().setFromMatrixPosition(matrix)
+      }
+      const hand = (phase: number) => {
+        const point = wrist(phase)
         bodies.getMatrixAt(player, matrix)
         const origin = new THREE.Vector3().setFromMatrixPosition(matrix)
-        joints.getMatrixAt(player ? wrists[3] : wrists[0], matrix)
-        return new THREE.Vector3().setFromMatrixPosition(matrix).sub(origin)
-          .divideScalar(scale).applyAxisAngle(up, -rotation - player*Math.PI)
+        return point.sub(origin).divideScalar(scale).applyAxisAngle(up, -rotation - player*Math.PI)
+      }
+      if (shot === 1 || shot === 4) {
+        const split = wrist(-1)
+        rackets.getMatrixAt(player, matrix)
+        assert.ok(split.distanceTo(new THREE.Vector3(.139,0,0).applyMatrix4(matrix)) < .003*scale,
+          'guide hand rests on the finishing tape while waiting for the next ball')
       }
       const ready = hand(-.2), hit = hand(0), finish = hand(.2)
       if (shot <= 2) {
