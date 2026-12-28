@@ -937,9 +937,9 @@ export function createClubSash(hood:boolean){
 export function createDormer(detailed=true){
   const pieces:[typeof parts.timber,string][]=[
     [parts.dormerCheeks,'#b9b6a8'],[parts.dormerSlate,'#495d69'],
-    [parts.dormerGlass,'#325261'],
+    [parts.dormerRidge,'#758693'],[parts.dormerGlass,'#3c6070'],
   ]
-  if(detailed)pieces.push([parts.dormerSash,'#efe2c7'])
+  if(detailed)pieces.push([parts.dormerSash,'#efe2c7'],[parts.dormerBars,'#efe2c7'],[parts.dormerVents,'#675e50'])
   return paintedModel(detailed?'Gabled dormers':'Distant dormers',pieces)
 }
 
@@ -970,17 +970,19 @@ export function createUmpireChair(club:'wimbledon'|'queens'='wimbledon') {
   ])
 }
 
-/** One shared post with a painted shaft, dark socket and brass cable cap. */
+/** The cable, drum and grip share the post's existing instanced draw. */
 export function createMapNetPost(){
-  const geometry=model(parts.netPost,parts.netWinder)
-  geometry.name='Mapped net post'
-  const p=geometry.getAttribute('position'),colors=new Float32Array(p.count*3)
-  const socket=new THREE.Color('#273c39'),shaft=new THREE.Color('#24554a'),cap=new THREE.Color('#c9ab72')
-  for(let i=0;i<p.count;i++){
-    const y=p.getY(i),paint=i>=parts.netPost.indices.length||y>1.04?cap:y<.07?socket:shaft
-    paint.toArray(colors,i*3)
+  const brass='#c9ab72'
+  const geometry=paintedModel('Mapped net post',[
+    [parts.netPost,'#24554a'],[parts.netWinder,brass],[parts.netGrip,'#743a28'],[parts.netCable,'#e2e1ca'],
+  ])
+  const p=geometry.getAttribute('position'),colors=geometry.getAttribute('color')
+  const socket=new THREE.Color('#273c39'),cap=new THREE.Color(brass)
+  for(let i=0;i<parts.netPost.indices.length;i++){
+    const y=p.getY(i)
+    if(y>1.04)colors.setXYZ(i,cap.r,cap.g,cap.b)
+    if(y<.07)colors.setXYZ(i,socket.r,socket.g,socket.b)
   }
-  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3))
   return geometry
 }
 

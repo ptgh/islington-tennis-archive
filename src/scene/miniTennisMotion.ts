@@ -63,6 +63,16 @@ export function groundSet(stroke:string|undefined,height:number,prepare:number,d
   return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*Math.sin(Math.PI*drive)
 }
 
+// Step towards a soft ball with the opposite foot. Stay flexed through
+// contact, then release the weight as the racquet finishes out in front.
+export function touchStep(drop:boolean,prepare:number,meet:number,finish:number) {
+  const loaded=Math.max(prepare,meet+.72*finish)
+  return {
+    advance:(drop?.081:.053)*loaded,
+    bend:(drop?.063:.04)*(meet+.64*finish)
+  }
+}
+
 // Drop the head below the hands into the forward swing. Keep the dip
 // small on low pickups, returning to the contact angle at full speed.
 export function topspinDip(drive:number,height:number) {
@@ -215,9 +225,9 @@ export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
 }
 
 // Hold the same bevel through contact and the first part of the finish.
-// Rotate one bevel for the longer, open-faced slice and lob.
+// Rotate one bevel for open-faced shots, including the drop.
 export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefined,weight:number) {
-  if(stroke==='slice'||stroke==='lob')bevel.set(0,0,-1)
+  if(stroke==='slice'||stroke==='lob'||stroke==='drop')bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(weight,.14,.76))
 }
@@ -373,6 +383,9 @@ export function createSteps(){
           // The trailing foot lands ahead of its mark on purpose. Judge
           // width once the hips catch up or it can lift again immediately.
           const narrow=plant && (foot.x-leadX)*foot.side<.14
+          // A compact step into a slice can be shorter than the normal
+          // adjustment threshold. Keep the support foot planted behind it.
+          const stepIn=plant && advance>0 && foot.side*stance<0 && tz-foot.z>.116
           // A chase can end exactly on the stance marks with a shoe
           // pointing down the sideline. Turn it on the next free step.
           const twisted=!plant && speed<.1 && Math.abs(foot.yaw-yaw)>.35
@@ -384,7 +397,7 @@ export function createSteps(){
           }else if(!foot.air){
             foot.x-=dx
             foot.z-=dz
-            if(adjusting || (!narrow && !twisted && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
+            if(adjusting || (!stepIn && !narrow && !twisted && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
             takeOff(foot)
             adjusting=true
           }

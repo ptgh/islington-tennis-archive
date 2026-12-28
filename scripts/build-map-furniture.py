@@ -262,15 +262,22 @@ def loft(mesh, profiles):
         mesh.faces.new(end)
 
 
-# The brass drum flares from its mounting to a bevelled face. Angle the
-# tapered crank and swell the grip at the free end, clear of the shaft.
+# Brass drum and crank. Mount a separate dark grip on the spindle.
 winder = model("netWinder", (.65, .42, .16), 4.25)
-for x, z, sides, profile in [
-        (0, .83, 7, [(.038, .043), (.098, .06), (.12, .037)]),
-        (.029, .70, 5, [(.14, .015), (.178, .0235), (.19, .017)])]:
-    loft(winder, [[(x+r*sin(tau*i/sides), y, z+r*cos(tau*i/sides))
-                   for i in range(sides)] for y, r in profile])
+grip = model("netGrip", (.05, .08, .07), 4.25)
+for mesh, x, z, sides, profile in [
+        (winder, 0, .83, 6, [(.029, .043), (.098, .06), (.12, .037)]),
+        (grip, .027, .704, 6, [(.14, .011), (.19, .023)])]:
+    loft(mesh, [[(x+r*sin(tau*i/sides), y, z+r*cos(tau*i/sides))
+                 for i in range(sides)] for y, r in profile])
 rail(winder, [(.017, .69), (.04, .695), (.014, .844), (-.019, .836)], .026, .131)
+
+# Run the tension cable over the outside of the collar and into the drum,
+# keeping the net plane and the 1.06 m tape attachment clear.
+cable = model("netCable", (.71, .72, .65), 4.25)
+loft(cable, [[(x+.007*cos(tau*i/5), y+.007*sin(tau*i/5), z)
+              for i in range(5)] for x,y,z in [
+                  (.03,.085,.858), (.015,.084,1.031), (.008,.048,1.067)]])
 
 
 def courses(mesh, rows):
@@ -837,12 +844,25 @@ cheeks = model("dormerCheeks", (.58, .58, .52), 41)
 slate = model("dormerSlate", (.14, .19, .23), 41)
 sash = model("dormerSash", (.88, .82, .68), 41)
 panes = model("dormerGlass", (.09, .22, .27), 41)
+ridge = model("dormerRidge", (.28, .35, .39), 41)
+vents = model("dormerVents", (.15, .14, .12), 41)
+bars = model("dormerBars", (.88, .82, .68), 41)
 rail(cheeks, [(-.59, -.48), (.59, -.48), (.59, .82), (0, 1.16), (-.59, .82)], 1.23)
+rail(ridge, [(-.094, 1.155), (.094, 1.155), (.045, 1.24), (-.045, 1.24)], 1.456)
 for sign in (-1, 1):
     # A deep verge throws a thin shadow over the paint and the divided sash.
-    rail(slate, [(sign*x, h) for x, h in [(0, 1.15), (.69, .75), (.69, .84), (0, 1.24)]], 1.47)
+    rail(slate, [(sign*x, h) for x, h in [(0, 1.15), (.69, .75), (.69, .84), (0, 1.21)]], 1.47)
     rail(sash, [(sign*x, h) for x, h in [(0, 1.09), (.66, .71), (.66, .78), (0, 1.16)]], .06, -.707)
-rail(panes, [(-.434, -.115), (.434, -.115), (.434, .69), (-.434, .69)], .025, -.633)
+# Upper glazing bars divide the recessed pane. The three louvres fit
+# between the head of the frame and the painted bargeboards.
+panes.faces.new([panes.verts.new((x, -.636, z)) for x, z in
+                 [(-.434, -.115), (.434, -.115), (.434, .69), (-.434, .69)]])
+for centre in (-.22, .22):
+    bars.faces.new([bars.verts.new((centre+x, -.648, z)) for x, z in
+                    [(-.014, .33), (.014, .33), (.014, .68), (-.014, .68)]])
+for z, half in [(.781, .236), (.845, .151), (.909, .072)]:
+    vents.faces.new([vents.verts.new((x, -.62, h)) for x, h in
+                     [(-half, z), (half, z), (half-.032, z+.028), (-half+.032, z+.028)]])
 for x, w in [(-.455, .075), (0, .045), (.455, .075)]:
     rail(sash, [(x-w/2, -.13), (x+w/2, -.13), (x+w/2, .70), (x-w/2, .70)], .068, -.63)
 for z, half, h in [(-.16, .535, .082), (.325, .43, .041), (.69, .49, .064)]:
@@ -3151,7 +3171,8 @@ match_board()
 export = {}
 for name, (mesh, bm) in parts.items():
     if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
-                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams", "benchBrass"):
+                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams", "benchBrass",
+                "dormerGlass", "dormerVents", "dormerBars"):
         # Glazing, lettering, facial details and string faces already point out.
         bm.normal_update()
     elif bm in (cord, hoop):
@@ -3163,6 +3184,18 @@ for name, (mesh, bm) in parts.items():
                     inlay, plate, flashing, light, vanes, casing, intake, bag, straps, piping, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if name in ("dormerRidge", "dormerSash"):
+        # The lead cap sits on the slate. The sash backs face the wall.
+        for face in list(bm.faces):
+            if (name == "dormerRidge" and face.normal.z < -.99 or
+                    name == "dormerSash" and face.normal.y > .99 and face.calc_center_median().y > -.62):
+                bm.faces.remove(face)
+    if name in ("netWinder", "netGrip", "netCable"):
+        # Drop only the ends seated inside the metalwork.
+        for face in list(bm.faces):
+            if len(face.verts) > 4 and (name == "netCable" or
+                    face.calc_center_median().y < (.05 if name == "netWinder" else .15)):
+                bm.faces.remove(face)
     if bm is fins:
         # The underside of each triangular rib is inside the casing.
         bm.normal_update()

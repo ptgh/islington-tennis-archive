@@ -3,6 +3,20 @@ import * as THREE from 'three';
 export type MapLabelBox = { left:number; right:number; top:number; bottom:number };
 type StationAnchor = { x:number; y:number; labelWidth:number };
 
+// Only follow an uninterrupted zoom from the home view. Panning even
+// slightly or orbiting takes the camera off this path until the next reset.
+export function zoomToBorough(camera:THREE.OrthographicCamera,target:THREE.Vector3,previous:number,
+  minimum:number,home:{target:THREE.Vector3;eye:THREE.Vector3},overview:THREE.Vector3) {
+  const amount=(zoom:number)=>1-THREE.MathUtils.smoothstep(Math.log(zoom/minimum),0,Math.log(2.5));
+  const from=amount(previous),to=amount(camera.zoom);
+  if(from===to)return;
+  const delta=overview.clone().sub(home.target);
+  if(target.distanceToSquared(home.target.clone().addScaledVector(delta,from))>1e-8 ||
+    camera.position.distanceToSquared(home.eye.clone().addScaledVector(delta,from))>1e-8)return;
+  target.addScaledVector(delta,to-from);
+  camera.position.addScaledVector(delta,to-from);
+}
+
 /** Keep the geography fixed. Reserve pins first, then roundels, then names.
  * The margins include the overhangs of the larger interchange signs. */
 export function stationLabelLayout(width:number, pins:MapLabelBox[], stations:StationAnchor[]) {

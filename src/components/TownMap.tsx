@@ -4,7 +4,7 @@ import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
 import {canonburyRail} from '../scene/stationRail'
-import { attachMapOrbitGesture, flightPlan, flightZoom, orbitMapCamera, stationLabelLayout, type MapLabelBox, wheelBelongsToMap } from '../scene/mapNavigation';
+import { attachMapOrbitGesture, flightPlan, flightZoom, orbitMapCamera, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
 import { CloseButton } from './CloseButton';
 import { destinationLabelHeight } from '../scene/destinationHighlight';
 import type { ViewSettings } from '../data/viewQuality'
@@ -606,6 +606,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     }
     const reset = () => {
       cancelTravel()
+      if(width>760)controls.minZoom=boroughFitZoom()
       {
         const xs=highburyCourts.map(c=>c.x),zs=highburyCourts.map(c=>c.z)
         const bounds={minX:Math.min(...xs)-12,maxX:Math.max(...xs)+12,minZ:Math.min(...zs)-12,maxZ:Math.max(...zs)+12}
@@ -620,8 +621,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       }
 
     }
-    // Allow enough zoom-out from Highbury for the borough and neighbouring clubs.
-    // Only change the limit, so panning and rotating a phone keep the user's target.
+    // Highbury is east of the projected borough centre. Measure the centre
+    // as well as the span, otherwise the western edge falls off a phone.
+    const overviewTarget=new THREE.Vector3()
+    let previousZoom=camera.zoom
     const boroughFitZoom=()=>{
       const center=world.anchors.get('highbury-fields')!,preview=camera.clone()
       preview.position.copy(center).add(CAMERA_OFFSET);preview.lookAt(center);preview.zoom=1;preview.updateProjectionMatrix();preview.updateMatrixWorld()
@@ -635,7 +638,29 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       // Allow for the pin, header and extra row of controls on phones. On short
       // screens stop before neighbouring targets pile up and leave the rest to pan.
       const pinZoom=Math.min((width/2-28)/reachX,(height/2-(width<=760?232:128))/reachY)
-      return THREE.MathUtils.clamp(pinZoom,boroughZoom*.7,boroughZoom)
+      let zoom=THREE.MathUtils.clamp(pinZoom,boroughZoom*.7,boroughZoom)
+      let x=(Math.max(...points.map(p=>p.x))+Math.min(...points.map(p=>p.x)))/2
+      let y=(Math.max(...points.map(p=>p.y))+Math.min(...points.map(p=>p.y)))/2
+      const north=Math.max(...pins.map(p=>p.y))
+      // Leave room for the layers above Coolhurst and the horizontal
+      // toolbar below Barbican on short portrait screens.
+      if(width<=760 && height>=540 && height<=660){
+        const span=(north-Math.min(...pins.map(p=>p.y)))*height/2
+        zoom=Math.min(zoom,Math.max(boroughZoom*.56,(height-367)/span))
+      }
+      // Leave the directory and zoom controls outside the fitted boundary.
+      // Convert their asymmetric margins back to the unit-zoom projection.
+      const inset=host.parentElement?.classList.contains('panel-open')?directoryRight:0
+      if(inset){
+        const tools=84
+        zoom=Math.min(zoom,Math.max(.1,(width-inset-tools)*.94/spanX))
+        x-=(inset-tools)/(width*zoom)
+      }
+      if(height>=540)y=Math.max(y,north-(1-2*(width<=760?232:128)/height)/zoom)
+      raycaster.setFromCamera(new THREE.Vector2(x,y),preview)
+      raycaster.ray.intersectPlane(ground,overviewTarget)
+      overviewTarget.y=0
+      return zoom
     }
     const quality = createAdaptiveResolution(1000 / 60, runtimeRef.current.viewSettings.preset)
     let resolutionDirty = false
@@ -652,7 +677,24 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       quality.pause()
     }
     const fitHomeToHub = () => {
-      if(width>760 || height<560 || game || journey || followedRoute || runtimeRef.current.activeVisitId) return
+      if(width>760){
+        // Opening the directory at full extent must not cover the western
+        // pins. Leave an independently panned or tilted view untouched.
+        if(homeView && !journey && !game && !followedRoute && !runtimeRef.current.activeVisitId &&
+            camera.zoom===controls.minZoom && controls.target.distanceToSquared(overviewTarget)<1e-8 &&
+            camera.position.clone().sub(controls.target).distanceToSquared(homeView.eye.clone().sub(homeView.target))<1e-8){
+          const offset=camera.position.clone().sub(controls.target)
+          controls.minZoom=boroughFitZoom()
+          controls.target.copy(overviewTarget)
+          camera.position.copy(overviewTarget).add(offset)
+          previousZoom=camera.zoom=controls.minZoom
+          camera.updateProjectionMatrix()
+          controls.update()
+          frame()
+        }else if(atHome())controls.minZoom=boroughFitZoom()
+        return
+      }
+      if(height<560 || game || journey || followedRoute || runtimeRef.current.activeVisitId) return
       if(host.parentElement?.querySelector('.directory-panel.has-detail')) return
       if((window.visualViewport?.scale??1)<=1.01 && atHome()) reset()
     }
@@ -674,6 +716,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       camera.bottom = -halfHeight
       camera.updateProjectionMatrix()
       controls.minZoom=boroughFitZoom()
+      previousZoom=camera.zoom
       applyResolution()
       // The app follows the visible area, so a browser pinch-zoom looks like a resize.
       // Neither that nor a window change may take the camera away from where someone is looking.
@@ -701,8 +744,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
           element.toggleAttribute('data-label-below', y < LABEL_CLEAR_TOP)
           element.style.setProperty('--pin-space', `${Math.floor(THREE.MathUtils.clamp(faceLeft ? left : right, 1, 245))}px`)
           // Short free-time chips keep their usual side until they run out of room.
-          element.toggleAttribute('data-tight-left', left < 110 && right > left)
-          element.toggleAttribute('data-tight-right', right < 110 && left > right)
+          // On the smallest overview, placing Highbury's time towards
+          // the centre can cover the next pin. Use the free outside edge.
+          const outside=width<=360 && x>width/2 && right>=70 && camera.zoom<=.48
+          element.toggleAttribute('data-tight-left', outside || (left < 110 && right > left))
+          element.toggleAttribute('data-tight-right', !outside && right < 110 && left > right)
         }
         if(element===placeRef.current){element.style.setProperty('--label-x',`${x}px`);element.style.setProperty('--label-width',`${width}px`)}
         return {x,y}
@@ -742,6 +788,11 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       if (destroyed || !onScreen || runtimeRef.current.suspended) return
       // Resize and data updates can request a frame outside the animation loop.
       if (document.hidden) { needsFrame = true; return }
+      if(previousZoom!==camera.zoom){
+        if(homeView&&!journey&&!game&&!runtimeRef.current.activeVisitId&&!followedRoute)
+          zoomToBorough(camera,controls.target,previousZoom,controls.minZoom,homeView,overviewTarget)
+        previousZoom=camera.zoom
+      }
       if (quality.setPreset(runtimeRef.current.viewSettings.preset)) applyResolution()
       applyViewFocus(lens.uniforms, runtimeRef.current.viewSettings.sharp)
       weatherWorld.setKind(runtimeRef.current.weather)
@@ -786,10 +837,19 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         }
       }
       if(runtime.locatedPlace)project(geoPosition(runtime.locatedPlace.lat,runtime.locatedPlace.lng).setY(destinationLabelHeight(runtime.locatedPlace)),placeRef.current,true,8)
-      for (const place of BOROUGH_NEIGHBOURS) project(new THREE.Vector3(place.x,0,place.z),neighbourRefs.current.get(place.name),camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
+      const labelBottom=width<=760&&height>=540&&height<=660?134:LABEL_CLEAR_BOTTOM
+      const inset=host.parentElement?.classList.contains('panel-open')?directoryRight:0
+      for (const place of BOROUGH_NEIGHBOURS) {
+        const label=neighbourRefs.current.get(place.name)
+        const point=project(new THREE.Vector3(place.x,0,place.z),label,camera.zoom<NEIGHBOUR_LABEL_MAX_ZOOM,0,LABEL_CLEAR_TOP,labelBottom)
+        if(label&&point){
+          if(point.x<inset-36){label.style.display='none';continue}
+          label.style.setProperty('--west',`${inset+8-point.x}px`)
+          label.style.setProperty('--east',`${width-point.x-8}px`)
+        }
+      }
       const showSiteNames=camera.zoom>=1.4
       host.toggleAttribute('data-far',!showSiteNames)
-      const inset=host.parentElement?.classList.contains('panel-open')?directoryRight:0
       for (const site of otherCourtPins) {
         const pin=siteRefs.current.get(site.id)
         const visible=runtime.showOtherCourts&&site.id!==runtime.activeVisitId&&(site.courts.length>=3||camera.zoom>=2.2||!!parkGuide(site.id))

@@ -275,6 +275,16 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-local .atlas-filters button,.atlas-event-detail .atlas-filters button{min-height:42px}
 }
 .atlas-event-tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.atlas-find-event{display:inline-flex;align-items:center;gap:4px;min-height:44px;margin-left:auto;padding-inline:5px;font-size:13px;border-radius:10px}
+.atlas-find-event:hover{background:#e6ecdd}
+.atlas-event-tools button{flex:none}
+.atlas-event-tools .atlas-surface{text-wrap:balance}
+@container atlas-body (max-height:310px){
+  .atlas-event-detail,.atlas-calendar{padding-top:12px}
+  .atlas-event-detail{padding-inline:14px}
+  .atlas-event-detail .atlas-stop-options{margin-bottom:4px}
+  .atlas-calendar-heading{gap:8px;margin-bottom:10px}
+}
 .atlas-star{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px;border-radius:10px;font-size:13px}
 .atlas-club-diary{margin:6px 0 10px;min-height:44px;border:1px solid var(--line)}
 .atlas-star:hover,.atlas-star[aria-pressed=true]{background:#e6ecdd}
@@ -403,6 +413,21 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-search-count{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;margin:0 0 8px;color:#415e4e}
 .atlas-search-count button{min-height:44px;padding:5px 10px;text-decoration:underline;text-underline-offset:4px}
 @media(max-width:620px){.atlas-search{width:100%}.atlas-search input{font-size:16px}}
+@media(pointer:coarse){
+ .atlas-search input,.atlas-calendar-heading :is(.atlas-month,.atlas-region){font-size:16px}
+ .atlas-calendar-heading .atlas-filters button,.atlas-event-tools .atlas-star,.atlas-map-tools button,.atlas-view-options button{min-height:44px}
+}
+@container atlas-body (max-width:340px){
+ .atlas-event-detail{padding-inline:14px}
+ .atlas-calendar{padding:12px 10px}
+ .atlas-calendar-heading{gap:6px}
+ .atlas-calendar-heading .atlas-filters button{padding-inline:6px}
+ .atlas-calendar-heading .atlas-region:has(option:checked[value=""]){width:116px}
+}
+@container atlas-body (min-width:500px) and (max-width:620px){
+ .atlas-calendar-heading .atlas-month{width:auto;margin:0}
+ .atlas-search{flex:1;min-width:270px}
+}
 .park-links{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:space-between}
 .park-calendars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
 .park-calendars a{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid #cbd7bf;border-radius:9px;color:var(--ink);text-decoration:none;font-size:13px}

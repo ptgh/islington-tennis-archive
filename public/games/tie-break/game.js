@@ -1231,6 +1231,11 @@ function pointAt(event) {
     }
     const spot = moveDrag(aimDrag,point,G.side,event);
     if (spot) setAim(0,spot);
+  } else if (embeddedCourt && G.match && event.pointerType === 'touch' && (!closeUp || point.inset) &&
+      point.x < 0 && point.x >= -1) {
+    // A thumb on the net can land just beyond it. Keep that strip in
+    // fine-aim mode. Even the shortest direct target is 2.8 units away.
+    point.relative = true;
   } else if (!embeddedCourt || !G.match || point.x < 0) {
     // Crossing the near court to choose a shot mustn't pull aim into the net.
     rememberAim(0,point);

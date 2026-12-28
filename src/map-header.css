@@ -316,6 +316,9 @@
 @media(max-width:499px), (min-height:540px) and (max-width:760px){
   .app.panel-closed:not(.court-visit) .map-toolbar { bottom: calc(145px + env(safe-area-inset-bottom)); }
 }
+@media(max-width:760px) and (min-height:540px) and (max-height:660px){
+  .app.panel-closed:not(.court-visit) .map-toolbar { bottom: calc(78px + env(safe-area-inset-bottom)); }
+}
 /* Keep all five phone layer controls on one line, clear of the court pins. */
 .traffic-cameras > .pill svg { display: none; }
 @media(max-width:760px){

@@ -13,7 +13,7 @@ import { AtlasLocal, type LocalActions } from './AtlasLocal';
 import { DirectorySearch } from './DirectorySearch';
 import { CloseButton } from './CloseButton';
 import type { ViewSettings } from '../data/viewQuality';
-import { Fragment, Suspense, lazy, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Icon } from './Icon';
 import { AtlasMiniature } from './AtlasMiniature';
 const IconicCourtView = lazy(() => import('./IconicCourtView').then(module => ({ default: module.IconicCourtView })));
@@ -105,7 +105,11 @@ function TourMap({events,selected,onSelect,onHome}:{events:Tournament[];selected
     <div className="atlas-map-tools">
       <button onClick={onHome}><span className="atlas-home-dot"/> Islington</button>
       {region!=='world'&&<button onClick={()=>setWorld(true)}><Icon name="atlas" size={15}/> Whole world</button>}
-      <button onClick={()=>document.getElementById('atlas-diary')?.focus()}>Event diary <Icon name="arrow" size={15}/></button>
+      <button onClick={()=>{
+        const heading=document.getElementById('atlas-diary');
+        heading?.focus({preventScroll:true});
+        heading?.closest('.atlas-calendar')?.scrollIntoView({block:'start'});
+      }}>Event diary <Icon name="arrow" size={15}/></button>
     </div>
     <div className="atlas-world-canvas" role="group" aria-label="Tournament destinations">
       <img className="atlas-land" src="/atlas-world.svg" alt="" style={{
@@ -322,6 +326,11 @@ function EventDetails({event,events,tourQuery,onPlayer,onSelect,now,onClub,onInd
       {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Kitzbühel'||t.city==='Båstad'?t.city+' · '+t.category:t.city==='Paris'?t.name:['Doha','Dubai','Beijing','Tokyo','Hong Kong'].includes(t.city)?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
     </div>}
     <div className="atlas-event-tools"><span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.category==='Grass season'?'British grass season':`${event.indoor?'Indoor '+event.surface.toLowerCase():surface==='green-clay'?'Green clay':event.surface} · ${event.category}`}</span>
+      <button className="atlas-find-event" aria-label={`Show ${event.name} in the event diary`} onClick={e=>{
+        const row=e.currentTarget.closest('dialog')?.querySelector<HTMLButtonElement>('.atlas-event-list button[aria-pressed=true]');
+        row?.focus({preventScroll:true});
+        row?.scrollIntoView({block:'center'});
+      }}><Icon name="back" size={15}/> Diary</button>
       <button className="atlas-star" aria-pressed={isSaved} aria-label={`Save ${event.name} to my diary`} onClick={onSave}>
         <Icon name="bookmark" size={16}/>{isSaved?'Saved':'Save'}
       </button>
@@ -413,6 +422,20 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   const [tourQuery,setTourQuery]=useState('');
   const [month,setMonth]=useState('');
   const [filter,setFilter]=useState<TournamentFilter|'saved'>('all');
+  // Filtering replaces the map and event above the diary. Keep the controls
+  // at the same height while typing or changing the selection.
+  const calendar=useRef<HTMLElement>(null);
+  const diaryTop=useRef<number|undefined>(undefined);
+  function filterDiary(change:()=>void){
+    diaryTop.current=calendar.current?.getBoundingClientRect().top;
+    change();
+  }
+  useLayoutEffect(()=>{
+    if(diaryTop.current!==undefined&&calendar.current&&contentRef.current){
+      contentRef.current.scrollTop+=Math.round(calendar.current.getBoundingClientRect().top-diaryTop.current);
+    }
+    diaryTop.current=undefined;
+  },[tourQuery,month,filter,view]);
   const [saved,setSaved]=useState<string[]>(()=>{
     try{return readTourFavourites(localStorage.getItem(tourKey));}catch{return [];}
   });
@@ -593,26 +616,26 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           <a href="https://www.tennistv.com/live-schedule" target="_blank" rel="noreferrer">ATP order of play <Icon name="external" size={14}/></a>
           <a href="https://www.wtatennis.com/scores/" target="_blank" rel="noreferrer">WTA scores <Icon name="external" size={14}/></a>
         </nav>
-        <section className="atlas-calendar" aria-label="Upcoming tournament calendar"><div className="atlas-calendar-heading"><div><span className="atlas-eyebrow">THE TENNIS DIARY</span><h3 id="atlas-diary" tabIndex={-1}>Tournament dates</h3></div>
-          <select className="tennis-choice atlas-month" aria-label="Tournament month" value={activeMonth} onChange={e=>setMonth(e.target.value)}>
+        <section ref={calendar} className="atlas-calendar" aria-label="Upcoming tournament calendar"><div className="atlas-calendar-heading"><div><span className="atlas-eyebrow">THE TENNIS DIARY</span><h3 id="atlas-diary" tabIndex={-1}>Tournament dates</h3></div>
+          <select className="tennis-choice atlas-month" aria-label="Tournament month" value={activeMonth} onChange={e=>filterDiary(()=>setMonth(e.target.value))}>
             <option value="">All months</option>
             {months.map(m=><option key={m} value={m}>{new Date(m+'-01T12:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}
           </select>
-          <DirectorySearch id="atlas-search" className="atlas-search" label="Search tournament dates" placeholder="Event, city or featured player" value={tourQuery} onChange={setTourQuery}/>
+          <DirectorySearch id="atlas-search" className="atlas-search" label="Search tournament dates" placeholder="Event, city or featured player" value={tourQuery} onChange={q=>filterDiary(()=>setTourQuery(q))}/>
           <div className="atlas-filters" aria-label="Tournament filters">
             <select className="tennis-choice atlas-region" aria-label="Tournament region" value={filter!=='saved'&&regions.includes(filter)?filter:''}
-              onChange={e=>setFilter(regions.find(r=>r===e.target.value)??'all')}>
+              onChange={e=>filterDiary(()=>setFilter(regions.find(r=>r===e.target.value)??'all'))}>
               <option value="">By region</option>
               {regions.map(r=><option key={r} value={r}>{filters[r]}</option>)}
             </select>
-            {(Object.keys(filters) as (keyof typeof filters)[]).filter(f=>f==='saved'||!regions.includes(f)).map(f=><button key={f} aria-pressed={filter===f} onClick={()=>setFilter(f)}>
+            {(Object.keys(filters) as (keyof typeof filters)[]).filter(f=>f==='saved'||!regions.includes(f)).map(f=><button key={f} aria-pressed={filter===f} onClick={()=>{if(f!==filter)filterDiary(()=>setFilter(f));}}>
               {filters[f]}{f==='saved'&&` (${favourites.length})`}
             </button>)}
           </div></div>
           {(tourQuery.trim()||activeMonth||filter!=='all'&&events.length>0)&&<p role="status" className="atlas-search-count">{listed.length
             ? `${listed.length} of ${events.length} events · ${filters[filter]}`
             : 'No matches. Try another name or clear your filters.'}
-            <button onClick={resetDiary}>Reset</button>
+            <button onClick={()=>filterDiary(resetDiary)}>Reset</button>
           </p>}
           <div className="atlas-event-list">{listed.map((event,i)=>{
             const team=matchedTeam(event,tourQuery);

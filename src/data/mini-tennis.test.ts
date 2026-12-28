@@ -5,7 +5,7 @@ import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangl
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, turnSide } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -1002,7 +1002,7 @@ test('single-handed shots hold their bevel as the elbow and frame turn',()=>{
       assert.deepEqual(singleGrip(elbow.clone(),frame.quaternion,style,0),elbow);
       orientRallyGrip(hand,axis,singleGrip(elbow,frame.quaternion,style,.85));
       const heel=new Vector3(1,0,0).applyQuaternion(hand.quaternion).applyQuaternion(frame.quaternion.clone().invert());
-      const open=style==='slice'||style==='lob';
+      const open=style==='slice'||style==='lob'||style==='drop';
       assert.ok(heel.distanceTo(new Vector3(0,open?0:-1,-1).normalize())<1e-7);
     }
   }
@@ -1344,6 +1344,26 @@ test('the guide palm opens across the handle before withdrawing on a cut or back
     const open=releaseGuide(palm.clone(),frame.quaternion,.72,cut).applyQuaternion(frame.quaternion.clone().invert());
     assert.ok(Math.abs(open.x-.085)<1e-7 && open.y>.045);
     assert.ok(cut?open.z<0:open.z>0);
+  }
+});
+
+test('slices and drops plant the opposite foot and stay low through contact on either wing',()=>{
+  for(const fps of [30,60,120])for(const wing of [-1,1])for(const drop of [false,true]){
+    const step=createSteps();
+    step(0,0,0,0,false);
+    for(let tick=1;tick<=fps/2;tick++){
+      const time=tick/fps,prepare=Math.min(1,time/.26);
+      const {advance}=touchStep(drop,prepare,0,0);
+      const {feet}=step(time,0,0,wing*.095*prepare,prepare>.55,advance);
+      if(tick===fps/2){
+        const front=feet[wing===1?0:1],rear=feet[wing===1?1:0];
+        assert.ok(front.z>.13 && Math.abs(rear.z)<.05);
+        assert.ok(!front.air && !rear.air);
+      }
+    }
+    const finish=touchStep(drop,0,0,1);
+    assert.ok(touchStep(drop,1,1,0).bend>finish.bend && finish.bend>0);
+    assert.deepEqual(touchStep(drop,0,0,0),{advance:0,bend:0});
   }
 });
 

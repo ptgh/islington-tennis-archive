@@ -1,8 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { clubCourtEye,clubOverviewEye,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview } from '../scene/mapNavigation.ts';
+import { clubCourtEye,clubOverviewEye,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
+
+test('the borough overview eases away from Highbury and leaves a manual pan or orbit alone',()=>{
+ const camera=new THREE.OrthographicCamera(),target=new THREE.Vector3(107,0,-28);
+ const home={target:target.clone(),eye:target.clone().add(new THREE.Vector3(275,480,475))};
+ const borough=new THREE.Vector3(51,0,-4);
+ camera.position.copy(home.eye);
+ const zoom=(value:number)=>{
+   const previous=camera.zoom;
+   camera.zoom=value;
+   zoomToBorough(camera,target,previous,.4,home,borough);
+ };
+ zoom(.65);
+ assert.ok(target.x>51&&target.x<107);
+ zoom(.4);
+ assert.ok(target.distanceTo(borough)<1e-8);
+ zoom(1);
+ assert.ok(target.distanceTo(home.target)<1e-8);
+ assert.ok(camera.position.distanceTo(home.eye)<1e-8);
+ camera.position.z+=2;
+ zoom(.4);
+ assert.ok(target.distanceTo(home.target)<1e-8);
+ zoom(1);
+ camera.position.copy(home.eye);
+ target.x+=1;camera.position.x+=1;
+ const panned=target.clone();
+ zoom(.4);
+ assert.deepEqual(target,panned);
+});
 
 test('station names yield to court pins, neighbouring signs and the viewport edge',()=>{
  const stop=(x:number,y=80)=>({x,y,labelWidth:72})

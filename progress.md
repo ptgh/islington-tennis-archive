@@ -302,3 +302,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Choosing a stroke in a single-player match previews its target during the outgoing flight or before receiving a serve. It leaves the live ball and swing timing alone. Across 26 controlled shots, all 2,658 samples matched the previous ball, landing spot, aim, player positions and score.
 - Follow the net tape with a continuous weave and level bottom cord. Hide the map's centre strap beneath the active game. Refined the shared courtside bag, flask and strung spare racquets in Blender. Two exports matched at 300 triangles for the kit.
 - Keep the active option in view after rotating a phone, including at 812 × 275. Checked six WebKit phone sizes, Chromium, touch, keyboard, simulated gamepad and replay. All 526 tests and the production build passed. Physical iPhone and controller testing remains useful.
+
+## 28 December 2026 · Drop shots and the full borough
+- Green plays left-handed and coral right-handed. Both plant the opposite foot on compact slices and drops, stay flexed through contact and carry the open frame forward and down. Across 26 controlled shots all 2,658 samples matched the previous ball, landing spot, aim, player positions and score.
+- Touching just beyond the net on the main court or inset now preserves fine aim. At full zoom-out the map frames the projected borough beside the desktop directory. Checked the outline, pins and manual pan on phones and at 800, 1024 and 1376 px desktop widths.
+- Checked 300 source cells and all 114 enclosures against the rally picker. Added Blender net tension cables, crank grips and dormer ridges, vents and glazing bars within the existing batches. Repeat exports matched.
+- On tour keeps diary controls in view during searches and returns focus to the selected event. Checked six WebKit phone sizes and Chromium. All 529 tests and the production build passed. Physical iPhone testing remains useful.

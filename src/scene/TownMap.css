@@ -47,6 +47,10 @@
 .town-pin[data-label-left] .town-pin__label{left:auto;right:48px}
 .town-pin[data-label-below] .town-pin__label{bottom:auto;top:22px}
 @media(max-width:720px){.town-pin__number{left:6px}}
+@media(max-width:360px) and (max-height:660px){
+  .town-map[data-far] .town-pin__number{width:24px;height:24px;left:10px;bottom:9px;font-size:13px}
+  .town-map[data-far] .town-pin__number:before{left:6px}
+}
 
 /* Screen projection must be immediate, never interpolated by global button styles. */
 .town-pin{transition:background .18s,color .18s}
@@ -76,7 +80,8 @@
 .map-destination--wildlife{--label-lift:calc(-100% - 26px);--stem-top:-26px;--stem-height:33px}
 
 .borough-neighbour{position:absolute;left:0;top:0;z-index:1;pointer-events:none}
-.borough-neighbour span{display:block;transform:translate(-50%,-50%);font:500 11px 'DM Sans',sans-serif;letter-spacing:.32em;text-transform:uppercase;white-space:nowrap;color:#3f4a3d;opacity:.62;text-shadow:0 0 6px #f4eedc}
+.borough-neighbour span{display:block;transform:translate(clamp(var(--west),-50%,var(--east) - 100%),-50%);font:500 11px 'DM Sans',sans-serif;letter-spacing:.32em;text-transform:uppercase;white-space:nowrap;color:#354436;opacity:.78;text-shadow:0 0 6px #f4eedc}
+@media(max-width:760px){.borough-neighbour span{letter-spacing:.22em;font-size:10px}}
 .town-map--night .borough-neighbour span{color:#dfe4d2;opacity:.5;text-shadow:0 0 6px #14242a}
 /* Positioned every frame by transform, so the global button transition must not apply. */
 .court-site{position:absolute;left:0;top:0;display:block;width:0;height:0;padding:0;border:0;background:none;z-index:2;cursor:pointer;pointer-events:auto;transition:none}

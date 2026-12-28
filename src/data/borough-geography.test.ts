@@ -490,6 +490,7 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
    assert.equal(group[0].material,materials.detailPaint)
    assert.equal(geometry.getAttribute('position').count,geometry.getAttribute('color').count)
    if(geometry===materials.dormer){
+    assert.ok(geometry.getAttribute('position').count<=148*3,'retain the original dormer budget')
     // These eligible Highbury houses follow more than a full batch of distant roofs in source order.
     const houses=data.buildings.filter(f=>[32116777,32116800,32116803].includes(Number(f.id)))
     assert.equal(houses.length,3)
@@ -1073,6 +1074,16 @@ test('both players rally behind each mapped baseline and inside the end fence',(
  }finally{courts.dispose();materials.dispose()}
 })
 
+test('single-sided dormer glazing, bars and louvres face the street',()=>{
+ const {dormerGlass,dormerBars,dormerVents}=furnitureParts
+ for(const {positions,indices} of [dormerGlass,dormerBars,dormerVents]){
+  for(let i=0;i<indices.length;i+=3){
+   const [a,b,c]=indices.slice(i,i+3).map(k=>new THREE.Vector3().fromArray(positions,k*3))
+   assert.ok(THREE.Triangle.getNormal(a,b,c,new THREE.Vector3()).z>.99)
+  }
+ }
+})
+
 test('the spare racquet rests on its rim without moving the strings relative to the frame',()=>{
  const {racquetHoop,racquetCord,parkHoop,parkCord}=furnitureParts
  const flat=[...racquetHoop.positions,...racquetCord.positions]
@@ -1113,6 +1124,13 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   assert.equal(new Set(fences.map(m=>m.material.alphaMap)).size,1,'all panels reuse the same wire texture')
   screens[0].material.addEventListener('dispose',()=>screenDisposals++)
   assert.equal(posts.count,boroughCourts.length*2)
+  const postVertices=posts.geometry.getAttribute('position')
+  assert.ok(postVertices.count<=164*3,'the tension cable and crank retain the original post budget')
+  assert.equal(posts.geometry.getAttribute('color').count,postVertices.count)
+  for(let i=0;i<postVertices.count;i++){
+   assert.ok(Math.abs(postVertices.getX(i))<=.0921 && postVertices.getY(i)<=1.1101)
+   assert.ok(postVertices.getZ(i)>=-.1901 && postVertices.getZ(i)<=.0921,'within the original crank clearance')
+  }
   assert.equal(tapes.length,boroughCourts.length)
   assert.equal(nets.length,boroughCourts.length)
   const view=new THREE.OrthographicCamera(-10,10)
