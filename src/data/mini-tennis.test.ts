@@ -992,6 +992,26 @@ test('the serving hand holds one bevel as the forearm passes through the racquet
   }
 });
 
+test('the smash grip follows the racquet through contact as the forearm crosses the shaft',()=>{
+  for(const fps of [30,60,120]){
+    const frame=new Object3D(),hand=new Object3D();
+    for(let tick=-Math.round(.15*fps);tick<=.1*fps;tick++){
+      const t=tick/fps;
+      const prepare=t<0?returnPreparation(-t,.15,0):0;
+      const {weight,through}=strokeTiming(t<0?-1:.35+2*t,'smash',false);
+      const angle=racquetArc(1,0,'smash',false,through);
+      frame.rotation.set(0,0,angle);
+      frame.rotateX(.93*through);
+      const shaft=new Vector3(1,0,0).applyQuaternion(frame.quaternion);
+      const arm=new Vector3(-1,2*t,.01).normalize().applyQuaternion(frame.quaternion);
+      orientRallyGrip(hand,shaft,serveGrip(arm,frame.quaternion,Math.max(prepare,weight)),1/fps);
+      if(t<-.06)continue;
+      const heel=new Vector3(1,0,0).applyQuaternion(hand.quaternion).applyQuaternion(frame.quaternion.clone().invert());
+      assert.ok(heel.distanceTo(new Vector3(0,-Math.SQRT1_2,-Math.SQRT1_2))<1e-7);
+    }
+  }
+});
+
 test('single-handed shots hold their bevel as the elbow and frame turn',()=>{
   for(const style of ['drive','topspin','slice','drop','volley','lob']){
     const frame=new Object3D(),hand=new Object3D();

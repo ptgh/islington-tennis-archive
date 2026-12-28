@@ -505,7 +505,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const racket=mesh(body,kit.racket)
     racket.scale.setScalar(racketScale)
     const up=new V(0,1,0),direction=new V(),basis=new T.Matrix4()
-    const joint=(x:number,y:number)=>new V(x,y,0).multiply(torso.scale).applyQuaternion(torso.quaternion).add(torso.position)
+    const joint=(x:number,y:number,z=0)=>new V(x,y,z).multiply(torso.scale).applyQuaternion(torso.quaternion).add(torso.position)
     function segment(mat:T.Material,shape:T.BufferGeometry){
       const part=mesh(body,shape,mat)
       return (a:T.Vector3,b:T.Vector3)=>{
@@ -725,7 +725,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       if(service){
         strings.copy(ball)
       } else if(prepare){
-        const set=stroke==='smash'?new V(.4,1.53,-.15):
+        // Fold the elbow with the head behind the shoulder, then
+        // extend into a smash as the guiding arm folds away.
+        const set=smash?new V(.48,1.295,-.31):
           block?new V(.47*wing,block.start,.42):
           stroke==='drop'?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),.29):
           new V(.72*wing,groundSet(stroke,target.y,prepare,drive),.04-.17*wing)
@@ -786,7 +788,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)-roll-wing*dip
       // Let the head lag behind the hands on a backhand, especially
       // when stretching across the body for a running ball.
-      const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? .18-pickup*(2-drive) : -.42
+      const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? .18-pickup*(2-drive) : smash?-.84:-.42
       const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)
       const lag=overhead||net?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
       const driveZ=T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)-.29*wide
@@ -868,7 +870,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           const tucked=direction.subVectors(ankle,hip).clampLength(0,.51).add(hip)
           ankle.lerp(tucked,smoothstep(free,0,.55))
         }
-        if(!overhead)pitch=rollOff(hip,ankle,heading,pitch)
+        if(!overhead || (smash && side<0))pitch=rollOff(hip,ankle,heading,pitch)
         const knee=hip.clone().lerp(ankle,.5)
         // The knee bends across the hip–ankle axis, along the shoe's
         // heading. Adding bend straight ahead lengthened the trailing shin.
@@ -892,8 +894,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // The free arm gauges a high ball, or reaches across during a
         // forehand turn, then folds in as the hitting arm comes through.
         if(side<0 && overhead && !service){
-          if(stroke==='smash')palm.lerp(new V(-.12,1.24,.29),wind)
-          palm.lerp(new V(-.095,.76,.21),meet+.46*finish)
+          if(smash){
+            palm.lerp(new V(-.12,1.24,.29),wind)
+            // Follow the rotating chest. A fixed point can leave the
+            // hand behind the shirt as the player leans into the ball.
+            palm.lerp(joint(-.16,.64,.26),meet+.82*finish)
+          }else palm.lerp(new V(-.095,.76,.21),meet+.46*finish)
         }
         if(side<0 && !overhead && wing>0){
           // The guide arm tracks the height of the feed, then draws
@@ -933,6 +939,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         const arm=direction.subVectors(palm,shoulder)
         const flex=Math.sqrt(Math.max(.0006,.216**2-.25*arm.lengthSq()))
         const hinge=new V(side*.64,-1,-.41)
+        if(side>0 && smash)hinge.lerp(new V(.9,-.14,-.55),wind)
         if(side>0 && wide)hinge.lerp(new V(-.36,-.82,-.96),wide)
         if(side>0 && wrap)hinge.lerp(new V(.84,.15,.58),wrap)
         if(side<0 && guideLift)hinge.lerp(new V(-1,.8,.66),guideLift)
@@ -944,6 +951,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
         if(side===1 && (toss || release))serveGrip(direction,racket.quaternion,toss+release)
+        else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
         else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,block ? Math.max(prepare,meet+.82*finish) : meet+.82*finish+.8*wind)
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)

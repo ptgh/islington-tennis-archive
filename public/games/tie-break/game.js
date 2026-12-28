@@ -1219,7 +1219,12 @@ function courtPoint(event) {
 }
 function pointAt(event) {
   if (G.twoPlayer || replay.active) return;
-  if (embeddedCourt && G.match && G.phase === 'toss' && !G.server) return;
+  if (embeddedCourt && G.match) {
+    // A press to resume is not a new placement. Ignore its travel until
+    // release too, while still allowing mouse hover between strokes.
+    if (G.paused || (G.phase === 'toss' && !G.server)) return;
+    if (!aimDrag && event.type === 'pointermove' && event.buttons) return;
+  }
   const point = courtPoint(event);
   if (aimDrag) {
     const {target,ball} = aimDrag;

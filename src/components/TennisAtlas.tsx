@@ -481,6 +481,9 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     return()=>{dialog?.close();if(returnFocus instanceof HTMLElement&&returnFocus.isConnected)returnFocus.focus({preventScroll:true});};
   },[]);
   function switchView(next:AtlasView){
+    // Tapping On tour again returns to the selected destination, which
+    // can sit below the fold when the phone is turned sideways.
+    if(next==='season'&&view==='season'&&selected){browseMap();return;}
     if(next==='court')setCourtOpened(true);
     setView(next);
     contentRef.current?.scrollTo({top:0});
@@ -556,9 +559,14 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     requestAnimationFrame(()=>{
       const content=contentRef.current;
       const detail=content?.querySelector<HTMLElement>('.atlas-event-detail');
-      if(!content||!detail)return;
-      detail.querySelector('h3')?.focus({preventScroll:true});
-      content.scrollBy({top:detail.getBoundingClientRect().top-content.getBoundingClientRect().top,
+      const heading=detail?.querySelector('h3');
+      if(!content||!detail||!heading)return;
+      heading.focus({preventScroll:true});
+      // A group of stops can wrap over several lines. Keep as many as
+      // possible above the title without clipping the focused heading.
+      const bounds=content.getBoundingClientRect();
+      const top=Math.max(detail.getBoundingClientRect().top-bounds.top,heading.getBoundingClientRect().bottom+8-bounds.bottom);
+      content.scrollBy({top,
         behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     });
   }

@@ -314,3 +314,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - A resting thumb stays neutral on the movement pad. A second touch can aim without taking over the pad. Tested two simultaneous touches in Chromium and single-touch movement in WebKit.
 - At full borough zoom, hovering or focusing a dot reveals its name. On tour keeps the regional map visible until a city is selected. Checked all seven regions across six WebKit phone sizes and desktop Chromium. Refined the Blender canopies and flower planters shared by the show courts.
 - All 530 tests and the production build passed. Wrote the separate native iPhone scope and checked the sample Swift flight against the browser calculations. Physical iPhone play remains untested.
+
+## 28 December 2026 · Smashes and touch aiming
+- Both players bend the hitting elbow before a smash, hold the grip through contact and fold the free arm across the turning chest. The front foot rolls onto its toes at full reach. Across 16 feeds and 1,528 samples the ball, landing, aim, positions and score matched the previous game.
+- Resuming an embedded match by touching the court preserves the aim point. Checked in Chromium and WebKit, including the inset view. Physical iPhone play remains untested.
+- In short landscape views On tour shows the complete event title. Tapping On tour again returns to the selected marker. Checked six emulated phone sizes and desktop Chromium.
+- Refined the shared swan-neck streetlights in Blender for Islington and both Atlas clubs. Repeat exports matched. All 531 tests and the production build passed.

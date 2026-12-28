@@ -138,22 +138,29 @@ def sweep(bm, profile, sides=8):
     for a, b in zip(rings, rings[1:]):
         for i in range(sides):
             bm.faces.new((a[i-1], a[i], b[i], b[i-1]))
-    for cap in (rings[0], rings[-1]):
-        bm.faces.new(cap)
+    return bm.faces.new(rings[0]), bm.faces.new(rings[-1])
 
 
-sweep(post, [(0, 0, .16, 0), (0, .12, .16, 0), (0, .19, .125, 0),
-             (0, .84, .105, 0), (0, .93, .078, 0), (0, 4.64, .054, 0),
-             (.064, 4.91, .052, 30), (.24, 5.1, .051, 60),
-             (.52, 5.17, .05, 90), (.82, 5.12, .05, 115),
-             (1, 4.99, .048, 145)], 6)
-# A curved stay below the crook and a stepped enamel shade. The rolled
-# brass lip clears the slightly larger night shell around the diffuser.
-sweep(post, [(.024, 4.42, .03, 58), (.258, 4.58, .026, 42),
-             (.401, 4.785, .025, 29), (.52, 5.16, .024, 17)], 4)
-sweep(rim, [(1, 4.908, .32, 0), (1, 4.945, .32, 0)])
-sweep(post, [(1, 4.945, .314, 0), (1, 5.014, .244, 0), (1, 5.06, .09, 0)])
-sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
+pole_ends = sweep(post, [
+    (0, 0, .16, 0), (0, .19, .125, 0), (0, .84, .105, 0), (0, .93, .078, 0),
+    (0, 4.64, .054, 0), (.064, 4.91, .052, 30), (.24, 5.1, .051, 60),
+    (.52, 5.17, .05, 90), (.82, 5.12, .05, 115), (1, 4.99, .048, 145)], 6)
+# A cast brass ring braces the crook against the stay. Its triangular
+# section catches the light on both sides of the street.
+stay_ends = sweep(post, [(.024, 4.43, .03, 56), (.384, 4.69, .026, 44),
+                         (.578, 5.158, .024, 22)], 4)
+brace = [[rim.verts.new((x, -.254 + r*cos(i*tau/8), 4.85 + r*sin(i*tau/8)))
+          for x, r in [(-.026, .15), (.026, .15), (0, .19)]] for i in range(8)]
+for i, row in enumerate(brace):
+    prev = brace[i-1]
+    for j in range(3):
+        rim.faces.new((prev[j-1], prev[j], row[j], row[j-1]))
+# Seat the shade flush on the rolled lip, clear of the night bulb.
+_, rim_top = sweep(rim, [(1, 4.908, .32, 0), (1, 4.945, .314, 0)])
+shade_base, _ = sweep(post, [(1, 4.945, .314, 0), (1, 5.014, .244, 0), (1, 5.06, .09, 0)])
+_, glass_top = sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
+lamp_caps = {"streetPost": (*pole_ends, *stay_ends, shade_base),
+             "streetRim": (rim_top,), "streetGlass": (glass_top,)}
 
 # The bus flag faces the carriageway on both sides. Centre the red
 # roundel at the original height of 2.99 m, 70 mm from the pole axis.
@@ -3210,6 +3217,9 @@ for name, (mesh, bm) in parts.items():
             if (name == "dormerRidge" and face.normal.z < -.99 or
                     name == "dormerSash" and face.normal.y > .99 and face.calc_center_median().y > -.62):
                 bm.faces.remove(face)
+    # Keep the solids closed until their normals are calculated.
+    for face in lamp_caps.get(name, ()):
+        bm.faces.remove(face)
     if name in ("netWinder", "netGrip", "netCable"):
         # Drop only the ends seated inside the metalwork.
         for face in list(bm.faces):
