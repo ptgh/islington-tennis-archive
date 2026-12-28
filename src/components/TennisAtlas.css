@@ -291,6 +291,12 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-event-detail .atlas-stop-options{margin-bottom:0}
   .atlas-event-detail h3{font-size:24px;margin-top:0}
 }
+/* Keep Britain's marker, map controls and both rows of UK stops in view
+   together when returning to the side-by-side map in short landscape. */
+@container atlas-body (min-width:735px) and (max-height:230px){
+  .atlas-tour-map.europe .atlas-map-tools{top:4px}
+  .atlas-tour-map.europe .atlas-world-canvas{--label-top:84px}
+}
 .atlas-star{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px;border-radius:10px;font-size:13px}
 .atlas-club-diary{margin:6px 0 10px;min-height:44px;border:1px solid var(--line)}
 .atlas-star:hover,.atlas-star[aria-pressed=true]{background:#e6ecdd}

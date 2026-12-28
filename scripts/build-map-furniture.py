@@ -62,28 +62,30 @@ for i in range(2):
     board(wood, .247+i*.024, .596+i*.133, .116, .045, 1.84, 1.395, bevel=0)
 
 
-# Cut the shoulders of the top rail in elevation. Mount the brasswork
-# in the same inclined plane, 3 mm proud of the timber.
+# Keep the raised centre of the rail inside the towel's 170 mm offset.
+# Mount the brasswork in the same inclined plane, 3 mm proud of the timber.
 def back_point(along, up, depth):
     dx, dz = Matrix.Rotation(1.395, 2) @ Vector((up, depth))
     return (.295+dx, along, .862+dz)
 
 
 first = len(wood.verts)
-rail(wood, [(-.92, -.058), (.92, -.058), (.92, .003),
-            (.852, .057), (-.852, .057), (-.92, .003)], .045)
+rail(wood, [(-.92, -.058), (.92, -.058), (.92, .042),
+            (.164, .057), (.093, .133), (-.093, .133),
+            (-.164, .057), (-.92, .042)], .045)
 for v in list(wood.verts)[first:]:
     v.co = back_point(v.co.x, v.co.z, v.co.y)
 studs.faces.new([studs.verts.new(back_point(y, z, .0255)) for y, z in [
-    (-.114, 0), (-.088, .029), (.088, .029), (.114, 0), (.088, -.029), (-.088, -.029)]])
+    (-.123, .034), (-.075, .088), (.075, .088), (.123, .034),
+    (.075, -.019), (-.075, -.019)]])
 for y in (-.68, .68):
     for z in (0, -.135):
         studs.faces.new([studs.verts.new(back_point(y+dy, z+dz, .0255))
                          for dy, dz in [(-.017, 0), (0, .017), (.017, 0), (0, -.017)]])
-    # Cast each arched support in one piece. The tapered upright follows
-    # the rake of the slats and finishes below the lip of the backrest.
-    rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.318, .895),
-                (.376, .895), (.252, .331), (.293, 0), (.222, 0),
+    # A continuous taper from heel to backrest saves eight triangles
+    # across both legs. Keep the tips below the new sloping rail.
+    rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.315, .875),
+                (.373, .875), (.293, 0), (.222, 0),
                 (.155, .241), (.006, .327), (-.132, .247), (-.21, 0)], .065, y)
 # Cast arms turn down into the leading board. Their inner faces start
 # at 880 mm, beyond the courtside holdall, drinks flask and spare balls.

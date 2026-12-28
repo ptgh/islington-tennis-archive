@@ -30,6 +30,37 @@ test('venue-only life animates players and balls, pauses, and never projects tra
   }
 })
 
+test('town and Atlas players land level and alternate support feet between split steps', () => {
+  for (const scale of [.1, 1.25]) {
+    const groundY = .016
+    const life = createTownLife([{center:new THREE.Vector3(), rotation:.72, scale, groundY}], [], () => new THREE.Vector3(), [], false)
+    let shoes!: THREE.InstancedMesh
+    life.root.traverse(node => {
+      if (node instanceof THREE.InstancedMesh && node.geometry.name === 'Court shoe') shoes = node
+    })
+    shoes.geometry.computeBoundingBox()
+    const sole = shoes.geometry.boundingBox!.min.y
+    const lifted = new Set<number>(), matrix = new THREE.Matrix4()
+    for (let frame = 0; frame < 384; frame++) {
+      for (let player = 0; player < 2; player++) {
+        const fromSplit = Math.abs((frame+96*player)%192-96)
+        let support = Infinity
+        for (let foot = 2*player; foot < 2*player+2; foot++) {
+          shoes.getMatrixAt(foot, matrix)
+          assert.ok(Math.abs(matrix.elements[5]/scale-1)<1e-5, 'soles stay level as the legs open')
+          const gap = (matrix.elements[13]-groundY)/scale + sole
+          if (fromSplit >= 8 && gap > .032) lifted.add(foot)
+          support = Math.min(support, gap)
+        }
+        if (fromSplit === 0) assert.ok(support > .035)
+        if (fromSplit >= 8) assert.ok(Math.abs(support)<.0001, 'one shoe supports the player')
+      }
+      life.animate(1/60, true, false)
+    }
+    assert.equal(lifted.size, 4)
+  }
+})
+
 test('rotated town and club rallies meet the strings, clear the net and bounce on the surface', () => {
   for (const court of [
     { scale: .1, groundY: .016, halfLength: 11.8, singles: 4.1, rotation: -.77 },

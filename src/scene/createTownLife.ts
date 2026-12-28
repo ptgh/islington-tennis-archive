@@ -31,6 +31,10 @@ export type RallyCourt = {
 }
 // Still deliberately oversized so a return reads at neighbourhood zoom.
 const ballRadius = .11
+// Hip to ankle in the neutral stance. Both legs use the same bend at
+// contact so the measured string position stays fixed on every court.
+const legLength = .18 + .176
+const stanceHeight = legLength * Math.cos(.12) * Math.cos(.19)
 const direction = (shot: number) => Math.sin(shot * .93)
 const baseline = (shot: number) => shot % 2 === 0 ? -1 : 1
 const strokeSide = (shot: number) => direction(shot) < -.2 ? -1 : 1
@@ -117,7 +121,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       part(elbow, roundParts, skin, 0, -.16, .005, .050, .055, .055)
       if (racket) part(elbow, roundParts, '#f6efd9', 0, -.118, 0, .06, .033, .065)
       const leg = new THREE.Group()
-      leg.position.set(side * .095, .4, 0)
+      leg.position.set(side * .095, racket ? stanceHeight + .04 : .4, 0)
       body.add(leg)
       part(leg, roundParts, legColour, 0, -.09, 0, .065, racket ? .128 : .10, .07)
       const knee=new THREE.Group();knee.position.y=-.18;leg.add(knee)
@@ -334,20 +338,32 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
         // Recover towards the centre, split-step, then set up for the next ball.
         const recovery = THREE.MathUtils.smoothstep(progress, .10, .42)
         const approach = THREE.MathUtils.smoothstep(progress, .52, .90)
-        const x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(stanceX(lastHit), 0, recovery), stanceX(lastHit + 2), approach)
-        const split = Math.max(0, 1 - Math.abs(progress - .5) / .07)
+        const start = stanceX(lastHit), end = stanceX(lastHit + 2)
+        const x = THREE.MathUtils.lerp(THREE.MathUtils.lerp(start, 0, recovery), end, approach)
+        const timing = Math.abs(progress - .5)
+        const split = 1 - THREE.MathUtils.smoothstep(timing, 0, .036)
         const nextHit = progress < .5 ? lastHit : lastHit + 2
         swing(player, strokeSide(nextHit), (strokes - nextHit) / 2)
         player.root.rotation.y += match.rotation + i * Math.PI
-        at(player.root.position, x, split*.09, side*(stanceZ + .35*(recovery - approach)))
-        const moving = Math.sin(recovery*Math.PI) + Math.sin(approach*Math.PI)
-        const footwork = Math.sin(strokes * flight * 9 + player.phase) * moving * .38
+        // Open the leading leg towards the ball and bring the other
+        // foot in behind it. Short adjustments need a narrower shuffle.
+        const distance = progress < .5 ? -start : end
+        const step = progress < .5 ? recovery : approach
+        const moving = Math.sin(step*Math.PI) * Math.min(1, .4 + Math.abs(distance))
+        const phase = step*4*Math.PI
+        const spread = .19 + .18*split + .13*moving*Math.sin(phase)
+        const stride = -.46*side*Math.sign(distance)*moving*Math.cos(phase)
+        // Load both knees before the hop and cushion the landing. Lower
+        // the hips by the bend of the planted leg so its sole stays down.
+        const flex = .12 + .25*(1 - THREE.MathUtils.smoothstep(Math.abs(timing-.044), 0, .033))
+        const height = legLength*Math.cos(flex)*Math.cos(spread) - stanceHeight + .048*split
+        at(player.root.position, x, height, side*(stanceZ + .35*(recovery - approach)))
         for (let leg = 0; leg < 2; leg++) {
-          const stride = leg === 0 ? footwork : -footwork
-          const bend = .12 + Math.max(0, stride)
-          player.legs[leg].rotation.set(stride - bend, 0, (leg ? 1 : -1) * (.19 + split * .22))
+          const sign = leg ? 1 : -1
+          const bend = flex + Math.max(0, sign*stride)
+          player.legs[leg].rotation.set(-bend, 0, sign*spread, 'ZXY')
           player.knees[leg].rotation.x = 2 * bend
-          player.feet[leg].rotation.x = -stride - bend
+          player.feet[leg].rotation.set(-bend, 0, -sign*spread)
         }
       })
       // Two parabolic arcs share a single bounce, one ball radius off the court.

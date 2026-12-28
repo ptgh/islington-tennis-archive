@@ -636,6 +636,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const elapsed=(person.swing-.35)*(state.match?.5:.3)
       const serve=service && !b.held ? serveStep(b.z,b.t-strikeAt)
         : person.serving && hit && contact ? serveStep(contact.z,elapsed) : null
+      const counter=serve?.counter??0
       const smash=stroke==='smash' && intercept ? smashStep(intercept.z,hit?elapsed:-until) : null
       const smashWeight=hit?1:prepare
       const toe=smash ? smash.drive*smashWeight : 0
@@ -684,7 +685,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend
       const unwind=wing*(.86*wind+.18*meet-(compact?.29:stroke==='slice'?.54:lob?.62:.96)*finish)
       torso.rotation.set(.092+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
-        (smash?.16*meet:stroke==='volley'?.11*meet:0),
+        (smash?.16*meet:stroke==='volley'?.11*meet:0)+.13*counter,
         .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step)-.39*wide,
         -.17*sideways-(service?.26:.12)*wing*wind+(overhead?.29*meet:0))
       const transfer=T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide
@@ -848,7 +849,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       if(service)racket.rotateX(-1.1*drop*wind)
       for(const [index,{side,bend:armBend,thigh,calf,foot,shorts,sock,sleeve,upper,lower,wrist,hand,shade}] of limbs.entries()){
         const shoe=feet[index]
-        const trail=side===1 ? serveDrive+.72*finish*(person.serving?1:0)+.5*toe : 0
+        const trail=side===1 ? serveDrive+.72*finish*(person.serving?1:0)+.5*toe+.58*counter : 0
         // A running stride already lifts the heel. Keep the free shoe low
         // through contact so the next step can take the player's weight.
         const push=heel+(overhead ? .29*toe : (1-running)*(.32*meet+.18*finish)*Math.max(0,side*wing))
@@ -899,7 +900,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
             // Follow the rotating chest. A fixed point can leave the
             // hand behind the shirt as the player leans into the ball.
             palm.lerp(joint(-.16,.64,.26),meet+.82*finish)
-          }else palm.lerp(new V(-.095,.76,.21),meet+.46*finish)
+          }else palm.lerp(joint(-.14,.64,.25),meet+.82*finish)
         }
         if(side<0 && !overhead && wing>0){
           // The guide arm tracks the height of the feed, then draws
@@ -917,7 +918,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           // Cradle the ball above the fingers, then release it on the toss.
           palm.set(ball.x,1.15/size-.052,ball.z)
           palm.lerp(new V(-.16,1.32,.26),b.held?0:smoothstep(b.t,0,Math.min(.22,strikeAt*.48)))
-          palm.lerp(new V(-.095,.76,.21),rise)
+          palm.lerp(joint(-.14,.64,.25),rise)
         }
         // Guide a backhand slice by the throat, then release it into
         // the cut. On a two-handed drive the second hand stays on the grip.
@@ -950,7 +951,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         wrist.quaternion.setFromUnitVectors(up,direction.subVectors(elbow,palm).normalize())
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
-        if(side===1 && (toss || release))serveGrip(direction,racket.quaternion,toss+release)
+        if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+swing)
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
         else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,block ? Math.max(prepare,meet+.82*finish) : meet+.82*finish+.8*wind)

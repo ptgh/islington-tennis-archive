@@ -24,7 +24,7 @@
   .app .hub-navigation button{font-size:11.5px}
 }
 @media(max-height:560px){
-  .app .hub-navigation button{min-height:42px}
+  .app .hub-navigation button{min-height:44px}
   .app .hub-navigation button svg{display:none}
 }
 .app .court-summary{font-size:12px;line-height:1.5}.app .outside-label{font-size:11px;line-height:1.5}
@@ -64,7 +64,11 @@
 .app .directory-refinements[open]{padding-bottom:14px}
 @media(max-width:760px){
  .app .directory-panel .directory-heading h1,.app .directory-panel .hub-heading h1{font-size:29px!important;letter-spacing:-.5px}
- .app .hub-navigation{top:0;margin-left:16px;margin-right:16px;grid-template-columns:1fr 1.3fr 1.17fr .78fr 1.18fr}
+ /* The phone tabs stick flush to the sheet. The desktop shadow would hide
+    the minimise handle directly above them. */
+ .app .mobile-handle{height:24px;margin-bottom:0}
+ .app .mobile-handle span{height:4px;background:#829381}
+ .app .hub-navigation{top:0;box-shadow:none;margin-left:16px;margin-right:16px;grid-template-columns:1fr 1.3fr 1.17fr minmax(44px,.78fr) 1.18fr}
  .app .directory-panel .search-box{height:44px}
  .app .directory-panel .search-box input,.app .directory-panel #coach-search{font-size:16px}
  .app .hub-intro{font-size:12px;margin:10px 23px 14px}

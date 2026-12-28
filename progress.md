@@ -320,3 +320,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Resuming an embedded match by touching the court preserves the aim point. Checked in Chromium and WebKit, including the inset view. Physical iPhone play remains untested.
 - In short landscape views On tour shows the complete event title. Tapping On tour again returns to the selected marker. Checked six emulated phone sizes and desktop Chromium.
 - Refined the shared swan-neck streetlights in Blender for Islington and both Atlas clubs. Repeat exports matched. All 531 tests and the production build passed.
+
+## 28 December 2026 · Serve balance and court footwork
+- Both players extend through the falling toss, keep the hitting hand on the same bevel as the racquet turns and balance the landing with the rear leg. Across 24 flat, slice and kick serves, 1,872 samples matched the previous ball flight, aim, positions and score.
+- Touching the near court during an outgoing shot reveals the planned return before the thumb moves. Tested the full and inset views in mobile browser emulation. Physical iPhone play remains untested.
+- Map players load their knees, split-step and shuffle sideways with level soles in the borough and club views. Raised the shared bench backrest and added a small brass plaque in Blender. Repeat exports matched.
+- Restored the phone menu handle and widened small touch targets. Returning to On tour in short landscape keeps the UK marker, stops and tournament title visible. All 533 tests and the production build passed.

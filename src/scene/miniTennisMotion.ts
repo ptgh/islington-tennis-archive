@@ -144,16 +144,17 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
 // the final reach for contact. The replay also knows the actual strike time.
 export function serveRise(t:number,strikeAt:number) {
   const load=Math.min(.32,strikeAt*.53)
-  const extension=Math.min(.505,strikeAt)
-  const rise=smoothstep(t,load,extension)
-  return extension===strikeAt ? rise : .958*rise+.042*smoothstep(t,extension,strikeAt)
+  // Keep reaching as the ball descends. The earlier part still leads
+  // so a second tap can meet the toss at its peak.
+  const early=smoothstep(t,load,Math.min(.455,strikeAt))
+  return lerp(early,smoothstep(t,load,strikeAt),.32)
 }
 
 // Follow the toss up in one pass. A second, late backswing here would
 // pull the strings away again during the wait for an automatic serve.
 export function serveOffset(rise:number,remaining:number) {
   const dt=Math.max(0,remaining)
-  return -rise*dt/(1+dt/.006)
+  return -rise*dt/(1+dt/.013)
 }
 
 // Wind up around the wrist. Steering by the strings here pulls the hand
@@ -193,7 +194,10 @@ export function serveStep(height:number,t:number) {
   const lift=high*4.905*Math.max(0,.213**2-(t+.024)**2)
   const toe=high*smoothstep(t,-.298,-.208)*(1-smoothstep(t,.105,.21))
   const land=high*(1-smoothstep(Math.abs(t-.224),0,.077))
-  return {lift,toe,land}
+  // The rear leg counterbalances the reach, then swings back under
+  // the hips as the front knee takes the landing.
+  const counter=high*smoothstep(t,-.12,.07)*(1-smoothstep(t,.15,.295))
+  return {lift,toe,land,counter}
 }
 
 // Briefly unweight both feet as the opponent strikes. The receiver
@@ -229,7 +233,7 @@ export function wideBackhand(wing:number,stroke:string|undefined,x:number) {
 // follow the frame through the stroke even as the elbows change height.
 const bevel=new Vector3()
 // The serving forearm lines up with the shaft at full extension. Keep
-// the hand on the same bevel until the racquet starts to turn over.
+// the hand on the same bevel through the turn and release on recovery.
 export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
   bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(extension,.32,.95))

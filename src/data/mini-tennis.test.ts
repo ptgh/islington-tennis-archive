@@ -1530,6 +1530,22 @@ test('the serve travels through the ball in one swing, even when waiting past th
   assert.ok(finish('topspin')<0 && finish('slice')>Math.PI && finish('slice')<finish('drive'));
 });
 
+test('a descending toss keeps the racquet moving as the server balances over the landing foot',()=>{
+  const at=.62;
+  assert.ok(serveRise(.46,at)>.8,'the optional early hit stays within reach');
+  assert.ok(serveRise(.59,at)-serveRise(.515,at)>.06,'keep extending after the apex');
+  for(const fps of [30,60,120]){
+    for(let i=-Math.ceil(fps*.24);i<=fps*.32;i++){
+      const t=i/fps, pose=serveStep(2.93,t);
+      assert.equal(serveStep(2.31,t).counter,0);
+      assert.ok(Math.abs(serveStep(2.93,t+1/fps).counter-pose.counter)*fps<10.5);
+      if(t<-.12 || t>=.295)assert.equal(pose.counter,0);
+      if(t>=.07 && t<=.15)assert.equal(pose.counter,1);
+    }
+  }
+  assert.ok(serveStep(2.93,.19).counter>.7);
+});
+
 test('assisted recovery waits for a jump serve to land without delaying a grounded shot',()=>{
   const server={serving:true,contact:{z:2.91},swing:.35};
   for(let tick=0;tick<50;tick++){
@@ -1560,7 +1576,7 @@ test('a high serve drives off the toe and lands once before recovery',()=>{
     }
     assert.ok(landed);
   }
-  assert.deepEqual(serveStep(2.93,.31),{lift:0,toe:0,land:0});
+  assert.deepEqual(serveStep(2.93,.31),{lift:0,toe:0,land:0,counter:0});
 });
 
 test('the receiver loads before contact, then lands ready to push sideways',()=>{

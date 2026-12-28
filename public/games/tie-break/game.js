@@ -1277,6 +1277,9 @@ canvas.addEventListener('pointerdown', e => {
   // covering the target. This gesture never queues a swing and the
   // ball identity check above ends it as soon as the rival strikes.
   const preview = adjustable && canAimAhead();
+  // Show the starting spot on touch, before the thumb moves far enough
+  // to adjust the placement.
+  if (preview && e.pointerType === 'touch') G.ball.aimAhead = true;
   // A fresh press can correct a return after the first drag ended. Only
   // the first press starts the swing, even when the ball arrives mid-drag.
   if (incoming && G.queuedHit) setAim(0,dragTarget(start,start,G.shotTarget,G.side));

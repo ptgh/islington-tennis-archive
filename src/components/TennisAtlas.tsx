@@ -82,7 +82,9 @@ function TourMap({events,selected,onSelect,onBrowse,onHome}:{events:Tournament[]
     Chengdu:[-12,-25], Beijing:[-19,-57], Seoul:[2,-65], Tokyo:[6,-56], Osaka:[31,39],
     Wuhan:[-4,-25], Shanghai:[35,-23], Hangzhou:[13,49], 'Hong Kong':[-37,25],
     Rotterdam:[-61,-132], Rosmalen:[-61,-129], Hamburg:[-15,-109], Stockholm:[30,-58], 'Båstad':[54,-89],
-    Britain:[-62,-62], Basel:[-40,-90], Halle:[10,-56], Berlin:[-13,-104], 'Bad Homburg':[10,-29], Vienna:[36,-82],
+    // Keep the British label below the Netherlands and in view across the UK stops.
+    Britain:[-62,-62], Ilkley:[-62,-45], Nottingham:[-62,-57], Eastbourne:[-62,-69],
+    Basel:[-40,-90], Halle:[10,-56], Berlin:[-13,-104], 'Bad Homburg':[10,-29], Vienna:[36,-82],
     Montpellier:[-91,-62], Paris:[-83,-17], Rouen:[-74,-9], Strasbourg:[-130,-17], Geneva:[-44,-34], Stuttgart:[15,-16], Munich:[66,-17],
     Madrid:[-40,-10], Barcelona:[-6,-5], 'Roquebrune-Cap-Martin':[42,11],
     'Santa Ponça':[-27,43], Rome:[29,60], Umag:[72,31], Turin:[-17,36], Bologna:[18,-18],
