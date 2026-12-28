@@ -20,6 +20,7 @@ import { courtPicker, otherCourtPins, watchableCourts } from '../scene/boroughGe
 import { projectPoint } from '../scene/courtGeometry.ts'
 import { createBoroughMaterials, createBoroughTile } from '../scene/createBoroughTile.ts'
 import { bayCornersFit } from '../scene/mapFurniture.ts'
+import furnitureParts from '../scene/map-furniture.json' with {type:'json'}
 import { createIslington } from '../scene/createIslington.ts'
 import { createBoroughCourts, courtLinesVisible, courtLineWidth } from '../scene/createBoroughCourts.ts'
 import { venues } from './venues.ts'
@@ -1072,6 +1073,20 @@ test('both players rally behind each mapped baseline and inside the end fence',(
  }finally{courts.dispose();materials.dispose()}
 })
 
+test('the spare racquet rests on its rim without moving the strings relative to the frame',()=>{
+ const {racquetHoop,racquetCord,parkHoop,parkCord}=furnitureParts
+ const flat=[...racquetHoop.positions,...racquetCord.positions]
+ const leaning=[...parkHoop.positions,...parkCord.positions]
+ assert.equal(racquetHoop.positions.length,parkHoop.positions.length)
+ assert.equal(flat.length,leaning.length)
+ assert.equal(Math.min(...parkHoop.positions.filter((_,i)=>i%3===1)),0)
+ // Both sets of vertices are independently rounded to millimetres on export.
+ const distance=(p:number[],i:number,j:number)=>Math.hypot(p[i]-p[j],p[i+1]-p[j+1],p[i+2]-p[j+2])
+ for(let i=0;i<racquetHoop.positions.length;i+=3)for(let j=racquetHoop.positions.length;j<flat.length;j+=3){
+  assert.ok(Math.abs(distance(flat,i,j)-distance(leaning,i,j))<=3,'strings and hoop share a single rigid transform')
+ }
+})
+
 test('all mapped surfaces follow their source centres and only recorded floodlights illuminate them',()=>{
  const materials=createBoroughMaterials(),courts=createBoroughCourts(materials,()=>{},venues)
  const batches=courts.root.children.filter(o=>o instanceof THREE.InstancedMesh) as THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]
@@ -1087,6 +1102,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
  const posts=furniture.find(m=>m.geometry.name==='Mapped net post')!
  const glow=furniture.find(m=>m.name==='Mapped court lamp glow')!
  const tapes=courts.root.children.filter(o=>o.name==='Mapped court net tape') as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>[]
+ const straps=batches.filter(m=>tapes.some(t=>t.material===m.material))
  const nets=courts.root.children.filter(o=>o instanceof THREE.Mesh&&o.material===materials.finishes.net)
  let disposed=0,screenDisposals=0
  try{
@@ -1106,13 +1122,19 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   assert.ok(tapes.every(m=>m.scale.z===.018),'cap the width at street zoom')
   courts.setView(view,50,1024)
   assert.ok(tapes.every(m=>m.scale.z===.004),'retain the real tape depth close up')
-  const details=[posts,...lines].map(mesh=>({mesh,count:mesh.count,data:mesh.instanceMatrix.array.slice()}))
+  assert.equal(straps.reduce((n,m)=>n+m.count,0),boroughCourts.length)
+  const details=[posts,...lines,...straps].map(mesh=>({mesh,count:mesh.count,data:mesh.instanceMatrix.array.slice()}))
   for(const i of [0,0,Math.floor(boroughCourts.length/2),boroughCourts.length-1]){
    courts.setView(camera,50,1024,boroughCourts[i].id)
    assert.equal(posts.count,boroughCourts.length*2-2)
    assert.equal(lines.reduce((n,m)=>n+m.count,0),11*(boroughCourts.length-1))
    assert.deepEqual(nets.filter(n=>!n.visible).map(n=>n.id),[nets[i].id])
    assert.deepEqual(tapes.filter(n=>!n.visible).map(n=>n.id),[tapes[i].id])
+   assert.equal(straps.reduce((n,m)=>n+m.count,0),boroughCourts.length-1)
+   for(const mesh of straps)for(let j=0;j<mesh.count;j++){
+    mesh.getMatrixAt(j,matrix)
+    assert.ok(Math.hypot(matrix.elements[12]-boroughCourts[i].x,matrix.elements[14]-boroughCourts[i].z)>.001,'no second strap under the active game')
+   }
   }
   courts.setView(camera,50,1024)
   assert.ok([...tapes,...nets].every(m=>m.visible))
@@ -1141,6 +1163,7 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   assert.equal(bench.geometry.getAttribute('color').count,seat.count)
   const positions=kit.geometry.getAttribute('position'),accessory=new THREE.Matrix4()
   assert.ok(positions.count<=300*3,'bounded triangle count per kit')
+  assert.equal(kit.geometry.getAttribute('color').count,positions.count)
   for(const vertices of [seat,positions])for(let i=0;i<vertices.count;i++){
    assert.ok(Math.hypot(vertices.getX(i),vertices.getZ(i))<=1.02,'inside the checked bench footprint')
   }

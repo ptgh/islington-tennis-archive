@@ -244,6 +244,8 @@ function footwork(dt,i=0) {
 const choosingServe = (i=0) => G.phase === 'serve-wait' && G.server === i;
 const receivingServe = () => embeddedCourt && G.match && !G.twoPlayer && G.server === 1 &&
   (G.phase === 'serve-wait' || G.phase === 'toss');
+const canAimAhead = () => receivingServe() ||
+  (embeddedCourt && G.match && !G.twoPlayer && G.phase === 'rally' && G.ball.by === 0 && !G.ball.hit);
 const currentShot = i => choosingServe(i) ? G.serve : G.who[i].shot;
 const shotLabel = (key,serve) => serve && key === 'drive' ? 'Flat' : serve && key === 'topspin' ? 'Kick' : key[0].toUpperCase()+key.slice(1);
 const showCourt = () => !!G.match && G.venue !== 'local';
@@ -518,8 +520,8 @@ function selectedTarget(serve = false, i = 0) {
 function aim() {
   if (G.match && G.phase === 'rally' && G.ball.hit) return null;
   // A receiver can line up the return before the serve, but only an
-  // intentional movement shows a target. The hit still waits for play.
-  if (receivingServe()) return G.who[0].aimPoint ? selectedTarget() : null;
+  // intentional placement or stroke choice shows a target.
+  if (receivingServe()) return G.who[0].aimPoint || G.ball.aimAhead ? selectedTarget() : null;
   if (canAimFollow()) return G.queuedHit ? G.shotTarget : selectedTarget();
   if (returning() && (G.phase === 'serve-wait' || G.phase === 'toss' || (G.phase === 'rally' && G.ball.by === 1))) {
     return G.queuedHit ? G.shotTarget : selectedTarget();
@@ -537,11 +539,15 @@ function adjustableTarget(i, adjustReturn) {
   if (G.queuedHit && !(adjustReturn && G.match && G.phase === 'rally' && G.ball.by !== i)) return;
   return aim();
 }
+// Each strike clears the preview by creating a new ball. A stroke choice
+// previews its depth without replacing the player's original placement.
+function chooseReturnShot(i, style) {
+  G.who[i].shot = style;
+  if (canAimAhead()) G.ball.aimAhead = true;
+}
 function rememberAim(i, spot) {
   G.who[i].aimPoint = spot;
-  // Show a fresh placement during the outgoing flight only after input.
-  // Each strike creates a new ball, so the preview clears on its own.
-  if (embeddedCourt && G.match && !G.twoPlayer && G.phase === 'rally' && G.ball.by === 0) G.ball.aimAhead = true;
+  if (canAimAhead()) G.ball.aimAhead = true;
 }
 function setAim(i, spot) {
   rememberAim(i,spot);
@@ -1251,8 +1257,7 @@ canvas.addEventListener('pointerdown', e => {
   // On the near half a thumb can steer the next placement without
   // covering the target. This gesture never queues a swing and the
   // ball identity check above ends it as soon as the rival strikes.
-  const preview = adjustable && (receivingServe() ||
-    (G.phase === 'rally' && G.ball.by === 0 && !G.ball.hit));
+  const preview = adjustable && canAimAhead();
   // A fresh press can correct a return after the first drag ended. Only
   // the first press starts the swing, even when the ball arrives mid-drag.
   if (incoming && G.queuedHit) setAim(0,dragTarget(start,start,G.shotTarget,G.side));
@@ -1593,7 +1598,7 @@ function showPanel(id) {
 document.getElementById('help').addEventListener('click', () => showPanel('guide'));
 selectors.forEach(button => button.addEventListener('click', () => {
   if (choosingServe()) G.serve = button.dataset.shot;
-  else G.who[0].shot = button.dataset.shot;
+  else chooseReturnShot(0,button.dataset.shot);
   renderShots();
   canvas.focus({preventScroll:true});
   draw();
@@ -1733,7 +1738,7 @@ if (withMatches) connectPad((i,pressed,x,y,dt,sticks) => {
     const pick = pressed(2) ? (currentShot(i)==='topspin' ? 'drive' : 'topspin') :
       pressed(1) ? 'slice' : pressed(3) ? 'lob' : pressed(4) ? 'drop' : null;
     if (pick && !(active && G.queuedHit && G.twoPlayer)) {
-      if (!choosingServe(i)) G.who[i].shot = pick;
+      if (!choosingServe(i)) chooseReturnShot(i,pick);
       else if (pick !== 'lob' && pick !== 'drop') G.serve = pick;
       renderShots();
     }

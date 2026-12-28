@@ -17,6 +17,21 @@ export function pivotShoe(yaw:number,push:number,turn:number) {
     z:.12*Math.cos(yaw)-reach*Math.cos(heading)}
 }
 
+// As the hips move off a planted leg, roll up onto the toe before
+// releasing it. The pitch change keeps the toe fixed in court space.
+// Only draw the shoe into the stride once the leg reaches full length.
+export function rollOff(hip:Vector3,ankle:Vector3,heading:number,pitch:number) {
+  const length=hip.distanceTo(ankle)
+  if(length<=.49)return pitch
+  const next=pitch+Math.min(Math.max(0,.84-pitch),(length-.49)*5)
+  const dz=.12*(Math.cos(pitch)-Math.cos(next))+.04*(Math.sin(next)-Math.sin(pitch))
+  ankle.x+=Math.sin(heading)*dz
+  ankle.z+=Math.cos(heading)*dz
+  ankle.y+=soleHeight(next)-soleHeight(pitch)
+  ankle.sub(hip).clampLength(0,.52).add(hip)
+  return next
+}
+
 // Carry the frame below the eyes, with two hands during the split and
 // adjustment steps. Only open up the arms for a longer chase.
 export function racquetCarry(pace:number,turn:number,step:number) {
@@ -46,6 +61,22 @@ export function groundSet(stroke:string|undefined,height:number,prepare:number,d
   const spin=stroke==='topspin'||stroke==='lob'
   const set=MathUtils.clamp(height-(spin?.19:.12),.39,.94)
   return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*Math.sin(Math.PI*drive)
+}
+
+// Drop the head below the hands into the forward swing. Keep the dip
+// small on low pickups, returning to the contact angle at full speed.
+export function topspinDip(drive:number,height:number) {
+  const arc=4*drive*(1-drive)
+  return .2*arc*arc*smoothstep(height,.2,.58)
+}
+
+// Open the upper hand away from the shaft before withdrawing across the
+// body. A straight blend back to ready can pass through the lower fist.
+const releasePath=new Vector3()
+export function releaseGuide(palm:Vector3,frame:Quaternion,weight:number,cut:boolean) {
+  const arc=smoothstep(weight,0,.72)*(1-smoothstep(weight,.72,.9))
+  if(arc)palm.addScaledVector(releasePath.set(0,1,cut?-.8:.22).applyQuaternion(frame),.052*arc)
+  return palm
 }
 
 // At the top of a backhand take-back the guide shoulder can follow the

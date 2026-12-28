@@ -5,7 +5,8 @@ import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails,
 import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
-import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide, wideBackhand } from './miniTennisMotion.ts'
+import { createMatchNet, matchTape } from './courtNet.ts'
+import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, turnSide, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -433,12 +434,18 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   thread.fillRect(0,0,32,4)
   const netting=new T.CanvasTexture(weave)
   netting.wrapS=netting.wrapT=T.RepeatWrapping
-  netting.repeat.set(52,8)
+  netting.repeat.set(144,12)
   const ivory=solid('#fff6dc')
+  const {halfWidth,centre,slope,depth}=matchTape
+  const screen=mesh(ground,createMatchNet(),new T.MeshStandardMaterial({
+    color:'#113733',map:netting,side:T.DoubleSide,transparent:true,opacity:.87,depthWrite:false
+  }))
+  screen.rotation.y=Math.PI/2
+  screen.castShadow=false
   for(const s of [-1,1]){
     // The map model winds along local -Z. Here the net runs along Z,
     // so turn each crank out to the side, clear of the mesh.
-    mesh(ground,posts,paint,0,0,s*6.12).rotation.y=-s*Math.PI/2
+    mesh(ground,posts,paint,0,0,s*halfWidth).rotation.y=-s*Math.PI/2
     const seat=new T.Group()
     ground.add(seat)
     seat.position.set(2.65*s,.012,-7.4)
@@ -446,17 +453,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     mesh(seat,bench.geometry,bench.material)
     // Each player's holdall sits at the outer end of their bench.
     mesh(seat,createMapCourtKit(undefined,s>0?'#287977':'#c25a36')).scale.z=s
-    const tape=mesh(ground,cube,ivory,0,.99,s*3.06)
-    tape.scale.set(.068,.081,6.13)
-    tape.rotation.x=-s*.022
-    const screen=mesh(ground,new T.PlaneGeometry(6.12,.93),new T.MeshStandardMaterial({
-      color:'#113733',map:netting,side:T.DoubleSide,transparent:true,opacity:.87,depthWrite:false
-    }),0,.502,s*3.06)
-    screen.rotation.y=Math.PI/2
-    screen.rotation.x=-s*.022
-    screen.castShadow=false
+    const tape=mesh(ground,cube,ivory,0,centre+(slope*halfWidth-depth)/2,s*halfWidth/2)
+    tape.scale.set(.068,depth,halfWidth+.01)
+    tape.rotation.x=-s*Math.atan(slope)
   }
-  mesh(ground,cube,ivory,0,.47).scale.set(.07,.94,.064)
+  mesh(ground,cube,ivory,0,centre/2).scale.set(.07,centre,.064)
   const kit=createRallyKit(true)
   const grip=toCreasedNormals(createRallyHand(),1.2)
   const freeHand=toCreasedNormals(createRallyFreeHand(),1.2)
@@ -710,6 +711,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Wind up on the incoming side. Let the string bed meet the ball,
       // then finish across the body, high on spin and short for a volley.
       const rest=racquetCarry(running,turn,step)
+      const dip=stroke==='topspin' && prepare ? topspinDip(drive,target.y)*prepare : 0
       const strings=new V(rest.x,rest.y+hop-crouch+.009*Math.sin(state.time*4+i),rest.z)
       // Reach across for a lob over the other shoulder instead of pulling
       // the hips sideways to keep the racquet vertical.
@@ -728,6 +730,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         }
         set.z+=.44*(1-wing*wing)
         strings.lerp(set,prepare).lerp(target,meet)
+        strings.y-=stringCentre*dip
       }
       if(hit){
         const end=sliceServe?new V(-.54,.63,.55):overhead?new V(kick?.48:-.42,.55,.49):
@@ -775,7 +778,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const setAngle=Math.PI/2+wing*(set-Math.PI/2)
       const active=service?1:hit?swing:prepare
       const roll=stroke==='topspin'?.28*wrap:0
-      const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)-roll
+      const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)-roll-wing*dip
       // Let the head lag behind the hands on a backhand, especially
       // when stretching across the body for a running ball.
       const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? .18-pickup*(2-drive) : -.42
@@ -842,7 +845,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // A running stride already lifts the heel. Keep the free shoe low
         // through contact so the next step can take the player's weight.
         const push=heel+(overhead ? .29*toe : (1-running)*(.32*meet+.18*finish)*Math.max(0,side*wing))
-        const pitch=shoe.pitch+.52*trail+push
+        let pitch=shoe.pitch+.52*trail+push
         // The first recovery stride can start in the air. Don't stack
         // its lift on top of the jump and bounce twice before landing.
         const stride=serve ? Math.max(shoe.lift*(1-serve.toe),lift) : shoe.lift*(1-.35*running*meet)+lift
@@ -860,6 +863,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           const tucked=direction.subVectors(ankle,hip).clampLength(0,.51).add(hip)
           ankle.lerp(tucked,smoothstep(free,0,.55))
         }
+        if(!overhead)pitch=rollOff(hip,ankle,heading,pitch)
         const knee=hip.clone().lerp(ankle,.5)
         // The knee bends across the hip–ankle axis, along the shoe's
         // heading. Adding bend straight ahead lengthened the trailing shin.
@@ -910,6 +914,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           const gripPoint=hold.clone().addScaledVector(axis,gripAt)
           if(weight){
             palm.lerp(gripPoint,Math.min(1,weight/.9))
+            if(backhand && (cut || hit))releaseGuide(palm,racket.quaternion,weight,cut)
             // Reach from the shoulder for the last few centimetres.
             const reach=direction.subVectors(palm,shoulder)
             shoulder.add(reach.setLength(T.MathUtils.clamp(reach.length()-span,0,.048)*weight))
@@ -934,8 +939,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
         if(side===1 && (toss || release))serveGrip(direction,racket.quaternion,toss+release)
-        else if(!cut && support && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
-        else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,meet+.82*finish+.45*wind)
+        else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
+        else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,meet+.82*finish+.8*wind)
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)
         else {
           if(secondGrip.visible){

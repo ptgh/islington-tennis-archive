@@ -4,7 +4,7 @@ blender -b --factory-startup --python-exit-code 1 -P scripts/build-map-furniture
 Append -- /path/to/furniture.blend to also save an editable scene.
 """
 import json
-from math import cos, radians, sin, tau
+from math import cos, radians, sin, sqrt, tau
 import sys
 from pathlib import Path
 
@@ -549,6 +549,9 @@ sweep(straps, [(.315, .79, .018, 0), (.38, .879, .022, 55),
                (.57, .9, .022, 125), (.645, .79, .018, 180)], 3)
 bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)), verts=list(straps.verts))
 bmesh.ops.recalc_face_normals(straps, faces=list(straps.faces))
+for face in list(straps.faces):
+    if len(face.verts) == 3:
+        straps.faces.remove(face)  # Handle ends tucked under the webbing.
 
 # A full canvas belly tapers into the dark end panels. The straps follow
 # the same section, leaving the underside against the timber open.
@@ -564,31 +567,43 @@ def bag_band(mesh, a, b):
         mesh.faces.new((a[i-1], a[i], b[i], b[i-1]))
 
 
-bag_band(bag, bag_ring(bag, -.807, 1), bag_ring(bag, -.153, 1))
-for end, seam in [(-.847, -.807), (-.113, -.153)]:
-    cap_ring = bag_ring(straps, end, .88)
+# Gather each dark end into one gusset. The saved faces go into the
+# zipped front pocket and the spare racquet's string bed.
+bag_band(bag, bag_ring(bag, -.803, 1), bag_ring(bag, -.157, 1))
+for end, seam in [(-.847, -.803), (-.113, -.157)]:
     join = bag_ring(straps, seam, 1)
+    centre = straps.verts.new((-.035, end, .64))
     if end < seam:
-        bag_band(straps, cap_ring, join)
-    else:
-        bag_band(straps, join, cap_ring)
-    straps.faces.new(cap_ring[::-1] if end < seam else cap_ring)
+        join.reverse()
+    for i in range(len(join)):
+        straps.faces.new((join[i-1], join[i], centre))
+
+# The pocket follows the incline of the front panel, between the straps.
+for mesh, x, outline in [
+        (straps, -.21, [(-.582, .6), (-.582, .68), (-.547, .711),
+                       (-.413, .711), (-.378, .68), (-.378, .6)]),
+        (piping, -.214, [(-.582, .656), (-.582, .672), (-.378, .672), (-.378, .656)])]:
+    mesh.faces.new([mesh.verts.new((x+(z-.6)*.19, y, z)) for y, z in outline])
 for y in (-.645, -.315):
     bag_band(straps, bag_ring(straps, y-.029, 1.04), bag_ring(straps, y+.029, 1.04))
     bag_band(piping, bag_ring(piping, y-.011, 1.07, slice(1, 5)),
              bag_ring(piping, y+.011, 1.07, slice(1, 5)))
 # The zip runs just beneath the webbing.
 piping.faces.new([piping.verts.new((x, y, .795)) for x, y in
-                  [(-.045, -.807), (-.025, -.807), (-.025, -.153), (-.045, -.153)]])
+                  [(-.045, -.803), (-.025, -.803), (-.025, -.157), (-.045, -.157)]])
 
 flask = model("courtFlask", (.15, .36, .35), 20)
+lid = model("courtFlaskLid", (.97, .88, .68), 20)
 balls = model("courtBalls", (.82, .92, .12), 20)
-sweep(flask, [(-.804, .483, .054, 0), (-.804, .71, .054, 0),
-              (-.804, .771, .034, 0)], 6)
-bmesh.ops.recalc_face_normals(flask, faces=list(flask.faces))
-for face in list(flask.faces):
-    if face.calc_center_median().z < .484:
-        flask.faces.remove(face)
+# Share the shoulder between the flask and cap without any hidden faces.
+shoulder = (-.804, .731, .054, 0)
+for mesh, profile in [(flask, [(-.804, .483, .052, 0), shoulder]),
+                      (lid, [shoulder, (-.804, .771, .036, 0)])]:
+    sweep(mesh, profile, 6)
+    bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
+    for face in list(mesh.faces):
+        if len(face.verts) == 6 and face.calc_center_median().z < .75:
+            mesh.faces.remove(face)
 for x, y in [(-.184, .756), (-.175, .835)]:
     # Two staggered rings round the silhouette from both court and map.
     rim = [balls.verts.new((x+.034*cos(i*tau/8), y+.034*sin(i*tau/8),
@@ -618,16 +633,25 @@ for i, current in enumerate(rim):
         hoop.faces.new((prev[j], prev[j+1], current[j+1], current[j]))
 for side in (-1, 1):
     face_up(hoop, [(side*x, y) for x, y in ((0, .18), (.021, .18), (.10, .425), (.078, .42))], .505)
-rail(cord, [(-.021, .484), (.021, .484), (.021, .513), (-.021, .513)], .205, .1075)
+rail(cord, [(-.019, .484), (.019, .484), (.019, .513), (-.019, .513)], .205, .1075)
 bmesh.ops.recalc_face_normals(cord, faces=list(cord.faces))
-for k in (-1, 0, 1):
-    x, y = k*.052, .53+k*.067
-    dy, dx = (.149, .116) if not k else (.134, .104)
-    face_up(cord, [(x-.003, .53-dy), (x+.003, .53-dy), (x+.003, .53+dy), (x-.003, .53+dy)], .499)
-    face_up(cord, [(-dx, y-.003), (dx, y-.003), (dx, y+.003), (-dx, y+.003)], .5)
+# Binding tape at the butt and throat. Cut each string just inside the
+# outer rim so the shorter crosses still meet the faceted frame.
+for y, offset in [(.006, 0), (.175, .012)]:
+    face_up(hoop, [(-.02, y), (.02, y+offset), (.02, y+offset+.021), (-.02, y+.021)], .515)
+for k in range(6):
+    x = (k-2.5)*.032
+    dy = .151*sqrt(1-(x/.119)**2)
+    face_up(cord, [(x-.002, .53-dy), (x+.002, .53-dy), (x+.002, .53+dy), (x-.002, .53+dy)], .499)
+for k in range(-3, 4):
+    y = .53+k*.036
+    dx = .119*sqrt(1-((y-.53)/.151)**2)
+    face_up(cord, [(-dx, y-.002), (dx, y-.002), (dx, y+.002), (-dx, y+.002)], .5)
 
-# Free the seat by resting the frame on its rim against the bag end of
-# the bench. Keep the original flat arrangement on the club changeovers.
+# Tilt towards the outer strap and rest the rim on the paving. The grip
+# leans against the front slat. The strings move with the rim, so they
+# stay centred. Keep the flat arrangement on the club changeovers.
+lean = Matrix.Rotation(radians(13), 2)
 for original, name in (("racquetHoop", "parkHoop"), ("racquetCord", "parkCord")):
     mesh, source = parts[original]
     target = model(name, mesh.materials[0].diffuse_color[:3], 20)
@@ -635,15 +659,18 @@ for original, name in (("racquetHoop", "parkHoop"), ("racquetCord", "parkCord"))
     corners = {}
     for v in source.verts:
         x, y, z = v.co
-        rise = .694-y
-        corners[v] = target.verts.new((-.344 + rise*.14 - (z-.497)*.99, x-.48,
+        along, up = lean @ Vector((x, .53-y))
+        rise = .164+up
+        corners[v] = target.verts.new((-.344 + rise*.14 - (z-.497)*.99, along-.48,
                                        rise*.99 + (z-.497)*.14))
     for face in source.faces:
         points = [corners[v] for v in face.verts]
         if face.normal.z < 0 and face.calc_center_median().z > .49:
             points.reverse()
         target.faces.new(points)
-    bottom = min(v.co.z for v in target.verts)
+park_rim = parts["parkHoop"][1]
+bottom = min(v.co.z for v in park_rim.verts)
+for target in (park_rim, parts["parkCord"][1]):
     for v in target.verts:
         v.co.z -= bottom
 

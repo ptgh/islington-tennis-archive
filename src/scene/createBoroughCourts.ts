@@ -196,7 +196,7 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   return finish
  }
  const detailMeshes:THREE.InstancedMesh[]=[]
- const courtDetails=new Map<number,{net:THREE.Mesh;tape:THREE.Mesh;paint:THREE.Material;firstLine:number;lineCount:number;firstPost:number;rally?:number}>()
+ const courtDetails=new Map<number,{net:THREE.Mesh;tape:THREE.Mesh<THREE.BufferGeometry,THREE.Material>;paint:THREE.Material;firstLine:number;lineCount:number;firstPost:number;strap:number;rally?:number}>()
  const tapeHeight=.055,courtNets=createCourtNetGeometries(1.07,tapeHeight)
  const owned:THREE.BufferGeometry[]=[courtNets.net,courtNets.tape,housing,lens,post,kit,gate]
  const fenceEdges:{a:THREE.Vector3;b:THREE.Vector3}[]=[]
@@ -268,7 +268,8 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   const tape=new THREE.Mesh(courtNets.tape,binding);tape.name='Mapped court net tape';tape.position.set(0,1.22,0);tape.scale.set(postOffset*2,tapeHeight,.04);tape.updateMatrix();tape.applyMatrix4(g.matrixWorld);root.add(tape)
   const strapBase=.16,strapTop=1.22-courtNets.sag
   const rally=w>7&&w<20&&d>16&&d<34?animated.length:undefined
-  courtDetails.set(c.id,{net,tape,paint,firstLine,lineCount:batches.get(paint)!.length-firstLine,firstPost,rally})
+  const strap=batches.get(binding)?.length??0
+  courtDetails.set(c.id,{net,tape,paint,firstLine,lineCount:batches.get(paint)!.length-firstLine,firstPost,strap,rally})
   part(g,binding,0,(strapBase+strapTop)/2,0,.045,strapTop-strapBase,.065)
   // Only seat a waiting player where a public court already has a safe bench.
   let courtside:RallyCourt['courtside']
@@ -296,7 +297,8 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
   matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
   mesh.receiveShadow=true;mesh.castShadow=material===materials.bench.material||material===surfaces.steel||material===postFinish||material===kitFinish
   mesh.computeBoundingSphere();root.add(mesh)
-  if(material===line||material===litLine||geometry!==materials.box&&!apronCorners.has(material))detailMeshes.push(mesh)
+  if(material===line||material===litLine||material===materials.white||material===litBinding||
+     geometry!==materials.box&&!apronCorners.has(material))detailMeshes.push(mesh)
  }
  for(const [material,matrices] of batches){
   const corners=apronCorners.get(material)
@@ -342,10 +344,10 @@ export function createBoroughCourts(materials:BoroughMaterials,invalidate:()=>vo
    const selected=active===undefined?undefined:courtDetails.get(active)
    life.setPlaying?.(selected?.rally)
    if(selected){
-    const {net,tape,paint,firstLine,lineCount,firstPost}=selected
-    const lines=omit(paint,firstLine,lineCount),uprights=omit(postFinish,firstPost,2)
+    const {net,tape,paint,firstLine,lineCount,firstPost,strap}=selected
+    const lines=omit(paint,firstLine,lineCount),uprights=omit(postFinish,firstPost,2),centre=omit(tape.material,strap,1)
     net.visible=tape.visible=false
-    restore=()=>{lines();uprights();net.visible=tape.visible=true}
+    restore=()=>{lines();uprights();centre();net.visible=tape.visible=true}
    }
   }
   lineWidth.value=courtLineWidth((camera.right-camera.left)/zoom/cssWidth)

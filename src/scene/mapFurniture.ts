@@ -373,7 +373,7 @@ export function createParkGate(){
 export function createMapCourtKit(club?:'wimbledon'|'queens',bagColour='#c25a36'){
   const pieces = [[parts.benchFlags,'#afa797'],[parts.courtBag,bagColour],
     [parts.bagStraps,'#243a42'],[parts.bagPiping,'#f0d8ac'],
-    [parts.courtFlask,'#318f91'],[parts.courtBalls,'#e4f74b'],
+    [parts.courtFlask,'#318f91'],[parts.courtFlaskLid,'#fff0c8'],[parts.courtBalls,'#e4f74b'],
     [club?parts.racquetHoop:parts.parkHoop,'#135442'],[club?parts.racquetCord:parts.parkCord,'#fff2cb'],
     [parts.courtTowel,'#fff6df'],[parts.towelStripe,club==='wimbledon'?'#665085':club==='queens'?'#293b68':'#176456']] as const
   return paintedModel('Mapped courtside kit',pieces)

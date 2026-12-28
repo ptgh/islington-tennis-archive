@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
+import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -657,6 +658,24 @@ test('a low shot clears the centre strap but catches the higher tape near the po
   }
 });
 
+test('the game net hangs level at the court and meets the collision tape across both halves',()=>{
+  const net=createMatchNet();
+  try{
+    const p=net.getAttribute('position'),uv=net.getAttribute('uv');
+    assert.equal(p.count,6);
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i);
+      assert.equal(y,uv.getY(i),'the weave spacing follows the height above the ground');
+      if(i>=3)assert.ok(Math.abs(y-.012)<1e-6);
+      else{
+        const top=y+matchTape.depth/2;
+        assert.ok(hitsMatchNet(x,top+.046));
+        assert.ok(!hitsMatchNet(x,top+.048));
+      }
+    }
+  }finally{net.dispose()}
+});
+
 test('crosswind agrees with predicted landing, favours lobs and stays mild on serve',()=>{
   for(const t of [.7,1,1.6,2.3])for(const serve of [true,false]){
     const {acceleration,drift}=shotWeather('breeze',t,serve);
@@ -1285,6 +1304,46 @@ test('the outside shoe pivots around its toe as the heel comes up on either wing
       assert.ok(foot.localToWorld(new Vector3(0,-.04,.12)).distanceTo(toe)<1e-8);
       assert.ok(Math.abs(heading-yaw-turn)<1e-8);
     }
+  }
+});
+
+test('the rear heel rolls up on a fixed toe before the trailing leg leaves the court',()=>{
+  for(const side of [-1,1]){
+    const heading=.23*side,pitch=.12;
+    const ankle=new Vector3(side*.2,soleHeight(pitch),-.09);
+    const toe=(a:Vector3,angle:number)=>new Vector3(0,-.04,.12)
+      .applyAxisAngle(new Vector3(1,0,0),angle).applyAxisAngle(new Vector3(0,1,0),heading).add(a);
+    const mark=toe(ankle,pitch),hip=new Vector3(side*.2,.47,.03);
+    assert.equal(rollOff(hip,ankle,heading,pitch),pitch);
+    hip.y=.55;
+    const placed=ankle.clone(),roll=rollOff(hip,placed,heading,pitch);
+    assert.ok(roll>pitch && mark.distanceTo(toe(placed,roll))<1e-7);
+    hip.set(-.04*side,.48,.21);
+    const free=ankle.clone(),release=rollOff(hip,free,heading,pitch);
+    assert.ok(release>roll && toe(free,release).y>0);
+    assert.ok(hip.distanceTo(free)<=.520001,'do not stretch the leg through recovery');
+  }
+});
+
+test('the topspin loop clears low balls and squares up before impact',()=>{
+  assert.equal(topspinDip(.5,.19),0);
+  assert.ok(topspinDip(.5,.4)<topspinDip(.5,.8));
+  assert.equal(topspinDip(.5,.8),.2);
+  for(const t of [0,1]){
+    assert.equal(topspinDip(t,.8),0);
+    assert.ok(topspinDip(t===0?.01:.99,.8)<.0004);
+  }
+});
+
+test('the guide palm opens across the handle before withdrawing on a cut or backhand',()=>{
+  for(const cut of [false,true])for(const wing of [-1,1]){
+    const frame=new Object3D();
+    frame.rotation.set(.5,.28,wing*.85);
+    const palm=new Vector3(.085,0,0).applyQuaternion(frame.quaternion);
+    for(const weight of [0,.9,1])assert.deepEqual(releaseGuide(palm.clone(),frame.quaternion,weight,cut),palm);
+    const open=releaseGuide(palm.clone(),frame.quaternion,.72,cut).applyQuaternion(frame.quaternion.clone().invert());
+    assert.ok(Math.abs(open.x-.085)<1e-7 && open.y>.045);
+    assert.ok(cut?open.z<0:open.z>0);
   }
 });
 
