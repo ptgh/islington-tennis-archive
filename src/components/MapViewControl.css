@@ -68,3 +68,23 @@ html[data-map-short] .app .map-view-panel {
   max-height: calc(var(--app-visible-height) - 98px - env(safe-area-inset-bottom));
 }
 html[data-map-short] .app:has(.map-view-panel) .app-header { visibility: hidden; }
+/* In short landscape, keep Face north and Reset beside the two pairs of
+   angle controls. The groups can wrap if pinch zoom narrows the viewport. */
+@media (min-width: 500px) and (max-height: 390px) {
+  html[data-map-short] .app .map-view-panel {
+    display: flex;
+    flex-wrap: wrap;
+    width: 390px;
+    padding: 6px 10px 10px;
+    gap: 6px;
+  }
+  .map-view-heading { width: 100%; }
+  .map-view-actions { flex: 2 1 232px; margin-top: 0; }
+  .map-view-orientation { flex: 1 1 116px; grid-template-columns: 1fr; }
+}
+@media (min-width: 500px) and (max-width: 760px) and (max-height: 330px) {
+  /* The hub buttons yield their row while Map angle is open. */
+  .app.panel-closed:not(.court-visit):has(.map-view-panel) .map-toolbar {
+    bottom: calc(23px + env(safe-area-inset-bottom)) !important;
+  }
+}

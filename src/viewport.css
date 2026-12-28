@@ -184,6 +184,11 @@ html[data-map-short] .app:has(.map-stations__panel,.map-courts__panel) .app-head
 @media(max-width:760px) and (min-height:540px){
  .app.panel-closed .map-toolbar :is(.icon-button,.zoom-buttons button){width:44px;height:44px}
 }
+/* Landscape has room for full-size touch targets above the hub launchers.
+   Court visits share this row with their own controls. */
+@media(min-width:500px) and (max-width:760px) and (min-height:280px) and (max-height:539px){
+ .app.panel-closed:not(.court-visit) .map-toolbar :is(.icon-button,.zoom-buttons button){width:44px;height:44px}
+}
 @media(max-width:760px) and (min-height:540px) and (max-height:660px){
  /* Above the horizontal toolbar, align the panel with the reset button. */
  .app.panel-closed .map-view-panel{

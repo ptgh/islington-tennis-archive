@@ -326,3 +326,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Touching the near court during an outgoing shot reveals the planned return before the thumb moves. Tested the full and inset views in mobile browser emulation. Physical iPhone play remains untested.
 - Map players load their knees, split-step and shuffle sideways with level soles in the borough and club views. Raised the shared bench backrest and added a small brass plaque in Blender. Repeat exports matched.
 - Restored the phone menu handle and widened small touch targets. Returning to On tour in short landscape keeps the UK marker, stops and tournament title visible. All 533 tests and the production build passed.
+
+## 28 December 2026 · Slices, drop shots and phone controls
+- Both players step farther into slices and stay lower through contact. The free arm folds with the chest on forehands and balances the reach on backhands. A steadier grip and earlier recovery soften the transition out of slices and drop shots. Across 60 returns and 24 serves, 9,932 simulation samples matched the previous ball flight, aim, positions and score.
+- A thumb just past the net in the close-up inset keeps the intended target without blocking short drops. Tested in emulation. Physical iPhone play remains untested.
+- Borough and Atlas rallies now use distinct free-arm movement on each wing. Refined the shared slate dormers and sash windows in Blender. Repeat exports matched.
+- Kept all six map angle controls in reach in short landscape, enlarged phone controls and separated crowded On tour targets on narrow phones. All 535 tests and the production build passed.

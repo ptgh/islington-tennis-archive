@@ -683,7 +683,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const coil=service?.121*wind*(1-(serve?.toe??0)):(lob?.112:.082)*wind
       const load=coil+(touch?.bend??0)+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend
-      const unwind=wing*(.86*wind+.18*meet-(compact?.29:stroke==='slice'?.54:lob?.62:.96)*finish)
+      // Keep the hitting shoulder in front through a backhand cut. A
+      // forehand slice opens towards the net with a shorter follow-through.
+      const unwind=slice ? wing*(.86*wind+(.18+.39*backhand)*meet+(.63*backhand-.31)*finish)
+        : wing*(.86*wind+.18*meet-(compact?.29:sliceServe?.54:lob?.62:.96)*finish)
       torso.rotation.set(.092+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
         (smash?.16*meet:stroke==='volley'?.11*meet:0)+.13*counter,
         .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step)-.39*wide,
@@ -745,7 +748,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         const end=sliceServe?new V(-.54,.63,.55):overhead?new V(kick?.48:-.42,.55,.49):
           block?new V(.41*wing,block.end,.72):
           stroke==='drop'?new V(.46*wing,T.MathUtils.clamp(hit.y-.035,.39,1.08),.55):
-          slice?new V(.64*wing,T.MathUtils.clamp(hit.y-.055,.34,.94),.68):
+          slice?new V((.64+.08*backhand)*wing,T.MathUtils.clamp(hit.y-.055,.34,.94),.68):
           lob?new V((.36+.16*backhand)*wing,1.28,.65-.15*backhand):new V(-.47*wing,stroke==='topspin'?1.19:1.05,.38)
         hit.lerp(end,through)
         const arc=Math.sin(Math.PI*through)
@@ -908,11 +911,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
           const height=T.MathUtils.clamp(target.y,.4,1.1)
           palm.lerp(new V(.14,.64+.26*height,.46),wind*wing)
           palm.lerp(new V(-.18,.57+.16*height,.36),wing*meet)
-          palm.lerp(new V(-.15,.79,.29),wing*finish)
+          palm.lerp(slice?joint(-.19,.72,.32):new V(-.15,.79,.29),wing*finish)
         }
         // Release the throat as the slice accelerates. Open the free
         // arm behind the body to balance the long forward reach.
-        if(side<0 && slice)palm.lerp(new V(-.52,.79,-.18),finish+.52*meet*backhand)
+        if(side<0 && slice && backhand)palm.lerp(new V(-.34,.81,-.31),backhand*(finish+.62*meet))
         if(side<0 && block && wing<0)palm.lerp(new V(-.5,.68-.16*low,-.1),-wing*(meet+.75*finish))
         if(side<0 && service){
           // Cradle the ball above the fingers, then release it on the toss.
@@ -954,7 +957,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+swing)
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
-        else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,block ? Math.max(prepare,meet+.82*finish) : meet+.82*finish+.8*wind)
+        else if(side===1 && !overhead && (cut || wing>0)){
+          const grip=block ? Math.max(prepare,meet+.82*finish) : meet+.82*finish+.8*wind
+          singleGrip(direction,racket.quaternion,stroke,soft ? Math.max(prepare,swing) : grip)
+        }
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)
         else {
           if(secondGrip.visible){

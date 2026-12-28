@@ -68,8 +68,8 @@ export function groundSet(stroke:string|undefined,height:number,prepare:number,d
 export function touchStep(drop:boolean,prepare:number,meet:number,finish:number) {
   const loaded=Math.max(prepare,meet+.72*finish)
   return {
-    advance:(drop?.081:.053)*loaded,
-    bend:(drop?.063:.04)*(meet+.64*finish)
+    advance:(drop?.081:.075)*loaded,
+    bend:(drop?.063:.068)*(meet+.64*finish)
   }
 }
 
@@ -135,8 +135,12 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
-  const recover=punch?.86:stroke==='lob'?.46:stroke==='slice'?.55:.72
-  const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,punch?.9:1)
+  // A drop stays compact, but needs a longer transition from the low
+  // finish to the upright carry as the player starts back to centre.
+  const drop=punch && stroke==='drop'
+  const sliceRecovery=serving?.55:.44
+  const recover=drop?.68:punch?.86:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:.72
+  const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:punch?.9:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
 

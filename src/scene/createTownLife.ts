@@ -50,8 +50,16 @@ function swing(player: Player, side: number, t: number) {
   const arm = player.arms[hit], elbow = player.elbows[hit]
   arm.rotation.set(-.78 - .62 * stroke - .45 * sweep, mirror * (-.52 + (side > 0 ? .56 : .17) * stroke), 0, 'YXZ')
   elbow.rotation.x = -.98 + .64 * stroke
-  player.arms[1-hit].rotation.set(-.92 + .66 * stroke, mirror * (.78 - 1.25 * stroke), 0, 'YXZ')
-  player.elbows[1-hit].rotation.x = -.82 + .63 * stroke
+  // Reach forward during the forehand coil, then fold the free arm in.
+  // On a one-handed backhand it opens behind the body for balance.
+  const free = player.arms[1-hit], balance = player.elbows[1-hit]
+  if (side > 0) {
+    free.rotation.set(-.92 - .14 * stroke + .27 * sweep, mirror * (.78 - .78 * stroke - .10 * sweep), 0, 'YXZ')
+    balance.rotation.x = -.82 - .24 * sweep
+  } else {
+    free.rotation.set(-.92 - .22 * stroke - .42 * sweep, mirror * (.78 - 2.06 * stroke - .48 * sweep), 0, 'YXZ')
+    balance.rotation.x = -.82 + .43 * stroke + .15 * sweep
+  }
   // Compensate for the forearm and shoulder turn. At impact the strings
   // face the net, then the frame sweeps forwards and up over the shoulder.
   const roll = Math.PI / 2 - .42 * (1 - stroke) - side * (1.42 * stroke - 1.1 * Math.max(0, sweep))

@@ -120,6 +120,7 @@
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 7px 10px;
   }
+  .app .app-header .brand { min-height: 44px; justify-self: start; }
 
   .app-header .map-header-tools {
     grid-row: 2;
@@ -150,6 +151,13 @@
   /* The existing phone layers sit below the new navigation row. */
   .app { --map-panel-top: 132px; }
   .app .map-footer { top: var(--map-panel-top); }
+}
+
+/* Wide phones use the desktop layout with the same tap height as portrait. */
+@media (min-width: 761px) and (max-height: 560px) and (pointer: coarse) {
+  .app .app-header .brand,
+  .app .app-header .map-header-group .pill,
+  .app .map-toolbar :is(.icon-button,.zoom-buttons button) { min-height: 44px; }
 }
 
 @media(max-width:499px) {

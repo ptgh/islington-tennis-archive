@@ -61,6 +61,48 @@ test('town and Atlas players land level and alternate support feet between split
   }
 })
 
+test('both map players lead forehands and counterbalance backhands with the free hand', () => {
+  for (const scale of [.1, 1.25]) {
+    const rotation = -.73, center = new THREE.Vector3(15, 0, -27)
+    const life = createTownLife([{center, rotation, scale}], [], () => new THREE.Vector3(), [], false)
+    const meshes: THREE.InstancedMesh[] = []
+    life.root.traverse(node => { if (node instanceof THREE.InstancedMesh) meshes.push(node) })
+    const joints = meshes.find(m => m.geometry.type === 'SphereGeometry')!
+    const bodies = meshes.find(m => m.geometry.name === 'Rally whites')!
+    const matrix = new THREE.Matrix4(), up = new THREE.Vector3(0, 1, 0)
+    // The wrists share the joint batch. Each pair is ordered from -X to +X.
+    const wrists: number[] = []
+    for (let i = 0; i < joints.count; i++) {
+      joints.getMatrixAt(i, matrix)
+      const size = new THREE.Vector3().setFromMatrixScale(matrix).divideScalar(scale)
+      if (size.distanceTo(new THREE.Vector3(.05, .055, .055)) < .0001) wrists.push(i)
+    }
+    assert.equal(wrists.length, 4)
+    let time = 0
+    for (const shot of [1, 2, 4, 5]) {
+      const player = shot % 2
+      const hand = (phase: number) => {
+        const next = (shot + phase) * 1.6
+        life.animate(next - time, true, false)
+        time = next
+        bodies.getMatrixAt(player, matrix)
+        const origin = new THREE.Vector3().setFromMatrixPosition(matrix)
+        joints.getMatrixAt(player ? wrists[3] : wrists[0], matrix)
+        return new THREE.Vector3().setFromMatrixPosition(matrix).sub(origin)
+          .divideScalar(scale).applyAxisAngle(up, -rotation - player*Math.PI)
+      }
+      const ready = hand(-.2), hit = hand(0), finish = hand(.2)
+      if (shot <= 2) {
+        assert.ok(ready.y > .7 && ready.z > .3, 'reach towards the incoming ball at chest height')
+        assert.ok(ready.z > hit.z && hit.z > finish.z, 'draw the free hand in through contact')
+      } else {
+        assert.ok(hit.z < -.25 && finish.z < -.2, 'extend behind the player on the backhand')
+        assert.ok(finish.y > hit.y && hit.y > ready.y, 'open the arm as the racquet comes forward')
+      }
+    }
+  }
+})
+
 test('rotated town and club rallies meet the strings, clear the net and bounce on the surface', () => {
   for (const court of [
     { scale: .1, groundY: .016, halfLength: 11.8, singles: 4.1, rotation: -.77 },

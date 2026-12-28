@@ -1387,6 +1387,23 @@ test('slices and drops plant the opposite foot and stay low through contact on e
   }
 });
 
+test('a slice carries the bend through impact and a drop eases back to ready without a snap',()=>{
+  // The turn contributes .082 of knee flex, then gives way to the front knee.
+  const start=.082;
+  const contact=touchStep(false,1,1,0);
+  assert.ok(contact.advance>=.07 && contact.bend>=.75*start);
+  assert.ok(touchStep(false,0,0,1).bend>=.04);
+  for(const fps of [30,60,120]){
+    let previous=1;
+    for(let frame=1;frame<=fps;frame++){
+      const {weight}=strokeTiming(.35+frame*2/fps,'drop',false);
+      assert.ok(weight<=previous && (previous-weight)*fps<=7.2);
+      previous=weight;
+    }
+    assert.equal(previous,0);
+  }
+});
+
 test('groundstrokes prepare for ball height and a drop has a shorter cut than a slice',()=>{
   for(const height of [.36,.6,.86,1.12]){
     const drop=groundSet('drop',height,1,0),slice=groundSet('slice',height,1,0);

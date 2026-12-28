@@ -866,6 +866,11 @@ for sign in (-1, 1):
     # A deep verge throws a thin shadow over the paint and the divided sash.
     rail(slate, [(sign*x, h) for x, h in [(0, 1.15), (.69, .75), (.69, .84), (0, 1.21)]], 1.47)
     rail(sash, [(sign*x, h) for x, h in [(0, 1.09), (.66, .71), (.66, .78), (0, 1.16)]], .06, -.707)
+    # A rolled lead seam divides each pitch. Sink both edges into
+    # the slate and carry the fold under the existing ridge cap.
+    loft(ridge, [[(sign*x, y, 1.21-.37*x/.69+rise)
+                  for y, rise in [(-.037, -.004), (0, .028), (.037, -.004)]]
+                 for x in (.044, .667)])
 # Upper glazing bars divide the recessed pane. The three louvres fit
 # between the head of the frame and the painted bargeboards.
 panes.faces.new([panes.verts.new((x, -.636, z)) for x, z in
@@ -873,6 +878,8 @@ panes.faces.new([panes.verts.new((x, -.636, z)) for x, z in
 for centre in (-.22, .22):
     bars.faces.new([bars.verts.new((centre+x, -.648, z)) for x, z in
                     [(-.014, .33), (.014, .33), (.014, .68), (-.014, .68)]])
+    bars.faces.new([bars.verts.new((centre+x, -.653, z)) for x, z in
+                    [(-.2, .49), (.2, .49), (.2, .514), (-.2, .514)]])
 for z, half in [(.781, .236), (.845, .151), (.909, .072)]:
     vents.faces.new([vents.verts.new((x, -.62, h)) for x, h in
                      [(-half, z), (half, z), (half-.032, z+.028), (-half+.032, z+.028)]])
@@ -3213,11 +3220,18 @@ for name, (mesh, bm) in parts.items():
                     inlay, plate, flashing, light, vanes, casing, intake, bag, straps, piping, flask, balls,
                     mulch, sage, leaf, spires, flowers, bank, shoots, caps, dark, green, tips):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    if name in ("dormerRidge", "dormerSash"):
-        # The lead cap sits on the slate. The sash backs face the wall.
+    if name in ("dormerRidge", "dormerSash", "dormerSlate", "dormerCheeks"):
+        # The pitches meet under the lead cap and hide both gable slopes.
+        # The sill covers the feet of the uprights. Omit the buried base.
+        bm.normal_update()
         for face in list(bm.faces):
-            if (name == "dormerRidge" and face.normal.z < -.99 or
-                    name == "dormerSash" and face.normal.y > .99 and face.calc_center_median().y > -.62):
+            p = face.calc_center_median()
+            n = face.normal
+            if (name == "dormerRidge" and (n.z < -.8 or len(face.verts) == 3 and abs(p.x) < .05) or
+                    name == "dormerSlate" and abs(n.x) > .99 and abs(p.x) < .001 or
+                    name == "dormerCheeks" and abs(n.z) > .8 or
+                    name == "dormerSash" and (n.y > .99 and p.y > -.62 or
+                                              n.z < -.99 and abs(p.z+.13) < .001)):
                 bm.faces.remove(face)
     # Keep the solids closed until their normals are calculated.
     for face in lamp_caps.get(name, ()):
