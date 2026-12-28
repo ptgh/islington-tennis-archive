@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Box3, Matrix4, Object3D, OrthographicCamera, PerspectiveCamera, Triangle, Vector3 } from 'three';
 import { ballRunner } from '../scene/ballRun.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -282,6 +282,21 @@ test('fine aim reverses immediately at both limits and stays relative across the
     assert.equal(drag.target.style,'lob');
     assert.equal(drag.target.queuedAt,.3);
     assert.equal(shot.x,-8);
+  }
+});
+
+test('a lifting thumb keeps the last visible aim without filtering fine adjustments during a drag',()=>{
+  for(const start of [{x:3,y:1},{x:-8,y:1,inset:true}]){
+    const drag={start,target:{x:-8,y:1,serve:false,style:'lob'},still:true,x:70,y:90};
+    const step=start.x<0 ? .25 : .125;
+    const move=(clientX:number,type='pointermove',pointerType='touch')=>moveDrag(
+      type==='pointerup'?{...drag}:drag,{...start,y:1+(70-clientX)/4},1,{clientX,clientY:90,type,pointerType});
+    assert.equal(move(71),undefined,'ignore initial tap drift');
+    assert.equal(move(78).y,1-8*step);
+    assert.equal(move(77).y,1-7*step,'a single pixel can still adjust a moving thumb');
+    assert.equal(move(79,'pointerup'),undefined,'ignore lift drift relative to the latest movement');
+    assert.equal(move(80,'pointerup').y,1-10*step,'keep deliberate final movement');
+    assert.equal(move(78,'pointerup','mouse').y,1-8*step);
   }
 });
 
@@ -954,6 +969,57 @@ test('the serving hand holds one bevel as the forearm passes through the racquet
       orientRallyGrip(hand,shaft,serveGrip(elbow,frame.quaternion,1));
       const heel=new Vector3(1,0,0).applyQuaternion(hand.quaternion).applyQuaternion(frame.quaternion.clone().invert());
       assert.ok(heel.y<-.7 && heel.z<-.7);
+    }
+  }
+});
+
+test('single-handed shots hold their bevel as the elbow and frame turn',()=>{
+  for(const style of ['drive','topspin','slice','drop','volley','lob']){
+    const frame=new Object3D(),hand=new Object3D();
+    for(const spin of [-.25,0,.25,.5]){
+      frame.rotation.set(spin,.1,spin);
+      const axis=new Vector3(1,0,0).applyQuaternion(frame.quaternion);
+      const elbow=new Vector3(.3,spin,-.4).normalize();
+      assert.deepEqual(singleGrip(elbow.clone(),frame.quaternion,style,0),elbow);
+      orientRallyGrip(hand,axis,singleGrip(elbow,frame.quaternion,style,.85));
+      const heel=new Vector3(1,0,0).applyQuaternion(hand.quaternion).applyQuaternion(frame.quaternion.clone().invert());
+      const open=style==='slice'||style==='lob';
+      assert.ok(heel.distanceTo(new Vector3(0,open?0:-1,-1).normalize())<1e-7);
+    }
+  }
+});
+
+test('the elbow stays on its arc as the hand reverses, freezes and starts a new replay',()=>{
+  const arm=new Vector3(0,0,1);
+  for(const side of [-1,1])for(const fps of [30,60,120]){
+    const pole=new Vector3(side,0,0);
+    for(let i=0;i<fps*.3;i++){
+      const prior=pole.clone();
+      elbowBend(pole,arm,new Vector3(i?-side:0,0,1),1/fps);
+      assert.ok(prior.angleTo(pole)<=16/fps+1e-8);
+      assert.ok(Math.abs(pole.length()-1)<1e-8 && Math.abs(pole.dot(arm))<1e-8);
+    }
+    const stopped=pole.clone();
+    assert.ok(stopped.x*side<-.99);
+    elbowBend(pole,arm,new Vector3(side,0,0),0);
+    assert.ok(stopped.distanceTo(pole)<1e-8);
+    elbowBend(pole,arm,new Vector3(side,0,0));
+    assert.ok(pole.x*side>.99);
+  }
+});
+
+test('the serving wrist drops behind the shoulder on the hitting side before extending',()=>{
+  const shoulder=new Vector3(.18,.71,-.15),contact=new Vector3(.07,1.52,.19);
+  const raised=serveWrist(contact.clone(),shoulder,1,0,0);
+  const loaded=serveWrist(contact.clone(),shoulder,1,1,0);
+  assert.ok(raised.z>shoulder.z && loaded.z<shoulder.z);
+  assert.ok(loaded.y>shoulder.y && loaded.distanceTo(shoulder)<.428);
+  for(const at of [.22,.515,.55,.62]){
+    for(let i=0;i<=60;i++){
+      const rise=serveRise(i/60*at,at);
+      const wrist=serveWrist(contact.clone(),shoulder,1,1,rise);
+      assert.ok(wrist.x>0,'do not pull the wrist across the face');
+      if(i===60)assert.ok(wrist.distanceTo(contact)<1e-8);
     }
   }
 });

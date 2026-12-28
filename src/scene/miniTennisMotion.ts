@@ -104,6 +104,36 @@ export function serveOffset(rise:number,remaining:number) {
   return -rise*dt/(1+dt/.006)
 }
 
+// Wind up around the wrist. Steering by the strings here pulls the hand
+// across the face as the racquet drops and can flip the elbow inside out.
+export function serveWrist(hold:Vector3,shoulder:Vector3,toss:number,drop:number,rise:number) {
+  const reach=rise*rise
+  hold.x=lerp(lerp(.14,shoulder.x+.2-.065*drop-.09*rise,toss),hold.x,reach)
+  hold.y=lerp(lerp(.616,shoulder.y+.21+.034*drop+.154*rise,toss),hold.y,reach)
+  hold.z=lerp(lerp(.16,shoulder.z+.16-.25*drop+.18*rise,toss),hold.z,reach)
+  return hold
+}
+
+// As the hand draws back in, the preferred elbow direction can briefly
+// line up with the arm and reverse. Limit the swivel around the arm, not
+// the motion of the hand. The elbow stays on the same two-bone circle.
+const swivel=new Vector3()
+export function elbowBend(previous:Vector3,arm:Vector3,preferred:Vector3,dt?:number) {
+  preferred.projectOnPlane(arm)
+  previous.projectOnPlane(arm)
+  if(preferred.lengthSq()<1e-6){
+    if(dt!==undefined && previous.lengthSq()>.0001)return previous.normalize()
+    preferred.set(0,1,0)
+    if(Math.abs(arm.y)>.9)preferred.set(0,0,1)
+    preferred.projectOnPlane(arm)
+  }
+  preferred.normalize()
+  if(dt===undefined || previous.lengthSq()<.0001)return previous.copy(preferred)
+  previous.normalize()
+  const angle=Math.atan2(swivel.crossVectors(previous,preferred).dot(arm),previous.dot(preferred))
+  return previous.applyAxisAngle(arm,MathUtils.clamp(angle,-16*dt,16*dt))
+}
+
 // Seconds either side of impact, heights in court metres. Roll onto the
 // front toe before take-off and soften the front knee on landing.
 export function serveStep(height:number,t:number) {
@@ -151,6 +181,14 @@ const bevel=new Vector3()
 export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
   bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(extension,.32,.95))
+}
+
+// Hold the same bevel through contact and the first part of the finish.
+// Rotate one bevel for the longer, open-faced slice and lob.
+export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefined,weight:number) {
+  if(stroke==='slice'||stroke==='lob')bevel.set(0,0,-1)
+  else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
+  return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(weight,.14,.76))
 }
 
 export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {

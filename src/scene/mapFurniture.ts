@@ -77,11 +77,23 @@ export function createRoofExtractor() {
 
 /** Shared by streamed pavements and courts. One draw per batch, including ironwork. */
 export function createMapBench(timber:THREE.MeshStandardMaterial,iron:THREE.MeshStandardMaterial) {
-  const geometry=model(parts.timber,parts.frame)
-  const positions=geometry.getAttribute('position'),colors:number[]=[],uv:number[]=[]
+  const geometry=model(parts.timber,parts.frame,parts.benchBrass)
+  const positions=geometry.getAttribute('position'),normal=geometry.getAttribute('normal'),colors:number[]=[],uv:number[]=[]
+  const brass=new THREE.Color('#d2ad73'),endGrain=timber.color.clone().multiplyScalar(.67)
+  const worn=timber.color.clone().multiplyScalar(1.16)
+  const fittings=parts.timber.indices.length+parts.frame.indices.length
   for(let i=0;i<positions.count;i++) {
     const slat=i<parts.timber.indices.length
-    colors.push(...(slat?timber:iron).color.toArray())
+    // The leading board and upper rail are lighter than the end grain.
+    let paint=iron.color
+    if(slat){
+      paint=timber.color
+      if(Math.abs(normal.getZ(i))>.99)paint=endGrain
+      else if(positions.getY(i)>.8||positions.getX(i)<-.14)paint=worn
+    }else if(i>=fittings||(Math.abs(positions.getZ(i))>.87&&normal.getY(i)>.99)){
+      paint=brass
+    }
+    colors.push(...paint.toArray())
     // Run the wood grain along the seat and back. Keep the frame solid.
     uv.push(slat?positions.getX(i)+positions.getY(i):0,slat?positions.getZ(i):0)
   }

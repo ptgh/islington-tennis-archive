@@ -5,7 +5,7 @@ import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails,
 import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
-import { backhandGrip, createSteps, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, returnDrive, returnPreparation, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, turnSide, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -521,7 +521,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       return shade
     }
     const limbs=[-1,1].map(side=>({
-      side,thigh:segment(skin,thighShape), calf:segment(skin,calfShape), foot:mesh(body,kit.shoe),
+      side,bend:new V(),thigh:segment(skin,thighShape), calf:segment(skin,calfShape), foot:mesh(body,kit.shoe),
       shorts:mesh(body,kit.shorts),sock:mesh(body,kit.sock),
       sleeve:segment(polo,sleeveShape), upper:segment(skin,upperShape), lower:segment(skin,forearmShape),
       wrist:mesh(body,cuffShape,ivory), hand:mesh(body,side===1?grip:freeHand,skin),shade:contactShade()
@@ -679,7 +679,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       torso.rotation.set(.092+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
         (smash?.16*meet:stroke==='volley'?.11*meet:0),
         .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step)-.39*wide,
-        -.17*sideways-.12*wing*wind+(overhead?.29*meet:0))
+        -.17*sideways-(service?.26:.12)*wing*wind+(overhead?.29*meet:0))
       const transfer=T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide
       torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish+.068*pivot)
         .sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
@@ -715,8 +715,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // the hips sideways to keep the racquet vertical.
       const smashAngle=smash?T.MathUtils.clamp(.18-target.x,-.62,.85):0
       if(service){
-        // Bring the head up, drop it behind the shoulder, then extend.
-        strings.set(.39+.17*toss-.24*drop,.68+.67*toss-.66*drop,.4-.53*toss-.27*drop).lerp(ball,rise)
+        strings.copy(ball)
       } else if(prepare){
         const set=stroke==='smash'?new V(.4,1.53,-.15):
           stroke==='volley'?new V(.47*wing,T.MathUtils.clamp(target.y+.14,.74,1.18),.42):
@@ -771,7 +770,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const square=racquetArc(wing,slope,stroke,person.serving,through,contactX)+smashAngle*(1-through)
       // Keep the drop pickup in front with the second hand on the grip.
       const pickup=stroke==='drop' ? .24*Math.max(0,-wing) : 0
-      const set=service?.25+toss-1.88*drop:overhead?1.21:
+      const set=service?.25+toss-2.38*drop:overhead?1.21:
         slice?.61+.23*backhand:open||compact?.61-pickup:.47-.69*drive
       const setAngle=Math.PI/2+wing*(set-Math.PI/2)
       const active=service?1:hit?swing:prepare
@@ -779,7 +778,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)-roll
       // Let the head lag behind the hands on a backhand, especially
       // when stretching across the body for a running ball.
-      const depth=service ? .93-1.45*toss : hit ? .18 : compact ? .18-pickup*(2-drive) : -.42
+      const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? .18-pickup*(2-drive) : -.42
       const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)
       const lag=overhead||net?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
       const driveZ=T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)-.29*wide
@@ -793,7 +792,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Allow the felt to compress against the near face of the strings.
       const radius=ballRadiusAt(new V(b.x*p.x,b.z,b.y*p.y))
       strings.addScaledVector(facing,-.85*radius*meet/size)
-      const hold=strings.addScaledVector(axis,-stringCentre)
+      // Aim the serving hand at its impact position while the head
+      // trails behind. Using the tilted shaft here would throw the wrist
+      // across the body and then bring it back in the last few frames.
+      const atContact=service ? direction.set(Math.cos(square),Math.sin(square),-Math.sin(square)*pitch).normalize() : axis
+      const hold=strings.addScaledVector(atContact,-stringCentre)
+      if(service)serveWrist(hold,shoulderPivot,toss,drop,rise)
       const lean=direction.subVectors(hold,shoulderPivot)
       // Two .216 segments leave a little flex at .428. Reach with the
       // shoulder and transfer weight instead of lengthening the forearm.
@@ -831,7 +835,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Turn the forearm over after contact. Keep the face quiet for a
       // block volley and slightly open through the cut of a slice.
       racket.rotateX(.48*travel+wing*finish*(overhead?.93:stroke==='topspin'?.82:open?-.27:compact?0:.45))
-      for(const [index,{side,thigh,calf,foot,shorts,sock,sleeve,upper,lower,wrist,hand,shade}] of limbs.entries()){
+      if(service)racket.rotateX(-1.1*drop*wind)
+      for(const [index,{side,bend:armBend,thigh,calf,foot,shorts,sock,sleeve,upper,lower,wrist,hand,shade}] of limbs.entries()){
         const shoe=feet[index]
         const trail=side===1 ? serveDrive+.72*finish*(person.serving?1:0)+.5*toe : 0
         // A running stride already lifts the heel. Keep the free shoe low
@@ -922,14 +927,15 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         if(side>0 && wrap)hinge.lerp(new V(.84,.15,.58),wrap)
         if(side<0 && guideLift)hinge.lerp(new V(-1,.8,.66),guideLift)
         arm.normalize()
-        elbow.add(hinge.addScaledVector(arm,-hinge.dot(arm)).setLength(flex))
+        elbow.addScaledVector(elbowBend(armBend,arm,hinge,gripDt),flex)
         upper(shoulder,elbow);sleeve(shoulder,elbow)
         lower(elbow,palm)
         wrist.quaternion.setFromUnitVectors(up,direction.subVectors(elbow,palm).normalize())
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
-        if(side===1 && serveDrive)serveGrip(direction,racket.quaternion,serveDrive)
+        if(side===1 && (toss || release))serveGrip(direction,racket.quaternion,toss+release)
         else if(!cut && support && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
+        else if(side===1 && !overhead && (cut || wing>0))singleGrip(direction,racket.quaternion,stroke,meet+.82*finish+.45*wind)
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)
         else {
           if(secondGrip.visible){

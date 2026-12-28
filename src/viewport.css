@@ -122,6 +122,18 @@ html[data-map-short] .app:has(.map-stations__panel,.map-courts__panel) .app-head
  .app .map-footer .map-layers{pointer-events:auto}
  .app .traffic-cameras{top:auto;bottom:23px;right:290px}
 }
+/* Wide phones use the side panel. Keep a full action below its tabs even
+   when browser chrome leaves only 258px of landscape height. */
+@media(min-width:761px){
+ html[data-map-short][data-map-controls-stacked=""] .app-header{top:8px}
+ html[data-map-short][data-map-controls-stacked=""] .app .directory-panel{
+  top:66px;width:390px;max-height:calc(var(--app-visible-height) - 148px);scroll-padding-top:58px
+ }
+ html[data-map-short][data-map-controls-stacked=""] .app .hub-navigation{top:4px;margin-top:4px}
+ html[data-map-short][data-map-controls-stacked=""] .app .hub-navigation button{min-height:44px}
+ html[data-map-short][data-map-controls-stacked=""] .app .directory-panel .directory-tools{padding-top:8px}
+ html[data-map-short][data-map-controls-stacked=""] .app .directory-panel .search-box input{font-size:16px}
+}
 /* With the phone hub open, keep camera navigation opposite the launcher stack. */
 @media(max-width:760px) and (min-height:500px){
  .app.panel-open .map-toolbar{left:17px;right:auto}

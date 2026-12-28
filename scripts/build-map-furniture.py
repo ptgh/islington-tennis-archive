@@ -51,13 +51,35 @@ def board(bm, x, height, width, thickness, length, tilt=0, at=0, bevel=.008):
 
 wood = model("timber", (.39, .24, .13), -1)
 iron = model("frame", (.07, .12, .09), -1)
-# Keep the eased edges on the front seat slat and top of the backrest.
-# Square the inset boards to leave room in the mesh budget for armrests.
-for i in range(4):
-    board(wood, (i-1.5)*.135, .455, .121, .056, 1.84, bevel=.008 if i == 0 else 0)
-for i in range(3):
-    board(wood, .247+i*.024, .596+i*.133, .116, .045, 1.84, 1.395, bevel=.008 if i == 2 else 0)
+studs = model("benchBrass", (.68, .45, .18), -1)
+# Round the leading edge only. Keep the 483 mm seat height under the
+# resting player, bag and flask, and the original pitch of the back.
+rail(wood, [(-.263, .427), (-.142, .427), (-.142, .483),
+            (-.249, .483), (-.263, .469)], 1.84)
+for i in range(1, 4):
+    board(wood, (i-1.5)*.135, .455, .121, .056, 1.84, bevel=0)
+for i in range(2):
+    board(wood, .247+i*.024, .596+i*.133, .116, .045, 1.84, 1.395, bevel=0)
+
+
+# Cut the shoulders of the top rail in elevation. Mount the brasswork
+# in the same inclined plane, 3 mm proud of the timber.
+def back_point(along, up, depth):
+    dx, dz = Matrix.Rotation(1.395, 2) @ Vector((up, depth))
+    return (.295+dx, along, .862+dz)
+
+
+first = len(wood.verts)
+rail(wood, [(-.92, -.058), (.92, -.058), (.92, .003),
+            (.852, .057), (-.852, .057), (-.92, .003)], .045)
+for v in list(wood.verts)[first:]:
+    v.co = back_point(v.co.x, v.co.z, v.co.y)
+studs.faces.new([studs.verts.new(back_point(y, z, .0255)) for y, z in [
+    (-.114, 0), (-.088, .029), (.088, .029), (.114, 0), (.088, -.029), (-.088, -.029)]])
 for y in (-.68, .68):
+    for z in (0, -.135):
+        studs.faces.new([studs.verts.new(back_point(y+dy, z+dz, .0255))
+                         for dy, dz in [(-.017, 0), (0, .017), (.017, 0), (0, -.017)]])
     # Cast each arched support in one piece. The tapered upright follows
     # the rake of the slats and finishes below the lip of the backrest.
     rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.318, .895),
@@ -66,8 +88,8 @@ for y in (-.68, .68):
 # Cast arms turn down into the leading board. Their inner faces start
 # at 880 mm, beyond the courtside holdall, drinks flask and spare balls.
 for y in (-.898, .898):
-    rail(iron, [(-.217, .478), (-.239, .612), (-.194, .692), (-.078, .724),
-                (.267, .717), (.263, .677), (-.18, .644), (-.16, .478)], .036, y)
+    rail(iron, [(-.217, .478), (-.239, .628), (-.162, .725),
+                (.267, .717), (.263, .677), (-.178, .653), (-.16, .478)], .036, y)
 
 housing = model("housing", (.09, .14, .12), 1)
 fins = model("lampFins", (.26, .32, .28), 1)
@@ -3102,7 +3124,7 @@ match_board()
 export = {}
 for name, (mesh, bm) in parts.items():
     if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
-                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams"):
+                "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams", "benchBrass"):
         # Glazing, lettering, facial details and string faces already point out.
         bm.normal_update()
     elif bm in (cord, hoop):

@@ -1223,11 +1223,8 @@ function pointAt(event) {
         rebase:false, still:true, x:event.clientX, y:event.clientY});
       return;
     }
-    // A tap can drift a couple of pixels as a finger lifts, especially
-    // noticeable on the small close-up inset.
-    if (aimDrag.still && Math.hypot(event.clientX-aimDrag.x,event.clientY-aimDrag.y)<3) return;
-    aimDrag.still = false;
-    setAim(0,moveDrag(aimDrag,point,G.side));
+    const spot = moveDrag(aimDrag,point,G.side,event);
+    if (spot) setAim(0,spot);
   } else if (!embeddedCourt || !G.match || point.x < 0) {
     // Crossing the near court to choose a shot mustn't pull aim into the net.
     rememberAim(0,point);

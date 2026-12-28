@@ -1136,10 +1136,13 @@ test('all mapped surfaces follow their source centres and only recorded floodlig
   }
   assert.ok(bench.count>0)
   assert.equal(kit.count,bench.count)
+  const seat=bench.geometry.getAttribute('position')
+  assert.ok(seat.count<=220*3,'the shared bench includes its brasswork in the original budget')
+  assert.equal(bench.geometry.getAttribute('color').count,seat.count)
   const positions=kit.geometry.getAttribute('position'),accessory=new THREE.Matrix4()
   assert.ok(positions.count<=300*3,'bounded triangle count per kit')
-  for(let i=0;i<positions.count;i++){
-   assert.ok(Math.hypot(positions.getX(i),positions.getZ(i))<=1.02,'inside the checked bench footprint')
+  for(const vertices of [seat,positions])for(let i=0;i<vertices.count;i++){
+   assert.ok(Math.hypot(vertices.getX(i),vertices.getZ(i))<=1.02,'inside the checked bench footprint')
   }
   kit.geometry.computeBoundingBox()
   const pick=courtPicker(venues)

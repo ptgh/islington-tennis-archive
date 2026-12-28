@@ -31,7 +31,17 @@ export function dragTarget(start, point, target, side) {
 // Discard travel beyond the placement limits. A thumb coming back from
 // a corner should move the target on the first inward pixel. Keep the
 // original stroke, input surface and drag mode until the finger lifts.
-export function moveDrag(drag, point, side) {
+export function moveDrag(drag, point, side, pointer) {
+  if (pointer) {
+    // A thumb can drift a couple of CSS pixels on lift, enough to move
+    // the inset target visibly. Keep every live adjustment once moving.
+    const {clientX:x,clientY:y} = pointer;
+    const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
+    if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<3) return;
+    drag.still = false;
+    drag.x = x;
+    drag.y = y;
+  }
   const {start,target} = drag;
   const spot = dragTarget(start,point,target,side);
   if (start.relative || start.x >= 0) {
