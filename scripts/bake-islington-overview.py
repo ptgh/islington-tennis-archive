@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Bake the distant overview from the same OSM cells used for 3D close-ups.
-Requires Pillow in the authoring environment only. App builds use the saved WebPs.
+Requires Pillow and Node with TypeScript support. App builds use the saved WebPs.
 Re-run after scripts/import-islington-geography.py. North is image top.
 """
 from PIL import Image,ImageDraw
-import json,math,sys
+import json,math,subprocess,sys
 from pathlib import Path
 PHONE_WIDTH=2048
 m=json.load(open('src/data/islington-geography.json'))
@@ -37,6 +37,16 @@ for c in cells:
 for c in cells:
  for f in c['water']:footprint(f,'#5d9caa','#4b8386')
 
+# Keep streets, roofs and their shadows above the same illustrative planting
+# that comes into view at street scale. A front path is often just one pixel.
+helper=Path(__file__).with_name('overview-planting.ts')
+planting=json.loads(subprocess.check_output(['node','--experimental-strip-types',helper]))
+for p in planting['plots']:d.polygon(pts(p),fill='#86a26e',outline='#6e8d62')
+for p in planting['paving']:d.polygon(pts(p),fill='#bdbda5')
+gardens=json.load(open('src/scene/borough-gardens.json'))
+for shrubs in gardens.values():
+ for x,z in pts(shrubs):d.ellipse((x-1,z-1,x+1,z+1),fill='#53764b')
+
 # Match boroughRoadProfile and the paving margins in buildBoroughTile.
 # Finish all pavements before laying asphalt, including across cell edges.
 def stroke(p,colour,width):
@@ -67,11 +77,11 @@ for c in cells:
  for f in c['buildings']:
   is_pilot=f['id'] in pilot_ids
   footprint(f,pilot['roof'] if is_pilot else roofs[abs(f['id'])%4],pilot['brick'] if is_pilot else paint[abs(f['id'])%4])
-for c in cells:
- for f in c['trees']:
-  x,z=pts(f['points'])[0]
-  d.ellipse((x-2,z-2,x+3,z+3),fill='#486d4c')
-  d.ellipse((x-2,z-2,x+1,z+1),fill='#719148')
+excluded=set(json.load(open('src/scene/borough-tree-overlaps.json')))
+trees=[f['points'][0] for c in cells for f in c['trees'] if f['id'] not in excluded]
+for x,z in pts(trees+planting['trees']):
+ d.ellipse((x-2,z-2,x+3,z+3),fill='#486d4c')
+ d.ellipse((x-2,z-2,x+1,z+1),fill='#719148')
 for f in m['courts']:d.polygon(pts(f['points']),fill='#4e8b86',outline='#dce4d1')
 # Only York Bridge was surveyed west of the main grid. Mask features that
 # extend beyond it, including on the small Atlas map without a shader.

@@ -48,6 +48,20 @@ export function scorePanel(title:string,green:boolean,accent=green?'#976ab0':'#c
     ctx.fillRect(0,0,768,244)
     ctx.fillStyle=accent
     ctx.fillRect(0,0,768,53)
+    // Recess the points column and separate the two rows on the existing
+    // board texture. Keep the centre free for up to five set scores.
+    ctx.fillStyle=green?'#081d18':'#091628'
+    ctx.fillRect(607,54,153,186)
+    ctx.fillStyle=green?'#587368':'#536783'
+    ctx.fillRect(8,146,752,2)
+    ctx.fillRect(605,56,2,184)
+    ctx.fillStyle='#e0cd96'
+    ctx.fillRect(0,52,768,3)
+    for(const x of [18,750]){
+      ctx.beginPath()
+      ctx.arc(x,26,4,0,Math.PI*2)
+      ctx.fill()
+    }
     ctx.fillStyle='#fff8de'
     ctx.font='bold 38px Georgia'
     ctx.textAlign='center'

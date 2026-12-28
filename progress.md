@@ -344,3 +344,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Updated the Blender rooftop extractors across the borough and both clubs without increasing triangle count. Repeat mesh exports and overview bakes matched.
 - Both players plant through the lob and recover with a steadier grip. The two-handed finish clears the face. A single arrow tap now makes a smaller adjustment before a lob or drop shot. Eight matched replays cover both hands and both wings.
 - On phones the court count jumps to results and Tour map returns to the event pin. Separated closely spaced German tour labels. All 542 tests and the production build passed. Phone checks used browser emulation.
+
+## 28 December 2026 · Net play, court surfaces and neighbourhood planting
+- Both players settle through volley contact, release the guide hand earlier and recover with steadier grips. In 32 feeds, 30 volleys held both shoes down at contact, up from 26. The two widest running steps continue through. Shoe shadows now follow heel lift.
+- Fine touch aiming on the near side of the inset now moves serve, drop and lob depth by at most 0.4 court units for an eight-pixel drag. Confirmed a queued lob landed on its adjusted target in emulated portrait and landscape play.
+- Added shaped windscreen panels with stitched hems, timber planter details and inset points on scoreboards. Reshaped the shared Blender holdall within the same 88 triangles.
+- Included illustrative garden plots, courtyard beds, small shrubs and avenue trees in both overview sizes using the existing placement rules. Excluded recorded trunks inside buildings. Repeat image and model exports matched.
+- Empty On tour searches and Saved diaries now offer reachable recovery actions. All 546 tests and the production build passed. Phone checks used browser emulation.

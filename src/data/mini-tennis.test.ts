@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -269,6 +269,24 @@ test('a held return tracks the far court directly and adjusts from a fixed ancho
   assert.deepEqual(dragTarget(start,start,shot,1),{x:-7.2,y:-2.5,serve:false});
   assert.deepEqual(shot,{x:-7.2,y:-2.5,serve:false,style:'drive',queuedAt:.3});
 });
+
+test('near-side touch drags on a small inset keep short depth ranges controllable',()=>{
+  for(const touchHeight of [72,113,225]){
+    const start={x:4,y:0,inset:true,touchHeight},step=8*29/touchHeight
+    const point={...start,x:start.x+step,y:1}
+    for(const style of ['serve','drop','lob']){
+      const target={x:style==='lob'?-9:-4.5,y:-2,serve:style==='serve',style}
+      const drag={start,target}
+      const moved=moveDrag(drag,point,1)
+      assert.ok(Math.abs(moved.x-target.x-.4)<1e-6)
+      assert.equal(moved.y,-1.5)
+      assert.ok(Math.abs(moveDrag(drag,start,1).x-target.x)<1e-6)
+    }
+    const drive={x:-8,y:0,serve:false,style:'drive'}
+    assert.equal(dragTarget(start,point,drive,1).x,-8+(point.x-start.x)/2)
+    assert.equal(dragTarget({...start,x:-8},{x:-4,y:0},{...drive,style:'drop'},1).x,-4)
+  }
+})
 
 test('fine aim reverses immediately at both limits and stays relative across the net',()=>{
   for(const side of [-1,1]){
@@ -1311,6 +1329,17 @@ test('the Blender tread stays on the ground from heel strike to toe push-off',()
   }finally{Object.values(kit).forEach(g=>g.dispose())}
 });
 
+test('contact shade follows the last part of each shoe touching the court',()=>{
+  const flat=soleContact(0)
+  assert.equal(flat.offset,.034)
+  for(const pitch of [-.58,.58]){
+    const {offset,length}=soleContact(pitch)
+    const end=pitch<0?-.052:.12
+    assert.ok(Math.abs(offset-(end*Math.cos(pitch)-.04*Math.sin(pitch)))<1e-9)
+    assert.ok(length>0&&length<flat.length)
+  }
+})
+
 test('the outside shoe pivots around its toe as the heel comes up on either wing',()=>{
   for(const side of [-1,1])for(const fps of [30,60,120]){
     const yaw=.435*side;
@@ -1723,6 +1752,34 @@ test('a volley steps towards the net with the opposite shoe on either wing',()=>
     }
   }
 });
+
+test('a volley holds the last foothold through impact and releases it on recovery',()=>{
+  for(const fps of [30,60,120])for(const wing of [-1,1]){
+    const update=createSteps()
+    const front=update(0,0,0,wing*.034,true,.034).feet.find(f=>f.side===-wing)!
+    for(let i=1;i<=Math.floor(.14*fps);i++){
+      const t=i/fps
+      update(t,0,.15*t,wing*.095,true,.095,true)
+      assert.equal(front.lift,0)
+      assert.ok(Math.abs(front.z+.15*t-.068)<1e-8,'the shoe stays on the same court mark')
+    }
+    update(.16,0,.024,wing*.095,true,.095)
+    assert.ok(front.lift>0,'the next step is free after impact')
+  }
+})
+
+test('the block eases back to ready without a sudden last wrist turn',()=>{
+  const weight=(t:number)=>strokeTiming(.35+t*2,'volley',false).weight
+  assert.equal(weight(.075),1)
+  assert.ok(weight(.275)>0 && weight(.275)<.15)
+  assert.equal(weight(.325),0)
+  for(const fps of [30,60,120]){
+    for(let i=1;i<=Math.ceil(.33*fps);i++){
+      const change=weight((i-1)/fps)-weight(i/fps)
+      assert.ok(change>=0 && change<6.2/fps)
+    }
+  }
+})
 
 test('a low volley loads before contact and finishes below a waist-high block',()=>{
   const early=volleySet(.33,1,0,0), at=volleySet(.33,0,1,0), finish=volleySet(.33,0,0,1)

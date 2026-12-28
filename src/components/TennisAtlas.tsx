@@ -105,7 +105,7 @@ function TourMap({events,selected,onSelect,onBrowse,onHome}:{events:Tournament[]
   const bend=selected?.country==='UK'
     ? [(home[0]+destination[0])/2-dy*.25,(home[1]+destination[1])/2+dx*.25]
     : [(home[0]+destination[0])/2,Math.min(home[1],destination[1])-Math.abs(dx)*.24-12];
-  return <div className={`atlas-tour-map ${region}`}>
+  return <div className={`atlas-tour-map ${region}${events.length?'':' is-empty'}`}>
     <div className="atlas-map-tools">
       <button onClick={onHome}><span className="atlas-home-dot"/> Islington</button>
       {region!=='world'&&<button onClick={()=>{setWorld(true);onBrowse();}}><Icon name="atlas" size={15}/> Whole world</button>}
@@ -466,7 +466,9 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   const inMonth=activeMonth?events.filter(t=>t.start&&t.end&&t.start.slice(0,7)<=activeMonth&&t.end.slice(0,7)>=activeMonth):events;
   const listed=view==='season'?searchTournaments(inMonth,tourQuery):[];
   const resultCount=`${listed.length} ${listed.length===1?'event':'events'}`;
+  const resetEmpty=listed.length===0&&(!!activeMonth||!!tourQuery.trim()||filter!=='all');
   function resetDiary(){setTourQuery('');setMonth('');setFilter('all');}
+  function restoreTour(){resetDiary();browseMap();}
   const diary=listed.length?tournamentCalendar(listed):null;
   const selected=listed.find(t=>t.id===eventId)??listed[0];
   const club=iconicClubs.find(c=>c.id===clubId)??iconicClubs[0];
@@ -629,11 +631,11 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
             : <div className="atlas-empty">
                 {(activeMonth||tourQuery.trim())?<>
                   <h3>No tournaments found</h3>
-                  <button className="primary-button" onClick={resetDiary}>Clear filters <Icon name="arrow" size={16}/></button>
+                  <button className="primary-button" onClick={restoreTour}>Clear filters <Icon name="arrow" size={16}/></button>
                 </>:filter==='saved'?<>
                   <h3>Your tennis diary</h3>
                   <p>Save tournaments to build a calendar in this browser.</p>
-                  <button className="primary-button" onClick={()=>setFilter('all')}>Browse all events <Icon name="arrow" size={16}/></button>
+                  <button className="primary-button" onClick={restoreTour}>Browse all events <Icon name="arrow" size={16}/></button>
                 </>:<>
                   <h3>More tennis to come.</h3>
                   <p>No upcoming dates in this selection. Check the LTA calendar for the latest announcements.</p>
@@ -647,11 +649,12 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           <a href="https://www.wtatennis.com/scores/" target="_blank" rel="noreferrer">WTA scores <Icon name="external" size={14}/></a>
         </nav>
         <section ref={calendar} className="atlas-calendar" aria-label="Upcoming tournament calendar"><div className="atlas-calendar-heading"><div><span className="atlas-eyebrow">THE TENNIS DIARY</span><h3 id="atlas-diary" tabIndex={-1}>Tournament dates</h3></div>
-          <button className="atlas-jump-events" disabled={!listed.length} aria-label={`Show ${resultCount}`} onClick={()=>{
+          <button className="atlas-jump-events" disabled={!listed.length&&!resetEmpty} aria-label={resetEmpty?'0 events · Reset filters':`Show ${resultCount}`} onClick={()=>{
+            if(resetEmpty){filterDiary(resetDiary);return;}
             const first=calendar.current?.querySelector<HTMLButtonElement>('.atlas-event-list > button');
             first?.focus({preventScroll:true});
             first?.scrollIntoView({block:'start'});
-          }}>{resultCount} <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
+          }}>{resultCount} {resetEmpty?'· Reset':<Icon name="arrow" size={15} style={{rotate:'90deg'}}/>}</button>
           <select className="tennis-choice atlas-month" aria-label="Tournament month" value={activeMonth} onChange={e=>filterDiary(()=>setMonth(e.target.value))}>
             <option value="">All months</option>
             {months.map(m=><option key={m} value={m}>{new Date(m+'-01T12:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'})}</option>)}
@@ -670,7 +673,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           {(tourQuery.trim()||activeMonth||filter!=='all'&&events.length>0)&&<p role="status" className="atlas-search-count">{listed.length
             ? `${listed.length} of ${events.length} events · ${filters[filter]}`
             : 'No matches. Try another name or clear your filters.'}
-            <button onClick={()=>filterDiary(resetDiary)}>Reset</button>
+            {!resetEmpty&&<button onClick={()=>filterDiary(resetDiary)}>Reset</button>}
           </p>}
           <div className="atlas-event-list">{listed.map((event,i)=>{
             const team=matchedTeam(event,tourQuery);

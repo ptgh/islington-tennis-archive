@@ -8,6 +8,14 @@ export function soleHeight(pitch:number) {
   return .04*Math.cos(pitch)+(pitch>0?.12:-.052)*Math.sin(pitch)
 }
 
+// Centre the pool of shade under the part of the sole still on court.
+// At toe-off the heel has risen clear and no longer darkens the ground.
+export function soleContact(pitch:number) {
+  const roll=smoothstep(Math.abs(pitch),0,.52)
+  const centre=lerp(.034,pitch>0?.12:-.052,roll)
+  return {offset:centre*Math.cos(pitch)-.04*Math.sin(pitch),length:lerp(.16,.068,roll)}
+}
+
 // The forefoot carries the turn. Offset the ankle by the change in the
 // toe's horizontal reach as the heel rises and the shoe turns in.
 export function pivotShoe(yaw:number,push:number,turn:number) {
@@ -156,8 +164,10 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // Give the frame time to come off the far shoulder while the player
   // turns back towards the centre of the court.
   const drive=!serving && (stroke==='drive' || stroke==='topspin')
-  const recover=drop?.68:punch?.86:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:drive?.56:.72
-  const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:punch?.9:1)
+  // A block has a short forward path. Let the head start back sooner
+  // and use the rest of the swing to bring it up to the ready position.
+  const recover=drop?.68:punch?.62:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:drive?.56:.72
+  const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
 
@@ -268,8 +278,8 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   if(stroke==='drive'||stroke==='topspin')weight=Math.sqrt(weight)
   if(stroke==='slice'||stroke==='lob'||stroke==='drop'||stroke==='volley')bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
-  // Ease out over the full recovery as the high lob head comes down.
-  const grip=stroke==='lob'?smoothstep(weight,0,.85):smoothstep(weight,.14,.76)
+  // Ease out over the full recovery on a lob or a compact block.
+  const grip=stroke==='lob'||stroke==='volley'?smoothstep(weight,0,.85):smoothstep(weight,.14,.76)
   return wrist.lerp(bevel.applyQuaternion(frame),grip)
 }
 
@@ -334,7 +344,7 @@ function swingTo(foot:Shoe,x:number,z:number,yaw:number,t:number,height:number,d
 export function createSteps(){
   const feet=[shoe(-1),shoe(1)]
   let lastX=0,lastZ=0,lastTime=-1,phase=0,moving=false,turn=0,pace=0
-  return (time:number,x:number,z:number,stance:number,plant:boolean,advance=0)=>{
+  return (time:number,x:number,z:number,stance:number,plant:boolean,advance=0,brace=false)=>{
     const dt=time-lastTime, dx=x-lastX, dz=z-lastZ, travel=Math.hypot(dx,dz)
     const reset=lastTime<0 || dt<0 || dt>.16 || travel>dt*11+.01
     lastTime=time;lastX=x;lastZ=z
@@ -438,7 +448,11 @@ export function createSteps(){
           }else if(!foot.air){
             foot.x-=dx
             foot.z-=dz
-            if(adjusting || (!stepIn && !narrow && !twisted && Math.hypot(foot.x-tx,foot.z-tz)<(plant?.155:.086)))continue
+            // A small late correction can lift the front shoe right at
+            // impact. Hold it through the block unless still chasing.
+            const gap=Math.hypot(foot.x-tx,foot.z-tz)
+            if(adjusting || (brace && speed<.75 && gap<.23))continue
+            if(!stepIn && !narrow && !twisted && gap<(plant?.155:.086))continue
             takeOff(foot)
             adjusting=true
           }

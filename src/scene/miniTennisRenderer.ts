@@ -6,7 +6,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchWeather } from './matchConditions.ts'
 import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -241,9 +241,58 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
     strip.rotation.y=angle
     root.add(strip)
   }
-  const fence='#24463f', canvas='#346054', trim='#567567'
+  // One reusable panel of green canvas. Bake the weave, stitched hems,
+  // eyelets and shade near the ground once, leaving the middle quiet
+  // behind the ball. Keep this independent of the seeded trees.
+  const cloth=document.createElement('canvas')
+  cloth.width=512;cloth.height=320
+  const fabric=cloth.getContext('2d')!
+  const dye=fabric.createLinearGradient(0,0,0,320)
+  dye.addColorStop(0,'#497767')
+  dye.addColorStop(.3,'#386657')
+  dye.addColorStop(.72,'#335e50')
+  dye.addColorStop(1,'#183b34')
+  fabric.fillStyle=dye
+  fabric.fillRect(0,0,512,320)
+  fabric.fillStyle='#e1efd90b'
+  for(let y=1;y<320;y+=3)fabric.fillRect(0,y,512,1)
+  for(let x=1;x<512;x+=3)fabric.fillRect(x,0,1,320)
+  const folds=fabric.createLinearGradient(0,0,512,0)
+  for(const edge of [0,1]){
+    folds.addColorStop(edge,'#071d19bd')
+    folds.addColorStop(Math.abs(edge-.045),'#071d192e')
+    folds.addColorStop(Math.abs(edge-.08),'#c3e4ce10')
+    folds.addColorStop(Math.abs(edge-.19),'#c3e4ce00')
+  }
+  fabric.fillStyle=folds
+  fabric.fillRect(0,0,512,320)
+  fabric.strokeStyle='#143e35'
+  fabric.lineWidth=13
+  fabric.strokeRect(6,6,500,308)
+  fabric.lineWidth=1
+  fabric.strokeStyle='#749381'
+  fabric.strokeRect(13.5,13.5,485,293)
+  fabric.setLineDash([3,2])
+  fabric.strokeRect(16.5,16.5,479,287)
+  for(const y of [7,313])for(let x=16;x<512;x+=40){
+    fabric.beginPath();fabric.arc(x,y,2.6,0,Math.PI*2)
+    fabric.fillStyle='#bbac7b';fabric.fill()
+    fabric.beginPath();fabric.arc(x,y,1.6,0,Math.PI*2)
+    fabric.fillStyle='#132c26';fabric.fill()
+  }
+  // Pin both sides to the posts and let the centre billow slightly.
+  const panel=new T.PlaneGeometry(1,1,8,4)
+  const points=panel.getAttribute('position')
+  for(let i=0;i<points.count;i++){
+    const x=points.getX(i),y=points.getY(i)
+    const bow=(1-4*x*x)*(1-4*y*y)
+    points.setZ(i,.045*bow)
+  }
+  panel.computeVertexNormals()
+  const screens:T.Matrix4[]=[]
+  const fence='#24463f', trim='#567567'
   for(const s of [-1,1]){
-    block(0,.8,s*9.2,31,1.6,.08,canvas)
+    for(let i=-5;i<5;i++)screens.push(place((i+.5)*3.1,.8,s*9.16,s<0?0:Math.PI,3.1,1.6,1))
     wireTop(0,1.97,s*9.2,31,0)
     block(0,2.34,s*9.2,31,.058,.068,fence)
     block(0,1.59,s*9.2,31,.05,.103,trim)
@@ -259,7 +308,8 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
   entrance.position.set(-4.65,0,9.06)
   entrance.castShadow=entrance.receiveShadow=true
   root.add(entrance)
-  block(-15.42,1.13,0,.12,2.26,18.4,canvas)
+  for(let i=-3;i<3;i++)screens.push(place(-15.38,1.13,(i+.5)*3.06,Math.PI/2,3.06,2.26,1))
+  block(-15.34,.07,0,.12,.14,18.4,fence)
   block(-15.42,2.26,0,.14,.06,18.5,trim)
   block(-15.42,3,0,.075,.055,18.5,fence)
   wireTop(-15.42,2.63,0,18.4,Math.PI/2)
@@ -273,6 +323,11 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
     block(-14.91,.1,s*6.86,.71,.2,3.94,'#865c40')
     block(-14.91,.21,s*6.86,.76,.05,4,'#b28b60')
     block(-14.91,.24,s*6.86,.64,.02,3.87,'#443b2e')
+    block(-14.55,.036,s*6.86,.035,.072,3.94,'#543e2f')
+    for(const offset of [-1.88,0,1.88]){
+      block(-14.535,.12,s*6.86+offset,.045,.16,.075,'#533f2e')
+      block(-14.51,.145,s*6.86+offset,.012,.025,.025,'#cca76b')
+    }
   }
   block(-15.23,1.26,0,.14,1.46,4.27,'#ac7b4a')
   block(-15.13,2.01,0,.27,.07,4.38,'#e3c994')
@@ -294,6 +349,9 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
     root.add(mesh)
   }
   batch(new T.BoxGeometry(),blocks,{tints:colours,cast:true})
+  const screenFinish=finish(cloth)
+  screenFinish.side=T.DoubleSide
+  batch(panel,screens,{material:screenFinish,cast:true})
   // Share the map's sculpted boughs and Blender forks. A single fixed
   // canopy batch adds no leaves to the dynamic court shadow pass.
   const {trunk,lamp,rail,flowers,meadow,bed,pergola}=createParkDetails()
@@ -474,7 +532,17 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   const forearmShape=profile([[-.14,0],[.05,.035],[.34,.037],[.8,.026],[1,.024]])
   const cuffShape=new T.CylinderGeometry(.034,.036,.041,10)
   const racketScale=.82, stringCentre=.43*racketScale
-  const soleShade=new T.CircleGeometry(1,16)
+  // Share the ball's soft gradient between all four shoes.
+  const shade=document.createElement('canvas')
+  shade.width=shade.height=64
+  const pen=shade.getContext('2d')!
+  const fade=pen.createRadialGradient(32,32,0,32,32,32)
+  fade.addColorStop(0,'#0c2a22')
+  fade.addColorStop(1,'#0c2a2200')
+  pen.fillStyle=fade
+  pen.fillRect(0,0,64,64)
+  const contactMap=new T.CanvasTexture(shade)
+  const soleShade=new T.PlaneGeometry(1,1)
   function player(i:number) {
     const body=new T.Group()
     scene.add(body)
@@ -515,9 +583,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       }
     }
     function contactShade(){
-      const shade=new T.Mesh(soleShade,new T.MeshBasicMaterial({color:'#152c20',transparent:true,depthWrite:false}))
+      const shade=new T.Mesh(soleShade,new T.MeshBasicMaterial({map:contactMap,transparent:true,depthWrite:false}))
       shade.rotation.x=-Math.PI/2
-      shade.scale.set(.049,.105,1)
       body.add(shade)
       return shade
     }
@@ -658,8 +725,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Settle the last shuffle during the take-back.
       // Waiting for contact can leave the leading shoe behind the hips.
       const plant=meet>.12 || ((approach!==null || block!==null) && prepare>.55)
+      const brace=!!block && (hit ? elapsed<.036 : !!plan && until<.105)
       const {feet,turn,pace:running,step}=steps(state.time,lateral*body.position.z/size,s*body.position.x/size,
-        person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),plant,stepIn)
+        person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),plant,stepIn,brace)
       // A small split step on the opponent's strike, then absorb the
       // landing through the knees before pushing off towards the ball.
       const reaction=state.phase==='toss'&&!service?b.t-strikeAt:
@@ -837,7 +905,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const guide=travel*T.MathUtils.lerp(guiding,1,backhand*smoothstep(prepare,0,.12))
       const carry=travel-guide
       const cut=stroke==='slice'||stroke==='volley'
-      const support=(cut?prepare*(1-accelerating):prepare+swing)*backhand
+      // Free the guide hand before the short volley punch so it can
+      // counterbalance the block without snapping away from the throat.
+      const releaseWeight=block && plan ? smoothstep(until,.015,.17) : 1-accelerating
+      const support=(cut ? prepare*releaseWeight : prepare+swing)*backhand
       const weight=Math.min(1,guide+support)
       const gripAt=(.089+.05*(cut ? weight : guide))*racketScale
       const guideShoulder=joint(-.186,.78)
@@ -897,9 +968,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         sock.position.copy(ankle)
         sock.quaternion.setFromUnitVectors(up,direction.subVectors(knee,ankle).normalize())
         foot.rotation.set(pitch,heading,0,'YXZ')
-        shade.position.set(ankle.x+.04*Math.sin(heading),.002,ankle.z+.04*Math.cos(heading))
+        const contact=soleContact(pitch)
+        shade.position.set(ankle.x+contact.offset*Math.sin(heading),.002,ankle.z+contact.offset*Math.cos(heading))
+        shade.scale.set(.157,2*contact.length,1)
         shade.rotation.set(-Math.PI/2,heading,0,'YXZ')
-        shade.material.opacity=.24*(1-smoothstep(ankle.y-soleHeight(pitch),0,.09))
+        shade.material.opacity=.72*(1-smoothstep(ankle.y-soleHeight(pitch),0,.09))
         const shoulder=side===1?shoulderPivot:guideShoulder
         const palm=side===1?hold:new V(-.23-.16*wind+.15*carry*turn,
           .59+.17*wind+carry*(.04-.062*step),.25+.19*wind-.17*step*carry)
@@ -993,16 +1066,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   scene.add(imprint)
   // A soft contact shadow directly below the ball separates height from
   // the angled sun shadow, especially when a return passes the net.
-  const shade=document.createElement('canvas')
-  shade.width=shade.height=64
-  const pen=shade.getContext('2d')!
-  const fade=pen.createRadialGradient(32,32,0,32,32,32)
-  fade.addColorStop(0,'#0c2a22')
-  fade.addColorStop(1,'#0c2a2200')
-  pen.fillStyle=fade
-  pen.fillRect(0,0,64,64)
   const shadow=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
-    map:new T.CanvasTexture(shade),transparent:true,depthWrite:false
+    map:contactMap,transparent:true,depthWrite:false
   }))
   shadow.rotation.x=-Math.PI/2
   scene.add(shadow)
@@ -1273,7 +1338,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     acrylic?.dispose()
     hall?.board.texture.dispose()
     park?.board.texture.dispose()
-    shadow.material.map?.dispose()
+    contactMap.dispose()
     aim.material.map?.dispose()
     landing.material.map?.dispose()
     netting.dispose()

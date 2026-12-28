@@ -1207,7 +1207,8 @@ function courtPoint(event) {
     // Allow six CSS pixels for a thumb near the net on small insets.
     // Cap the margin short of the nearest legal drop shot.
     return inset
-      ? {x:(v-.5)*29,y:(.5-u)*16,inset:true,netMargin:clamp(6*29/box.height,1,2)}
+      ? {x:(v-.5)*29,y:(.5-u)*16,inset:true,netMargin:clamp(6*29/box.height,1,2),
+         touchHeight:event.pointerType === 'touch' ? box.height : undefined}
       : {x:-11+11*(event.clientY-rect.top)/rect.height,y:4.6-9.2*(event.clientX-rect.left)/rect.width};
   }
   if (projection.immersive && projection.pick) {

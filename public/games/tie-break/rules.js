@@ -23,8 +23,13 @@ export function pointerTarget(point, serve, side, style) {
 // A far-court drag points directly at the ground. Relative drags move
 // at half speed with the target clear of the player's thumb.
 export function dragTarget(start, point, target, side) {
+  // The inset maps 29 units onto as little as a thumb's width. On the
+  // three short depth ranges, four pixels should move at most one fine
+  // arrow step. Keep the full lateral range reachable from the inset.
+  const narrow = target.serve || target.style === 'lob' || target.style === 'drop';
+  const depth = narrow && start.touchHeight ? Math.min(.5, start.touchHeight / 29 * .05) : .5;
   return pointerTarget(start.x < 0 && !start.relative ? point : {
-    x: target.x + (point.x - start.x) * .5,
+    x: target.x + (point.x - start.x) * depth,
     y: target.y + (point.y - start.y) * .5,
   }, target.serve, side, target.style);
 }

@@ -288,6 +288,15 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
   .atlas-event-detail .atlas-event-venue{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .atlas-to-map{display:flex;align-items:center;gap:5px;min-height:44px;flex:none;padding:0 10px;border-radius:10px;color:var(--ink);background:#e6ecdd;font-weight:500}
   .atlas-to-map:hover{background:#dde6d5}
+  /* Keep both exits and the reset action together when there are no pins. */
+  .atlas-tour-map.is-empty{min-height:0}
+  .atlas-tour-map.is-empty .atlas-map-tools{position:static;flex:1;padding:8px 12px}
+  .atlas-tour-map.is-empty :is(.atlas-world-canvas,.atlas-map-caption,.atlas-geography-credit){display:none}
+}
+@container atlas-body (width < 735px) or (max-height:310px){
+  .atlas-empty{padding-block:8px}
+  .atlas-empty h3{font-size:26px;margin-top:0}
+  .atlas-empty p{margin:4px 0 6px}
 }
 /* Leave the selected stop clear of the bottom edge on short, stacked maps. */
 @container atlas-body (width < 735px) and (max-height:310px){

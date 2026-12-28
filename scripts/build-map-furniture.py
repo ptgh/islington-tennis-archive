@@ -558,57 +558,60 @@ for y in (-.62, 0, .62):
     flags.faces.new([flags.verts.new((x, y+dy, 0)) for x, dy in
                      [(-.384, -.307), (.384, -.307), (.384, .307), (-.384, .307)]])
 
-# A soft-sided holdall, contrasting end panels, webbing and one folded handle.
-# Rest the base on the slats and keep the back clear of the inclined backrest.
+# The webbing and canvas share a surface. Gather the sides under the
+# handle and drop the shoulders towards the ends, keeping the base on
+# the slats and the back clear of the inclined backrest.
 bag = model("courtBag", (.6, .16, .07), 20)
 straps = model("bagStraps", (.06, .11, .13), 20)
 piping = model("bagPiping", (.9, .76, .45), 20)
-sweep(straps, [(.315, .79, .018, 0), (.38, .879, .022, 55),
-               (.57, .9, .022, 125), (.645, .79, .018, 180)], 3)
-bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)), verts=list(straps.verts))
-bmesh.ops.recalc_face_normals(straps, faces=list(straps.faces))
-for face in list(straps.faces):
-    if len(face.verts) == 3:
-        straps.faces.remove(face)  # Handle ends tucked under the webbing.
 
-# A full canvas belly tapers into the dark end panels. The straps follow
-# the same section, leaving the underside against the timber open.
-def bag_ring(mesh, y, scale, section=slice(None)):
-    profile = [(-.133, -.157), (-.17, -.04), (-.147, .078), (-.068, .152),
-               (.058, .152), (.152, .074), (.164, -.157)]
-    return [mesh.verts.new((-.035 + x*scale, y, max(.483, .64 + z*scale)))
-            for x, z in profile[section]]
+
+def bag_ring(y, half_width, height):
+    return [(-.171, y, .483), (-.035-half_width, y, height-.098),
+            (-.101, y, height), (.031, y, height),
+            (-.035+half_width, y, height-.098), (.107, y, .483)]
 
 
 def bag_band(mesh, a, b):
+    near = [mesh.verts.new(p) for p in a]
+    far = [mesh.verts.new(p) for p in b]
     for i in range(1, len(a)):
-        mesh.faces.new((a[i-1], a[i], b[i], b[i-1]))
+        mesh.faces.new((near[i-1], near[i], far[i], far[i-1]))
 
 
-# Gather each dark end into one gusset. The saved faces go into the
-# zipped front pocket and the spare racquet's string bed.
-bag_band(bag, bag_ring(bag, -.803, 1), bag_ring(bag, -.157, 1))
-for end, seam in [(-.847, -.803), (-.113, -.157)]:
-    join = bag_ring(straps, seam, 1)
-    centre = straps.verts.new((-.035, end, .64))
-    if end < seam:
-        join.reverse()
-    for i in range(len(join)):
-        straps.faces.new((join[i-1], join[i], centre))
+# Taper each gusset inwards. Both caps use the adjoining panel outline.
+sections = []
+for y in (-.675, -.615, -.345, -.285):
+    # Splay the straps from the handle towards the heel of the bag.
+    spread = .144 if y < -.48 else -.144
+    sections.append([(x, at+spread*(z-.792), z) for x,at,z in bag_ring(y, .176, .792)])
+for end, sign in [(-.84, -1), (-.12, 1)]:
+    edge = [(x, y-sign*.18*(z-.483), z) for x,y,z in bag_ring(end, .159, .732)]
+    straps.faces.new([straps.verts.new(p) for p in edge[::sign]])
+    sections.insert(0 if sign < 0 else len(sections), edge)
+for i, (a,b) in enumerate(zip(sections, sections[1:])):
+    bag_band(straps if i % 2 else bag, a, b)
 
-# The pocket follows the incline of the front panel, between the straps.
-for mesh, x, outline in [
-        (straps, -.21, [(-.582, .6), (-.582, .68), (-.547, .711),
-                       (-.413, .711), (-.378, .68), (-.378, .6)]),
-        (piping, -.214, [(-.582, .656), (-.582, .672), (-.378, .672), (-.378, .656)])]:
-    mesh.faces.new([mesh.verts.new((x+(z-.6)*.19, y, z)) for y, z in outline])
-for y in (-.645, -.315):
-    bag_band(straps, bag_ring(straps, y-.029, 1.04), bag_ring(straps, y+.029, 1.04))
-    bag_band(piping, bag_ring(piping, y-.011, 1.07, slice(1, 5)),
-             bag_ring(piping, y+.011, 1.07, slice(1, 5)))
-# The zip runs just beneath the webbing.
-piping.faces.new([piping.verts.new((x, y, .795)) for x, y in
-                  [(-.045, -.803), (-.025, -.803), (-.025, -.157), (-.045, -.157)]])
+# The handle ends tuck into the webbing. Fold the contrasting binding
+# over each shoulder, with a shallow zipped pocket between the straps.
+first = len(straps.verts)
+ends = sweep(straps, [(.315, .787, .018, 0), (.393, .878, .028, 55),
+                       (.567, .891, .028, 125), (.645, .787, .018, 180)], 3)
+for face in ends:
+    straps.faces.remove(face)
+bmesh.ops.translate(straps, vec=Vector((-.035, 0, 0)), verts=list(straps.verts)[first:])
+
+
+def binding(at, slope):
+    return [(-.214, at+slope, .694), (-.103, at, .795), (.032, at, .795)]
+
+
+for y, slope in [(-.645, -.014), (-.315, .014)]:
+    bag_band(piping, binding(y-.009, slope), binding(y+.009, slope))
+for mesh, x, low, high, heel, lip in [(straps, -.214, .544, .682, .123, .104),
+                                     (piping, -.217, .633, .649, .095, .093)]:
+    mesh.faces.new([mesh.verts.new((x+.19*(.694-z), y-.48, z))
+                    for y,z in [(-heel, low), (-lip, high), (lip, high), (heel, low)]])
 
 flask = model("courtFlask", (.15, .36, .35), 20)
 lid = model("courtFlaskLid", (.97, .88, .68), 20)
