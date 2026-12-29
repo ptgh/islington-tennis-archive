@@ -392,3 +392,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - The shoulders extend gradually, the upper hand stays on its bevel longer and the head tracks the ball independently of the shoulder turn. Compared 92 returns with the previous motion across 11,268 frames. Player locations, targets, ball, landings and scores matched.
 - A thumb lifting after an inset drag can still adjust depth without a one-pixel wobble moving the aim sideways. Blender court kits gained a bag zip and flared spare grips. Roof fans gained guard stays and louvre supports. Each model fits the 300-triangle budget.
 - London icons fit short landscape views. Returning to On tour reveals the chosen city and keeps menu focus. Verified nine simulated WebKit sizes and three Chromium sizes. All 566 tests and the production build passed.
+
+## 29 December 2026 · Recovery steps and the slice
+- Both players lift the higher shoe clear on a turn and give a longer shuffle more clearance. Across 92 matched returns, the largest frame-to-frame toe movement below 3 cm fell from 12.4 cm to 8.6 cm.
+- Slices come back towards ready sooner. The hand releases around the handle as the elbow folds, reducing peak backhand slice grip rotation from 18.6° to 16.2° per frame. Ball, target, player and score states matched over 11,268 frames.
+- Switching shots during a sideways drag now measures depth from the new preview. Verified fine changes and deliberate reversals in Chromium touch emulation, plus both directions on three inset sizes in tests.
+- Regenerated the shared net hardware and dormers in Blender. On short phones, London icons links directly to the club details and the On tour diary fits more filters in view. Checked nine simulated sizes in WebKit and Chromium. Production build and 569 tests passed.

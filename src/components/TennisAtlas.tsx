@@ -43,6 +43,13 @@ function LondonMap({clubId,onClub,onExplore,onHome}:{clubId:IconicClubId;onClub:
     {iconicClubs.map(club=><button key={club.id} className={`atlas-club-place ${club.id}`} style={position(club.id==='queens'?30:39,club.id==='queens'?39:76)} aria-pressed={club.id===clubId} onClick={()=>club.id===clubId?onExplore(club.id):onClub(club.id)}>
       <AtlasMiniature place={club.id}/><strong>{club.name}</strong><span>{club.id==='queens'?'West Kensington':'SW19'}</span>
     </button>)}
+    <div className="atlas-map-tools">
+      <button onClick={e=>{
+        const detail=e.currentTarget.closest('dialog')?.querySelector('.atlas-club-detail');
+        detail?.querySelector('h3')?.focus({preventScroll:true});
+        detail?.scrollIntoView({block:'start'});
+      }}>Club details <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
+    </div>
     <p className="atlas-map-caption">London, a little further afield.<span>Illustrated positions · not a travel route</span></p>
   </div>;
 }
@@ -638,7 +645,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           :<AtlasLocal proposal={proposal} times={times} forecast={forecast} night={night} plan={plan} now={now} onHub={onHub} onBooking={onBooking}/>}
       </>:view==='london'?<>
         <div className="atlas-feature"><LondonMap clubId={clubId} onClub={setClubId} onExplore={id=>{setClubId(id);switchView('court');}} onHome={onHome}/><article className="atlas-club-detail" key={clubId}>
-          <span className="atlas-eyebrow">LONDON ICON / {club.id==='wimbledon'?'01':'02'}</span><h3>{club.name}</h3><p className="atlas-event-venue">{club.area}</p>
+          <span className="atlas-eyebrow">LONDON ICON / {club.id==='wimbledon'?'01':'02'}</span><h3 tabIndex={-1}>{club.name}</h3><p className="atlas-event-venue">{club.area}</p>
           <button className="atlas-explore-courts" onClick={()=>switchView('court')}><Icon name="court" size={18}/> Explore courts in 3D <Icon name="arrow" size={17}/></button>
           <p>{club.description}</p>
           {clubEvent&&<button className="atlas-next-event" onClick={()=>showEvent(clubEvent.id)}><span>Next on the calendar</span><strong>{tournamentDates(clubEvent)}</strong><span>{clubEvent.status==='provisional'?'Provisional dates':'The Championships'} <Icon name="arrow" size={16}/></span></button>}

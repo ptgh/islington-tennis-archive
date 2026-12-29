@@ -37,6 +37,7 @@ export function dragTarget(start, point, target, side, fine = false) {
 // a corner should move the target on the first inward pixel. Keep the
 // original stroke, input surface and drag mode until the finger lifts.
 export function moveDrag(drag, point, side, pointer) {
+  const previousY = drag.y;
   if (pointer) {
     // A thumb can drift a couple of CSS pixels on lift, enough to move
     // the inset target visibly. Keep every live adjustment once moving.
@@ -66,8 +67,10 @@ export function moveDrag(drag, point, side, pointer) {
     // Measure each turn from touchdown until that axis engages. Clamping a
     // hidden full-speed wobble against a line would bias the next turn.
     if (thumb) {
-      // A stroke switch resets the preview depth but keeps the same width.
+      // Restart the depth threshold where the new stroke was previewed.
+      // Pre-switch drift must neither engage nor delay depth steering.
       if (target.style !== thumb.target.style) {
+        thumb.y = previousY;
         thumb.start.x = start.x;
         thumb.target = {...target,y:thumb.target.y};
       }

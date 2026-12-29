@@ -175,7 +175,7 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // A drop stays compact, but needs a longer transition from the low
   // finish to the upright carry as the player starts back to centre.
   const drop=punch && stroke==='drop'
-  const sliceRecovery=serving?.55:.44
+  const sliceRecovery=serving?.55:.32
   // Give the frame time to come off the far shoulder while the player
   // turns back towards the centre of the court.
   const drive=!serving && (stroke==='drive' || stroke==='topspin')
@@ -287,7 +287,7 @@ export function wideBackhand(wing:number,stroke:string|undefined,x:number) {
 
 // The lower and upper hands close on opposing bevels. Once set they
 // follow the frame through the stroke even as the elbows change height.
-const bevel=new Vector3()
+const bevel=new Vector3(),handle=new Vector3()
 // The serving forearm lines up with the shaft at full extension. Keep
 // the hand on the same bevel through the turn and release on recovery.
 export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
@@ -307,6 +307,12 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
   // Keep the bevel through the cut and unwind as the elbow folds.
   const grip=open?smoothstep(weight,0,.85):smoothstep(weight,.14,.76)
+  // The forearm can almost line up with the handle on a low slice.
+  // Give its direction around the shaft equal weight as the arm folds.
+  if(stroke==='slice' && grip>0 && grip<1){
+    wrist.projectOnPlane(handle.set(1,0,0).applyQuaternion(frame))
+    wrist.divideScalar(Math.max(.25,wrist.length()))
+  }
   return wrist.lerp(bevel.applyQuaternion(frame),cut?Math.sqrt(grip):grip)
 }
 
@@ -511,8 +517,11 @@ export function createSteps(){
             adjusting=true
           }
           const t=Math.min(1,foot.air+dt*(plant?11:7.5)/(1-foot.takeOff))
-          // A descending shoe already has clearance. Avoid lifting it again.
-          swingTo(foot,tx,tz,yaw,t,foot.takeOff ? 0 : .035,dt)
+          // Clear the court on a longer shuffle. A descending shoe
+          // already has clearance so avoid lifting it again.
+          const length=Math.hypot(tx-foot.fromX,tz-foot.fromZ)
+          const lift=.035+.03*smoothstep(length,.18,.36)
+          swingTo(foot,tx,tz,yaw,t,foot.takeOff ? 0 : lift,dt)
         }
         moving=false
       }
@@ -524,7 +533,10 @@ export function createSteps(){
       // Include the touchdown frame before the foothold becomes fixed.
       if(gap<.115 && (a.air || b.air || leftAir || rightAir)){
         const shift=.115-gap
-        const weight=a.air && b.air ? .5 : a.air || (!b.air && leftAir) ? 1 : 0
+        // During a change of direction the higher shoe can clear the
+        // other track without pulling the pushing toes off their mark.
+        const lift=a.lift+b.lift
+        const weight=a.air && b.air && lift>0 ? a.lift/lift : a.air || (!b.air && leftAir) ? 1 : 0
         a.x-=right*shift*weight
         a.z-=back*shift*weight
         b.x+=right*shift*(1-weight)

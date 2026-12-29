@@ -351,6 +351,24 @@ test('a fine wobble inside a placement limit cannot bias the next turn on the in
   }
 })
 
+test('switching strokes while steering across the inset measures depth from the new preview',()=>{
+  for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const sign of [-1,1]){
+    const unit=29/touchHeight,start={x:5,y:0,inset:true,touchHeight}
+    for(const travel of [1,-3]){
+      const style=sign>0?'lob':'drop'
+      const drag={start,target:{x:sign>0?-8:-4,y:0,serve:false,style},still:true,x:0,y:0}
+      const move=(down:number)=>moveDrag(drag,{...start,x:start.x+down*unit,y:-8*side*unit},side,
+        {clientX:8*side,clientY:down,pointerType:'touch',type:'pointermove'})
+      const preview=move(2*sign)
+      drag.target.style='drive'
+      const corrected=move((2+travel)*sign)
+      const expected=travel===1 ? .05 : -1.5*unit
+      assert.equal(corrected.y,preview.y)
+      assert.ok(Math.abs(corrected.x-preview.x-sign*expected)<1e-6)
+    }
+  }
+})
+
 test('fine aim reverses immediately at both limits and stays relative across the net',()=>{
   for(const side of [-1,1]){
     const serve={start:{x:2,y:0},target:{x:-4,y:-2*side,serve:true}};
@@ -2197,4 +2215,44 @@ test('the shoulder starts extending before the arm straightens and preserves ful
   const centred=shoulderReach(span,span);
   assert.ok(centred>0 && centred<.02);
   assert.ok(Math.abs(2*centred-shoulderReach(span-.001,span)-shoulderReach(span+.001,span))<.00001);
+});
+
+test('the upper shoe crosses clear while the lower shoe pushes off in a diagonal turn',()=>{
+  for(const fps of [30,60,75,120])for(const side of [-1,1]){
+    const step=createSteps(),feet=step(0,0,0,0,false).feet;
+    let x=0,z=0,tick=0;
+    for(let frame=1;frame<=fps*1.2;frame++){
+      const marks=feet.map(f=>({x:x+f.x,z:z+f.z,lift:f.lift}));
+      // Reverse lateral speed while still travelling towards the baseline.
+      for(;tick<Math.floor(frame*150/fps);tick++){
+        x+=side*4.2*Math.max(-1,Math.min(1,tick/21,(97-tick)/18))/150;
+        z-=2.52/150;
+      }
+      step(tick/150,x,z,0,false);
+      for(const [i,foot] of feet.entries()){
+        const prev=marks[i];
+        if(foot.lift<.02 && prev.lift<.02){
+          assert.ok(Math.hypot(x+foot.x-prev.x,z+foot.z-prev.z)<.11,'keep the low foot close to its mark');
+        }
+      }
+    }
+  }
+});
+
+test('a slice comes back to ready with the same grip roll at different elbow angles',()=>{
+  const frame=new Object3D(),hand=new Object3D();
+  for(const wing of [-1,1]){
+    frame.rotation.set(.22,wing*.3,wing*.8);
+    const axis=new Vector3(1,0,0).applyQuaternion(frame.quaternion);
+    const roll=(angle:number,weight:number)=>{
+      const arm=new Vector3(Math.cos(angle),-Math.sin(angle),0).applyQuaternion(frame.quaternion);
+      orientRallyGrip(hand,axis,singleGrip(arm,frame.quaternion,'slice',weight));
+      return hand.quaternion.clone();
+    };
+    const early=strokeTiming(.51,'slice',false);
+    assert.ok(early.weight>.95 && early.weight<1,'begin lifting while the arm is still extended');
+    for(const weight of [.12,.38,.64,.85]){
+      assert.ok(roll(.44,weight).angleTo(roll(1.3,weight))<1e-6);
+    }
+  }
 });

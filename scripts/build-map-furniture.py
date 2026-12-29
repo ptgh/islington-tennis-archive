@@ -248,20 +248,6 @@ for side in (-1, 1):
                        for x, height in [(-.37, 2.93), (.37, 2.93), (.37, 3.05), (-.37, 3.05)]][::side])
 
 
-# A low socket and a flared brass collar at the cable height of 1.06 m.
-# Crown the cap in one shallow pitch and drop the buried foot face.
-net_post = model("netPost", (.04, .15, .12), 4.25)
-sweep(net_post, [(0, 0, .092, 0), (0, .031, .092, 0), (0, .076, .055, 0),
-                 (0, 1.037, .055, 0), (0, 1.049, .064, 0), (0, 1.082, .064, 0)])
-net_post.normal_update()
-for face in list(net_post.faces):
-    if len(face.verts) == 8:
-        if face.calc_center_median().z > 1:
-            bmesh.ops.poke(net_post, faces=[face], offset=.028)
-        else:
-            net_post.faces.remove(face)
-
-
 def loft(mesh, profiles):
     rings = [[mesh.verts.new(p) for p in profile] for profile in profiles]
     for low, high in zip(rings, rings[1:]):
@@ -270,22 +256,35 @@ def loft(mesh, profiles):
     return [mesh.faces.new(end) for end in (rings[0], rings[-1])]
 
 
-# Brass drum and crank. Mount a separate dark grip on the spindle.
+# A chamfered square standard with a broad socket and a pitched brass
+# cap. Keep the bevels on the cast foot wider than those on the shaft.
+net_post = model("netPost", (.04, .15, .12), 4.25)
+foot, top = loft(net_post, [[(x, y, z) for x, y in [
+    (a, b), (b, a), (-b, a), (-a, b), (-a, -b), (-b, -a), (b, -a), (a, -b)]]
+    for z, a, b in [(0, .085, .035), (.027, .085, .035), (.095, .049, .036),
+                    (1.023, .049, .036), (1.046, .068, .045), (1.075, .068, .045)]])
+net_post.faces.remove(foot)
+net_post.normal_update()
+bmesh.ops.poke(net_post, faces=[top], offset=.035)
+
+# The turned wooden grip swells towards the end of the brass crank.
 winder = model("netWinder", (.65, .42, .16), 4.25)
-grip = model("netGrip", (.05, .08, .07), 4.25)
+grip = model("netGrip", (.18, .043, .022), 4.25)
+net_ends = {}
 for mesh, x, z, sides, profile in [
-        (winder, 0, .83, 6, [(.029, .043), (.098, .06), (.12, .037)]),
-        (grip, .027, .704, 6, [(.14, .011), (.19, .023)])]:
-    loft(mesh, [[(x+r*sin(tau*i/sides), y, z+r*cos(tau*i/sides))
-                 for i in range(sides)] for y, r in profile])
-rail(winder, [(.017, .69), (.04, .695), (.014, .844), (-.019, .836)], .026, .131)
+        (winder, 0, .83, 6, [(.029, .05), (.105, .06), (.12, .036)]),
+        (grip, .045, .709, 5, [(.14, .014), (.174, .027), (.19, .018)])]:
+    ends = loft(mesh, [[(x+r*sin(tau*i/sides), y, z+r*cos(tau*i/sides))
+                        for i in range(sides)] for y, r in profile])
+    net_ends[mesh] = ends[:1]
+rail(winder, [(.029, .685), (.07, .701), (.014, .846), (-.022, .831)], .026, .131)
 
 # Run the tension cable over the outside of the collar and into the drum,
 # keeping the net plane and the 1.06 m tape attachment clear.
 cable = model("netCable", (.71, .72, .65), 4.25)
-loft(cable, [[(x+.007*cos(tau*i/5), y+.007*sin(tau*i/5), z)
-              for i in range(5)] for x,y,z in [
-                  (.03,.085,.858), (.015,.084,1.031), (.008,.048,1.067)]])
+net_ends[cable] = loft(cable, [
+    [(x+.009*cos(tau*i/3), y+.009*sin(tau*i/3), z) for i in range(3)]
+    for x, y, z in [(.03, .085, .858), (.015, .084, 1.031), (.008, .052, 1.067)]])
 
 
 def courses(mesh, rows):
@@ -935,12 +934,14 @@ rail(ridge, [(-.094, 1.155), (.094, 1.155), (.045, 1.24), (-.045, 1.24)], 1.456)
 for sign in (-1, 1):
     # A deep verge throws a thin shadow over the paint and the divided sash.
     rail(slate, [(sign*x, h) for x, h in [(0, 1.15), (.69, .75), (.69, .84), (0, 1.21)]], 1.47)
-    rail(sash, [(sign*x, h) for x, h in [(0, 1.09), (.66, .71), (.66, .78), (0, 1.16)]], .06, -.707)
-    # A rolled lead seam divides each pitch. Sink both edges into
+    rail(sash, [(sign*x, h) for x, h in [(0, 1.055), (.315, .935), (.66, .63),
+                                         (.66, .78), (0, 1.16)]], .06, -.702)
+    # Twin rolled lead seams divide each pitch. Sink both edges into
     # the slate and carry the fold under the existing ridge cap.
-    loft(ridge, [[(sign*x, y, 1.21-.37*x/.69+rise)
-                  for y, rise in [(-.037, -.004), (0, .028), (.037, -.004)]]
-                 for x in (.044, .667)])
+    for centre in (-.245, .245):
+        loft(ridge, [[(sign*x, centre+y, 1.21-.37*x/.69+rise)
+                      for y, rise in [(-.037, -.004), (0, .028), (.037, -.004)]]
+                     for x in (.044, .667)])
 # Upper glazing bars divide the recessed pane. The three louvres fit
 # between the head of the frame and the painted bargeboards.
 panes.faces.new([panes.verts.new((x, -.636, z)) for x, z in
@@ -955,7 +956,7 @@ for z, half in [(.781, .236), (.845, .151), (.909, .072)]:
                      [(-half, z), (half, z), (half-.032, z+.028), (-half+.032, z+.028)]])
 for x, w in [(-.455, .075), (0, .045), (.455, .075)]:
     rail(sash, [(x-w/2, -.13), (x+w/2, -.13), (x+w/2, .70), (x-w/2, .70)], .068, -.63)
-for z, half, h in [(-.16, .535, .082), (.325, .43, .041), (.69, .49, .064)]:
+for z, half, h in [(-.16, .535, .082), (.325, .43, .041), (.69, .503, .064)]:
     rail(sash, [(-half, z-h/2), (half, z-h/2), (half, z+h/2), (-half, z+h/2)],
          .159 if z < 0 else .067, -.65)
 
@@ -3343,7 +3344,8 @@ for name, (mesh, bm) in parts.items():
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     if name in ("dormerRidge", "dormerSash", "dormerSlate", "dormerCheeks"):
         # The pitches meet under the lead cap and hide both gable slopes.
-        # The sill covers the feet of the uprights. Omit the buried base.
+        # The head and sill close the uprights. The slate covers the
+        # bargeboard tops and both boards meet at the ridge.
         bm.normal_update()
         for face in list(bm.faces):
             p = face.calc_center_median()
@@ -3352,17 +3354,16 @@ for name, (mesh, bm) in parts.items():
                     name == "dormerSlate" and abs(n.x) > .99 and abs(p.x) < .001 or
                     name == "dormerCheeks" and abs(n.z) > .8 or
                     name == "dormerSash" and (n.y > .99 and p.y > -.62 or
-                                              n.z < -.99 and abs(p.z+.13) < .001)):
+                                              n.z < -.99 and abs(p.z+.13) < .001 or
+                                              n.z > .99 and abs(p.z-.7) < .001 or
+                                              p.z > .85 and (n.z > .8 or abs(n.x) > .99 and abs(p.x) < .001))):
                 bm.faces.remove(face)
     # Keep the solids closed until their normals are calculated.
     for face in lamp_caps.get(name, ()):
         bm.faces.remove(face)
-    if name in ("netWinder", "netGrip", "netCable"):
-        # Drop only the ends seated inside the metalwork.
-        for face in list(bm.faces):
-            if len(face.verts) > 4 and (name == "netCable" or
-                    face.calc_center_median().y < (.05 if name == "netWinder" else .15)):
-                bm.faces.remove(face)
+    # Drop only the ends seated inside the metalwork.
+    for face in net_ends.get(bm, ()):
+        bm.faces.remove(face)
     if bm is fins:
         # The underside of each triangular rib is inside the casing.
         bm.normal_update()
