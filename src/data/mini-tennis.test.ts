@@ -354,7 +354,9 @@ test('a fine wobble inside a placement limit cannot bias the next turn on the in
 test('switching strokes while steering across the inset measures depth from the new preview',()=>{
   for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const sign of [-1,1]){
     const unit=29/touchHeight,start={x:5,y:0,inset:true,touchHeight}
-    for(const travel of [1,-3]){
+    // Chrome reported a 3px landscape turn across y=128 with these coordinates.
+    const reversal=127.96929168701172-130.9692840576172
+    for(const travel of [1,-2.99,reversal,-3]){
       const style=sign>0?'lob':'drop'
       const drag={start,target:{x:sign>0?-8:-4,y:0,serve:false,style},still:true,x:0,y:0}
       const move=(down:number)=>moveDrag(drag,{...start,x:start.x+down*unit,y:-8*side*unit},side,
@@ -362,7 +364,7 @@ test('switching strokes while steering across the inset measures depth from the 
       const preview=move(2*sign)
       drag.target.style='drive'
       const corrected=move((2+travel)*sign)
-      const expected=travel===1 ? .05 : -1.5*unit
+      const expected=travel*(travel<=reversal ? .5*unit : .05)
       assert.equal(corrected.y,preview.y)
       assert.ok(Math.abs(corrected.x-preview.x-sign*expected)<1e-6)
     }

@@ -33,6 +33,10 @@ export function dragTarget(start, point, target, side, fine = false) {
     y: target.y + (point.y - start.y) * (fine ? depth : .5),
   }, target.serve, side, target.style);
 }
+// Fractional canvas coordinates can turn a 3px gesture into 2.999992px.
+// Allow for that rounding without rounding the actual placement.
+const DRAG_THRESHOLD = 3 - .0001;
+
 // Discard travel beyond the placement limits. A thumb coming back from
 // a corner should move the target on the first inward pixel. Keep the
 // original stroke, input surface and drag mode until the finger lifts.
@@ -43,16 +47,16 @@ export function moveDrag(drag, point, side, pointer) {
     // the inset target visibly. Keep every live adjustment once moving.
     let {clientX:x,clientY:y} = pointer;
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
-    if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<3) return;
+    if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<DRAG_THRESHOLD) return;
     if (drag.still) drag.thumb = drag.start.touchHeight ? {
       x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
     } : undefined;
     // Keep a final nudge along the active inset axis without letting
     // lift drift engage the other axis at full speed.
-    if (lifting && drag.thumb?.along && Math.abs(x-drag.x)<3) {
+    if (lifting && drag.thumb?.along && Math.abs(x-drag.x)<DRAG_THRESHOLD) {
       x = drag.x;
       point = {...point,y:drag.start.y};
-    } else if (lifting && drag.thumb?.across && Math.abs(y-drag.y)<3) {
+    } else if (lifting && drag.thumb?.across && Math.abs(y-drag.y)<DRAG_THRESHOLD) {
       y = drag.y;
       point = {...point,x:drag.start.x};
     }
@@ -75,8 +79,8 @@ export function moveDrag(drag, point, side, pointer) {
         thumb.target = {...target,y:thumb.target.y};
       }
       const full = dragTarget(thumb.start,point,thumb.target,side);
-      thumb.across ||= Math.abs(drag.x-thumb.x)>=3;
-      thumb.along ||= Math.abs(drag.y-thumb.y)>=3;
+      thumb.across ||= Math.abs(drag.x-thumb.x)>=DRAG_THRESHOLD;
+      thumb.along ||= Math.abs(drag.y-thumb.y)>=DRAG_THRESHOLD;
       if (thumb.across) {
         spot.y = thumb.target.y = full.y;
         thumb.start.y = point.y;
