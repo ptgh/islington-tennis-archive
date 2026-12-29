@@ -1012,7 +1012,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         if(side<0 && block && wing<0){
           // Open from the shoulder as the fingers leave the throat. Waiting
           // for the punch folds the wrist back against the shoulder first.
-          const open=plan ? prepare*(1-releaseWeight) : meet+.75*finish
+          // Bring the arm forward as the punch finishes, before the guide
+          // hand has to catch up with the rising handle.
+          const open=plan ? prepare*(1-releaseWeight) : meet+.75*finish*(1-guide)
           palm.lerp(new V(-.5,.68-.16*low,-.1),-wing*open)
           if(plan)palm.x+=wing*.56*open*(1-open)
         }
@@ -1027,7 +1029,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         if(side<0){
           const gripPoint=hold.clone().addScaledVector(axis,gripAt)
           if(weight){
-            palm.lerp(gripPoint,Math.min(1,weight/.9))
+            // On a backhand block the free hand has further to travel.
+            // Lead the returning handle and ease the fingers onto it.
+            const close=Math.min(1,weight/.9)
+            palm.lerp(gripPoint,block && hit ? close+backhand*close*(1-close) : close)
             if(backhand && (cut || hit))releaseGuide(palm,racket.quaternion,weight,cut)
             else if(hit && !overhead)recoverGuide(palm,weight)
             // Reach from the shoulder for the last few centimetres.
@@ -1059,7 +1064,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support,stroke)
         else if(side===1 && !overhead && (cut || wing>0)){
-          const grip=block || lob ? Math.max(prepare,meet+(lob?.72:.82)*finish) : meet+.82*finish+.8*wind
+          const grip=block ? Math.max(prepare,swing) : lob ? Math.max(prepare,meet+.72*finish) : meet+.82*finish+.8*wind
           singleGrip(direction,racket.quaternion,stroke,soft || ground ? Math.max(prepare,swing) : grip)
         }
         if(side===1)orientRallyGrip(hand,axis,direction,gripDt)

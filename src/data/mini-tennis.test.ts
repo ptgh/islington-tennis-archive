@@ -1989,6 +1989,21 @@ test('the block eases back to ready without a sudden last wrist turn',()=>{
   }
 })
 
+test('the volley grip unwinds progressively around the handle after the block',()=>{
+  const frame=new Object3D();
+  for(const fps of [30,60,75,120]){
+    const forearm=new Vector3(.3,-.7,-.5).normalize();
+    const previous=new Vector3(0,0,-1);
+    for(let i=0;i<=Math.ceil(.325*fps);i++){
+      const {weight}=strokeTiming(.35+i*2/fps,'volley',false);
+      const palm=singleGrip(forearm.clone(),frame.quaternion,'volley',weight).setX(0).normalize();
+      assert.ok(previous.angleTo(palm)*fps<8,'avoid a sudden roll around the shaft');
+      previous.copy(palm);
+    }
+    assert.ok(previous.distanceTo(forearm.setX(0).normalize())<1e-7);
+  }
+});
+
 test('a low volley loads before contact and finishes below a waist-high block',()=>{
   const early=volleySet(.33,1,0,0), at=volleySet(.33,0,1,0), finish=volleySet(.33,0,0,1)
   assert.ok(early.bend>.6 && at.bend>early.bend && finish.bend>.5 && finish.bend<at.bend)
@@ -2164,7 +2179,7 @@ test('braking near touchdown keeps the last stride on its landing mark on either
 });
 
 test('the shoe holds its mark through landing and push-off during a diagonal retreat',()=>{
-  for(const [fps,limit] of [[30,.053],[60,.021],[75,.0105],[120,.0052]])for(const side of [-1,1]){
+  for(const [fps,limit] of [[30,.045],[60,.015],[75,.006],[120,.003]])for(const side of [-1,1]){
     let distance=0, landings=0, drift=0, starts=0;
     for(const angle of [.4,.6,.8,1,1.2])for(const speed of [2.6,3.3,4.2]){
       const step=createSteps();

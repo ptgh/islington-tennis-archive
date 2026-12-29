@@ -185,7 +185,7 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
   // Lift a lob over a longer arc and start relaxing the arm on the way up.
-  const recover=serving?serveRecovery:drop?.50:punch?.62:lob?.35:stroke==='slice'?.32:drive?.47:.72
+  const recover=serving?serveRecovery:drop?.50:punch?.58:lob?.35:stroke==='slice'?.32:drive?.47:.72
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
@@ -311,9 +311,10 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   const open=cut||stroke==='lob'||stroke==='volley'
   if(open)bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
-  // Keep the bevel through the cut and unwind as the elbow folds.
-  // Keep unwinding all the way to ready after the higher topspin finish.
-  const grip=open?smoothstep(weight,0,.85):smoothstep(weight,stroke==='topspin'?0:.14,.76)
+  // The short volley already eases back to ready. Easing the grip again
+  // concentrates the wrist turn in the middle of that recovery.
+  const grip=stroke==='volley'?Math.min(1,weight/.85):
+    open?smoothstep(weight,0,.85):smoothstep(weight,stroke==='topspin'?0:.14,.76)
   // The forearm can almost line up with the handle on a low slice.
   // Give its direction around the shaft equal weight as the arm folds.
   if(stroke==='slice' && grip>0 && grip<1){
@@ -439,7 +440,8 @@ export function createSteps(){
           // under that hip instead of crossing the push-off foot. Release
           // this shorter step earlier so the hips don't outrun the leg.
           const cut=foot.side*lateral<0 ? smoothstep(-foot.fromYaw*lateral,.16,.32) : 0
-          const release=Math.hypot(foot.x-foot.side*.07-dx,foot.z-dz)>.36-.045*cut*run
+          const stretch=Math.hypot(foot.x-foot.side*.07-dx,foot.z-dz)-(.36-.045*cut*run)
+          const release=stretch>0
           if(t<ground && (!moving||!foot.air) && !release){
             foot.x-=dx
             foot.z-=dz
@@ -466,9 +468,11 @@ export function createSteps(){
           // On a retreat the next stride can pull a descending shoe
           // backwards even at constant speed. Set its mark before landing.
           const land=smoothstep(foot.air,.76,.995)*Math.max(smoothstep(pace-run,0,.18),smoothstep(-forward,0,.45))
-          // Finish pushing through the toe before drawing the leg forward.
-          const push=(1-smoothstep(u,0,.16))*(1-smoothstep(foot.fromLift,0,.02))
-          const settle=release?0:Math.max(land,push)
+          // A diagonal retreat can start the swing early. Ease the toe
+          // off its mark as the leg extends instead of dropping all support
+          // the instant the stride crosses the release distance.
+          const push=(1-smoothstep(u,.02,.16))*(1-smoothstep(foot.fromLift,0,.02))
+          const settle=release?push*(1-smoothstep(stretch,0,.09)):Math.max(land,push)
           swingTo(foot,foot.side*track+reach*lateral*(1-cut),
             -foot.side*width*Math.sin(turn)*(1-cut)+reach*forward,turn+foot.side*.12,
             u,.037+.105*pace,dt,lag*lateral,lag*forward)

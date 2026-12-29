@@ -417,3 +417,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Two-player aiming clears the service-box target after a legal bounce and keeps it after a first fault. Reproduced and checked both servers with simulated controllers.
 - Rebuilt the shared enamel clock in Blender with minute marks, tapered hour indices, shaped hands and a brass centre pin. Two exports matched and the triangle count fell from 636 to 624.
 - On tour now brings the search controls and count back into view after Reset. Checked 54 cases across nine viewport sizes in WebKit and Chromium. The production build and all 574 tests passed.
+
+## 29 December 2026 · Recovering from the volley
+- Both players ease off the planted toe on a diagonal retreat. Average movement at the first step fell from 19.1 to 12.7 mm at 60 fps in the retreat test. The forehand grip unwinds with the block and the free hand comes forward earlier on a backhand volley. Its peak movement after contact fell from 20.8 to 17.7 cm per frame. The ball, player positions, targets, landings and scores matched across 11,748 frames of 92 local returns.
+- A solo first fault restores the placement chosen at the toss even after a groundstroke preview. Checked assisted and manual play, the kick default, fine adjustments and both servers with simulated controllers.
+- Removing a tournament from the On tour Saved list focuses the next heading, or the previous one at the end. Checked 54 cases across nine viewport sizes in WebKit and Chromium, including a second Enter.
+- Rebuilt umpire chairs and garden furniture in Blender. Two exports matched with the same bounds. The chair fell from 540 to 536 triangles and the garden set stayed at 236. The production build and all 575 tests passed.

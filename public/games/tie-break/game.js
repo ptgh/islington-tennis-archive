@@ -364,6 +364,11 @@ function readyServe() {
   rcv.x = -sign * BASE_X; rcv.y = -G.side * 3; rcv.swing = -1; rcv.serving = false;
   rcv.tx = rcv.x; rcv.ty = rcv.y;
   G.ball = { x: srv.x - sign * .45, y: srv.y - forehandSide(srv,sign) * .42, z: 1.15, vx: 0, vy: 0, vz: 0, held: true, by: G.server };
+  // The solo player may already be aiming a groundstroke when the fault
+  // is called. Restore only the placement locked at the first toss.
+  if (G.faults && embeddedCourt && !G.twoPlayer && G.server === 0 && G.shotTarget?.serve) {
+    srv.aimPoint = { x:G.shotTarget.x, y:G.shotTarget.y };
+  }
   G.phase = 'serve-wait'; G.autoServe = G.queuedHit = false; G.shotTarget = null;
   G.timer = 0;
   if (G.twoPlayer) setStatus(playerNames()[G.server] + (G.faults ? ' · Second serve' : ' to serve'));

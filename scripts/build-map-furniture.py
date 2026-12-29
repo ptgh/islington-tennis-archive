@@ -323,21 +323,26 @@ for x, collar in [(-.38, 2.184), (.38, 2.123)]:
 table = model("bistroTop", (.72, .62, .43), 17)
 chairs = model("bistroSlats", (.47, .24, .11), 17)
 legs = model("bistroFrame", (.055, .085, .07), 17)
-sweep(table, [(0, .705, .395, 0), (0, .75, .395, 0)], 10)
-sweep(legs, [(0, 0, .235, 0), (0, .08, .048, 0), (0, .705, .048, 0)], 6)
+sweep(table, [(0, .705, .395, 0), (0, .737, .395, 0), (0, .75, .375, 0)], 10)
+patio_caps = list(sweep(legs, [(0, 0, .235, 0), (0, .08, .052, 0), (0, .705, .035, 0)], 5))
 for side in (-1, 1):
     rail(chairs, [(-.235, .425), (.235, .425), (.235, .468), (-.235, .468)],
          .41, side*.655)
-    for z in (.67, .80):
-        rail(chairs, [(-.24, z), (.24, z), (.24, z+.091), (-.24, z+.091)],
-             .034, side*(.83+(z-.67)*.18))
+    # Bow the crest up over the two stiles. Both slats sit on the
+    # inner edge of the ironwork so no iron shows through the timber.
+    rail(chairs, [(-.24, .661), (.24, .661), (.24, .734), (-.24, .734)], .034, side*.814)
+    rail(chairs, [(-.24, .775), (.24, .775), (.24, .847), (.138, .891),
+                  (-.138, .891), (-.24, .847)], .034, side*.822)
     for x in (-.184, .184):
-        # Slender splayed legs, the rear member continues up to the backrest.
-        for profile in [[(.455, 0), (.514, .45)], [(.808, 0), (.851, .89)]]:
-            a, b = profile
-            rail(legs, [(side*d+offset, h) for (d, h), offset in
-                        [(a, -.019), (a, .019), (b, .019), (b, -.019)]], .039, -x)
-bmesh.ops.rotate(legs, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(radians(90), 3, 'Z'),
+        # Taper to a narrow foot. Only the rear uprights have exposed ends.
+        for foot, top, height in [(.455, .514, .45), (.808, .851, .865)]:
+            start = len(legs.faces)
+            rail(legs, [(side*foot-.013, 0), (side*foot+.013, 0),
+                        (side*top+.019, height), (side*top-.019, height)], .039, -x)
+            patio_caps.extend(f for f in list(legs.faces)[start:]
+                              if all(v.co.z == 0 for v in f.verts) or
+                              (height < .468 and all(v.co.z > 0 for v in f.verts)))
+bmesh.ops.rotate(legs, cent=Vector(), matrix=Matrix.Rotation(radians(90), 3, 'Z'),
                  verts=list(legs.verts))
 
 # A 3.2 m terrace bay, viewed from -Y. Four mitred brick faces run to the
@@ -853,33 +858,56 @@ seat = model("chairSeat", (.85, .83, .68), 34)
 for y in (-.39, .39):
     rail(legs, [(-.63, 0), (-.56, 0), (-.13, 1.87), (-.2, 1.87)], .055, y)
     rail(legs, [(.48, 0), (.55, 0), (.31, 1.92), (.24, 1.92)], .055, y)
-    board(legs, .035, 1.87, .64, .07, .06, at=y)
-    board(legs, .05, 2.13, .75, .055, .055, at=y)
-    board(legs, -.27, 2, .05, .30, .055, at=y)
-    board(legs, .34, 2.15, .055, .59, .055, -.12, at=y)
+    board(legs, .035, 1.87, .64, .07, .06, at=y, bevel=0)
+    rail(legs, [(-.325, 2.104), (.30, 2.083), (.425, 2.15),
+                (.395, 2.177), (-.325, 2.157)], .055, y)
+    board(legs, -.27, 2, .05, .30, .055, at=y, bevel=0)
+    board(legs, .34, 2.149, .055, .59, .055, -.12, at=y, bevel=0)
+# Keep the fifth tread at shoe height. Ease just the front edge.
 for n in range(6):
-    board(seat, -.595 + .066*(n+1), .285*(n+1), .14, .045, .83)
+    x, z = -.595 + .066*(n+1), .285*(n+1)
+    rail(seat, [(x+u, z+v) for u, v in [(-.07,-.0225), (.07,-.0225),
+          (.07,.0225), (-.057,.0225), (-.07,.0095)]], .83)
 for n in range(4):
-    board(seat, -.145 + .13*n, 1.935, .117, .063, .84)
-for n in range(3):
-    board(seat, .31+.016*n, 2.12+.13*n, .112, .05, .78, 1.45)
+    board(seat, -.145 + .13*n, 1.935, .117, .063, .84, bevel=0)
+for n in range(2):
+    board(seat, .31+.016*n, 2.12+.13*n, .112, .05, .78, 1.45, bevel=0)
+# Crown the backrest over the official's shoulders and follow the rake
+# of the two lower boards.
+first = len(seat.verts)
+rail(seat, [(-.39, -.056), (.39, -.056), (.39, .003),
+            (.30, .04), (.12, .055), (-.12, .055), (-.30, .04), (-.39, .003)], .05)
+for v in list(seat.verts)[first:]:
+    dx, dz = Matrix.Rotation(1.45, 2) @ Vector((v.co.z, v.co.y))
+    v.co = (.342+dx, v.co.x, 2.38+dz)
 board(seat, -.28, 2.185, .2, .05, .91)
-board(legs, .45, .57, .06, .08, .8)
+board(legs, .45, .57, .06, .08, .8, bevel=0)
 
-# Club-coloured side panels on the two A-frames. Keep the treads open.
-# The two fine stripes sit just proud of each painted face.
+# A folded border frames a little court above the two club stripes.
+# Paint the linework outwards on both sides of the chair.
 panels = model("chairPanels", (.045, .17, .12), 34)
 trim = model("chairTrim", (.48, .32, .64), 34)
 for side in (-1, 1):
-    rail(panels, [(-.39, .87), (.43, .87), (.315, 1.81), (-.17, 1.81)], .024, side*.43)
-    for base, height in [(1.08, .105), (1.22, .033)]:
-        corners = []
-        for z in (base, base+height):
-            t = (z-.87)/.94
-            corners.append((-.39 + .22*t, side*.445, z))
-            corners.append((.43 - .115*t, side*.445, z))
-        outline = [corners[i] for i in (0, 1, 3, 2)]
-        trim.faces.new([trim.verts.new(point) for point in outline][::-side])
+    outline = [(-.317,.87), (.359,.87), (.43,.942), (.32,1.76),
+               (.273,1.81), (-.129,1.81), (-.19,1.76), (-.39,.942)]
+    loft(panels, [[(.05+(x-.05)*k, side*y, 1.34+(z-1.34)*k) for x, z in outline]
+                  for y, k in [(.414,1), (.43,1), (.443,.945)]])
+    def marking(x, z, w, h, inset=0):
+        trim.faces.new([trim.verts.new((x+u, side*.445, z+v)) for u, v in
+                        [(-w,0), (w,0), (w-inset,h), (-w+inset,h)][::-side]])
+    marking(.028, .981, .326, .08, .017)
+    marking(.028, 1.092, .302, .024, .005)
+    # Leave a clear gap for the net, without overlapping paint.
+    for base in (1.212, 1.462):
+        for at in (-.117, -.087, .087, .117):
+            marking(.058+at, base, .008, .228)
+    for at in (1.196, 1.69):
+        marking(.058, at, .125, .016)
+    for at in (1.311, 1.575):
+        marking(.058, at, .079, .016)
+    for at in (1.327, 1.462):
+        marking(.058, at, .008, .113)
+    marking(.058, 1.44, .145, .022)
 
 # On the five show courts a cantilever parasol shades each changeover
 # bench. The canopy has eight stitched gores, folded edges and a vent.
@@ -3389,6 +3417,9 @@ for name, (mesh, bm) in parts.items():
     # Keep the solids closed until their normals are calculated.
     for face in lamp_caps.get(name, ()):
         bm.faces.remove(face)
+    if name == "bistroFrame":
+        for face in patio_caps:
+            bm.faces.remove(face)
     # Drop only the ends seated inside the metalwork.
     for face in net_ends.get(bm, ()):
         bm.faces.remove(face)
