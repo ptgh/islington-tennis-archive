@@ -102,23 +102,30 @@ for y in (-.898, .898):
 housing = model("housing", (.09, .14, .12), 1)
 fins = model("lampFins", (.26, .32, .28), 1)
 glass = model("lens", (.82, .81, .7), 1)
-# Only the socket shoulder needs a cap. The upper post runs from
-# inside the socket to the crossbar.
-for h, base, tip, bottom in [(.62, .115, .094, 0), (5.98, .071, .046, .62)]:
-    bmesh.ops.create_cone(housing, cap_ends=bottom == 0, cap_tris=False, segments=8,
+# A hexagonal base and triangular crossarm leave room for three
+# pressed cooling vanes per head. Only the socket shoulder needs a cap.
+for h, base, tip, bottom in [(.62, .115, .094, 0), (5.915, .071, .046, .62)]:
+    bmesh.ops.create_cone(housing, cap_ends=bottom == 0, cap_tris=False, segments=6,
                           radius1=base, radius2=tip, depth=h,
-                          matrix=Matrix.Translation((0, 0, bottom+h/2)))
+                          matrix=Matrix.Translation((0, 0, bottom+h/2))
+                          @ Matrix.Diagonal((2/sqrt(3), 1, 1, 1)))
 for face in list(housing.faces):
     if all(v.co.z == 0 for v in face.verts):
         housing.faces.remove(face)
-rail(housing, [(-.14, 6.52), (.06, 6.52), (.06, 6.655), (-.14, 6.655)], 1.35)
+rail(housing, [(-.14, 6.52), (.06, 6.52), (-.041, 6.655)], 1.35)
 for y in (-.355, .355):
-    # A chamfered visor and two aluminium cooling ribs on the sloping
-    # back. Inset their ends so the dark casing frames them from above.
     rail(housing, [(-.505, 6.805), (-.228, 6.401), (-.091, 6.499),
                    (-.091, 6.609), (-.334, 6.863), (-.469, 6.863)], .624, y)
-    for x, z, length in [(-.111, 6.625, .424), (-.22, 6.739, .53)]:
-        rail(fins, [(x, z), (x-.025, z+.085), (x-.081, z+.085)], length, y)
+    # Shorten each folded edge so both ends slope down into the casting.
+    for x, z, length in [(-.111, 6.625, .424), (-.18, 6.697, .53), (-.249, 6.769, .482)]:
+        half = length/2
+        profile = [(0, 0, half), (-.006, .055, half-.057), (-.052, .054, half)]
+        a, b = [[fins.verts.new((x+dx, y+s*span, z+dz)) for dx, dz, span in profile]
+                for s in (-1, 1)]
+        fins.faces.new(a)
+        fins.faces.new(b)
+        for i in range(3):
+            fins.faces.new((a[i-1], a[i], b[i], b[i-1]))
     # Six flush panels face down towards local -X. Keep the original glass
     # bounds so floodlightGlow still finds the same centre in the scene.
     for at in (y-.192, y, y+.192):
@@ -165,9 +172,29 @@ for i, row in enumerate(brace):
         rim.faces.new((prev[j-1], prev[j], row[j], row[j-1]))
 # Seat the shade flush on the rolled lip, clear of the night bulb.
 _, rim_top = sweep(rim, [(1, 4.908, .32, 0), (1, 4.945, .314, 0)])
-shade_base, _ = sweep(post, [(1, 4.945, .314, 0), (1, 5.014, .244, 0), (1, 5.06, .09, 0)])
+
+
+# Fold the shade into eight flutes. Let a tapered brass seam rise
+# from the middle of each panel to the cap, above the rolled rim.
+def shade_ring(radius, height, offset=0):
+    return [(radius*cos(a), -1+radius*sin(a), height)
+            for a in ((i+offset)*tau/8 for i in range(8))]
+
+
+flutes = shade_ring(.209, 5.034, .5)
+edge = [post.verts.new(v) for v in shade_ring(.314, 4.945)]
+cap = shade_ring(.09, 5.06)
+tips = [post.verts.new(v) for v in cap]
+stars = [rim.verts.new(v) for v in cap]
+shade_faces = {post: [post.faces.new(tips)], rim: []}
+for i in range(8):
+    ridge = post.verts.new(flutes[i-1])
+    for face in [(edge[i-1], edge[i], ridge), (edge[i-1], ridge, tips[i-1]),
+                 (ridge, edge[i], tips[i])]:
+        shade_faces[post].append(post.faces.new(face))
+    shade_faces[rim].append(rim.faces.new((stars[i-1], rim.verts.new(ridge.co), stars[i])))
 _, glass_top = sweep(diffuser, [(1, 4.66, .10, 0), (1, 4.72, .20, 0), (1, 4.92, .252, 0)])
-lamp_caps = {"streetPost": (*pole_ends, *stay_ends, shade_base),
+lamp_caps = {"streetPost": (*pole_ends, *stay_ends),
              "streetRim": (rim_top,), "streetGlass": (glass_top,)}
 
 # The bus flag faces the carriageway on both sides. Centre the red
@@ -3058,6 +3085,9 @@ def courtside_models(official):
     trim = model(name+"Trim", (.54, .31, .16) if official else (.78, .87, .2), offset)
     hat = model(name+"Hat", (.91, .84, .64), offset+1)
     ribbon = model(name+"Ribbon", (.08, .24, .18), offset+1)
+    # Keep the match official's arms separate for the change-of-ends signal.
+    sleeves = model("umpireSleeves", (.04, .085, .16), offset) if official else jacket
+    cuffs = model("umpireCuffs", (.92, .87, .72), offset) if official else cream
     # Height of the top slat. The park player sits beside the holdall.
     h, at = (1.967, 0) if official else (.483, .32)
 
@@ -3115,9 +3145,9 @@ def courtside_models(official):
         shoulder = (-.046, at+s*.19, h+.403)
         elbow = (-.104, at+s*.234, h+(.298 if official else .183))
         wrist = (-.248, at+s*(.149 if official else .091), h+(.312 if official else .212))
-        sleeve(jacket, shoulder, elbow, .083, .069, shoulder=True)
-        sleeve(jacket, elbow, Vector(elbow).lerp(Vector(wrist), .85), .071, .054)
-        sleeve(cream, Vector(elbow).lerp(Vector(wrist), .8), wrist, .064, .056)
+        sleeve(sleeves, shoulder, elbow, .083, .069, shoulder=True)
+        sleeve(sleeves, elbow, Vector(elbow).lerp(Vector(wrist), .85), .071, .054)
+        sleeve(cuffs, Vector(elbow).lerp(Vector(wrist), .8), wrist, .064, .056)
     # The crown is open on the visor. The official has a wider brim and a
     # contrasting band which echoes the lacquer on the chair below.
     if official:
@@ -3386,6 +3416,9 @@ for name, (mesh, bm) in parts.items():
                 "planterHearts", "planterBlooms", "clockFace"):
         # These open surfaces are already wound towards the viewer.
         bm.normal_update()
+    elif bm in shade_faces:
+        # The two finishes meet edge to edge. Keep both open surfaces facing up.
+        bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if f not in shade_faces[bm]])
     elif bm is hands:
         # Keep the printed minute marks front-facing when orienting the solid hands.
         bmesh.ops.recalc_face_normals(bm, faces=[face for face in bm.faces if face not in clock_marks])

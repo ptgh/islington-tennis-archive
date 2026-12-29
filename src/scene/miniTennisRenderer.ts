@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { matchPark } from './matchPark.ts'
+import { courtDetails, type Details } from './matchDetails.ts'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createMapBench, createMapCourtKit, createMapNetPost, createParkDetails, createParkGate,
   createRallyFreeHand, createRallyHand, createRallyHead, createRallyKit, orientRallyGrip } from './mapFurniture.ts'
@@ -8,18 +10,18 @@ import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
 import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
-import { indoorHall, matchWeather } from './matchConditions.ts'
-import { createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
+import { indoorHall, matchLight, matchWeather } from './matchConditions.ts'
+import { createMatchCrew, createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
 
 type Point = { x:number; y:number; z:number }
 type Player = { hand:'left'|'right'; x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string; shot?:string }
 type Meeting = Point & {at:number; volley?:boolean}
 type State = StadiumState & {
-  who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
+  level?:string; who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
   lastBounce?:{x:number; y:number; time:number}|null
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Meeting; preview?:Meeting; strikeAt:number; aimAhead?:boolean }
 }
-type Projection = { width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; focus:0|1|null; replay:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
+type Projection = { light?:ReturnType<typeof matchLight>; park?:ReturnType<ReturnType<typeof matchPark>>; details?:Details; width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; focus:0|1|null; replay:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
 type Draw = (state:State, aim:Point|null, classic:boolean, adjusting?:boolean)=>void
 type Game = Window & { attachCourt?:(draw:Draw|null,elevation?:number,portrait?:number)=>Projection }
 const { smoothstep } = T.MathUtils
@@ -349,6 +351,7 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
     mesh.receiveShadow=true
     mesh.castShadow=cast
     root.add(mesh)
+    return mesh
   }
   batch(new T.BoxGeometry(),blocks,{tints:colours,cast:true})
   const screenFinish=finish(cloth)
@@ -395,7 +398,7 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
   canopy.vertexColors=true
   canopy.map!.wrapS=canopy.map!.wrapT=T.RepeatWrapping
   canopy.map!.repeat.set(1.6,1.6)
-  batch(trunk,trunks,{cast:true})
+  const trunksMesh=batch(trunk,trunks,{cast:true})
   // Broken planting around the two corners leaves a quiet backdrop
   // behind the returner. Keep the path and its furniture outside the fence.
   const grassTufts:T.Matrix4[]=[],borders:T.Matrix4[]=[],rails:T.Matrix4[]=[],seats:T.Matrix4[]=[]
@@ -425,18 +428,26 @@ function parkSurround(bench:ReturnType<typeof createMapBench>){
     shrub(-35+random()*2,4.7*i,4.6,2.7+random()*1.6)
     if(i<=2)for(const s of [-1,1])shrub(4.7*i,s*22,4.4,2.2+random()*1.3)
   }
-  batch(createFoliageGeometry(),crowns,{tints:leaves,material:canopy})
+  const leavesMesh=batch(createFoliageGeometry(),crowns,{tints:leaves,material:canopy})
   batch(bench.geometry,seats,{material:bench.material})
   batch(rail,rails)
   batch(lamp,[place(-16.4,-.03,-11.3),place(-16.46,-.03,11.3)])
   batch(meadow,grassTufts)
   batch(flowers,borders,{cast:true})
-  return {root,board}
+  function sway(time:number,strength:number){
+    const angle=strength*.016*Math.sin(time*4.2)
+    for(const mesh of [trunksMesh,leavesMesh]){
+      mesh.matrixAutoUpdate=false
+      mesh.matrix.elements[4]=angle
+      mesh.matrixWorldNeedsUpdate=true
+    }
+  }
+  return {root,board,sway}
 }
 
 // The game clock and all input stay in the original iframe. A second, inert
 // canvas shares its grid cell underneath the transparent drill markings.
-export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(name:string)=>void,elevation=Math.PI/6,portrait=Math.PI/4) {
+export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(name:string)=>void,elevation=Math.PI/6,portrait=Math.PI/4,onChange?:(active:boolean)=>void) {
   const game=frame.contentWindow as Game
   const input=frame.contentDocument?.querySelector<HTMLCanvasElement>('#c')
   if(!input||!game.attachCourt)return
@@ -474,6 +485,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   scene.add(ground)
   const texture=paintCourt(surface)
   const courtMaterial=new T.MeshStandardMaterial({map:texture,transparent:true})
+  const start=new Date()
+  const localHour=start.getHours()+start.getMinutes()/60
   const weather=matchWeather(renderer,scene,sky,sun,courtMaterial)
   const floor=mesh(ground,new T.PlaneGeometry(26.4,16.8),courtMaterial)
   floor.renderOrder=-1
@@ -497,11 +510,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   netting.repeat.set(144,12)
   const ivory=solid('#fff6dc')
   const {halfWidth,centre,slope,depth}=matchTape
-  const screen=mesh(ground,createMatchNet(),new T.MeshStandardMaterial({
+  const screen=mesh(ground,createMatchNet(64,6),new T.MeshStandardMaterial({
     color:'#113733',map:netting,side:T.DoubleSide,transparent:true,opacity:.87,depthWrite:false
   }))
   screen.rotation.y=Math.PI/2
   screen.castShadow=false
+  const tapes:T.Mesh[]=[]
   for(const s of [-1,1]){
     // The map model winds along local -Z. Here the net runs along Z,
     // so turn each crank out to the side, clear of the mesh.
@@ -513,7 +527,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     mesh(seat,bench.geometry,bench.material)
     // Each player's holdall sits at the outer end of their bench.
     mesh(seat,createMapCourtKit(undefined,s>0?'#287977':'#c25a36')).scale.z=s
-    const tape=mesh(ground,cube,ivory,0,centre+(slope*halfWidth-depth)/2,s*halfWidth/2)
+    const tape=mesh(ground,new T.BoxGeometry(1,1,1,1,1,32),ivory,0,centre+(slope*halfWidth-depth)/2,s*halfWidth/2)
+    tapes.push(tape)
     tape.scale.set(.068,depth,halfWidth+.01)
     tape.rotation.x=-s*Math.atan(slope)
   }
@@ -545,6 +560,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   pen.fillRect(0,0,64,64)
   const contactMap=new T.CanvasTexture(shade)
   const soleShade=new T.PlaneGeometry(1,1)
+  const palms=[new V(),new V()]
   function player(i:number) {
     const body=new T.Group()
     scene.add(body)
@@ -598,13 +614,24 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     }))
     const secondGrip=mesh(body,grip,skin)
     secondGrip.scale.z=-1
+    const bottle=mesh(body,new T.CylinderGeometry(.032,.032,.149,10),solid('#c8ded9'))
+    mesh(bottle,new T.CylinderGeometry(.019,.028,.038,10),iron,0,.089,0)
     const steps=createSteps()
     let contact:Point|undefined, impact=new V(), previous=-1, crouch=0, sideways=0, forward=0, guiding=1
     let sideOfBall:number|undefined, lastReach:Meeting|undefined, reachTime=0, turnStart=0
     let headTurn=0,headNod=0
     const reachPoint=new V()
     return (state:State,p:Projection)=>{
-      const person=state.who[i],b=state.ball,s=i?1:-1
+      // A volley can clip the net before the wrist has unwound. Let
+      // that arm finish its stroke before taking up the carrying pose.
+      const finishing=state.phase==='point-end' && state.who[i].swing>=0
+      const pose=finishing?undefined:p.details?.poses?.[i], bend=pose?.bend??0
+      const idle=p.details?.rest?.[i], fixing=idle?.strings??0, resting=pose?.rest??0
+      const shoulderCarry=pose?.carry===1 && !bend && !resting
+      const both=pose?.carry===2 && !bend && pose.throw==null && !resting
+      const sit=pose?.sit??0, drink=pose?.drink??0
+      bottle.visible=drink>0
+      const person=pose?{...state.who[i],...pose,serving:false,swing:-1,moved:0}:state.who[i],b=state.ball,s=i?1:-1
       // Solve both players in the same frame with +X on the hitting side.
       // Mirror the whole skeleton, including the thumb and supporting hand.
       const mirror=person.hand==='right'?-1:1
@@ -633,7 +660,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       sideways+=((person.moved?lateral*(person.vy??0)/speed:0)-sideways)*balance
       forward+=((person.moved?s*(person.vx??0)/speed:0)-forward)*balance
       body.position.set(person.x*p.x,.002,person.y*p.y)
-      body.rotation.y=s*Math.PI/2
+      body.rotation.y=pose?.yaw??s*Math.PI/2
       function local(q:Point){
         const v=new V(q.x*p.x,q.z,q.y*p.y)
         if(q.z<.9)v.y-=(p.ballRadius-ballRadiusAt(v))*(1-smoothstep(q.z,p.ballRadius,.9))
@@ -730,8 +757,26 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Waiting for contact can leave the leading shoe behind the hips.
       const plant=meet>.12 || ((approach!==null || block!==null) && prepare>.55)
       const brace=!!block && (hit ? elapsed<.036 : !!plan && until<.105)
-      const {feet,turn,pace:running,step}=steps(state.time,lateral*body.position.z/size,s*body.position.x/size,
+      // Walking between points uses a separate gait. Never pass a
+      // walking shoe or a rotated position back to the rally solver.
+      const stride=steps(state.time,lateral*state.who[i].y*p.y/size,s*state.who[i].x*p.x/size,
         person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),plant,stepIn,brace)
+      const {turn,pace:running,step}=pose?{turn:0,pace:0,step:0}:stride
+      const feet=pose?stride.feet.map(shoe=>({...shoe})):stride.feet
+      if(pose)for(const shoe of feet){
+        const phase=pose.stride*4.84+(shoe.side>0?Math.PI:0)
+        const u=phase/Math.PI%2
+        const skip=Math.max(0,Math.sin(phase))*pose.walking
+        // Move the planted shoe back by exactly the ground travelled.
+        // Roll off the toe, then swing the free foot to a heel landing.
+        const reach=Math.PI/(2*4.84*size)
+        const swing=u<1 ? 2*u-1-.32*Math.sin(2*Math.PI*u) : 3-2*u
+        shoe.x=shoe.side*(.177-.065*pose.walking+.044*bend)
+        shoe.z=reach*swing*pose.walking+.221*sit
+        shoe.yaw=.12*shoe.side
+        shoe.lift=.057*skip
+        shoe.pitch=(.14+.29*Math.cos(phase))*skip
+      }
       // A small split step on the opponent's strike, then absorb the
       // landing through the knees before pushing off towards the ball.
       const reaction=state.phase==='toss'&&!service?b.t-strikeAt:
@@ -754,17 +799,17 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const compact=stroke==='volley'||stroke==='drop'
       const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish)
       const coil=service?.121*wind*(1-(serve?.toe??0)):(lob?.112:.082)*wind
-      const load=coil+(approach?.bend??0)+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
+      const load=.203*sit+.234*bend+.115*resting-(idle?.breath??0)+coil+(approach?.bend??0)+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend
       // Keep the hitting shoulder in front through a backhand cut. A
       // forehand slice opens towards the net with a shorter follow-through.
       const unwind=slice ? wing*(.86*wind+(.18+.39*backhand)*meet+(.63*backhand-.31)*finish)
         : wing*(.86*wind+.18*meet-(compact?.29:sliceServe?.54:lob?.62:.96)*finish)
-      torso.rotation.set(.092+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
+      torso.rotation.set(.092+1.03*bend+.76*resting+.12*fixing+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
         (smash?.16*meet:stroke==='volley'?.11*meet:0)+.13*counter,
         .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step)-.39*wide,
         -.17*sideways-(service?.26:.12)*wing*wind+(overhead?.29*meet:0))
-      const transfer=T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide
+      const transfer=(idle?.shift??0)+T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide
       torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish+.068*pivot)
         .sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
       // Sink into a wide plant rather than stretching a straight leg.
@@ -884,6 +929,14 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Fold the head back over the opposite shoulder on a forehand too.
       // This leaves the wrist at an angle to the grip as the elbow rises.
       const axis=new V(Math.cos(angle),Math.sin(angle),driveZ-(.65+.32*running)*lag-.86*wrap-1.28*backWrap).normalize()
+      if(pose){
+        if(pose.shake!=null)axis.set(.21,-.64,-.73)
+        else if(shoulderCarry)axis.set(-.09,.64,-.75)
+        else if(both)axis.set(-.48,.83,.27)
+        else axis.set(.49,-.57,.67)
+        axis.normalize()
+      }
+      if(fixing)axis.lerp(new V(-.76,.64,.11),fixing).normalize()
       if(steer){
         facing.applyAxisAngle(up,steer)
         axis.applyAxisAngle(up,steer)
@@ -896,6 +949,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // across the body and then bring it back in the last few frames.
       const atContact=service ? direction.set(Math.cos(square),Math.sin(square),-Math.sin(square)*pitch).normalize() : axis
       const hold=strings.addScaledVector(atContact,-stringCentre)
+      if(pose){
+        if(shoulderCarry)hold.set(.247,.747,.183)
+        else if(both)hold.set(.065,.625,.298)
+        else hold.set(.32,.51-.16*bend,.16+.086*Math.sin(pose.stride*4.84)*pose.walking)
+        hold.lerp(new V(.174,.385,.237),resting)
+      }
+      if(fixing)hold.lerp(new V(.148,.628,.332),fixing)
       if(service)serveWrist(hold,shoulderPivot,toss,drop,rise)
       const lean=direction.subVectors(hold,shoulderPivot)
       // Two .216 segments leave a little flex at .428. Reach with the
@@ -909,7 +969,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       torso.rotation.z-=lean.x
       torso.position.add(direction.subVectors(shoulderPivot,joint(.186,.78)))
       // Allow the shoulders to turn beneath a steady head.
-      head.rotation.set(headNod-.62*torso.rotation.x,headTurn-.8*torso.rotation.y,-.72*torso.rotation.z,'YXZ')
+      head.rotation.set(-.25*drink+headNod*(1-fixing)+.44*fixing-.62*torso.rotation.x,headTurn-.8*torso.rotation.y,-.72*torso.rotation.z,'YXZ')
       // Keep both hands together when a shuffle turns into a backhand.
       // Allow a few frames to bring the free arm back after braking.
       guiding+=T.MathUtils.clamp(rest.guide-guiding,-8*dt,7*dt)
@@ -920,7 +980,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // counterbalance the block without snapping away from the throat.
       const releaseWeight=block && plan ? smoothstep(until,.015,.206) : 1-accelerating
       const support=(cut ? prepare*releaseWeight : prepare+swing)*backhand
-      const weight=Math.min(1,guide+support)
+      const weight=pose?Number(both):Math.min(1,guide+support)*(1-fixing)
       const gripAt=(.089+.05*(cut ? weight : guide))*racketScale
       const guideShoulder=joint(-.186,.78)
       // Bring the handle inside the guide arm's reach during the turn
@@ -1020,13 +1080,37 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         }
         if(side<0 && service){
           // Cradle the ball above the fingers, then release it on the toss.
-          palm.set(ball.x,1.15/size-.052,ball.z)
+          palm.set(ball.x,1.15/size-.052-(p.details?.press??0),ball.z)
           palm.lerp(new V(-.16,1.32,.26),b.held?0:smoothstep(b.t,0,Math.min(.22,strikeAt*.48)))
           palm.lerp(joint(-.14,.64,.25),rise)
         }
         // Guide a backhand slice by the throat, then release it into
         // the cut. On a two-handed drive the second hand stays on the grip.
         if(side<0){
+          if(pose){
+            palm.set(-.27,.53+.17*(pose.throw??0),.16-.1*Math.sin(pose.stride*4.84)*pose.walking)
+            if(pose.shake){
+              const other=new V(0,1.16+.046*Math.sin(state.time*10),-.13*p.y)
+              palm.lerp(body.worldToLocal(other),pose.shake)
+            } else if(p.details?.coin && i===0 || p.details?.can?.centre && p.details.can.i===i){
+              palm.lerp(body.worldToLocal(new V((i?-.32:.32)*p.x,1.096,-.19*p.y)),.95)
+            }
+            if(drink){
+              palm.lerp(joint(-.066,.896,.247),drink)
+              bottle.rotation.x=-1.13*drink
+              bottle.position.copy(palm)
+            }
+            palm.lerp(new V(-.169,.387,.231),resting)
+            if(bend && pose.pickup){
+              const ground=new V(pose.pickup.x*p.x,.066,pose.pickup.y*p.y)
+              body.worldToLocal(ground)
+              palm.lerp(ground,bend)
+            }
+          }
+          if(fixing){
+            const touch=hold.clone().addScaledVector(axis,stringCentre+.028*Math.sin(state.time*12))
+            palm.lerp(touch,fixing)
+          }
           const gripPoint=hold.clone().addScaledVector(axis,gripAt)
           if(weight){
             // On a backhand block the free hand has further to travel.
@@ -1059,8 +1143,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         wrist.quaternion.setFromUnitVectors(up,direction.subVectors(elbow,palm).normalize())
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
+        if(side<0 && pose)body.localToWorld(palms[i].copy(palm))
         // Keep the heel of the hand on its bevel as the serve folds down.
-        if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+Math.sqrt(swing))
+        if(both && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,1,'drive')
+        else if(side===1 && shoulderCarry)singleGrip(direction,racket.quaternion,'volley',.76)
+        else if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+Math.sqrt(swing))
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support,stroke)
         else if(side===1 && !overhead && (cut || wing>0)){
@@ -1097,7 +1184,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   shadow.rotation.x=-Math.PI/2
   scene.add(shadow)
   const felt=ballFelt()
-  const ball=mesh(scene,new T.SphereGeometry(1,24,16),new T.MeshStandardMaterial({map:felt,emissive:'#515510',roughness:1}))
+  const feltMaterial=new T.MeshStandardMaterial({map:felt,emissive:'#515510',roughness:1})
+  const ball=mesh(scene,new T.SphereGeometry(1,24,16),feltMaterial)
+  const updateDetails=courtDetails(scene,screen,tapes,felt,contactMap)
+  const visitPark=matchPark(ground,contactMap)
+  const faded=new T.Color('#b9bf8c')
   // A screen-facing sight stays round regardless of court aspect or camera.
   // A pin marks the precise contact, even across white service lines.
   function marker(incoming:boolean) {
@@ -1190,8 +1281,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     // No screen-space enlargement or cap when the camera is right by the player.
     return projection.focus!=null ? .04 : matchBallRadius(pixelsPerUnit(position),immersive)
   }
+  let staff:ReturnType<typeof createMatchCrew>|undefined
   let stadium:ReturnType<typeof createMatchStadium>|undefined
   let hall:ReturnType<typeof indoorHall>|undefined,acrylic:T.CanvasTexture|undefined
+  let changing=false
   function draw(state:State,target:Point|null,classic:boolean,adjusting=false){
     if(canvas.hidden!==classic)canvas.hidden=classic
     const venue=state.match?state.venue:'local'
@@ -1205,6 +1298,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       if(park)park.root.visible=immersive && venue==='local'
       if(current!==venue) {
         current=venue
+        if(staff){disposeModels(staff.root); staff=undefined}
         stadium?.dispose()
         const label=venue==='local'?'':Array.from(game.document.querySelectorAll<HTMLOptionElement>('#venue option')).find(o=>o.value===venue)?.textContent||''
         const indoor=venue==='indoor'
@@ -1222,9 +1316,19 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       scene.background=stadium?.background??(hall?.root.visible?hall.background:scene.fog?.color??null)
       resize()
     }
+    const change=!!projection?.details?.change
+    if(changing!==change){changing=change;onChange?.(change)}
     if(classic || !projection)return
+    const details=projection.details
+    const staffed=!!state.match && !state.twoPlayer && (state.level==='club'||state.level==='expert')
+    if(staffed && !staff){
+      staff=createMatchCrew(venue==='arena'?'queens':'wimbledon')
+      ground.add(staff.root)
+    }
+    if(staff)staff.root.visible=staffed
+    updateDetails(details,state.time,projection.x,projection.y,reducedMotion.matches)
     const focus=projection.focus
-    if(focus!=null)track(state,focus)
+    if(focus!=null)track(details?.poses?{...state,who:state.who.map((p,i)=>({...p,...details.poses![i]}))}:state,focus)
     else lastFocus=null
     // These cutaway sets have only one back wall. Put it behind the
     // player being filmed, leaving the regular overhead views intact.
@@ -1236,7 +1340,17 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       parkHaze.color.set(state.conditions==='lights'?'#1b3048':state.conditions==='clear'||state.conditions==='breeze'?'#b5d8e2':'#c6d1d2')
     }
     if(hall)hall.root.rotation.y=focus===0?Math.PI:0
-    weather(state.match?state.conditions:'clear',state.time,immersive)
+    const outside=state.match && state.venue!=='indoor'
+    const day=outside && state.conditions!=='lights'?matchLight(localHour,state.time):undefined
+    projection.light=day
+    const night=day?day.night>.5:state.conditions==='lights'
+    if(day&&park?.root.visible)parkHaze.color.lerp(new T.Color('#1b3048'),day.night)
+    const local=!!state.match && venue==='local'
+    const busy=!!(details?.runner||details?.opening||details?.closing||details?.change||details?.rest?.some(r=>r.strings)||details?.poses?.some(p=>p.rest))
+    projection.park=visitPark(state.time,night,state.conditions==='rain'||state.conditions==='delay',
+      reducedMotion.matches||!local||projection.replay,busy,details?.poses??state.who,state.ball,immersive)
+    if(park?.root.visible)park.sway(state.time,projection.park.strength)
+    weather(state.match?state.conditions:'clear',state.time,immersive,projection.park.rain,day,busy||!!projection.park.active)
     if(hall?.root.visible){
       hall.side.visible=projection.baseline
       hall.board.update(state)
@@ -1244,14 +1358,17 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const b=state.ball
     players.forEach(update=>update(state,projection))
     feet.forEach((ring,i)=>{
-      ring.visible=!projection.replay && focus==null && state.manual && (!i||paired) && (state.phase==='serve-wait'||state.phase==='rally'||state.phase==='toss')
+      ring.visible=!details?.poses && !projection.replay && focus==null && state.manual && (!i||paired) && (state.phase==='serve-wait'||state.phase==='rally'||state.phase==='toss')
       if(!ring.visible)return
       ring.position.set(state.who[i].x*projection.x,.015,state.who[i].y*projection.y)
       const ready=state.queuedHit && b.by!==i
       ring.material.color.set(ready?'#eaff73':paired?(i?'#ffae86':'#95ffdb'):'#fff8df')
       ring.material.opacity=ready?1:.82
     })
-    ball.position.set(b.x*projection.x,b.z,b.y*projection.y)
+    const visual=details?.ball??b
+    ball.visible=!details?.hidden
+    feltMaterial.color.set(0xffffff).lerp(faded,Math.min(.64,(details?.wear??0)*.019))
+    ball.position.set(visual.x*projection.x,visual.z,visual.y*projection.y)
     // Use the recorded flight clock so pausing and slow motion stay in sync.
     const spin=state.phase==='toss'?3:state.who[b.by].stroke==='slice'?-12:17
     ball.rotation.set(.38,.57,(b.t??0)*spin*(b.by?1:-1))
@@ -1259,17 +1376,20 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     ball.scale.setScalar(radius)
     // Ground the smaller ball at the bounce without changing shot physics.
     ball.position.y-=(projection.ballRadius-radius)*(1-smoothstep(b.z,projection.ballRadius,.9))
+    if(details?.ball)ball.position.y=Math.max(radius,visual.z)
+    if(details?.inHand!=null)ball.position.copy(palms[details.inHand])
+    if(staffed)staff?.update(details,ball,projection.x,projection.y)
     if(park?.root.visible)park.board.update(state)
-    stadium?.update(state,ball,ppm)
-    shadow.visible=!state.collection && !b.held
+    stadium?.update(details && state.collection?{...state,collection:null}:state,ball,ppm)
+    shadow.visible=ball.visible && (!!details?.ball || (!state.collection && !b.held))
     shadow.position.set(ball.position.x,.009,ball.position.z)
-    shadow.scale.setScalar(radius*2.75+b.z*.13)
-    shadow.material.opacity=.68/(1+b.z*.95)
+    shadow.scale.setScalar(radius*2.75+visual.z*.13)
+    shadow.material.opacity=.68/(1+visual.z*.95)
     // Keep the actual landing on the court through a quick return. Use
     // simulation time so the mark stays put on pause and in slow motion.
     const mark=state.lastBounce
     const age=mark?(state.time-mark.time)/.29:1
-    imprint.visible=!!state.match && age>=0 && age<1
+    imprint.visible=!staffed && !!state.match && age>=0 && age<1
     if(imprint.visible && mark) {
       imprint.position.set(mark.x*projection.x,.013,mark.y*projection.y)
       const scale=focus!=null ? .24 : T.MathUtils.clamp(11/pixelsPerUnit(imprint.position),.22,.55)
@@ -1280,7 +1400,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const markerScale=(sprite:T.Sprite)=>size/pixelsPerUnit(sprite.position)
     const outgoing=!paired && state.phase==='rally' && b.by===0
     const preview=outgoing || (!paired && b.by===1 && (state.phase==='serve-wait'||state.phase==='toss'))
-    aim.visible=focus==null && !!target && (!outgoing || !!b.aimAhead)
+    aim.visible=!staffed && !details?.poses && focus==null && !!target && (!outgoing || !!b.aimAhead)
     box.visible=aim.visible && !preview && state.phase==='serve-wait'
     const locked=state.queuedHit && !adjusting
     guide.visible=aim.visible && !preview && state.phase!=='toss' && !locked
@@ -1296,12 +1416,19 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         guide.scale.setScalar(Math.min(Math.hypot(dx,dz)/4,T.MathUtils.clamp(aim.scale.x,.78,1.35)))
       }
     }
-    landing.visible=!projection.replay && focus==null && state.phase==='rally' && (paired||b.by===1) && !b.volley && !b.landed && !!b.land
+    landing.visible=!staffed && !projection.replay && focus==null && state.phase==='rally' && (paired||b.by===1) && !b.volley && !b.landed && !!b.land
     if(landing.visible && b.land) {
       landing.position.set(b.land.x*projection.x,.012,b.land.y*projection.y)
       landing.scale.setScalar(markerScale(landing)*(1.24-.62*smoothstep(b.t,0,b.T)))
     }
-    renderer.render(scene,focus!=null?courtside:immersive?baselineCam:camera)
+    const meeting=immersive && !reducedMotion.matches && details?.poses?.[0].shake!=null
+    if(meeting){
+      // The baseline view puts the two players directly behind one another.
+      courtside.position.set(2.18,2.7,-7.75)
+      courtside.lookAt(0,1.03,0)
+      lastFocus=null
+    }
+    renderer.render(scene,meeting||focus!=null?courtside:immersive?baselineCam:camera)
   }
   input.after(canvas)
   projection=game.attachCourt(draw,elevation,portrait)

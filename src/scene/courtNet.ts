@@ -4,13 +4,13 @@ import * as THREE from 'three'
 // measured at the top edge. Keep the bottom cord level all the way across.
 export const matchTape = { halfWidth: 6.12, centre: .96, slope: .022, depth: .081 }
 
-export function createMatchNet() {
+export function createMatchNet(columns=2,rows=1) {
   const {halfWidth,centre,slope,depth}=matchTape
-  const net=new THREE.PlaneGeometry(2*halfWidth,1,2,1)
+  const net=new THREE.PlaneGeometry(2*halfWidth,1,columns,rows)
   const position=net.getAttribute('position'),uv=net.getAttribute('uv')
   for(let i=0;i<position.count;i++){
     const top=centre+slope*Math.abs(position.getX(i))-depth/2
-    const y=position.getY(i)>0?top:.012
+    const y=.012+(position.getY(i)+.5)*(top-.012)
     position.setY(i,y)
     uv.setY(i,y)
   }

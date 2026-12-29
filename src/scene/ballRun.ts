@@ -48,7 +48,7 @@ export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, f
   const stop = new Vector3(side*1.88,0,side*.9)
   const target = down.clone().multiplyScalar(body.scale.x).applyAxisAngle(new Vector3(0,1,0),-side*Math.PI/2).add(stop)
   let running = false
-  return (t: number, ball: Object3D, radius: number, pickup?:{from:Vector3; to:Vector3}) => {
+  return (t: number, ball: Object3D, radius: number, pickup?:{from:Vector3; to:Vector3; receiver?:Vector3}) => {
     let heading = -side*Math.PI/2
     if (pickup) {
       // Live match balls can finish anywhere along the baseline or net.
@@ -74,7 +74,7 @@ export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, f
       }
     }
     if (active) {
-      const outward = smoothstep(t,.48,1.94), inward = smoothstep(t,2.4,3.82)
+      const outward = smoothstep(t,.48,1.94), inward = smoothstep(t,pickup?.receiver?2.69:2.4,3.82)
       const stance = standing ? 1 : smoothstep(t,.28,.66) - smoothstep(t,3.63,4.02)
       const up = stance - smoothstep(t,1.7,2.09) + smoothstep(t,2.22,2.63)
       const turn = smoothstep(t,2.23,2.81) - smoothstep(t,3.54,4)
@@ -83,6 +83,12 @@ export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, f
       const speed = Math.sin(Math.PI*(outward-inward)) * up
       body.position.lerpVectors(home,stop,outward-inward)
       body.rotation.y = lerp(yaw,heading,outward-inward) + side*Math.PI*turn
+      const pitch = pickup?.receiver ? smoothstep(t,2.29,2.66)-smoothstep(t,2.69,2.99) : 0
+      if (pickup?.receiver) {
+        const aim = Math.atan2(pickup.receiver.x-stop.x,pickup.receiver.z-stop.z)
+        const diff = aim-body.rotation.y
+        body.rotation.y += Math.atan2(Math.sin(diff),Math.cos(diff))*pitch
+      }
       const lean = lerp(.56,.21,up)
       const hip = lerp(.248,.455,up) + .031*speed*stride*stride
       shirt.position.y = hip
@@ -104,8 +110,8 @@ export function ballRunner(body: Object3D, kneeling: Object3D, head: Object3D, f
         shoe.rotation.x = -thigh.rotation.x - knee.rotation.x + tilt
         // Extend the right arm to the turf, then cradle the ball on return.
         const holding = s === 1 && t > 2.16
-        arm.rotation.x = lerp(s === 1 ? -.61 : .08, holding ? -.55 : .16 + .78*swing, up)
-        elbow.rotation.x = lerp(s === 1 ? -.38 : -1.85, holding ? -1.14 : -1.28, up)
+        arm.rotation.x = lerp(s === 1 ? -.61 : .08, holding ? -.55-1.24*pitch : .16 + .78*swing, up)
+        elbow.rotation.x = lerp(s === 1 ? -.38 : -1.85, holding ? -1.14+.94*pitch : -1.28, up)
       }
       head.rotation.set(.17+.32*(1-up),0,0)
     }

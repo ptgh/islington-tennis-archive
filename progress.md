@@ -423,3 +423,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - A solo first fault restores the placement chosen at the toss even after a groundstroke preview. Checked assisted and manual play, the kick default, fine adjustments and both servers with simulated controllers.
 - Removing a tournament from the On tour Saved list focuses the next heading, or the previous one at the end. Checked 54 cases across nine viewport sizes in WebKit and Chromium, including a second Enter.
 - Rebuilt umpire chairs and garden furniture in Blender. Two exports matched with the same bounds. The chair fell from 540 to 536 triangles and the garden set stayed at 236. The production build and all 575 tests passed.
+
+## 29 December 2026 · Between points
+- Added presentation-only match intervals for both handed players, including ball wear, net recoil, pickups, three bounces, racket carries, drink breaks, the opening coin and final handshake. The computer's existing toss deadline takes precedence over the interludes. Club and Expert solo games use a tracking umpire and a runner instead of aiming and landing rings.
+- The park shares one schedule for quiet visitors. Outdoor matches follow visitor time across a 24-minute day, with explicit indoor and floodlit choices preserved. The sound control gates the effects. No new settings or music.
+- Separated walking foot placement from rally footwork. A short diagonal thumb lift now keeps fine aim. On tour keeps visible focus through a phone rotation without undoing manual scrolling.
+- Rebuilt floodlights, street lanterns and articulated umpire sleeves in Blender. Two exports matched. The production build and 588 tests passed. Browser checks covered all seven groups in order, harder rivals and the existing computer serve deadline. Phone and sound checks used emulation.

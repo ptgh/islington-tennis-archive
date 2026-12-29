@@ -443,9 +443,38 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   const [tourQuery,setTourQuery]=useState('');
   const [month,setMonth]=useState('');
   const [filter,setFilter]=useState<TournamentFilter|'saved'>('all');
+  const calendar=useRef<HTMLElement>(null);
+  // Rotation can move the diary by several screens when the map stacks.
+  // Follow only the focused item the visitor was still looking at.
+  useEffect(()=>{
+    const content=contentRef.current;
+    if(!content||view!=='season')return;
+    let width=content.offsetWidth,visible:Element|null=null;
+    const visibility=new IntersectionObserver(([entry])=>{
+      visible=entry.isIntersecting?entry.target:null;
+    },{root:content});
+    function track(event:FocusEvent){
+      visibility.disconnect();
+      visible=null;
+      if(event.target instanceof Element)visibility.observe(event.target);
+    }
+    const resize=new ResizeObserver(()=>{
+      if(width===content.offsetWidth)return;
+      width=content.offsetWidth;
+      if(!visible||visible!==document.activeElement||(window.visualViewport?.scale??1)!==1)return;
+      if(visible.id==='atlas-diary')calendar.current?.scrollIntoView({block:'start'});
+      else if(visible.matches('.atlas-event-detail h3')){
+        visible.closest('.atlas-event-detail')?.scrollIntoView({block:'start'});
+        visible.scrollIntoView({block:'nearest'});
+      }
+      else visible.scrollIntoView({block:'center'});
+    });
+    content.addEventListener('focusin',track);
+    resize.observe(content);
+    return()=>{content.removeEventListener('focusin',track);resize.disconnect();visibility.disconnect();};
+  },[view]);
   // Filtering replaces the map and event above the diary. Keep the controls
   // at the same height while typing or changing the selection.
-  const calendar=useRef<HTMLElement>(null);
   const diaryTop=useRef<number|'start'|undefined>(undefined);
   function filterDiary(change:()=>void){
     diaryTop.current=calendar.current?.getBoundingClientRect().top;

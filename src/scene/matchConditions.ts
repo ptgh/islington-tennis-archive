@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { createMapFloodlight } from './mapFurniture.ts'
 import { scorePanel } from './matchStadium.ts'
-import { applySceneGrade } from './renderQuality.ts'
+import { applySceneGrade, SCENE_GRADE } from './renderQuality.ts'
 
 // An illustrative indoor court, independent of the two surveyed outdoor
 // pitches. Leave the roof open and cut away the wall nearest each camera.
@@ -132,11 +132,42 @@ function shower(){
   return {drops,fall}
 }
 
+// The physics clock advances by .8 per wall second. A day takes 24
+// unpaused minutes. Use the visitor's hour, independent of London listings.
+export function matchLight(start:number,time:number){
+  const hour=(start+time/48)%24
+  const height=Math.sin((hour-6)*Math.PI/12)
+  const night=1-T.MathUtils.smoothstep(height,-.19,.12)
+  const low=(1-night)*(1-T.MathUtils.smoothstep(height,.08,.57))
+  const direction=Math.cos((hour-6)*Math.PI/12)
+  return {hour,night,height,low,direction}
+}
+
 export function matchWeather(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.HemisphereLight,sun:T.DirectionalLight,floor:T.MeshStandardMaterial){
   let lights:ReturnType<typeof floodlights>|undefined,rain:ReturnType<typeof shower>|undefined
   let current=''
   const still=matchMedia('(prefers-reduced-motion: reduce)')
-  return (kind:string,time:number,immersive:boolean)=>{
+  let shadeAt=0, visibility=0
+  const shade={value:new T.Vector4()}
+  // Multiply the painted surface by shade only. A single scalloped cloud
+  // travels through court UVs, so it cannot spill outside the mapped pitch.
+  floor.onBeforeCompile=shader=>{
+    shader.uniforms.uShade=shade
+    shader.fragmentShader='uniform vec4 uShade;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 turf = vMapUv - .5;
+      float lane = turf.x + .34*turf.y*uShade.y;
+      float branch = smoothstep(-.8,.8,sin(lane*23.)+.27*sin(lane*53.));
+      float edge = smoothstep(-.38,.39,turf.y*uShade.y+.19*lane);
+      float blue = uShade.x*edge*(.075+.23*branch);
+      vec2 cloud = vec2(turf.x-uShade.z,turf.y*.82-.09);
+      float bank = length(cloud)+.039*sin(cloud.x*18.)+.022*cos(cloud.y*24.+cloud.x*9.);
+      float dim = (1.-smoothstep(.18,.42,bank))*uShade.w;
+      diffuseColor.rgb *= (vec3(1.)-vec3(1.,.85,.54)*blue)*(1.-dim);
+    `)
+  }
+  const dawn=new T.Color('#ffcb8b'), dusk=new T.Color('#a6c1eb')
+  return (kind:string,time:number,immersive:boolean,passing=0,day?:ReturnType<typeof matchLight>,quiet=false)=>{
     const night=kind==='lights',inside=kind==='indoor',wet=kind==='rain'||kind==='delay'
     if(kind!==current){
       current=kind
@@ -154,7 +185,37 @@ export function matchWeather(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Hemisp
       if(wet&&!rain){rain=shower();scene.add(rain.drops)}
       if(rain)rain.drops.visible=wet
     }
-    if(lights)lights.poles.visible=immersive
-    if(wet)rain!.fall(still.matches?0:time,kind==='delay')
+    const amount=day?.night??Number(night)
+    if(day){
+      const {height,low,direction}=day
+      // Cross between park visits. Fade at the edges and when play at
+      // the benches begins, so the shade never blinks off.
+      const cloudTime=(time+2*Math.sin(time*.009)+17)%139
+      const dt=Math.max(0,Math.min(time-shadeAt,.1))
+      shadeAt=time
+      visibility=T.MathUtils.damp(visibility,quiet||wet?0:1,4,dt)
+      const cover=still.matches?0:.16*(1-amount)*visibility
+      shade.value.set(low,direction,cloudTime/24*2-1,cover)
+      const diffuse=wet||kind==='cloud'
+      const blend=T.MathUtils.lerp
+      applySceneGrade(renderer,{saturation:{value:1}},false,blend(1,SCENE_GRADE.night.exposure/SCENE_GRADE.day.exposure,amount))
+      sky.color.set(diffuse?'#e2ecf5':'#fff9ef').lerp(dusk,amount)
+      sky.intensity=blend(diffuse?1.95:1.48,.91,amount)
+      sun.color.set(diffuse?'#edf5ff':'#fff4e4').lerp(dawn,low*.76).lerp(dusk,amount)
+      sun.intensity=blend(diffuse?.53:1.74,.48,amount)
+      sun.position.set(-14*direction,5+12*Math.max(0,height)+9*amount,7)
+    } else shade.value.set(0,0,0,0)
+    if(amount>0&&!lights){lights=floodlights();scene.add(lights.root)}
+    if(lights){
+      lights.root.visible=amount>0
+      lights.poles.visible=immersive
+      for(const light of lights.root.children)if(light instanceof T.SpotLight)light.intensity=190*amount
+    }
+    if(passing&&!rain){rain=shower();scene.add(rain.drops)}
+    if(rain){
+      rain.drops.visible=wet||passing>0
+      rain.drops.material.opacity=wet?.37:.19*passing
+      if(rain.drops.visible)rain.fall(still.matches?0:time,kind==='delay')
+    }
   }
 }

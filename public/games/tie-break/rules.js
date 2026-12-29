@@ -56,10 +56,13 @@ export function moveDrag(drag, point, side, pointer) {
     if (lifting && !drag.still && drag.start.relative && drag.start.touchHeight) {
       const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
       const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
-      if (!across && (along || drag.thumb?.along)) {
+      // A small diagonal lift can exceed the radial threshold even
+      // when neither axis has moved far enough to change the selection.
+      if (!across && !along) return;
+      if (!across) {
         x = drag.x;
         point = {...point,y:drag.start.y};
-      } else if (!along && (across || drag.thumb?.across)) {
+      } else if (!along) {
         y = drag.y;
         point = {...point,x:drag.start.x};
       }

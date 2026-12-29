@@ -430,15 +430,16 @@ test('lifting after an inset adjustment keeps the quiet axis steady during a fin
     const serve=style==='serve',target={x:serve||style==='drop'?-4:style==='lob'?-9:-7.2,y:-side,serve,style}
     for(const depth of [true,false])for(const initialOffset of [2,5]){
       const quiet=depth?'y':'x',active=depth?'x':'y'
-      const steer=(offset:number,type:string)=>{
+      const steer=(offset:number,type:string,travel=12)=>{
         const drag={start,target,still:true,x:0,y:0}
         const move=(travel:number,drift:number,event:string)=>{
           const dx=depth?travel:drift,dy=-side*(depth?drift:travel)
           return moveDrag(drag,{...start,x:start.x+dx*unit,y:dy*unit},side,
             {clientX:-dy,clientY:dx,pointerType:'touch',type:event})
         }
-        return [move(8,initialOffset,'pointermove'),move(12,initialOffset+offset,type)]
+        return [move(8,initialOffset,'pointermove'),move(travel,initialOffset+offset,type)]
       }
+      assert.equal(steer(2.5,'pointerup',10.5)[1],undefined,'a slight diagonal lift leaves both axes alone')
       // A diagonal drag has already engaged both axes. The last nudge
       // should still hold the other coordinate steady on release.
       for(const offset of [-2,1,2]){

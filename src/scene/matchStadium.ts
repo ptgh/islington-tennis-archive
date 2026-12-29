@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { Details } from './matchDetails.ts'
 import { ballRunner } from './ballRun.ts'
 import { createBallCrewKit, createChangeoverShade, createCourtClockCase, createCourtPad, createCourtsideKit,
   createLandmarkClock, createMatchBoard, createSpectatorKit, createStandAisle,
-  createStandSeat, createUmpireChair } from './mapFurniture.ts'
+  createStandSeat, umpireArm, createUmpireChair } from './mapFurniture.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { createStandSpectators } from './standSpectators.ts'
 
@@ -116,20 +117,7 @@ export function createMatchStadium(venue:string,title:string) {
     root.add(obj)
     return obj
   }
-  function mesh(parent:T.Object3D,geometry:T.BufferGeometry,material:T.Material=paint,x=0,y=0,z=0) {
-    const part=new T.Mesh(geometry,material)
-    parent.add(part)
-    part.position.set(x,y,z)
-    part.castShadow=part.receiveShadow=true
-    return part
-  }
-  function group(parent:T.Object3D,x:number,y:number,z:number,yaw:number) {
-    const node=new T.Group()
-    parent.add(node)
-    node.position.set(x,y,z)
-    node.rotation.y=yaw
-    return node
-  }
+  const {mesh,group}=modelTools(paint)
   const rows=venue==='centre'?9:venue==='number-one'?8:venue==='arena'?7:6
   const endWall=16.15, sideWall=9.76, padOffset=.125, halfCap=.081
   const endFace=endWall-padOffset-halfCap, sideFace=sideWall-padOffset-halfCap
@@ -319,9 +307,41 @@ export function createMatchStadium(venue:string,title:string) {
   const apron=mesh(root,new T.PlaneGeometry(32.8,20.16),new T.MeshStandardMaterial({map:texture}),0,-.01)
   apron.rotation.x=-Math.PI/2
   apron.castShadow=false
+  function update(state:StadiumState,ball:T.Object3D,ppm:number) {
+    screen.update(state)
+    spectators.setDetail(ppm)
+    spectators.follow(ball.position,state.time,state.collection?state.timer:-1,state.clap)
+  }
+  return {root,update,background:new T.Color(dark),dispose(){texture.dispose();screen.texture.dispose();disposeModels(root)}}
+}
+
+function modelTools(paint:T.Material) {
+  function mesh(parent:T.Object3D,geometry:T.BufferGeometry,material:T.Material=paint,x=0,y=0,z=0) {
+    const part=new T.Mesh(geometry,material)
+    parent.add(part)
+    part.position.set(x,y,z)
+    part.castShadow=part.receiveShadow=true
+    return part
+  }
+  function group(parent:T.Object3D,x:number,y:number,z:number,yaw:number) {
+    const node=new T.Group()
+    parent.add(node)
+    node.position.set(x,y,z)
+    node.rotation.y=yaw
+    return node
+  }
+  return {mesh,group}
+}
+
+// One official and one runner, independent of the choice of venue.
+export function createMatchCrew(club:'wimbledon'|'queens') {
+  const root=new T.Group()
+  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.94})
+  const tint=(color:string)=>new T.MeshStandardMaterial({color,roughness:.94})
+  const {mesh,group}=modelTools(paint)
   const seat=group(root,0,0,-8.27,Math.PI/2)
   mesh(seat,createUmpireChair(club))
-  const official=createCourtsideKit(club)
+  const official=createCourtsideKit(club,true)
   mesh(seat,official.body)
   mesh(seat,official.jacket,tint('#2f4755'))
   const hat=mesh(seat,official.hat,paint,-.065,2.48,0)
@@ -330,58 +350,49 @@ export function createMatchStadium(venue:string,title:string) {
   mesh(seat,sphere,faceTint,-.065,2.486,0).scale.set(.054,.06,.054)
   mesh(hat,sphere,faceTint,0,.105,0).scale.set(.106,.108,.104)
   mesh(hat,sphere,tint('#493e34'),.073,.118,0).scale.set(.045,.081,.094)
-  for(const side of [-1,1])mesh(seat,sphere,faceTint,-.268,2.27,side*.128).scale.setScalar(.064)
+  const arms=[-1,1].map(side=>{
+    const pivot=group(seat,-.046,2.37,side*.19,0)
+    const sleeve=mesh(pivot,umpireArm(side))
+    sleeve.position.copy(pivot.position).negate()
+    mesh(sleeve,sphere,faceTint,-.268,2.27,side*.128).scale.setScalar(.064)
+    return {side,pivot}
+  })
 
-  // Ball runners use local X across the court and Z towards the far end.
+  // The net post is outside both service boxes. Starting on its centre
+  // line lets the runner go down either half without crossing the net.
   const crew=group(root,0,0,0,-Math.PI/2)
   crew.updateMatrix()
   const kit=createBallCrewKit(club)
-  const runners:{side:number; end:number; net:boolean; run:ReturnType<typeof ballRunner>}[]=[]
-  for(const side of [-1,1])for(const station of [0,-1,1]) {
-    const net=!station, end=station||-side
-    const x=side*(net?6.84:5.2), z=-end*(net ? .62 : 14.8)
-    const body=group(crew,x,0,z,Math.atan2(-x,-z))
-    body.scale.setScalar(1.33+.04*(runners.length%3))
-    const skin=tint(['#b87951','#885639','#edbf8c','#a37053'][runners.length%4])
-    const hair=tint(side===end?'#744732':'#412f27')
-    const uniform=mesh(body,net?kit.net:kit.back)
-    mesh(uniform,net?kit.netSkin:kit.backSkin,skin)
-    if(!net) {
-      const arms=mesh(uniform,kit.arms,skin)
-      if(side>0)arms.rotation.y=Math.PI
-      mesh(arms,kit.spare)
+  for(const key of ['back','backSkin','arms','spare'] as const)kit[key].dispose()
+  const body=group(crew,6.84,0,0,-Math.PI/2)
+  body.scale.setScalar(1.33)
+  const skin=tint('#b87951'),hair=tint('#412f27')
+  const uniform=mesh(body,kit.net)
+  mesh(uniform,kit.netSkin,skin)
+  const head=mesh(body,kit.face,skin,0,.617,.222)
+  mesh(head,kit.cap)
+  mesh(head,kit.hair,hair)
+  mesh(head,kit.tail,hair)
+  const run=ballRunner(body,uniform,head,crew.matrix,(parent,key,a,b,c,w=1,h=1,d=1)=>{
+    const part=key==='skin'?mesh(parent,sphere,skin,a,b,c):mesh(parent,kit[key],paint,a,b,c)
+    part.scale.set(w,h,d)
+    return part
+  })
+  const pickup={from:new T.Vector3(),to:new T.Vector3(),receiver:new T.Vector3()}
+  const hand=new T.Object3D()
+  function update(details:Details|undefined,ball:T.Object3D,x:number,y:number) {
+    hat.rotation.y=.74*Math.atan2(ball.position.x/x,ball.position.z/y+8.27)
+    for(const {pivot,side} of arms){
+      const amount=(details?.signal??0)*side
+      pivot.rotation.set(-.68*amount,1.98*amount,0,'YXZ')
     }
-    const head=mesh(body,kit.face,skin,0,net ? .617 : .891,net ? .222 : 0)
-    mesh(head,kit.cap)
-    mesh(head,kit.hair,hair)
-    if(net?side>0:side===end)mesh(head,kit.tail,hair)
-    const run=ballRunner(body,uniform,head,crew.matrix,(parent,key,a,b,c,w=1,h=1,d=1)=>{
-      const part=key==='skin'?mesh(parent,sphere,skin,a,b,c):mesh(parent,kit[key],paint,a,b,c)
-      part.scale.set(w,h,d)
-      return part
-    },!net)
-    runners.push({side,end,net,run})
+    const runner=details?.runner
+    if(!runner){run(-1,hand,0);return}
+    const {phase,stop,next}=runner
+    pickup.to.set(stop.y,.05,-stop.x)
+    pickup.receiver.set(0,1,next?11.4:-11.4)
+    run(phase,hand,ball.scale.x,pickup)
+    if(phase>=2.16 && phase<2.66)ball.position.set(hand.position.x*x,hand.position.y,hand.position.z*y)
   }
-
-  const pickup={from:new T.Vector3(),to:new T.Vector3()}
-  let lastLook=-1
-  function update(state:StadiumState,ball:T.Object3D,ppm:number) {
-    const {collection:plan,ball:b}=state
-    const radius=ball.scale.x
-    for(const {side,end,net,run} of runners) {
-      if(plan && plan.side===side && plan.end===end && plan.net===net) {
-        pickup.from.set(b.y,ball.position.y,-b.x)
-        pickup.to.set(plan.y,radius*.58,-plan.x)
-        run(Math.min(4.08,4.08*state.timer/plan.duration),ball,radius,pickup)
-      } else run(-1,ball,radius)
-    }
-    screen.update(state)
-    spectators.setDetail(ppm)
-    spectators.follow(ball.position,state.time,plan?state.timer:-1,state.clap)
-    if(Math.abs(state.time-lastLook)>.08) {
-      hat.rotation.y=.74*Math.atan2(ball.position.x,ball.position.z+8.27)
-      lastLook=state.time
-    }
-  }
-  return {root,update,background:new T.Color(dark),dispose(){texture.dispose();screen.texture.dispose();disposeModels(root)}}
+  return {root,update}
 }

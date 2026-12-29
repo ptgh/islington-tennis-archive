@@ -483,15 +483,23 @@ export function orientRallyGrip(hand:THREE.Object3D,axis:THREE.Vector3,direction
 
 /** The seated kit uses the bench or chair's own metre frame. Keep the
  * headwear separate so the brim turns with the head, above a fixed collar. */
-export function createCourtsideKit(role:'park'|'wimbledon'|'queens'){
+export function umpireArm(side:number) {
+  function half(part:typeof parts.umpireSleeves) {
+    return {positions:part.positions,indices:part.indices.filter(i=>side*part.positions[i*3+2]>0)}
+  }
+  return paintedModel('Signalling arm',[[half(parts.umpireSleeves),'#2f4755'],[half(parts.umpireCuffs),'#f7eed7']])
+}
+
+export function createCourtsideKit(role:'park'|'wimbledon'|'queens',articulated=false){
   const park=role==='park', wimbledon=role==='wimbledon'
+  const cuffs:[typeof parts.umpireCuffs,string][] = articulated ? [] : [[parts.umpireCuffs,'#f7eed7']]
   return {
     body:paintedModel('Courtside figure',park?[
       [parts.reserveIvory,'#fff5dc'],[parts.reserveDark,'#284a48'],[parts.reserveTrim,'#e3ed78'],
     ]:[
-      [parts.umpireIvory,'#f7eed7'],[parts.umpireDark,'#27383b'],[parts.umpireTrim,'#c98d51'],
+      [parts.umpireIvory,'#f7eed7'],...cuffs,[parts.umpireDark,'#27383b'],[parts.umpireTrim,'#c98d51'],
     ]),
-    jacket: model(park?parts.reserveJacket:parts.umpireJacket),
+    jacket: park?model(parts.reserveJacket):articulated?model(parts.umpireJacket):model(parts.umpireJacket,parts.umpireSleeves),
     hat:paintedModel('Courtside headwear',park?[
       [parts.reserveHat,'#fff5dc'],[parts.reserveRibbon,'#fff5dc'],
     ]:[
