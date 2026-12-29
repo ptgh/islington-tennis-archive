@@ -42,10 +42,8 @@ export function CourtDirectory({facility,onFacility,results,allVenues,query,onQu
       <h1 tabIndex={-1}>Find a court</h1>
     </div>
     <div className="directory-tools">
-      <div className="court-search-line">
-        <DirectorySearch id="court-search" label="Search courts or neighbourhoods" placeholder="Court or area" value={query} onChange={onQuery} onSearch={showResults}/>
-        <button className="jump-to-courts" disabled={!results.length} aria-label={`Show ${count} to play`} onClick={showResults}>{count} <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
-      </div>
+      <DirectorySearch id="court-search" label="Search courts or neighbourhoods" placeholder="Court or area" value={query} onChange={onQuery}
+        onSearch={showResults} jump={{count:results.length,text:count,label:`Show ${count} to play`}}/>
       <div className="filters" role="group" aria-label="Court access filters">
         {([['all','All courts'],['public','Public'],['restricted','Other access']] as const).map(([id,label])=><button key={id} aria-pressed={filter===id} onClick={()=>onFilter(id)}>{label}</button>)}
       </div>

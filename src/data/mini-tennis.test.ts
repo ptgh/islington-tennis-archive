@@ -428,7 +428,7 @@ test('lifting after an inset adjustment keeps the quiet axis steady during a fin
   for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const style of ['serve','drop','lob','drive','topspin','slice']){
     const unit=29/touchHeight,start={x:5,y:0,inset:true,touchHeight}
     const serve=style==='serve',target={x:serve||style==='drop'?-4:style==='lob'?-9:-7.2,y:-side,serve,style}
-    for(const depth of [true,false]){
+    for(const depth of [true,false])for(const initialOffset of [2,5]){
       const quiet=depth?'y':'x',active=depth?'x':'y'
       const steer=(offset:number,type:string)=>{
         const drag={start,target,still:true,x:0,y:0}
@@ -437,12 +437,16 @@ test('lifting after an inset adjustment keeps the quiet axis steady during a fin
           return moveDrag(drag,{...start,x:start.x+dx*unit,y:dy*unit},side,
             {clientX:-dy,clientY:dx,pointerType:'touch',type:event})
         }
-        return [move(8,2,'pointermove'),move(12,offset,type)]
+        return [move(8,initialOffset,'pointermove'),move(12,initialOffset+offset,type)]
       }
-      const [prior,lift]=steer(3,'pointerup')
-      assert.equal(lift[quiet],prior[quiet])
-      assert.equal(lift[active],steer(3,'pointermove')[1][active])
-      assert.deepEqual(steer(5,'pointerup'),steer(5,'pointermove'),'keep intentional diagonal steering')
+      // A diagonal drag has already engaged both axes. The last nudge
+      // should still hold the other coordinate steady on release.
+      for(const offset of [-2,1,2]){
+        const [prior,lift]=steer(offset,'pointerup')
+        assert.equal(lift[quiet],prior[quiet])
+        assert.equal(lift[active],steer(offset,'pointermove')[1][active])
+      }
+      assert.deepEqual(steer(3,'pointerup'),steer(3,'pointermove'),'keep intentional diagonal steering')
     }
   }
 })
@@ -2135,9 +2139,9 @@ test('braking near touchdown keeps the last stride on its landing mark on either
   }
 });
 
-test('the descending shoe settles before a diagonal retreat reaches the next foothold',()=>{
-  for(const fps of [30,60,75,120])for(const side of [-1,1]){
-    let distance=0, landings=0;
+test('the shoe holds its mark through landing and push-off during a diagonal retreat',()=>{
+  for(const [fps,limit] of [[30,.053],[60,.021],[75,.0105],[120,.0052]])for(const side of [-1,1]){
+    let distance=0, landings=0, drift=0, starts=0;
     for(const angle of [.4,.6,.8,1,1.2])for(const speed of [2.6,3.3,4.2]){
       const step=createSteps();
       let tick=0, x=0, z=0;
@@ -2155,12 +2159,28 @@ test('the descending shoe settles before a diagonal retreat reaches the next foo
             distance+=Math.hypot(x+foot.x-old.x,z+foot.z-old.z);
             landings++;
           }
+          if(frame>fps*.16 && !old.air && foot.air>0 && foot.air<.1 && foot.lift<.02){
+            drift+=Math.hypot(x+foot.x-old.x,z+foot.z-old.z);
+            starts++;
+          }
           last[i]={x:x+foot.x,z:z+foot.z,air:foot.air};
         });
       }
     }
     assert.ok(landings>25 && distance/landings<.021,'reduce drag on the last frame in the air');
+    assert.ok(starts>40 && drift/starts<limit,`limit first-frame drift at ${fps} fps`);
   }
+});
+
+test('drops soften before volleys and topspin unwinds into the ready grip',()=>{
+  assert.equal(strokeTiming(.45,'drop',false).weight,1);
+  assert.ok(strokeTiming(.5,'drop',false).weight<strokeTiming(.5,'volley',false).weight);
+  assert.ok(strokeTiming(.58,'topspin',false).through<.5);
+  const frame=new Object3D().quaternion, wrist=new Vector3(0,-1,0);
+  const roll=(weight:number)=>singleGrip(wrist.clone(),frame,'topspin',weight).angleTo(wrist);
+  assert.equal(roll(0),0);
+  assert.ok(roll(.016)>0 && roll(.016)<roll(.04),'keep rotating through the end of recovery');
+  assert.equal(roll(1),roll(.65),'stay on the bevel through contact');
 });
 
 test('drives extend through contact before wrapping and a slice releases the bevel gradually',()=>{

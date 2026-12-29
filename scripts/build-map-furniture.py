@@ -1228,16 +1228,18 @@ gate_trim = model("gateTrim", (.81, .69, .41), 73)
 for sign in (-1, 1):
     board(gate, sign*.792, 1.086, .10, 2.172, .12, bevel=0)
     board(gate, sign*.673, 1.092, .069, 2.10, .072, bevel=0)
-    board(gate_trim, sign*.792, 2.118, .11, .086, .134, bevel=0)
+    # Carry the brass jamb caps across the side openings as shallow arches.
+    rail(gate_trim, [(sign*x, z) for x, z in [
+        (.738, 2.17), (.738, 1.944), (1.1, 2.126), (1.425, 1.944), (1.425, 2.17)]], .134)
 for z, height in [(.166, .247), (1.045, .063), (2.097, .084)]:
     board(gate, 0, z, 1.283, height, .071, bevel=0)
 rail(gate, [(-.64, .29), (-.556, .29), (.64, 1.979), (.64, 2.06)], .046, -.046)
-# The hinge pins bridge the gap between the leaf and the jamb. Turn the
-# end of the brass lever back towards the plate.
+# Fold each hinge strap and barrel in one profile, bridging the gap
+# between the leaf and the jamb. Turn the brass lever back to the plate.
 for z in (.39, 1.84):
-    board(fittings, -.72, z, .195, .089, .098, bevel=0)
-    bmesh.ops.create_cone(fittings, cap_ends=True, segments=6, radius1=.037,
-        radius2=.037, depth=.182, matrix=Matrix.Translation((-.725, -.039, z)))
+    loft(fittings, [[(x, y, z+h) for x, y in [
+        (-.82, .049), (-.82, -.066), (-.759, -.066), (-.725, -.097),
+        (-.691, -.066), (-.622, -.066), (-.622, .049)]] for h in (-.056, .056)])
 board(fittings, .673, 1.068, .175, .245, .094, at=-.04, bevel=0)
 rail(gate_trim, [(.469, 1.05), (.51, 1.05), (.523, 1.10), (.693, 1.10),
                  (.693, 1.146), (.49, 1.146)], .077, -.119)
@@ -2260,14 +2262,19 @@ def courtside_models():
                       for w, h, y in [(.29, .725, .069), (.29, .725, -.069),
                                       (.205, .625, -.069), (.166, .574, -.033)]])
         board(railcap, side*1.128, 1.49, .609, .073, .175, bevel=0)
+        # Echo the wire diamonds with a brass line in each painted recess.
+        outer, inner = [[railcap.verts.new((side*1.128+x, -.037, .76+z))
+                         for x, z in [(0, -h), (w, 0), (0, h), (-w, 0)]]
+                        for w, h in [(.115, .508), (.087, .375)]]
+        for j in range(4):
+            railcap.faces.new((outer[j-1], outer[j], inner[j], inner[j-1]))
         # Run the outside stiles into the wider section of the eave.
         band(screen, side*1.395, 1.12, .075, 2.24, .108)
     # Fold the roof down to a brass drip edge. Keep the projection within
     # the original eaves so the same canopy clears the court windscreen.
     courses(screen, [(2.16, -1.388, 1.388, -.243, .09),
-                     (2.244, -1.438, 1.438, -.342, .09),
-                     (2.28, -1.438, 1.438, -.342, .09),
-                     (2.38, -1.31, 1.31, -.122, .056)])
+                     (2.245, -1.438, 1.438, -.342, .09),
+                     (2.38, -1.21, 1.21, -.122, .056)])
     courses(railcap, [(2.203, -1.411, 1.411, -.297, .082),
                       (2.242, -1.45, 1.45, -.373, .082),
                       (2.261, -1.45, 1.45, -.373, .082)])

@@ -7,12 +7,14 @@ export function focusFirstResult(list: HTMLElement | null, selector: string) {
   first?.scrollIntoView({block:'start'});
 }
 
-export function DirectorySearch({id, label, value, onChange, onSearch, className = 'search-box', placeholder = label}: {
+export function DirectorySearch({id, label, value, onChange, onSearch, jump, className = 'search-box', placeholder = label}: {
   id: string; label: string; className?: string; placeholder?: string; value: string; onChange: (value: string) => void;
   onSearch?: () => void;
+  jump?: {count:number; text:string; label:string};
 }) {
   const input = useRef<HTMLInputElement>(null);
-  return <div className={className}>
+  const clear = useRef<HTMLButtonElement>(null);
+  const field = <div className={className}>
     <Icon name="search" size={18}/>
     <input id={id} ref={input} type="search" aria-label={label} placeholder={placeholder}
       value={value} onChange={event => onChange(event.target.value)}
@@ -20,12 +22,25 @@ export function DirectorySearch({id, label, value, onChange, onSearch, className
       onKeyDown={event => {
         if (!onSearch || event.key !== 'Enter' || event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
+        // Keep the query and zero count together above the fold on short sheets.
+        if (jump?.count === 0 && clear.current) {
+          clear.current.focus({preventScroll:true});
+          clear.current.scrollIntoView({block:'nearest'});
+          return;
+        }
         onSearch();
       }}/>
-    {value && <button aria-label="Clear search" className="clear-search" onClick={() => {
+    {value && <button ref={clear} aria-label="Clear search" className="clear-search" onClick={() => {
       onChange('');
       input.current?.focus({preventScroll:true});
     }}><Icon name="close" size={16}/></button>}
+  </div>;
+  if (!jump) return field;
+  return <div className="court-search-line">
+    {field}
+    <button className="jump-to-courts" disabled={!jump.count} aria-label={jump.label} onClick={onSearch}>
+      {jump.text} {jump.count > 0 && <Icon name="arrow" size={15} style={{rotate:'90deg'}}/>}
+    </button>
   </div>;
 }
 

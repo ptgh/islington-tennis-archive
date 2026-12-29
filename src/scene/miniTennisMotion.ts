@@ -169,12 +169,12 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // Give groundstrokes another beat to extend towards the target before
   // the elbows fold across the chest. Keep the initial contact speed.
   const lob=!serving && stroke==='lob'
-  const duration=serving?.4:punch?.26:stroke==='topspin'?.46:lob?.44:stroke==='drive'?.43:.39
+  const duration=serving?.4:punch?.26:stroke==='topspin'?.49:lob?.44:stroke==='drive'?.43:.39
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
-  // A drop stays compact, but needs a longer transition from the low
-  // finish to the upright carry as the player starts back to centre.
+  // Let the drop soften earlier than a volley. The low finish needs
+  // more time to return to the upright carry as the feet change direction.
   const drop=punch && stroke==='drop'
   const sliceRecovery=serving?.55:.32
   // Give the frame time to come off the far shoulder while the player
@@ -183,7 +183,7 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
   // Lift a lob over a longer arc and start relaxing the arm on the way up.
-  const recover=drop?.68:punch?.62:lob?.35:stroke==='slice'?sliceRecovery:drive?.51:.72
+  const recover=drop?.50:punch?.62:lob?.35:stroke==='slice'?sliceRecovery:drive?.47:.72
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
@@ -308,7 +308,8 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   if(open)bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
   // Keep the bevel through the cut and unwind as the elbow folds.
-  const grip=open?smoothstep(weight,0,.85):smoothstep(weight,.14,.76)
+  // Keep unwinding all the way to ready after the higher topspin finish.
+  const grip=open?smoothstep(weight,0,.85):smoothstep(weight,stroke==='topspin'?0:.14,.76)
   // The forearm can almost line up with the handle on a low slice.
   // Give its direction around the shaft equal weight as the arm folds.
   if(stroke==='slice' && grip>0 && grip<1){
@@ -444,6 +445,7 @@ export function createSteps(){
             foot.pitch=Math.sign(foot.pitch)*Math.max(0,Math.abs(foot.pitch)-dt*6)
             continue
           }
+          const anchorX=foot.x-dx,anchorZ=foot.z-dz,heading=foot.yaw
           if(!moving || !foot.air){
             const supported=release?0:Math.max(0,1-(t-ground)/(cadence*dt))
             foot.x-=dx*supported
@@ -459,8 +461,10 @@ export function createSteps(){
           const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
           // On a retreat the next stride can pull a descending shoe
           // backwards even at constant speed. Set its mark before landing.
-          const settle=release?0:smoothstep(foot.air,.76,.995)*Math.max(smoothstep(pace-run,0,.18),smoothstep(-forward,0,.45))
-          const anchorX=foot.x-dx,anchorZ=foot.z-dz,heading=foot.yaw
+          const land=smoothstep(foot.air,.76,.995)*Math.max(smoothstep(pace-run,0,.18),smoothstep(-forward,0,.45))
+          // Finish pushing through the toe before drawing the leg forward.
+          const push=(1-smoothstep(u,0,.16))*(1-smoothstep(foot.fromLift,0,.02))
+          const settle=release?0:Math.max(land,push)
           swingTo(foot,foot.side*track+reach*lateral*(1-cut),
             -foot.side*width*Math.sin(turn)*(1-cut)+reach*forward,turn+foot.side*.12,
             u,.037+.105*pace,dt,lag*lateral,lag*forward)

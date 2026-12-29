@@ -45,10 +45,13 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
   const coaching=section==='coaching';
   const matches=matchingServices(section,filters,venueId);
   const inputId=coaching?'coach-search':'gear-search';
+  const count=`${matches.length} ${coaching?(matches.length===1?'coaching option':'coaching options'):(matches.length===1?'shop or service':'shops & services')}`;
   return <>
     <div className="directory-heading court-heading"><h1 tabIndex={-1}>{coaching?'Find coaching':'Tennis gear'}</h1></div>
     <div className="directory-tools service-tools">
       <DirectorySearch id={inputId} label={coaching?'Search coaches, courts or skills':'Search shops, services or areas'}
+        placeholder={coaching?'Coach or skill':'Shop or service'}
+        jump={{count:matches.length,text:`${matches.length} ${matches.length===1?'result':'results'}`,label:`Show ${count}`}}
         value={filters.search} onChange={search=>onFilters({...filters,search})} onSearch={()=>focusFirstResult(list.current,'.court-row')}/>
       {coaching&&<SelectField label="Coaching focus" value={filters.level} onChange={level=>onFilters({...filters,level})}
         options={coachingOptions}/>}
@@ -58,7 +61,7 @@ export function HubDirectory({section,onService,onRoute,onRacquets,venueId,onCle
       </button>}
     </div>
     <div className="results-heading">
-      <span role="status">{matches.length} {coaching?(matches.length===1?'coaching option':'coaching options'):(matches.length===1?'shop or service':'shops & services')}</span>
+      <span role="status">{count}</span>
       {(filters.search.trim()||filters.level||venueId)&&<button className="text-button" onClick={()=>{
         onFilters({search:'',level:''});
         onClearVenue();

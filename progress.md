@@ -405,3 +405,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - A small thumb wobble against a placement limit now returns to the chosen line. Deliberate reversals still move on the first pixel. The sound button shows a pending start for up to 900 ms before offering a retry. Checked Web Audio output, blocked startup and failed sample decoding in mobile browser emulation.
 - Rebuilt the 220-triangle bench in Blender with curved arms, tapered inlays and a brass tennis ball. The borough and Mini tennis use the same geometry.
 - Unmatched On tour searches keep the query and focus the zero count and Reset. The field moved 1 px instead of 58–64 px at the two short landscape sizes tested in WebKit. Checked nine layouts in each of WebKit and Chromium. Production build and 572 tests passed.
+
+## 29 December 2026 · Topspin, drop shots and park gates
+- Both players hold the push-off a little longer and relax through the finish on drives, topspin and drop shots. Peak hitting-hand rotation after a topspin forehand fell from 16.4° to 13.5° per frame at 60 fps. Player positions, ball, targets, landings and scores matched across 11,748 frames from 92 local returns.
+- A final nudge on the small aiming court keeps the other axis steady through minor lift drift, including after diagonal steering. Checked deliberate diagonals, both sides and six shot choices.
+- Rebuilt the shared park gate in Blender with arched trim, diamond inlays, a tapered canopy and folded hinges. The bounds and 420-triangle budget are unchanged. Two exports matched byte for byte.
+- Courts, Coaching and Gear keep the count and Clear within reach after an unsuccessful search. Coaching and Gear now jump to results like Courts. Checked all three in seven layouts each in WebKit and Chromium. The production build and all 573 tests passed.

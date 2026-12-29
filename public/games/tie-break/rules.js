@@ -51,14 +51,18 @@ export function moveDrag(drag, point, side, pointer) {
     if (drag.still) drag.thumb = drag.start.touchHeight ? {
       x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
     } : undefined;
-    // Keep a final nudge along the active inset axis without letting
-    // lift drift engage the other axis at full speed.
-    if (lifting && drag.thumb?.along && Math.abs(x-drag.x)<DRAG_THRESHOLD) {
-      x = drag.x;
-      point = {...point,y:drag.start.y};
-    } else if (lifting && drag.thumb?.across && Math.abs(y-drag.y)<DRAG_THRESHOLD) {
-      y = drag.y;
-      point = {...point,x:drag.start.x};
+    // After a diagonal drag both axes are at full speed. Use the final
+    // nudge to distinguish deliberate steering from drift on release.
+    if (lifting && !drag.still && drag.start.relative && drag.start.touchHeight) {
+      const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
+      const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
+      if (!across && (along || drag.thumb?.along)) {
+        x = drag.x;
+        point = {...point,y:drag.start.y};
+      } else if (!along && (across || drag.thumb?.across)) {
+        y = drag.y;
+        point = {...point,x:drag.start.x};
+      }
     }
     drag.still = false;
     drag.x = x;
