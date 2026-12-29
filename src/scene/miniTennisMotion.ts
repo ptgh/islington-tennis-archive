@@ -168,7 +168,8 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   const punch=!serving && (stroke==='volley'||stroke==='drop')
   // Give groundstrokes another beat to extend towards the target before
   // the elbows fold across the chest. Keep the initial contact speed.
-  const duration=serving?.4:punch?.26:stroke==='topspin'?.46:stroke==='drive'?.43:.39
+  const lob=!serving && stroke==='lob'
+  const duration=serving?.4:punch?.26:stroke==='topspin'?.46:lob?.44:stroke==='drive'?.43:.39
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
@@ -181,7 +182,8 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   const drive=!serving && (stroke==='drive' || stroke==='topspin')
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
-  const recover=drop?.68:punch?.62:stroke==='lob'?.46:stroke==='slice'?sliceRecovery:drive?.51:.72
+  // Lift a lob over a longer arc and start relaxing the arm on the way up.
+  const recover=drop?.68:punch?.62:lob?.35:stroke==='slice'?sliceRecovery:drive?.51:.72
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
@@ -316,12 +318,20 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   return wrist.lerp(bevel.applyQuaternion(frame),cut?Math.sqrt(grip):grip)
 }
 
-export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number) {
+export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number,stroke?:string) {
   if(side===1)bevel.set(0,-.88,-.48)
   else bevel.set(0,1,-.08)
   // The upper hand travels back up the handle during recovery. Keep
   // the heel on its bevel until the fingers begin to release.
-  if(side<0)support=Math.sqrt(support)
+  if(side<0){
+    // On a lob the elbow drops under the handle. Unwind the palm
+    // with that movement, before the forearm lines up with the shaft.
+    if(stroke==='lob'){
+      const release=Math.max(0,1-support/.74)
+      return wrist.lerp(bevel.applyQuaternion(frame),1-release**1.5)
+    }
+    support=Math.sqrt(support)
+  }
   return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,.08,.85))
 }
 
@@ -368,8 +378,9 @@ function swingTo(foot:Shoe,x:number,z:number,yaw:number,t:number,height:number,d
   foot.x+=dx*rate
   foot.z+=dz*rate
   foot.yaw+=MathUtils.clamp(lerp(foot.fromYaw,yaw,w)-foot.yaw,-dt*15,dt*15)
-  // An interrupted recovery already has some clearance.
-  foot.lift=foot.fromLift*(1-w)+Math.max(0,height-foot.fromLift)*arc
+  // While braking, carry the airborne foot over the court until it
+  // clears the other leg. Finish on the same beat without lifting twice.
+  foot.lift=foot.fromLift*(1-w*w)+Math.max(0,height-foot.fromLift)*arc
   foot.pitch=foot.fromPitch*(1-w)+height*arc*(4.5-6*t)
   foot.air=t<1-1e-8?t:0
 }

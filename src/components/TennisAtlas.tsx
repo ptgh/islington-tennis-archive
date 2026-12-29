@@ -446,7 +446,6 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   // Filtering replaces the map and event above the diary. Keep the controls
   // at the same height while typing or changing the selection.
   const calendar=useRef<HTMLElement>(null);
-  const showResults=()=>focusFirstResult(calendar.current,'.atlas-event-list > button');
   const diaryTop=useRef<number|undefined>(undefined);
   function filterDiary(change:()=>void){
     diaryTop.current=calendar.current?.getBoundingClientRect().top;
@@ -484,6 +483,13 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   const listed=view==='season'?searchTournaments(inMonth,tourQuery):[];
   const resultCount=`${listed.length} ${listed.length===1?'event':'events'}`;
   const resetEmpty=listed.length===0&&(!!activeMonth||!!tourQuery.trim()||filter!=='all');
+  function showResults(){
+    if(!resetEmpty)return focusFirstResult(calendar.current,'.atlas-event-list > button');
+    // On short screens the empty message is below the filters. Keep the
+    // zero count, Reset and the editable query together after Search.
+    calendar.current?.querySelector<HTMLButtonElement>('.atlas-jump-events')?.focus({preventScroll:true});
+    calendar.current?.scrollIntoView({block:'start'});
+  }
   function resetDiary(){setTourQuery('');setMonth('');setFilter('all');}
   function restoreTour(){resetDiary();browseMap();}
   const diary=listed.length?tournamentCalendar(listed):null;

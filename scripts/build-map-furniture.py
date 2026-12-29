@@ -70,28 +70,34 @@ def back_point(along, up, depth):
 
 
 first = len(wood.verts)
-# Scallop the top rail around the brass plaque. Keep the outer shoulders
-# low under the towel and round the ends over the cast arms.
-rail(wood, [(-.92, -.058), (.92, -.058), (.92, .033), (.871, .078),
-            (.167, .047), (.073, .133), (-.073, .133),
-            (-.167, .047), (-.871, .078), (-.92, .033)], .045)
+# The flat crown frames a brass tennis ball. Drop the shoulders before
+# the towel and soften the ends over the cast arms.
+rail(wood, [(-.92, -.058), (.92, -.058), (.92, .012), (.847, .062),
+            (.167, .047), (.111, .133), (-.111, .133),
+            (-.167, .047), (-.847, .062), (-.92, .012)], .045)
 for v in list(wood.verts)[first:]:
     v.co = back_point(v.co.x, v.co.z, v.co.y)
-studs.faces.new([studs.verts.new(back_point(y, z, .0255)) for y, z in [
-    (-.123, .034), (-.075, .088), (.075, .088), (.123, .034),
-    (.075, -.019), (-.075, -.019)]])
+# Three pieces leave the timber visible through the curved seams.
+ball_cap = [(-.84, .54), (-.39, .91), (.39, .91), (.84, .54), (0, .28)]
+half_band = [(-1, 0), (-.91, .37), (-.34, .16), (.34, .16), (.91, .37)]
+seam_angle = Matrix.Rotation(-.52, 2)
+for panel in (ball_cap, [(-x, -y) for x, y in ball_cap],
+              half_band + [(-x, -y) for x, y in half_band]):
+    studs.faces.new([studs.verts.new(back_point(y, z+.037, .0255))
+                     for y, z in (seam_angle @ Vector(p) * .082 for p in panel)])
 for y in (-.68, .68):
-    for z in (0, -.135):
-        studs.faces.new([studs.verts.new(back_point(y+dy, z+dz, .0255))
-                         for dy, dz in [(-.017, 0), (0, .017), (.017, 0), (0, -.017)]])
+    # Taper a narrow brass inlay towards the centre.
+    left, right = (-.77, -.22) if y < 0 else (.22, .77)
+    studs.faces.new([studs.verts.new(back_point(x, z, .0255))
+                     for x, z in [(left, 0), (y, .018), (right, 0), (y, -.018)]])
     # Splay the feet below a single pointed arch.
     rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.315, .875),
                 (.373, .875), (.293, 0), (.222, 0), (.006, .327), (-.21, 0)], .065, y)
 # Cast arms turn down into the leading board. Their inner faces start
 # at 880 mm, beyond the courtside holdall, drinks flask and spare balls.
 for y in (-.898, .898):
-    rail(iron, [(-.217, .478), (-.26, .619), (-.238, .687), (-.174, .725),
-                (.267, .717), (.263, .677), (-.185, .653), (-.16, .478)], .036, y)
+    rail(iron, [(-.217, .478), (-.184, .609), (-.256, .677), (-.227, .733),
+                (.267, .717), (.263, .677), (-.122, .638), (-.16, .478)], .036, y)
 
 housing = model("housing", (.09, .14, .12), 1)
 fins = model("lampFins", (.26, .32, .28), 1)
@@ -3449,12 +3455,13 @@ for name, (mesh, bm) in parts.items():
             if abs(face.normal.z) > .99:
                 bm.faces.remove(face)
     if name in ("timber", "frame"):
-        # Omit seat undersides, iron feet and the ends of the armrests
+        # Omit seat and backrest undersides, iron feet and the ends of the armrests
         # embedded in the front seat board and middle backrest slat.
-        floor = .427 if name == "timber" else 0
+        bm.normal_update()
         for face in list(bm.faces):
             arm = name == "frame" and abs(face.calc_center_median().y) > .87
-            if (all(v.co.z < floor + .001 for v in face.verts) or
+            if ((name == "timber" and face.normal.z < -.98) or
+                    all(v.co.z < .001 for v in face.verts) or
                     arm and all(v.co.z < .48 or v.co.x > .26 for v in face.verts)):
                 bm.faces.remove(face)
     if bm is stack or bm is pot or bm is cap:

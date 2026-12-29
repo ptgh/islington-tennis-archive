@@ -1054,7 +1054,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         hand.position.copy(palm)
         if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+swing)
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
-        else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support)
+        else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support,stroke)
         else if(side===1 && !overhead && (cut || wing>0)){
           const grip=block || lob ? Math.max(prepare,meet+(lob?.72:.82)*finish) : meet+.82*finish+.8*wind
           singleGrip(direction,racket.quaternion,stroke,soft || ground ? Math.max(prepare,swing) : grip)

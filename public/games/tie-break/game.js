@@ -1368,6 +1368,11 @@ document.addEventListener('keydown', e => {
 /* ---------- sound ---------- */
 let audio = null, muted = true, noiseBuffer = null, effects = null;
 let previewBounce = false, ownsPlayback = false;
+let soundStart = null;
+function clearSoundStart() {
+  clearTimeout(soundStart);
+  soundStart = null;
+}
 function mediaPlayback(enable) {
   // Use the media channel only for explicitly enabled game audio. Some
   // phones silence default Web Audio even with media volume turned up.
@@ -1389,7 +1394,8 @@ function updateSound() {
   if (previewBounce && audio?.state === 'running' && !G.paused) muted = false;
   const active = !muted && !G.paused && audio?.state === 'running';
   const retry = (previewBounce || !muted) && !G.paused && !active;
-  const label = retry ? 'Retry sound' : muted ? 'Turn sound on' : 'Turn sound off';
+  if (!retry || audio?.state === 'closed') clearSoundStart();
+  const label = soundStart !== null ? 'Starting…' : retry ? 'Retry sound' : muted ? 'Turn sound on' : 'Turn sound off';
   muteButton.setAttribute('aria-label', label);
   muteButton.title = label;
   muteButton.querySelector('span').textContent = retry ? label : muted ? 'Sound off' : G.paused ? 'Paused' : 'Sound on';
@@ -1417,8 +1423,22 @@ function ensureAudio(preview = false) {
     }
     // Resume inside the gesture, including a newly suspended context and
     // Safari's interrupted state. A blocked request can stay pending.
-    audio.resume().then(updateSound, updateSound);
+    const resumed = audio.resume();
+    if (preview && audio.state !== 'running') {
+      // Don't prompt for a retry while the phone is opening its audio
+      // session. Bound the wait and ignore a previous tap's completion.
+      clearSoundStart();
+      const finish = () => {
+        if (soundStart !== timer) return;
+        clearSoundStart();
+        updateSound();
+      };
+      const timer = setTimeout(finish, 900);
+      soundStart = timer;
+      resumed.then(finish, finish);
+    } else resumed.then(updateSound, updateSound);
   } catch {
+    clearSoundStart();
     // Discard partial setup rather than exposing a running but silent context.
     if (opening && opening !== audio) opening.close().catch(() => {});
   }

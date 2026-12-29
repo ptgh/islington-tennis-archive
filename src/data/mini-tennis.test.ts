@@ -351,6 +351,28 @@ test('a fine wobble inside a placement limit cannot bias the next turn on the in
   }
 })
 
+test('a thumb wobble beyond a placement limit returns to the chosen line on the inset',()=>{
+  for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const style of ['serve','drop','lob','drive','topspin','slice']){
+    const unit=29/touchHeight,serve=style==='serve',start={x:5,y:0,inset:true,touchHeight}
+    for(const depth of [true,false])for(const direction of [-1,1]){
+      const target={...pointerTarget({x:depth?direction*20:-4,y:depth?-side:direction*20},serve,side,style),style}
+      const drag={start,target,still:true,x:0,y:0}
+      const axis=depth?'x':'y'
+      const move=(d:number)=>{
+        const dx=depth?8:-d*direction,dy=depth?d*direction:8
+        return moveDrag(drag,{...start,x:start.x+dy*unit,y:-dx*unit},side,
+          {clientX:dx,clientY:dy,pointerType:'touch',type:'pointermove'})[axis]
+      }
+      assert.equal(move(2),target[axis])
+      assert.equal(move(0),target[axis],'a clipped wobble must not pull a straight drag off the line')
+      assert.ok(Math.abs(move(-1)-target[axis]+direction*.05)<1e-6)
+      assert.equal(move(5),target[axis])
+      const step=depth && (serve || style==='drop' || style==='lob') ? .05 : .5*unit
+      assert.ok(Math.abs(move(4)-target[axis]+direction*step)<1e-6,'an engaged axis reverses immediately')
+    }
+  }
+})
+
 test('switching strokes while steering across the inset measures depth from the new preview',()=>{
   for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const sign of [-1,1]){
     const unit=29/touchHeight,start={x:5,y:0,inset:true,touchHeight}
@@ -2256,5 +2278,35 @@ test('a slice comes back to ready with the same grip roll at different elbow ang
     for(const weight of [.12,.38,.64,.85]){
       assert.ok(roll(.44,weight).angleTo(roll(1.3,weight))<1e-6);
     }
+  }
+});
+
+test('a braking step carries the trailing shoe clear before loading it on either side',()=>{
+  for(const fps of [30,60,120])for(const side of [-1,1]){
+    const step=createSteps();
+    const foot=step(0,0,0,0,false).feet.find(f=>f.side===-side)!;
+    let previous=0;
+    for(let i=1;i<=fps*.3;i++){
+      const t=i/fps;
+      step(t,side*Math.min(.2,t)*2.4,0,0,t>.2);
+      if(t>.2)assert.ok(foot.lift<=previous,'finish the step without bouncing');
+      if(i===fps*.2+fps/15)assert.ok(foot.lift>.02,'clear the court on the way across');
+      previous=foot.lift;
+    }
+    assert.equal(foot.lift,0,'still down in time for contact');
+  }
+});
+
+test('a lob lifts through the turn and lets the upper hand unwind before the elbow drops',()=>{
+  const mid=strokeTiming(.55,'lob',false);
+  assert.ok(mid.through>.4 && mid.through<.5 && mid.weight<1);
+  const frame=new Object3D();
+  frame.rotation.set(.2,.4,2.5);
+  const wrist=new Vector3(0,0,-1).applyQuaternion(frame.quaternion);
+  for(const side of [-1,1]){
+    const hand=(weight:number,stroke='lob')=>backhandGrip(wrist.clone(),frame.quaternion,side,weight,stroke);
+    assert.deepEqual(hand(1),hand(1,'drive'));
+    assert.deepEqual(hand(0),wrist);
+    assert.equal(hand(.25).distanceTo(wrist)<hand(.25,'drive').distanceTo(wrist),side<0);
   }
 });

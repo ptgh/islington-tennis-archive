@@ -153,6 +153,9 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-calendar{padding:29px 30px 20px;border-top:1px solid var(--line)}
 .atlas-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:18px}
 .atlas-jump-events,.atlas-back-to-filters{display:flex;align-items:center;gap:4px;min-height:44px;border-radius:12px;padding:0 7px;background:#e6ecdd;font-size:12px;font-weight:500}
+/* Reserve the Reset label so a missed search doesn't wrap the field mid-entry. */
+.atlas-jump-events{min-width:104px;justify-content:center}
+.atlas-jump-events:focus-visible{outline-offset:0}
 .atlas-jump-events:enabled:hover,.atlas-back-to-filters:hover{background:#dde6d5}
 .atlas-jump-events:disabled{background:transparent;color:#687967;cursor:default}
 .atlas-event-list>button:first-child{scroll-margin-top:6px}
@@ -479,7 +482,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
  .atlas-event-detail{padding-inline:14px}
  .atlas-calendar{padding:12px 10px}
  .atlas-calendar-heading{gap:6px}
- .atlas-calendar-heading h3{font-size:25px}
+ .atlas-calendar-heading h3{font-size:24px}
  .atlas-calendar-heading .atlas-filters button{padding-inline:6px}
  .atlas-calendar-heading .atlas-region:has(option:checked[value=""]){width:116px}
 }
@@ -488,7 +491,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
  .atlas-search{flex:1;min-width:270px}
 }
 @container atlas-body (width > 620px){
-  .atlas-search{flex:1 1 275px;min-width:0;max-width:315px}
+  .atlas-search{flex:1 1 255px;min-width:0;max-width:315px}
 }
 /* Fit the diary filters under the fixed menu in short phone landscapes. */
 @container atlas-body (530px <= width <= 760px) and (max-height:310px){
@@ -499,7 +502,7 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 }
 @container atlas-body (630px <= width <= 760px) and (max-height:310px){
   .atlas-calendar-heading h3{font-size:22px}
-  .atlas-search{flex-basis:184px;padding-inline:8px;gap:6px}
+  .atlas-search{flex-basis:176px;padding-inline:8px;gap:6px}
 }
 .park-links{display:flex;flex-wrap:wrap;gap:0 14px;justify-content:space-between}
 .park-calendars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}

@@ -37,8 +37,8 @@ export function dragTarget(start, point, target, side, fine = false) {
 // Allow for that rounding without rounding the actual placement.
 const DRAG_THRESHOLD = 3 - .0001;
 
-// Discard travel beyond the placement limits. A thumb coming back from
-// a corner should move the target on the first inward pixel. Keep the
+// Discard overtravel on engaged axes so a thumb coming back from
+// a corner moves the target on the first inward pixel. Keep the
 // original stroke, input surface and drag mode until the finger lifts.
 export function moveDrag(drag, point, side, pointer) {
   const previousY = drag.y;
@@ -64,20 +64,22 @@ export function moveDrag(drag, point, side, pointer) {
     drag.x = x;
     drag.y = y;
   }
-  const {start,target,thumb} = drag;
-  const spot = dragTarget(start,point,target,side,!!thumb);
-  if (start.relative || start.x >= 0) {
-    // Keep the quieter axis at fine speed until the thumb steers along it.
-    // Measure each turn from touchdown until that axis engages. Clamping a
-    // hidden full-speed wobble against a line would bias the next turn.
+  const {start,target} = drag;
+  const relative = start.relative || start.x >= 0;
+  const thumb = relative && drag.thumb;
+  // Restart depth at the new stroke's preview, preserving the width anchor.
+  if (thumb && target.style !== thumb.target.style) {
+    thumb.y = previousY;
+    thumb.start.x = start.x;
+    thumb.target = {...target,y:thumb.target.y};
+  }
+  // Measure fine adjustments from touchdown. Using a clipped position as
+  // the origin would pull a straight drag off the line after a wobble.
+  const spot = thumb ? dragTarget(thumb.start,point,thumb.target,side,true)
+                     : dragTarget(start,point,target,side);
+  if (relative) {
     if (thumb) {
-      // Restart the depth threshold where the new stroke was previewed.
-      // Pre-switch drift must neither engage nor delay depth steering.
-      if (target.style !== thumb.target.style) {
-        thumb.y = previousY;
-        thumb.start.x = start.x;
-        thumb.target = {...target,y:thumb.target.y};
-      }
+      // Once an axis engages, follow each movement for immediate reversals.
       const full = dragTarget(thumb.start,point,thumb.target,side);
       thumb.across ||= Math.abs(drag.x-thumb.x)>=DRAG_THRESHOLD;
       thumb.along ||= Math.abs(drag.y-thumb.y)>=DRAG_THRESHOLD;
