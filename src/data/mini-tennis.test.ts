@@ -1804,6 +1804,30 @@ test('a descending toss keeps the racquet moving as the server balances over the
   assert.ok(serveStep(2.93,.19).counter>.7);
 });
 
+test('both feet and the serving hand are already rising for the optional power tap',()=>{
+  const at=.62, contact=serveStep(2.98,0);
+  for(const fps of [30,60,75,120]){
+    const t=.46-1/fps;
+    const step=serveStep(2.98,t-at,t);
+    assert.ok(step.lift>contact.lift*.9 && step.toe===1);
+    assert.ok(step.counter>.25 && step.counter<contact.counter);
+    assert.ok(serveRise(t,at)>.82 && serveRise(t,at)<1);
+  }
+  // Short recorded tosses already know when to drive off the court.
+  for(const t of [.15,.26,.38,.45]){
+    assert.deepEqual(serveStep(2.98,t-.46,t),serveStep(2.98,t-.46));
+  }
+  for(const t of [0,.05,.19,.24,.31]){
+    assert.deepEqual(serveStep(2.98,t,t+at),serveStep(2.98,t));
+  }
+  const kick=strokeTiming(.59,'topspin',true);
+  for(const style of ['drive','slice']){
+    const flat=strokeTiming(.59,style,true);
+    assert.equal(flat.through,kick.through);
+    assert.ok(flat.weight>.8 && flat.weight<kick.weight,'start folding down before the kick');
+  }
+});
+
 test('assisted recovery waits for a jump serve to land without delaying a grounded shot',()=>{
   const server={serving:true,contact:{z:2.91},swing:.35};
   for(let tick=0;tick<50;tick++){

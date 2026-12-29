@@ -705,7 +705,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const wide=wideBackhand(wing,stroke,contactX)*meet
       const intercept=hit?contact:plan
       const elapsed=(person.swing-.35)*(state.match?.5:.3)
-      const serve=service && !b.held ? serveStep(b.z,b.t-strikeAt)
+      const serve=service && !b.held ? serveStep(b.z,b.t-strikeAt,b.t)
         : person.serving && hit && contact ? serveStep(contact.z,elapsed) : null
       const counter=serve?.counter??0
       const smash=stroke==='smash' && intercept ? smashStep(intercept.z,hit?elapsed:-until) : null
@@ -869,7 +869,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const setAngle=Math.PI/2+wing*(set-Math.PI/2)
       const active=service?1:hit?swing:prepare
       const roll=stroke==='topspin'?.28*wrap:0
-      const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,hit?1:meet),active)-roll-wing*dip
+      // Turn the frame up before the final extension of the serving arm.
+      const squareUp=service?rise+.55*rise*(1-rise):hit?1:meet
+      const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,squareUp),active)-roll-wing*dip
       // Let the head lag behind the hands on a backhand, especially
       // when stretching across the body for a running ball.
       const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? .18-pickup*(2-drive) : smash?-.84:-.42
@@ -1052,7 +1054,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         wrist.quaternion.setFromUnitVectors(up,direction.subVectors(elbow,palm).normalize())
         wrist.position.copy(palm).addScaledVector(direction,.057)
         hand.position.copy(palm)
-        if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+swing)
+        // Keep the heel of the hand on its bevel as the serve folds down.
+        if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+Math.sqrt(swing))
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support,stroke)
         else if(side===1 && !overhead && (cut || wing>0)){

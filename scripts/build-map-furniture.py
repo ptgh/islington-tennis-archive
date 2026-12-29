@@ -1203,21 +1203,33 @@ board(corbel, 0, -.732, .33, .115, .25)
 bezel = model("clockBezel", (.52, .35, .13), 58)
 faceplate = model("clockFace", (.89, .84, .69), 58)
 hands = model("clockHands", (.04, .12, .10), 58)
-sweep(bezel, [(0, 0, .98, 0), (0, .09, 1, 0), (0, .142, .932, 0),
-               (0, .142, .86, 0), (0, .09, .84, 0)], 32)
-sweep(faceplate, [(0, .091, .85, 0), (0, .10, .85, 0)], 32)
-sweep(hands, [(0, .104, .069, 0), (0, .16, .069, 0)], 8)
-for i in range(12):
-    start = len(hands.verts)
-    w, reach = (.047, .56) if i % 3 == 0 else (.028, .655)
-    rail(hands, [(-w, .10), (w, .10), (w, .119), (-w, .119)], .795-reach, (.795+reach)/2)
-    bmesh.ops.rotate(hands, cent=Vector(), matrix=Matrix.Rotation(i*tau/12, 3, 'Z'),
-                     verts=list(hands.verts)[start:])
-rail(hands, [(-.034, .107), (.034, .107), (.034, .13), (-.034, .13)], .60, .232)
-rail(hands, [(-.04, .119), (.407, .119), (.407, .14), (-.04, .14)], .091)
+_, covered_dial = sweep(bezel, [(0, 0, .98, 0), (0, .09, 1, 0), (0, .142, .932, 0),
+                                 (0, .142, .86, 0), (0, .09, .84, 0)], 32)
+# Only the front of the enamel shows under the lip. Spend the hidden
+# triangles on fine minute marks and a brass pin through the hand stack.
+faceplate.faces.new([faceplate.verts.new((.85*cos(tau*i/32), .85*sin(tau*i/32), .10)) for i in range(32)])
+pin_base, _ = sweep(bezel, [(0, .146, .048, 0), (0, .16, .038, 0)], 8)
+hub_base, _ = sweep(hands, [(0, .098, .087, 0), (0, .148, .087, 0)], 8)
+clock_ends = {bezel: [covered_dial, pin_base], hands: [hub_base]}
+clock_marks = set()
+for i in range(60):
+    turn = Matrix.Rotation(i*tau/60, 3, 'Z')
+    if i % 5:
+        outline = [(-.011, .752), (.011, .752), (.011, .801), (-.011, .801)]
+        clock_marks.add(hands.faces.new([hands.verts.new(turn @ Vector((x, y, .11))) for x, y in outline]))
+    else:
+        w, reach = (.054, .59) if i % 15 == 0 else (.035, .657)
+        outline = [(-w/2, reach), (w/2, reach), (w, .803), (-w, .803)]
+        base, _ = loft(hands, [[turn @ Vector((x, y, z)) for x, y in outline] for z in (.098, .119)])
+        clock_ends[hands].append(base)
 for piece in (bezel, faceplate, hands):
     bmesh.ops.rotate(piece, cent=Vector(), matrix=Matrix.Rotation(tau/4, 3, 'X'),
                      verts=list(piece.verts))
+# Short, broad hour hand below the counterweighted minute hand.
+rail(hands, [(-.11, -.027), (.215, -.053), (.292, -.085), (.455, 0),
+             (.292, .085), (.215, .053), (-.11, .027)], .017, -.112)
+rail(hands, [(-.04, -.15), (.04, -.15), (.023, .31), (.046, .375),
+             (0, .54), (-.046, .375), (-.023, .31)], .019, -.132)
 
 
 # Park court gates sit over the existing wire mesh. Keep the frame inside
@@ -3343,9 +3355,12 @@ for name, (mesh, bm) in parts.items():
     if name in ("lens", "busPanes", "wigmoreName", "yorkName", "coachPanes", "railScreen", "parkHoop", "parkCord",
                 "fanFeatures", "fanGlasses", "stopPost", "stopEnamel", "stopTrim", "rallyStrings", "gateSeams", "benchBrass",
                 "dormerGlass", "dormerVents", "dormerBars", "benchFlags", "planterLeaves", "planterSprigs",
-                "planterHearts", "planterBlooms"):
+                "planterHearts", "planterBlooms", "clockFace"):
         # These open surfaces are already wound towards the viewer.
         bm.normal_update()
+    elif bm is hands:
+        # Keep the printed minute marks front-facing when orienting the solid hands.
+        bmesh.ops.recalc_face_normals(bm, faces=[face for face in bm.faces if face not in clock_marks])
     elif bm in (cord, hoop):
         bm.normal_update()
         for face in bm.faces:
@@ -3376,6 +3391,8 @@ for name, (mesh, bm) in parts.items():
         bm.faces.remove(face)
     # Drop only the ends seated inside the metalwork.
     for face in net_ends.get(bm, ()):
+        bm.faces.remove(face)
+    for face in clock_ends.get(bm, ()):
         bm.faces.remove(face)
     if bm is fins:
         # The underside of each triangular rib is inside the casing.

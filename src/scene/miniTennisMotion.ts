@@ -176,26 +176,26 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // Let the drop soften earlier than a volley. The low finish needs
   // more time to return to the upright carry as the feet change direction.
   const drop=punch && stroke==='drop'
-  const sliceRecovery=serving?.55:.32
+  // A kick still travels out to the hitting side while the flatter
+  // serves have already started folding across the body.
+  const serveRecovery=stroke==='topspin'?.72:.5
   // Give the frame time to come off the far shoulder while the player
   // turns back towards the centre of the court.
   const drive=!serving && (stroke==='drive' || stroke==='topspin')
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
   // Lift a lob over a longer arc and start relaxing the arm on the way up.
-  const recover=drop?.50:punch?.62:lob?.35:stroke==='slice'?sliceRecovery:drive?.47:.72
+  const recover=serving?serveRecovery:drop?.50:punch?.62:lob?.35:stroke==='slice'?.32:drive?.47:.72
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
 
-// A power serve can leave at the apex. Be nearly extended by then, keeping
-// the final reach for contact. The replay also knows the actual strike time.
+// Bring the frame up before the optional power tap. Reserve the last
+// bit of extension for the falling toss on an automatic serve.
 export function serveRise(t:number,strikeAt:number) {
-  const load=Math.min(.32,strikeAt*.53)
-  // Keep reaching as the ball descends. The earlier part still leads
-  // so a second tap can meet the toss at its peak.
-  const early=smoothstep(t,load,Math.min(.455,strikeAt))
-  return lerp(early,smoothstep(t,load,strikeAt),.32)
+  const load=Math.min(.28,strikeAt*.53)
+  const early=smoothstep(t,load,Math.min(.45,strikeAt))
+  return lerp(early,smoothstep(t,strikeAt*.7,strikeAt),.12)
 }
 
 // Follow the toss up in one pass. A second, late backswing here would
@@ -247,7 +247,11 @@ export function elbowBend(previous:Vector3,arm:Vector3,preferred:Vector3,dt?:num
 
 // Seconds either side of impact, heights in court metres. Roll onto the
 // front toe before take-off and soften the front knee on landing.
-export function serveStep(height:number,t:number) {
+export function serveStep(height:number,t:number,tossTime=0) {
+  // On a long toss the legs have to be ready for a second tap near
+  // the apex. A replay with a known early strike needs no head start.
+  const strikeAt=tossTime-t
+  if(t<0)t*=1-.8*smoothstep(tossTime,.165,.475)*smoothstep(strikeAt,.46,.62)
   const high=smoothstep(height,2.54,2.9)
   const lift=high*4.905*Math.max(0,.213**2-(t+.024)**2)
   const toe=high*smoothstep(t,-.298,-.208)*(1-smoothstep(t,.105,.21))

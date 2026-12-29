@@ -411,3 +411,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - A final nudge on the small aiming court keeps the other axis steady through minor lift drift, including after diagonal steering. Checked deliberate diagonals, both sides and six shot choices.
 - Rebuilt the shared park gate in Blender with arched trim, diamond inlays, a tapered canopy and folded hinges. The bounds and 420-triangle budget are unchanged. Two exports matched byte for byte.
 - Courts, Coaching and Gear keep the count and Clear within reach after an unsuccessful search. Coaching and Gear now jump to results like Courts. Checked all three in seven layouts each in WebKit and Chromium. The production build and all 573 tests passed.
+
+## 29 December 2026 · Timing the serve
+- Both players push off and turn the racquet upright earlier on the toss. The serving hand stays on the bevel as the flat and slice finishes fold down and the kick travels out. Peak hand and racquet rotation at contact fell from 34° to 15.7° in one frame at 60 fps. The ball, targets, landings and scores matched across 1,872 frames from 24 local serves.
+- Two-player aiming clears the service-box target after a legal bounce and keeps it after a first fault. Reproduced and checked both servers with simulated controllers.
+- Rebuilt the shared enamel clock in Blender with minute marks, tapered hour indices, shaped hands and a brass centre pin. Two exports matched and the triangle count fell from 636 to 624.
+- On tour now brings the search controls and count back into view after Reset. Checked 54 cases across nine viewport sizes in WebKit and Chromium. The production build and all 574 tests passed.

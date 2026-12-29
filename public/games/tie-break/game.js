@@ -749,6 +749,8 @@ function land(b) {
     const inBox = far && Math.abs(b.x) <= SERVICE_X && Math.abs(b.y) <= COURT_Y && Math.sign(b.y) === -G.side;
     if (G.drill && !returning()) return scoreBounce(b, inBox);
     if (!inBox) fault('fault');
+    // Keep the controller's aim for a second serve, but start the rally centrally.
+    else if (G.twoPlayer) G.who[b.by].aimPoint = null;
     return;
   }
   if ((returning() || G.follow) && b.by === 0) return scoreBounce(b, far && Math.abs(b.x) <= COURT_X && Math.abs(b.y) <= COURT_Y);

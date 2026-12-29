@@ -446,14 +446,15 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   // Filtering replaces the map and event above the diary. Keep the controls
   // at the same height while typing or changing the selection.
   const calendar=useRef<HTMLElement>(null);
-  const diaryTop=useRef<number|undefined>(undefined);
+  const diaryTop=useRef<number|'start'|undefined>(undefined);
   function filterDiary(change:()=>void){
     diaryTop.current=calendar.current?.getBoundingClientRect().top;
     setWorld(false);
     change();
   }
   useLayoutEffect(()=>{
-    if(diaryTop.current!==undefined&&calendar.current&&contentRef.current){
+    if(diaryTop.current==='start')showDiaryFilters();
+    else if(diaryTop.current!==undefined&&calendar.current&&contentRef.current){
       contentRef.current.scrollTop+=Math.round(calendar.current.getBoundingClientRect().top-diaryTop.current);
     }
     diaryTop.current=undefined;
@@ -491,6 +492,12 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     calendar.current?.scrollIntoView({block:'start'});
   }
   function resetDiary(){setTourQuery('');setMonth('');setFilter('all');}
+  function resetDiaryFilters(){
+    // Reset can disappear below the fold. Return to the controls after the diary reflows.
+    diaryTop.current='start';
+    setWorld(false);
+    resetDiary();
+  }
   function restoreTour(){resetDiary();browseMap();}
   const diary=listed.length?tournamentCalendar(listed):null;
   const selected=listed.find(t=>t.id===eventId)??listed[0];
@@ -694,7 +701,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         </nav>
         <section ref={calendar} className="atlas-calendar" aria-label="Upcoming tournament calendar"><div className="atlas-calendar-heading"><div><span className="atlas-eyebrow">THE TENNIS DIARY</span><h3 id="atlas-diary" tabIndex={-1}>Tournament dates</h3></div>
           <button className="atlas-jump-events" disabled={!listed.length&&!resetEmpty} aria-label={resetEmpty?'0 events · Reset filters':`Show ${resultCount}`} onClick={()=>{
-            if(resetEmpty){filterDiary(resetDiary);return;}
+            if(resetEmpty){resetDiaryFilters();return;}
             showResults();
           }}>{resultCount} {resetEmpty?'· Reset':<Icon name="arrow" size={15} style={{rotate:'90deg'}}/>}</button>
           <select className="tennis-choice atlas-month" aria-label="Tournament month" value={activeMonth} onChange={e=>filterDiary(()=>setMonth(e.target.value))}>
@@ -715,7 +722,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           {(tourQuery.trim()||activeMonth||filter!=='all'&&events.length>0)&&<p role="status" className="atlas-search-count">{listed.length
             ? `${listed.length} of ${events.length} events · ${filters[filter]}`
             : 'No matches. Try another name or clear your filters.'}
-            {!resetEmpty&&<button onClick={()=>filterDiary(resetDiary)}>Reset</button>}
+            {!resetEmpty&&<button onClick={resetDiaryFilters}>Reset</button>}
           </p>}
           <div className="atlas-event-list">{listed.map((event,i)=>{
             const team=matchedTeam(event,tourQuery);
