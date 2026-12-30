@@ -190,14 +190,14 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // A kick still travels out to the hitting side while the flatter
   // serves have already started folding across the body.
   const serveRecovery=stroke==='topspin'?.72:.5
-  // Give the frame time to come off the far shoulder while the player
-  // turns back towards the centre of the court.
-  const drive=!serving && (stroke==='drive' || stroke==='topspin')
+  // Bring the frame off the far shoulder at the same time after
+  // impact on a long topspin loop as on a flat drive.
+  const driveRecovery=stroke==='topspin'?.41:stroke==='drive'?.47:.72
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
   // Start lifting a slice while the elbow is still extended so the
   // wrist has the rest of the cut to roll back to the ready bevel.
-  const recover=serving?serveRecovery:drop?.50:punch?.58:lob?.35:stroke==='slice'?.24:drive?.47:.72
+  const recover=serving?serveRecovery:drop?.50:punch?.58:lob?.35:stroke==='slice'?.24:driveRecovery
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
@@ -349,6 +349,9 @@ export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:
       return wrist.lerp(bevel.applyQuaternion(frame),1-release**1.5)
     }
     support=Math.sqrt(support)
+    // As the high loop comes down, ease the guiding hand off its
+    // bevel over the full return to the throat of the racquet.
+    if(stroke==='topspin')return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,0,.88))
   }
   // Let the lower hand unwind as the frame wraps over the shoulder.
   // The upper hand still holds its bevel until the handle comes down.
@@ -488,7 +491,10 @@ export function createSteps(){
           // off its mark as the leg extends instead of dropping all support
           // the instant the stride crosses the release distance.
           const push=(1-smoothstep(u,.02,.16))*(1-smoothstep(foot.fromLift,0,.02))
-          const settle=release?push*(1-smoothstep(stretch,0,.09)):Math.max(land,push)
+          // A stretched leg can reach the release limit just before
+          // touchdown. Finish landing before choosing a new foothold.
+          const touchdown=foot.air>.9 ? 1-smoothstep(foot.lift,.003,.007) : 0
+          const settle=Math.max(touchdown,release?push*(1-smoothstep(stretch,0,.09)):Math.max(land,push))
           swingTo(foot,foot.side*track+reach*lateral*(1-cut),
             -foot.side*width*Math.sin(turn)*(1-cut)+reach*forward,turn+foot.side*.12,
             u,.037+.105*pace,dt,lag*lateral,lag*forward)

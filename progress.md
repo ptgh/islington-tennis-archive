@@ -448,3 +448,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Kept the London and On tour maps alongside the details in short landscape views and restored the club heading after a switch. Tested all 82 events at four widths. In the borough overview, shifted crowded numbers with a line back to the court and split overlapping touch areas between nearby dots. Hit-tested 59 marker centres across three layouts and visited Golden Lane Estate and Waterlow Park by touch.
 - Rebuilt the bench supports and folded towel in Blender. Repeat exports matched, with unchanged triangle counts and bounds.
 - The production build and all 597 tests passed. Visited each of the 25 venues in Chromium and checked the multi-court selectors against the map catalogue.
+
+## 30 December 2026 · Volley recovery and rotating the borough
+- Let each shoe land before it reaches for another step. The sampled left-handed volley showed 0.14 mm of horizontal travel at touchdown, down from 13.17 mm. The upper hand eased off the right-handed topspin backhand at a peak of 14.1 degrees per frame, down from 15.6 at 60 fps. Across 92 returns, player positions, targets, ball flight, landings and scores matched cca3b2c in all 11,748 sampled frames.
+- Kept small diagonal wobbles from engaging aim just before lift. All 70 simulated aiming cases and nine match groups passed. Start the park check in a morning time zone so that its simulated afternoon stays in daylight. Physical iPhone feel and speaker output remain unverified.
+- Repositioned crowded overview numbers while rotating the map. In two phone layouts across 65 angles each, 37 marker centres opened a different court before the change and none did afterwards. The fixed controls can still obscure locations during rotation. Both edge taps opened Golden Lane Estate.
+- Kept focused London club details visible across rotation. Checked all 82 On tour events at four sizes, both clubs and 25 map venues. Rebuilt the shared courtside holdall in Blender with a tapered grip end. Two exports matched with the same triangle count and bounds.
+- All 602 tests and the production build passed.

@@ -389,6 +389,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const siteLabelWidths=new Map<string,number>()
     const phoneLayout=window.matchMedia('(max-width:760px)')
     const pinSpace:MapLabelBox[]=[]
+    const overviewCentres:{x:number;y:number}[]=[]
     const sitePoints:{x:number;y:number;labelWidth:number;pin:HTMLButtonElement}[]=[]
     const viewSpace:{x:number;y:number}[]=[]
     const stationPoints:{x:number;y:number;labelWidth:number;element:HTMLDivElement}[]=[]
@@ -826,6 +827,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         else viewSpace.push(point)
       }
       pinSpace.length=0
+      overviewCentres.length=0
       const showSiteNames=camera.zoom>=1.4
       if(runtime.locatedPlace)project(geoPosition(runtime.locatedPlace.lat,runtime.locatedPlace.lng).setY(destinationLabelHeight(runtime.locatedPlace)),placeRef.current,true,8)
       const labelBottom=width<=760&&height>=540&&height<=660?134:LABEL_CLEAR_BOTTOM
@@ -869,12 +871,15 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const pin=markerRefs.current.get(venue.id)
         const point=project(world.anchors.get(venue.id)!,pin,runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
         if(!point||!pin)continue
-        const shift=showSiteNames?0:overviewPinShift(width,point.x,point.y,sitePoints)
-        pin.toggleAttribute('data-offset',!!shift)
-        if(shift)pin.style.setProperty('--pin-shift',shift.toFixed(1))
-        else pin.style.removeProperty('--pin-shift')
+        const {shift,lift}=showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres)
+        const x=point.x+shift,y=point.y-lift
+        if(!showSiteNames)overviewCentres.push({x,y:y-22})
+        pin.toggleAttribute('data-offset',!!(shift||lift))
+        if(shift||lift){
+          pin.style.setProperty('--pin-shift',shift.toFixed(1))
+          pin.style.setProperty('--pin-lift',lift.toFixed(1))
+        }
         if (runtime.showTransit||showSiteNames) {
-          const x=point.x+shift,y=point.y
           // Include the next-free chip on whichever side the pin actually uses.
           const chip=pin.querySelector('.town-pin__free') ? 104 : 0
           const left=pin.hasAttribute('data-tight-right') || (phoneLayout.matches && !pin.hasAttribute('data-tight-left'))

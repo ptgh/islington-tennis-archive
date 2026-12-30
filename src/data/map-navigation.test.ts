@@ -36,16 +36,39 @@ test('the Barbican overview pin clears the Golden Lane dot without pushing the n
   for(const [width,x,y,dx,dy] of [[390,114,597,15,-17],[320,116,430,8,-8],[1296,528,670,22,-26]]){
     for(const side of [1,-1]){
       const dot={x:x+side*dx,y:y+dy}
-      const shift=overviewPinShift(width,x,y,[dot])
+      const {shift}=overviewPinShift(width,x,y,[dot])
       assert.ok(Math.abs(x+shift-dot.x)>=30)
       assert.ok(Math.abs(shift)<=24)
-      assert.equal(overviewPinShift(width,x,y,[]),0)
-      assert.equal(overviewPinShift(width,x,y,[{...dot,y:y+27}]),0)
-      assert.equal(overviewPinShift(width,x,y,[{...dot,x:x+38}]),0)
+      assert.deepEqual(overviewPinShift(width,x,y,[]),{shift:0,lift:0})
+      assert.deepEqual(overviewPinShift(width,x,y,[{...dot,y:y+27}]),{shift:0,lift:0})
+      assert.deepEqual(overviewPinShift(width,x,y,[{...dot,x:x+38}]),{shift:0,lift:0})
     }
   }
-  assert.ok(overviewPinShift(390,24,500,[{x:38,y:484}])>=-2)
-  assert.ok(overviewPinShift(390,366,500,[{x:353,y:484}])<=2)
+  assert.ok(overviewPinShift(390,24,500,[{x:38,y:484}]).shift>=-2)
+  assert.ok(overviewPinShift(390,366,500,[{x:353,y:484}]).shift<=2)
+})
+
+test('the Barbican number arcs over Golden Lane instead of flipping sides at alignment',()=>{
+  let previous=0
+  for(let dx=-32;dx<=32;dx++){
+    const {shift,lift}=overviewPinShift(390,180,600,[{x:180-dx,y:580}])
+    assert.ok(Math.abs(shift-previous)<=3)
+    assert.ok(Math.max(Math.abs(dx+shift),Math.abs(2+lift))>22)
+    previous=shift
+  }
+})
+
+test('a blocked escape at the edge or in a cluster keeps the other centres tappable',()=>{
+  for(const [width,x,y,dots,placed] of [
+    [390,368,314,[{x:348,y:293}],[]],
+    [320,228,405,[{x:227,y:417},{x:268,y:399}],[{x:192,y:383}]],
+    [320,136,237,[{x:135,y:224},{x:138,y:228},{x:123,y:226},{x:182,y:226}],[]],
+  ] as const){
+    const {shift,lift}=overviewPinShift(width,x,y+22,dots,placed)
+    assert.ok(x+shift>=22 && x+shift<=width-22)
+    for(const other of [...dots,...placed])
+      assert.ok(Math.max(Math.abs(x+shift-other.x),Math.abs(y-lift-other.y))>22)
+  }
 })
 
 test('crowded overview dots share the gap and retain the outer side of each touch target',()=>{

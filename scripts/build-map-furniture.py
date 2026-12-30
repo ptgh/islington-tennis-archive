@@ -613,10 +613,10 @@ straps = model("bagStraps", (.06, .11, .13), 20)
 piping = model("bagPiping", (.9, .76, .45), 20)
 
 
-def bag_ring(y, half_width, height):
-    return [(-.171, y, .483), (-.035-half_width, y, height-.098),
-            (-.101, y, height), (.031, y, height),
-            (-.035+half_width, y, height-.098), (.107, y, .483)]
+def bag_ring(y, half_width, height, crown=.066, base=.139):
+    return [(-.032-base, y, .483), (-.035-half_width, y, height-.098),
+            (-.035-crown, y, height), (-.035+crown, y, height),
+            (-.035+half_width, y, height-.098), (-.032+base, y, .483)]
 
 
 def bag_band(mesh, a, b):
@@ -632,8 +632,10 @@ for y in (-.675, -.615, -.345, -.285):
     # Splay the straps from the handle towards the heel of the bag.
     spread = .144 if y < -.48 else -.144
     sections.append([(x, at+spread*(z-.792), z) for x,at,z in bag_ring(y, .176, .792)])
-for end, sign in [(-.84, -1), (-.12, 1)]:
-    edge = [(x, y-sign*.18*(z-.483), z) for x,y,z in bag_ring(end, .159, .732)]
+# A full racquet head at the armrest, narrowing towards the grip.
+for ring, sign in [(bag_ring(-.84, .171, .767, .093), -1),
+                   (bag_ring(-.12, .11, .65, .045, .093), 1)]:
+    edge = [(x, y-sign*.18*(z-.483), z) for x,y,z in ring]
     straps.faces.new([straps.verts.new(p) for p in edge[::sign]])
     sections.insert(0 if sign < 0 else len(sections), edge)
 for i, (a,b) in enumerate(zip(sections, sections[1:])):

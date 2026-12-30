@@ -46,11 +46,13 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
   // vertical axis. In the diagonal view a straight drag steers both axes.
   const aligned = baseline || drag.start.touchHeight;
   if (pointer) {
-    // A thumb can drift a couple of CSS pixels on lift, enough to move
-    // the inset target visibly. Keep every live adjustment once moving.
+    // A tap can report a small diagonal wobble either before or at lift.
+    // Use the same threshold for both, keeping every move once engaged.
     let {clientX:x,clientY:y} = pointer;
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
-    if ((drag.still || lifting) && Math.hypot(x-drag.x,y-drag.y)<DRAG_THRESHOLD) return;
+    const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
+    const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
+    if ((drag.still || lifting) && !across && !along) return;
     if (drag.still) drag.thumb = drag.start.touchHeight ? {
       x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
     } : undefined;
@@ -61,11 +63,6 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
       // A quick tap can lift before the first move. Anchor it at the
       // press, or at the new touch position after a phone rotation.
       const last = drag.still ? drag.start : drag.lastPoint ?? drag.start;
-      const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
-      const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
-      // A small diagonal lift can exceed the radial threshold even
-      // when neither axis has moved far enough to change the selection.
-      if (!across && !along) return;
       if (aligned && !across) {
         x = drag.x;
         point = {...point,y:last.y};

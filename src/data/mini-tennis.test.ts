@@ -487,6 +487,20 @@ test('quick inset releases without a move event steady the tap but retain delibe
   }
 })
 
+test('the first diagonal thumb wobble holds the tap until one axis engages',()=>{
+  for(const touchHeight of [undefined,72,113])for(const startX of [-7,5])for(const side of [-1,1]){
+    const start={x:startX,y:-side,touchHeight},target={x:-7,y:-side,serve:false}
+    const drag={start,target,still:true,x:0,y:0}
+    const move=(d:number)=>moveDrag(drag,{...start,x:start.x+d*.1,y:start.y-side*d*.1},side,
+      {clientX:side*d,clientY:d,pointerType:'touch',type:'pointermove'})
+    assert.equal(move(2.5),undefined)
+    assert.equal(move(-2.9),undefined)
+    const turn=move(3)
+    assert.ok(turn.x>target.x)
+    assert.ok(move(2).x<turn.x,'one pixel still steers once engaged')
+  }
+})
+
 test('touch release ignores small wobble on both views and keeps diagonal court turns intact',()=>{
   for(const side of [-1,1])for(const serve of [true,false])for(const relative of [true,false]){
     const target={x:serve?-4:-7,y:-2*side,serve}
@@ -2297,6 +2311,44 @@ test('the shoe holds its mark through landing and push-off during a diagonal ret
     assert.ok(starts>40 && drift/starts<limit,`limit first-frame drift at ${fps} fps`);
   }
 });
+
+test('the last few millimetres of a recovery stride settle vertically even at full stretch',()=>{
+  for(const fps of [30,60,75,120])for(const side of [-1,1]){
+    let count=0
+    for(const angle of [.8,1.2,1.32])for(const speed of [3.3,4.2]){
+      const step=createSteps(),feet=step(0,0,0,0,false).feet
+      let tick=0,x=0,z=0
+      for(let frame=1;frame<=fps;frame++){
+        const marks=feet.map(f=>({x:x+f.x,z:z+f.z,air:f.air,lift:f.lift}))
+        for(;tick<Math.floor(frame*150/fps);tick++){
+          const d=speed*Math.min(1,tick/45)/150
+          x+=side*d*Math.sin(angle)
+          z-=d*Math.cos(angle)
+        }
+        step(tick/150,x,z,0,false)
+        feet.forEach((foot,i)=>{
+          const last=marks[i]
+          if(last.air>.95 && last.lift<.003 && !foot.air){
+            assert.ok(Math.hypot(x+foot.x-last.x,z+foot.z-last.z)<.004,'avoid sliding to a new mark at touchdown')
+            count++
+          }
+        })
+      }
+    }
+    assert.ok(count>0)
+  }
+})
+
+test('topspin eases off the shoulder with the upper hand still guiding the handle',()=>{
+  const mid=strokeTiming(.62,'topspin',false)
+  assert.ok(mid.weight>.91 && mid.weight<.95,'keep the loop high and start the return before the elbow folds')
+  const frame=new Object3D(),wrist=new Vector3(0,0,-1)
+  const palm=(support:number)=>backhandGrip(wrist.clone(),frame.quaternion,-1,support,'topspin')
+  assert.deepEqual(palm(.8),palm(1))
+  assert.ok(palm(.75).distanceTo(palm(1))>0)
+  assert.ok(palm(.005).distanceTo(wrist)>0)
+  assert.deepEqual(palm(0),wrist)
+})
 
 test('drops soften before volleys and topspin unwinds into the ready grip',()=>{
   assert.equal(strokeTiming(.45,'drop',false).weight,1);

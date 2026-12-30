@@ -3,17 +3,42 @@ import * as THREE from 'three';
 export type MapLabelBox = { left:number; right:number; top:number; bottom:number };
 type StationAnchor = { x:number; y:number; labelWidth:number };
 
-// A number sits in a 44px square above its geographic anchor. Keep the
-// nearest overview dot clear of that hit area, easing out as it leaves.
-export function overviewPinShift(width:number,x:number,y:number,sites:{x:number;y:number}[]){
-  let shift=0;
+type PinCentre = {x:number;y:number};
+
+// The 44px button is centred 22px above the geographic anchor. When a
+// dot passes directly underneath, arc over it instead of jumping 64px.
+export function overviewPinShift(width:number,x:number,y:number,sites:readonly PinCentre[],placed:readonly PinCentre[]=[]){
+  const {clamp,smoothstep}=THREE.MathUtils;
+  const centre=y-22;
+  let left=0,right=0;
   for(const site of sites){
-    const dx=x-site.x, dy=Math.abs(y-22-site.y);
-    if(Math.abs(dx)>=32 || dy>=42)continue;
-    const move=(32-Math.abs(dx))*(1-THREE.MathUtils.smoothstep(dy,30,42));
-    if(move>Math.abs(shift))shift=dx<0?-move:move;
+    const dx=x-site.x, dy=Math.abs(centre-site.y);
+    const gap=32-Math.abs(dx);
+    if(gap<=0 || dy>=32)continue;
+    const move=clamp(3*dx,-gap,gap)*(1-smoothstep(dy,22,32));
+    left=Math.min(left,move);
+    right=Math.max(right,move);
   }
-  return THREE.MathUtils.clamp(shift,Math.min(0,22-x),Math.max(0,width-22-x));
+  const shift=clamp(left+right,Math.min(0,22-x),Math.max(0,width-22-x));
+  let lift=0;
+  for(const site of sites){
+    const dx=Math.abs(x+shift-site.x),dy=centre-site.y;
+    if(dx>=32 || Math.abs(dy)>=30)continue;
+    // Tuck below a higher dot only when the leader still points down.
+    const move=(dy>8?dy-30:dy+30)*(1-smoothstep(dx,22,32));
+    if(Math.abs(move)>Math.abs(lift))lift=move;
+  }
+  // At the screen edge the first choice can land on a second court.
+  // Try nearby positions without moving any dot or previously placed pin.
+  const blocked=(u:number,v:number)=>
+    sites.some(p=>Math.abs(x+u-p.x)<23 && Math.abs(centre-v-p.y)<23) ||
+    placed.some(p=>Math.hypot(x+u-p.x,centre-v-p.y)<28);
+  if(blocked(shift,lift)){
+    for(const u of [0,16,-16,28,-28,40,-40])for(const v of [0,16,-16,32]){
+      if(x+u>=22 && x+u<=width-22 && centre-v>=22 && !blocked(u,v))return {shift:u,lift:v};
+    }
+  }
+  return {shift,lift};
 }
 
 // Bisect the gap on the side facing another dot. The 6px radius plus

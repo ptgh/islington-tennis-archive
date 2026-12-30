@@ -453,11 +453,11 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     resize.observe(map);
     return()=>resize.disconnect();
   },[view]);
-  // Rotation can move the diary by several screens when the map stacks.
+  // Rotation can move the diary or club details off screen when the map stacks.
   // Follow only the focused item the visitor was still looking at.
   useEffect(()=>{
     const content=contentRef.current;
-    if(!content||view!=='season')return;
+    if(!content||(view!=='season'&&view!=='london'))return;
     let width=content.offsetWidth,visible:Element|null=null;
     const visibility=new IntersectionObserver(([entry])=>{
       visible=entry.isIntersecting?entry.target:null;
@@ -472,8 +472,8 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
       width=content.offsetWidth;
       if(!visible||visible!==document.activeElement||(window.visualViewport?.scale??1)!==1)return;
       if(visible.id==='atlas-diary')calendar.current?.scrollIntoView({block:'start'});
-      else if(visible.matches('.atlas-event-detail h3')){
-        visible.closest('.atlas-event-detail')?.scrollIntoView({block:'start'});
+      else if(visible.matches('.atlas-event-detail h3,.atlas-club-detail h3')){
+        visible.closest('.atlas-event-detail,.atlas-club-detail')?.scrollIntoView({block:'start'});
         visible.scrollIntoView({block:'nearest'});
       }
       else visible.scrollIntoView({block:'center'});
