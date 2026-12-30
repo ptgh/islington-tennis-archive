@@ -1,4 +1,6 @@
-import { boroughCourts, containsPoint, roofBounds, type BoroughCell, type GeoFeature } from './boroughGeometry.ts'
+import { boroughBounds, boroughCourts, boroughGeography, containsPoint, roofBounds, westernLimit, type BoroughCell, type GeoFeature } from './boroughGeometry.ts'
+import { boroughAmenities } from '../data/boroughAmenities.ts'
+import { projectPoint } from './courtGeometry.ts'
 import {connectRoadRun,sampleRoadRun} from './connectedRoadRuns.ts'
 import { boroughRoadProfile } from './boroughStreetEdges.ts'
 
@@ -23,6 +25,14 @@ function hullCutsEdge(x:number,z:number,dx:number,dz:number,a:number[],b:number[
 const RUN_CLEARANCE=.6
 const runSamples=(run:LifeRoute)=>Array.from({length:Math.ceil(run.length/.25)+1},(_,i)=>sampleRoadRun(run,i*.25))
 function runsConflict(a:LifeRoute,b:LifeRoute){const others=runSamples(b);return runSamples(a).some(p=>others.some(q=>Math.hypot(p.x-q.x,p.z-q.z)<RUN_CLEARANCE))}
+
+/** Include rounded street ends as well as the carriageway. A zero-length
+ * edge is a point obstacle such as a mapped tree trunk. */
+function nearEdge(x:number,z:number,{a,b,width}:{a:number[];b:number[];width:number},margin:number){
+ const dx=b[0]-a[0],dz=b[1]-a[1],px=x-a[0],pz=z-a[1]
+ const t=Math.max(0,Math.min(1,(px*dx+pz*dz)/(dx*dx+dz*dz||1)))
+ return (px-dx*t)**2+(pz-dz*t)**2<(width/2+margin)**2
+}
 
 /** Local collision buckets keep construction bounded even in dense source cells. */
 export function lifePaths(data:BoroughCell) {
@@ -76,6 +86,42 @@ export function lifePaths(data:BoroughCell) {
   return out
  }
  const roadUsers=select(false,10),cars=roadUsers.slice(0,6),cycles=roadUsers.slice(6,9),motors=roadUsers.slice(9,10),walkers=select(true,12)
+ // Long park paths often take every walking slot. Keep those runs and use
+ // a few separate pavements, away from junctions and roads with lamp posts.
+ function pavementWalks(){
+  const pavements:LifeRoute[]=[],occupied=new Set([...cars,...walkers].map(r=>r.sourceId))
+  const candidates=roadSegments.filter(r=>r.length>2&&!occupied.has(r.id)&&['residential','unclassified','living_street','tertiary','secondary','primary'].includes(r.kind))
+   .sort((a,b)=>b.length-a.length).slice(0,48)
+  if(!candidates.length)return pavements
+  // Imported street and rail segments belong to their midpoint cell and
+  // can reach a quarter of a cell either side, plus the carriageway width.
+  const span=boroughGeography.cellSize,reach=span/4-.5,{a,b}=candidates[0]
+  const ix=Math.floor((a[0]+b[0])/(2*span)),iz=Math.floor((a[1]+b[1])/(2*span))
+  const cx=(ix+.5)*span,cz=(iz+.5)*span,cell=ix+'_'+iz
+  const edges=[...data.roads,...data.railways].filter(f=>!boroughRoadProfile(f.kind).walking).flatMap(f=>
+   f.points.slice(1).map((b,i)=>({a:f.points[i],b,width:f.kind==='rail'?.3:boroughRoadProfile(f.kind).width})))
+  for(const stop of boroughAmenities.busStops)if(stop.cell===cell){
+   const p=projectPoint(stop.lng,stop.lat);edges.push({a:p,b:p,width:.14})
+  }
+  for(const t of data.trees)edges.push({a:t.points[0],b:t.points[0],width:.14})
+  for(const {a,b} of walkers)edges.push({a,b,width:.14})
+  for(const r of candidates){
+   if(pavements.length===4)break
+   if(occupied.has(r.id))continue
+   const offset=(r.width/2+.07)*(r.seed%2?1:-1)
+   const left=Math.min(r.a[0],r.b[0])-1,right=Math.max(r.a[0],r.b[0])+1
+   const top=Math.min(r.a[1],r.b[1])-1,bottom=Math.max(r.a[1],r.b[1])+1
+   if(left>cx+reach||right<cx-reach||top>cz+reach||bottom<cz-reach)continue
+   const nearby=edges.filter(({a,b})=>Math.max(a[0],b[0])>=left&&Math.min(a[0],b[0])<=right&&Math.max(a[1],b[1])>=top&&Math.min(a[1],b[1])<=bottom)
+   const safe=safeRun(r,.055,offset,(x,z)=>Math.abs(x-cx)<reach&&Math.abs(z-cz)<reach&&
+    z>boroughBounds.minZ+.1&&z<boroughBounds.maxZ-.1&&x>westernLimit(z)+.1&&x<boroughBounds.maxX-.1&&
+    !nearby.some(edge=>nearEdge(x,z,edge,.06)))
+   if(!safe||safe.length<1.6)continue
+   pavements.push(safe);occupied.add(r.id)
+   edges.push({a:safe.a,b:safe.b,width:.14})
+  }
+  return pavements
+ }
  const train=data.railways.flatMap(f=>f.points.slice(1).map((b,i)=>route(f.points[i],b,.3,hash(f.id)))).sort((a,b)=>b.length-a.length).slice(0,20).map(r=>safeRun(r,.22)).find((r):r is LifeRoute=>!!r&&r.length>6)??null
  const transportGrid=new Map<string,{a:number[];b:number[];width:number;length:number}[]>()
  for(const f of data.water.length?[...data.roads,...data.railways]:[])for(let i=1;i<f.points.length;i++){
@@ -122,10 +168,7 @@ export function lifePaths(data:BoroughCell) {
   if(best)waterRuns.push(best)
  }
  const foxes:LifeRoute[]=[],birds:{x:number;z:number;radius:number;seed:number}[]=[]
- const besideRoad=(x:number,z:number)=>roadSegments.some(r=>{
-  const dx=r.b[0]-r.a[0],dz=r.b[1]-r.a[1],t=Math.max(0,Math.min(1,((x-r.a[0])*dx+(z-r.a[1])*dz)/(r.length*r.length)))
-  return Math.hypot(x-r.a[0]-dx*t,z-r.a[1]-dz*t)<r.width/2+.13
- })
+ const besideRoad=(x:number,z:number)=>roadSegments.some(r=>nearEdge(x,z,r,.13))
  for(const park of data.parks.slice(0,60)){
   if(foxes.length&&birds.length>=2)break
   const bounds=roofBounds(park.points),seed=hash(park.id)
@@ -143,7 +186,7 @@ export function lifePaths(data:BoroughCell) {
    if(foxes.length&&birds.length>=2)break
   }
  }
- return {cars,cycles,motors,walkers,train,boats:waterRuns.slice(0,1),foxes,birds}
+ return {cars,cycles,motors,walkers,pavements:pavementWalks(),train,boats:waterRuns.slice(0,1),foxes,birds}
 }
 
 /** Smooth endpoint turns with a short stop; no shrinking, hiding or teleporting. */

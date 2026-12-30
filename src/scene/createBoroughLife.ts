@@ -9,13 +9,18 @@ import type { BoroughCell } from './boroughGeometry.ts'
 import { createTrafficSpace,type TrafficSpace } from './trafficSpace.ts'
 
 type Model = ResponderKind|'car'|'cycle'|'motorbike'|'streetlight'|'streetBulb'|'person'|'leg'|'arm'|'fox'|'bird'|'wing'|'boat'|'train'|'signal'|'lamp'|'roadmark'|'cycleleg'|'spoke'|'taxi'|'officer'
+const coats=['#ea8964','#85a5cb','#c79cbb','#efbf63','#91bcb1','#e3dfcf','#bb6556','#728ca0']
 /** Small, shared coloured meshes: cells own only instance buffers, not finishes. */
 export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial) {
  const geometry={} as Record<Model,THREE.BufferGeometry>
  function model(name:Model,build:(part:(color:string,x:number,y:number,z:number,w:number,h:number,d:number,round?:boolean,angle?:number)=>void)=>void){
   const pieces:THREE.BufferGeometry[]=[]
   build((color,x,y,z,w,h,d,round=false,angle=0)=>{
-   const g:THREE.BufferGeometry=round?new THREE.IcosahedronGeometry(1,1):new THREE.BoxGeometry(1,1,1)
+   // Cylindrical tyres and simpler tiny bulbs and heads leave room for
+   // additional pedestrians within the same triangle budget.
+   const g:THREE.BufferGeometry=!round?new THREE.BoxGeometry(1,1,1)
+    :name==='car'?new THREE.CylinderGeometry(1,1,2,10).rotateZ(Math.PI/2)
+    :new THREE.IcosahedronGeometry(1,name==='lamp'||name==='person'?0:1)
    g.scale(w,h,d);g.rotateX(angle);g.translate(x,y,z)
    const flat=g.index?g.toNonIndexed():g;if(flat!==g)g.dispose()
    const c=new THREE.Color(color),colors=new Float32Array(flat.getAttribute('position').count*3)
@@ -27,7 +32,7 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
  model('car',p=>{
   p('#e1b76f',0,.085,0,.17,.09,.39);p('#46656a',0,.15,-.025,.14,.07,.22)
   p('#e1b76f',0,.19,-.025,.15,.025,.22)
-  for(const x of [-.085,.085])for(const z of [-.12,.12])p('#303d39',x,.045,z,.035,.07,.07,true)
+  for(const x of [-.085,.085])for(const z of [-.12,.12])p('#303d39',x,.045,z,.0175,.06,.06,true)
   for(const x of [-.055,.055]){p('#fff0c5',x,.09,.199,.04,.022,.008);p('#a44332',x,.09,-.199,.035,.022,.008)}
  })
  model('taxi',p=>{
@@ -75,11 +80,19 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
   p('#538db1',0,.315,.05,.12,.025,.034)
  })
  model('person',p=>{
-  p('#57788b',0,.105,0,.055,.07,.036);p('#d6ad82',0,.166,0,.023,.026,.024,true)
+  p('#ffffff',0,.105,0,.055,.07,.036);p('#df995f',0,.16,.002,.023,.024,.023,true)
+  p('#493834',0,.176,-.003,.04,.017,.038)
+  p('#5b6363',0,.111,-.022,.037,.049,.016)
  })
  // Limb geometry starts at its joint, so a stride never detaches from the body.
- model('leg',p=>p('#384b4a',0,-.035,0,.019,.07,.023))
- model('arm',p=>p('#d6ad82',0,-.0325,0,.014,.065,.017))
+ model('leg',p=>{
+  p('#384b4a',0,-.035,0,.019,.07,.023)
+  p('#efe1c8',0,-.074,.006,.022,.012,.036)
+ })
+ model('arm',p=>{
+  p('#ffffff',0,-.015,0,.018,.04,.022)
+  p('#df995f',0,-.048,.007,.014,.032,.016,false,-.4)
+ })
  for(const kind of ['cycle','motorbike'] as const)model(kind,p=>{
   const motor=kind==='motorbike'
   for(const z of [-.075,.075]){p('#303d39',0,.037,z,motor?.03:.014,.037,.037,true);p('#b9b8a7',0,.037,z,.009,.027,.027,true)}
@@ -136,14 +149,26 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   // initial tiny bounding sphere and disappear partway through their journey.
   mesh.frustumCulled=false;root.add(mesh);meshes.push(mesh);return mesh
  }
- const cars=batch('car',routes.cars.length),people=batch('person',routes.walkers.length),foxes=batch('fox',routes.foxes.length),birds=batch('bird',routes.birds.length),wings=batch('wing',routes.birds.length*2),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?1:0)
+ const pedestrians=[...routes.walkers,...routes.pavements].map((path,i)=>{
+  const officer=i<routes.walkers.length&&path.seed%13===0
+  const jog=!officer&&path.width===.18&&path.length>=2&&(path.seed>>>5)%3===0
+  const speed=jog?.235:.115+(path.seed%4)*.01,pause=jog?1:2+i%3
+  // Distribute the starting poses over the whole out-and-back journey.
+  const start=((path.seed>>>8)%1024)/1024*2*(path.length/speed+pause)
+  return {path,jog,speed,pause,start,officer}
+ })
+ const cars=batch('car',routes.cars.length),people=batch('person',pedestrians.length),foxes=batch('fox',routes.foxes.length),birds=batch('bird',routes.birds.length),wings=batch('wing',routes.birds.length*2),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?1:0)
  const responseKinds=routes.cars.map((r,i)=>responderKind(r.seed,i)),responseMeshes=new Map<ResponderKind,THREE.InstancedMesh>(),responsePose=new THREE.Matrix4()
  for(const kind of new Set(responseKinds))if(kind){const mesh=batch(kind,routes.cars.length);if(mesh)responseMeshes.set(kind,mesh)}
  const taxiKinds=routes.cars.map((r,i)=>!responseKinds[i]&&r.seed%4===0),taxis=batch('taxi',taxiKinds.some(Boolean)?routes.cars.length:0)
- const officerKinds=routes.walkers.map(r=>r.seed%13===0),officers=batch('officer',officerKinds.some(Boolean)?routes.walkers.length:0)
+ const officerCount=pedestrians.filter(p=>p.officer).length,officers=batch('officer',officerCount?routes.walkers.length:0)
  const carLamps=batch('lamp',routes.cars.length*4)
  if(carLamps)carLamps.name='Borough vehicle lights'
- const legs=batch('leg',routes.walkers.length*2),arms=batch('arm',routes.walkers.length*2)
+ const legs=batch('leg',pedestrians.length*2),arms=batch('arm',pedestrians.length*2)
+ pedestrians.forEach(({path,officer},i)=>{
+  color.set(officer?'#54707c':coats[path.seed%coats.length])
+  people?.setColorAt(i,color);arms?.setColorAt(i*2,color);arms?.setColorAt(i*2+1,color)
+ })
  const cycleRoutes=routes.cycles,motorRoutes=routes.motors
  const cycleLegs=batch('cycleleg',cycleRoutes.length*2),spokes=batch('spoke',cycleRoutes.length*2)
  const cycles=batch('cycle',cycleRoutes.length),motors=batch('motorbike',motorRoutes.length)
@@ -217,14 +242,21 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    for(const side of [-1,1]){const index=i*2+(side===1?1:0);put(cycleLegs,index,p.x+dz*side*.025-dx*.025,.137,p.z-dx*side*.025-dz*.025,p.heading,1,0,.15+Math.sin(phase*.65+(side<0?Math.PI:0))*.5);put(spokes,index,p.x+dx*side*.075,.052,p.z+dz*side*.075,p.heading,1,0,phase)}
   })
   motorRoutes.forEach((r,i)=>vehicle(motors,r,i,'motor'+i,.40,.05,.12))
-  routes.walkers.forEach((r,i)=>{
-   const pause=2+i%3,pose=lifePose(r,time,.13,pause),y=.015+(pose.stopped?0:Math.abs(Math.sin(time*7+i))*.004),p=run(people,r,i,.13,y,'person',roadDelta,pause),yaw=headings.get('person'+i)??p.heading
-   if(officerKinds[i]){people?.getMatrixAt(i,responsePose);officers?.setMatrixAt(i,responsePose)}
-   const stride=p.stopped?0:Math.sin(time*7+i)*.42
+  pedestrians.forEach(({path,jog,start,speed,pause,officer},i)=>{
+   const p=lifePose(path,time+start,speed,pause),yaw=heading('person'+i,p.heading,roadDelta)
+   const along=Math.hypot(p.x-path.a[0],p.z-path.a[1])
+   const moving=p.stopped?0:Math.min(1,along/.12,(path.length-along)/.12)
+   // Distance drives the gait, so feet slow down with the body at turns.
+   const step=Math.sin(along*Math.PI/(jog?.096:.064)+i)*moving
+   const stride=step*(jog?.65:.42),y=.006+Math.abs(step)*(jog?.006:.003)
+   const lean=jog?.105*moving:0,sin=Math.sin(yaw),cos=Math.cos(yaw)
+   const rise=Math.cos(lean),hip=.08*Math.sin(lean),shoulder=.1325*Math.sin(lean)
+   put(people,i,p.x,y,p.z,yaw,1,0,lean)
+   if(officer)officers?.setMatrixAt(i,transform.matrix)
    for(const side of [-1,1]){
-    const index=i*2+(side===1?1:0),dx=Math.cos(yaw)*side,dz=-Math.sin(yaw)*side
-    put(legs,index,p.x+dx*.017,y+.08,p.z+dz*.017,yaw,1,0,stride*side)
-    put(arms,index,p.x+dx*.037,y+.1325,p.z+dz*.037,yaw,1,0,-stride*side*.7)
+    const index=i*2+(side===1?1:0),dx=cos*side,dz=-sin*side
+    put(legs,index,p.x+dx*.017+sin*hip,y+.08*rise,p.z+dz*.017+cos*hip,yaw,1,0,stride*side)
+    put(arms,index,p.x+dx*.037+sin*shoulder,y+.1325*rise,p.z+dz*.037+cos*shoulder,yaw,1,0,-stride*side*.8-(jog?.3*moving:0))
    }
   })
   routes.foxes.forEach((r,i)=>{const p=run(foxes,r,i,.11,.018,'fox',roadDelta,4);put(foxes,i,p.x,.018+(p.stopped?0:Math.abs(Math.sin(time*9))*.002),p.z,headings.get('fox'+i)??p.heading,1,0,p.stopped?.05+Math.sin(time*2.6)*.05:0)})
@@ -265,9 +297,9 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   if(bulbs)bulbs.visible=night;if(pools)pools.visible=night
   foxes&&(foxes.visible=night)
   birds&&(birds.visible=!night);wings&&(wings.visible=!night)
-  for(const mesh of movingMeshes){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true}
+  for(const mesh of movingMeshes){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor&&mesh!==people&&mesh!==arms)mesh.instanceColor.needsUpdate=true}
  }
  draw(1)
- root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerKinds.filter(Boolean).length,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:routes.walkers.length,foxes:routes.foxes.length,birds:routes.birds.length,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
+ root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,joggers:pedestrians.filter(p=>p.jog).length,foxes:routes.foxes.length,birds:routes.birds.length,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
  return {root,routes,lifeLocation(kind:'cycle'|'fox'|'emergency'){if(kind==='emergency'){for(const mesh of responseMeshes.values())for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,responsePose);if(responsePose.elements[15]===1)return new THREE.Vector3().setFromMatrixPosition(responsePose)}return null}const mesh=kind==='cycle'?cycles:foxes;if(!mesh)return null;for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,transform.matrix);if(transform.matrix.elements[15]===1)return new THREE.Vector3().setFromMatrixPosition(transform.matrix)}return null},clearTraffic(){traffic.release(scope);for(const mesh of [cars,taxis,carLamps,...responseMeshes.values(),cycles,motors,cycleLegs,spokes])if(mesh){mesh.instanceMatrix.array.fill(0);mesh.instanceMatrix.needsUpdate=true}},setTrains(value:boolean){if(trains)trains.visible=value},setNight(value:boolean){night=value;if(carLamps)carLamps.visible=night;foxes&&(foxes.visible=night);birds&&(birds.visible=!night);wings&&(wings.visible=!night);bulbs&&(bulbs.visible=night);pools&&(pools.visible=night)},animate(delta:number,activity:boolean,runTrain:boolean){if(activity)time+=delta;if(runTrain)railTime+=delta;if(activity||runTrain)draw(delta,activity)},dispose(){traffic.release(scope);meshes.forEach(m=>m.dispose());root.clear()}}
 }

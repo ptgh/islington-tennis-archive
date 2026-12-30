@@ -1,9 +1,11 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
+import {addParkPicnics} from './parkPicnics.ts'
 import {bayCornersFit,createDormer,createFlowerBorder,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRoofExtractor,createRooflight,createLandmarkDetails,createCanalDetails,createParkDetails,createRailwayDetails,createStationFront} from './mapFurniture.ts'
 import {canalSites} from './canalDetails.ts'
 import parkSites from './borough-park-details.json' with {type:'json'}
 import gardenSites from './borough-gardens.json' with {type:'json'}
 import streetTreeSites from './borough-street-trees.json' with {type:'json'}
+import parkingSites from './borough-parking.json' with {type:'json'}
 import borderSites from './borough-borders.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
@@ -24,6 +26,7 @@ import { addLondonStreetDetails, createStreetSignMaterials } from './londonStree
 import {addStationEntrance,addStationCanopy,createStationSignMaterials} from './stationEntrances.ts'
 import {addHighburyCounters,addTennisCentre} from './tennisBuildings.ts'
 import {dormerSites,ridgeStackSites,roofDetailSites,rooflightSite} from './boroughRoofDetails.ts'
+import {shopWallSelector} from './boroughShopfront.ts'
 import { addBarbicanArchitecture } from './barbicanArchitecture.ts'
 import { addArtsLandmark } from './artsLandmarks.ts'
 import { addCaledonianClockTower } from './caledonianClockTower.ts'
@@ -48,6 +51,7 @@ const shrubHabits=([
  ['#607c46',.92,1.23],['#985d52',.87,1.02],
 ] as const).map(([colour,width,height])=>({tint:new THREE.Color(colour),width,height}))
 const newGrowth=new THREE.Color('#bdc580')
+const carPaint=['#d4d3c8','#5d7d92','#a44236','#f3eee2','#33484e','#52716d','#b8bdbb','#d6a453','#435876','#6c3636']
 // Consecutive source IDs are common along a street. Mix them once so the
 // paint, roof and wall don't all repeat on the same six-house cycle.
 function houseSeed(id:number){
@@ -303,6 +307,12 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const bays=new Map<THREE.Material,THREE.Matrix4[]>(),solid=new Map<THREE.Material,THREE.Matrix4[]>(),stacksByTint=new Map<THREE.Material,THREE.Matrix4[]>(),panes=new Map<THREE.Material,THREE.Matrix4[]>()
  const transform=new THREE.Object3D()
  function part(m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,target=instances,pitch=0){transform.position.set(x,y,z);transform.scale.set(w,h,d);transform.rotation.set(0,angle,pitch);transform.updateMatrix();const list=target.get(m)??[];list.push(transform.matrix.clone());target.set(m,list)}
+ // Small streetscape details share the existing painted furniture draw.
+ const paintTints:THREE.Color[]=[]
+ function paintBox(colour:string,x:number,y:number,z:number,w:number,h:number,d:number,angle=0,pitch=0){
+  part(materials.paint,x,y,z,w,h,d,angle,instances,pitch)
+  paintTints.push(new THREE.Color(colour))
+ }
  function collect(m:THREE.Material,g:THREE.BufferGeometry){const plain=g.index?g.toNonIndexed():g;if(plain!==g)g.dispose();const list=batches.get(m)??[];list.push(plain);batches.set(m,list)}
  function polygon(f:GeoFeature,m:THREE.Material,y:number,height=0,roof?:ReturnType<typeof roofBounds>,tone?:THREE.Color){
   if(f.points.length<4)return
@@ -345,6 +355,29 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const dx=b[0]-a[0],dz=b[1]-a[1]
   part(white,(a[0]+b[0])/2,.011,(a[1]+b[1])/2,Math.hypot(dx,dz),.001,width,-Math.atan2(dz,dx))
  }
+ // The bake clears the whole car against adjacent cells and moving routes.
+ // Local +X points down the street. A short hatch and a longer estate share
+ // the same 1.8 m width and both keep their wheels inside the kerb.
+ const parked=cellId?(parkingSites as Record<string,number[][]>)[cellId]??[]:[]
+ for(const [x,z,angle] of parked){
+  const c=Math.cos(angle),s=Math.sin(angle),seed=houseSeed(Math.round(x*1000)^Math.round(z*1000))
+  const colour=carPaint[seed%carPaint.length],estate=(seed>>>8)%3===0
+  const length=estate?.42:.37,roof=estate?.19:.134
+  const car=(tint:string,u:number,y:number,v:number,w:number,h:number,d:number,pitch=0)=>
+   paintBox(tint,x+c*u+s*v,y,z-s*u+c*v,w,h,d,angle,pitch)
+  for(const side of [-1,1]){
+   car('#28302e',side*length*.32,.042,0,.065,.061,.18)
+   car('#f5e7bf',length/2,.082,side*.055,.009,.023,.041)
+   car('#b33128',-length/2,.082,side*.055,.009,.029,.038)
+  }
+  car('#313b3d',0,.042,0,length-.045,.024,.15)
+  car(colour,0,.077,0,length,.072,.174)
+  car('#d5ad5d',-length/2,.066,0,.01,.016,.052)
+  car('#395057',-.019,.135,0,roof,.049,.151)
+  for(const side of [-1,1])car('#506b73',-.019+side*(roof/2+.017),.134,0,.063,.011,.149,-side*.78)
+  car(colour,-.019,.164,0,roof+.012,.012,.154)
+  car(colour,-.012,.134,0,.011,.048,.154)
+ }
  const benches=benchSites(data),stops=busStopSites(data,cellId)
  // The Blender seat faces local -X. Align it to the original +Z path normal.
  const benchMatrices=benches.map(site=>new THREE.Matrix4().makeRotationY(site.heading+Math.PI/2)
@@ -381,7 +414,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const cellBounds=boroughGeography.cells.find(cell=>cell.id===cellId)?.bounds
  const nearbyCourts=cellBounds?boroughCourts.filter(c=>c.x>cellBounds[0]-5&&c.z>cellBounds[1]-5&&c.x<cellBounds[2]+5&&c.z<cellBounds[3]+5):boroughCourts
  const nearCourt=(x:number,z:number)=>nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
- let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0
+ const shopWall=shopWallSelector(data)
+ let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0,shops=0
  for(const f of data.buildings){
   if(++done%14===0)yield
   const id=Number(f.id),height=buildingHeight(f.tags,f.points),bounds=roofBounds(f.points),modern=bounds.width>2.2||['industrial','warehouse','commercial'].includes(f.tags?.building??'')
@@ -450,6 +484,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const parapet=!pitched&&modern
   const cornice=parapet||(!modern&&(seed>>>11)%3===0)?stone:trim
   const signed=f.points.slice(1).reduce((sum,b,i)=>sum+f.points[i][0]*b[1]-b[0]*f.points[i][1],0),sign=signed>0?1:-1
+  const frontage=shops<16&&!pavilion&&storey>=.275?shopWall(f,sign):0
   for(let i=1;i<f.points.length;i++){
    const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue
    const nx=dz/len*sign,nz=-dx/len*sign,angle=-Math.atan2(dz,dx)
@@ -471,6 +506,42 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     }
     continue
    }
+   const shop=i===frontage
+   if(shop){
+    // Replace only this floor. Recessed masonry has no extrusion behind it.
+    const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,width=len-.07
+    if(recessed)part(wall,x,.012+storey/2,z,len,storey,1,outward,solid)
+    const pub=f.tags?.building==='pub',side=seed&1?1:-1
+    const [finish,canvas]=pub?['#22473f','#d4b068']:[
+     ['#34584c','#567d69'],['#733e38','#be5644'],['#374e60','#496a86'],['#765134','#d69744']
+    ][(seed>>>8)%4]
+    const paint=(colour:string,u:number,y:number,v:number,w:number,h:number,d:number)=>
+     paintBox(colour,x+nz*u+nx*v,y,z-nx*u+nz*v,w,h,d,outward)
+    const pane=(u:number,y:number,w:number,h:number)=>
+     part(glass,x+nz*u+nx*.026,y,z-nx*u+nz*.026,w,h,1,outward,panes)
+    paint(finish,0,.142,.013,width,.26,.024)
+    const entry=side*(width/2-.079),display=width-.164
+    pane(entry,.14,.088,.144)
+    pane(-side*.06,.14,display,.144)
+    paint('#d3b371',entry-side*.048,.12,.032,.006,.039,.01)
+    paint(finish,0,.181,.031,width,.008,.01)
+    const lights=Math.ceil(display/.18)
+    for(let j=1;j<lights;j++)paint(finish,-side*.06+(j/lights-.5)*display,.14,.031,.008,.15,.01)
+    paint(pub?canvas:'#efe5cf',0,.268,.027,width+.018,.01,.04)
+    if(pub){
+     paint(canvas,0,.223,.027,width,.006,.018)
+     paint(finish,-side*.06,.069,.031,display+.02,.009,.022)
+    }else{
+     // A shallow striped blind falls away towards the pavement, clear of heads.
+     const bands=2*Math.min(9,Math.ceil(width/.2))+1
+     for(let j=0;j<bands;j++){
+      const u=((j+.5)/bands-.5)*width
+      paintBox(j%2?'#f1e6d0':canvas,x+nz*u+nx*.079,.244,z-nx*u+nz*.079,.112,.007,width/bands,outward-Math.PI/2,-.28)
+     }
+     paint(canvas,0,.218,.132,width,.024,.007)
+    }
+    shops++
+   }
    if(len<.3||(height<.45&&!pavilion))continue
    const columns=Math.max(1,Math.min(24,Math.floor(len/(modern?.55:.32)))),span=len/columns
    const w=pavilion?.143:recessed?span*bay.width:modern?Math.min(.32,span*.7):.102
@@ -480,10 +551,10 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     part(stone,(a[0]+b[0])/2+nx*.008,storey+.012,(a[1]+b[1])/2+nz*.008,len,.014,.023,angle)
    for(let col=0;col<columns;col++){
     const t=(col+.5)/columns,x=a[0]+dx*t,z=a[1]+dz*t
-    const entrance=pavilion?i===entranceEdge&&col===0:!modern&&col%3===0
+    const entrance=!shop&&(pavilion?i===entranceEdge&&col===0:!modern&&col%3===0)
     const group=Math.floor(col/3)
     const bayWall=group>0&&columns>=6&&((seed>>>(group+16))&1)?brick[palette^1]:wall
-    for(let floor=0;floor<floors;floor++){
+    for(let floor=shop?1:0;floor<floors;floor++){
      if(wigmore&&floor===0&&col>=columns-2)continue
      // An entrance replaces the ground-floor window, including its sill and bars.
      if(entrance&&floor===0){
@@ -538,6 +609,20 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    // Do not put equipment on the lower roof of an overlapping mapped building.
    if(data.buildings.some(other=>other!==f&&buildingHeight(other.tags,other.points)>height+.05&&containsPoint(site.x,site.z,other.points)&&!other.holes?.some(h=>containsPoint(site.x,site.z,h))))continue
    const c=Math.cos(site.angle),s=Math.sin(site.angle),y=height+.02
+   // Some broad estate roofs carry illustrative solar panels in place of
+   // another extractor pair. The whole array fits the same 4.3 m clear disc.
+   if(modern&&height>=.5&&!site.nest&&!(seed&1)&&['apartments','residential','office','warehouse','industrial','yes'].includes(f.tags?.building??'')){
+    const panel=(colour:string,x:number,h:number,z:number,w:number,tall:number,d:number,tilt=0)=>
+     paintBox(colour,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle,tilt)
+    for(const x of [-.18,0,.18]){
+     panel('#5e6766',x,.011,0,.085,.032,.505)
+     panel('#b2bcb5',x,.032,0,.16,.012,.56,-.17)
+     for(const z of [-.207,-.069,.069,.207])
+      panel('#37566b',x+.002,.042,z,.149,.007,.13,-.17)
+    }
+    roofDetails++
+    continue
+   }
    const piece=(m:THREE.Material,x:number,h:number,z:number,w:number,d:number,tall:number,pitch=0)=>part(m,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle,instances,pitch)
    // Pair the extractor with a louvred housing, alternating ends by building.
    // Both use the original centres and clearance disc.
@@ -969,7 +1054,9 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const mesh=batch(geometry,finish,Array.from(parts.values()).flat(),cast)
   if(!mesh)return
   let i=0
-  for(const [material,matrices] of parts)for(let j=0;j<matrices.length;j++)mesh.setColorAt(i++,(material as THREE.MeshStandardMaterial).color)
+  for(const [material,matrices] of parts)for(let j=0;j<matrices.length;j++){
+   mesh.setColorAt(i++,material===materials.paint?paintTints[j]:(material as THREE.MeshStandardMaterial).color)
+  }
   return mesh
  }
  tintedBatch(bay.geometry,bays,true)
@@ -985,15 +1072,18 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const painted=new Map<THREE.Material,THREE.Matrix4[]>()
   // Fine railings use the plain door base colour. Only full-size door
   // leaves have individual tints and the panel shader.
-  const colours=[trim,stone,metal,white,stopRed]
-  if(source===fine)colours.push(door)
+  const colours=[trim,stone,metal,white,stopRed,source===fine?door:materials.paint]
   for(const material of colours){
    const parts=source.get(material)
    if(parts){painted.set(material,parts);source.delete(material)}
   }
   return tintedBatch(box,painted,false,materials.paint)
  }
- paintedBoxes(instances)
+ // Put the daylight visitors last so dusk only shortens the existing draw.
+ const permanent=paintTints.length
+ for(const green of data.parks)addParkPicnics(green.id,paintBox)
+ const painted=paintedBoxes(instances),dayCount=painted?.count??0
+ const picnicParts=paintTints.length-permanent
  yield
  const shapes=new Map<THREE.Material,THREE.BufferGeometry>([
   [materials.extractor.material,materials.extractor.geometry],
@@ -1027,6 +1117,10 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,gardenTables:tables.length,recordedBusStops:stops.length}
- return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
+  courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
+ function setNight(value:boolean){
+  life.setNight(value)
+  if(painted)painted.count=value?dayCount-picnicParts:dayCount
+ }
+ return {root,life,setNight,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
 }

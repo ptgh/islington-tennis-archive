@@ -108,12 +108,16 @@ const lawns:Record<string,number[][]>={}
 const planned:{lawn:Lawn;record:number[]}[]=[]
 const gardens:Record<string,Site[]>={}
 const houses=new Map<string,GeoFeature[]>()
-function addLawn(id:string,f:GeoFeature,depths:number[]){
- if(f.points.length!==5||(lawns[id]?.length??0)>=64)return
+function addLawn(id:string,f:GeoFeature,depths:number[],infill=false){
+ if((!infill&&f.points.length!==5)||(lawns[id]?.length??0)>=64)return
  for(const depth of depths){
   for(let edge=1;edge<f.points.length;edge++){
    const lawn=terraceLawn(f,edge,depth)
    if(!lawn||!fits(lawn))continue
+   // Keep the whole new plot inside the survey and leave the street facade clear.
+   if(infill&&(lawn.x<boroughBounds.minX+1.2||lawn.x>boroughBounds.maxX-1.2||
+      lawn.z<boroughBounds.minZ+1.2||lawn.z>boroughBounds.maxZ-1.2||
+      pavementDepth(lawn)<lawn.depth/2+1))continue
    reservePlot(lawn)
    const record=[Number(f.id),edge,depth]
    lawns[id]??=[]
@@ -248,7 +252,6 @@ for(const {id,data} of cells){
 // The fourth courtyard value caps the width. On lawns the optional fourth
 // value skips hedges and walls where they would meet a garden tree.
 const trees=Object.values(gardens).flat()
-for(const {lawn,record} of planned)if(hedgeBlocked(lawn,trees))record.push(1)
 
 // Short rows of illustrative street trees in the open space beyond pavements.
 // Check an 8 m square against all cells, including reserved gardens and paths.
@@ -279,6 +282,21 @@ for(const {id,data} of cells){
  }
  if(sites.length)streetTrees[id]=sites
 }
+
+// Give irregular house footprints and semi-detached homes a plot only
+// after earlier lawns, courtyards, garden trees and street trees are fixed.
+for(const point of trees)reserve([point],0,false,.4)
+for(const {id,data} of cells){
+ if(data.buildings.some(f=>pilot.buildingIds.includes(Number(f.id))))continue
+ for(const f of data.buildings){
+  if((lawns[id]?.length??0)>=64)break
+  const use=f.tags?.building
+  if(use!=='semidetached_house'&&!(f.points.length>5&&['house','terrace','residential'].includes(use??'')))continue
+  if(f.tags?.name||f.holes?.length||footprintArea(f.points)>2||buildingHeight(f.tags,f.points)<.45)continue
+  addLawn(id,f,[1.25,.9,.7,.5],true)
+ }
+}
+for(const {lawn,record} of planned)if(hedgeBlocked(lawn,trees))record.push(1)
 
 // Borders belong inside parks, which were off limits for residential gardens.
 // Reuse the spatial index with a two-metre clearance around each full bed.

@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import {sampleRoadRun} from '../scene/connectedRoadRuns.ts'
 import { createBoroughLife,createBoroughLifeAssets } from '../scene/createBoroughLife.ts'
 import { inPolygon,lifePaths,lifePose,roadLifePose } from '../scene/boroughLifePaths.ts'
+import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
 import { boroughGeography,boroughCourts,type BoroughCell } from '../scene/boroughGeometry.ts'
 import { createBoroughMaterials,createBoroughTile } from '../scene/createBoroughTile.ts'
 import { canonburyRail } from '../scene/stationRail.ts'
@@ -18,12 +19,68 @@ test('local actors use bounded source paths and keep off buildings and courts',(
  for(const id of ['2_-1','1_-1','3_4']){
   const data=source(id),paths=lifePaths(data)
   assert.ok(paths.cars.length<=6&&paths.walkers.length<=12&&paths.foxes.length<=1&&paths.birds.length<=2&&paths.boats.length<=1)
-  for(const path of [...paths.cars,...paths.walkers,...paths.foxes])for(let i=0;i<=100;i++){
+  assert.ok(paths.pavements.length<=4)
+  for(const path of [...paths.cars,...paths.walkers,...paths.pavements,...paths.foxes])for(let i=0;i<=100;i++){
    const {x,z}=sampleRoadRun(path,path.length*i/100)
    assert.ok(!data.buildings.some(f=>inPolygon(x,z,f)),id+' actor inside building')
    assert.ok(!boroughCourts.some(f=>inPolygon(x,z,f)),id+' actor inside court')
   }
  }
+})
+test('extra pavement walks are centred on the paving and stop clear of junctions, rail and trees',()=>{
+ const data=source('2_-1'),paths=lifePaths(data)
+ assert.equal(paths.walkers.length,12)
+ assert.ok(paths.pavements.length>0)
+ const edge=new THREE.Line3(),point=new THREE.Vector3(),nearest=new THREE.Vector3()
+ const streets=[...data.roads,...data.railways].filter(r=>!boroughRoadProfile(r.kind).walking)
+ for(const path of paths.pavements){
+  assert.ok(![...paths.cars,...paths.walkers].some(r=>r.sourceId===path.sourceId))
+  for(let n=0;n<=80;n++){
+   const {x,z}=sampleRoadRun(path,n*path.length/80)
+   assert.ok(!data.water.some(f=>inPolygon(x,z,f)))
+   assert.ok(data.trees.every(t=>Math.hypot(x-t.points[0][0],z-t.points[0][1])>.07))
+   point.set(x,0,z)
+   let onPaving=false
+   for(const street of streets)for(let i=1;i<street.points.length;i++){
+    const [a,b]=[street.points[i-1],street.points[i]]
+    edge.start.set(a[0],0,a[1]);edge.end.set(b[0],0,b[1])
+    const width=street.kind==='rail'?.3:boroughRoadProfile(street.kind).width
+    const gap=edge.closestPointToPoint(point,true,nearest).distanceTo(point)-width/2
+    assert.ok(gap>.04,'crosses the carriageway')
+    if(String(street.id).split(':')[0]===path.sourceId&&Math.abs(gap-.07)<1e-6)onPaving=true
+   }
+   assert.ok(onPaving)
+  }
+ }
+})
+
+test('joggers and walkers share the existing batches and keep their clothing on pause',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('2_-1'),assets)
+ try{
+  const people=life.root.getObjectByName('Borough person') as THREE.InstancedMesh
+  const arms=life.root.getObjectByName('Borough arm') as THREE.InstancedMesh
+  assert.equal(people.count,life.routes.walkers.length+life.routes.pavements.length)
+  assert.ok(life.root.userData.counts.joggers>0&&life.root.userData.counts.joggers<people.count)
+  const coats=new Set<number>(),tint=new THREE.Color()
+  for(let i=0;i<people.count;i++){
+   people.getColorAt(i,tint);coats.add(tint.getHex())
+   for(let side=0;side<2;side++){
+    const sleeve=new THREE.Color();arms.getColorAt(i*2+side,sleeve)
+    assert.ok(sleeve.equals(tint))
+   }
+  }
+  assert.ok(coats.size>=4)
+  const before=people.instanceColor!.version,pose=new THREE.Matrix4()
+  let jogging=false,walking=false
+  for(let i=0;i<people.count;i++){
+   people.getMatrixAt(i,pose)
+   if(pose.elements[5]<.997)jogging=true
+   else if(pose.elements[5]===1)walking=true
+  }
+  assert.ok(jogging&&walking,'jogging gives the body a slight forward lean')
+  life.animate(1,true,false);life.animate(1,false,true)
+  assert.equal(people.instanceColor!.version,before,'unchanged coats need no per-frame upload')
+ }finally{life.dispose();assets.dispose()}
 })
 test('the shared train reverses in place with the lamps at opposite ends',()=>{
  const assets=createBoroughLifeAssets()

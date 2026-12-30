@@ -16,11 +16,11 @@ W=4096;H=round(W*(maxz-minz)/(maxx-minx));im=Image.new('RGB',(W,H),ground);d=Ima
 def pts(p):return [((x-minx)/(maxx-minx)*W,(z-minz)/(maxz-minz)*H) for x,z in p]
 cells=[json.load(open('public/'+c['url'])) for c in m['cells']]
 pilot=json.load(open('src/scene/highbury-pilot.json'));pilot_ids=set(pilot['buildingIds'])
-def footprint(f,fill,outline=None,dx=0,dy=0,wall=None):
+def footprint(f,fill,outline=None,dx=0,dy=0,wall=None,edge=None,lawn=False):
  # Keep the ground underneath islands, clearings and courtyards. A hole
  # belongs to this polygon only, never erase other features inside it.
  p=[(x+dx,z+dy) for x,z in pts(f['points'])]
- if not f.get('holes') and not wall:
+ if not f.get('holes') and not wall and not lawn:
   d.polygon(p,fill=fill,outline=outline)
   return
  xs,zs=zip(*p)
@@ -29,6 +29,12 @@ def footprint(f,fill,outline=None,dx=0,dy=0,wall=None):
  mask=Image.new('1',(w,h));brush=ImageDraw.Draw(mask)
  brush.polygon([(a-x,b-z) for a,b in p],fill=1)
  for hole in f.get('holes',[]):brush.polygon([(a+dx-x,b+dy-z) for a,b in pts(hole)],fill=0)
+ if lawn:
+  # Broaden the 3D grass stripes for the distant view. Keep their direction
+  # and phase continuous across polygons and clip them to the grass alone.
+  fill=Image.new('RGB',mask.size,fill);mower=ImageDraw.Draw(fill)
+  for i in range(-((4*x+3*z)%50),4*w+3*h+1,50):
+   mower.polygon([(i/4,0),((i+25)/4,0),((i+25-3*h)/4,h),((i-3*h)/4,h)],fill='#73aa6c')
  if wall:
   # Keep both slate and brick within the footprint. The overview remains
   # beneath the 3D streets, where projecting walls would stain the paving.
@@ -36,11 +42,17 @@ def footprint(f,fill,outline=None,dx=0,dy=0,wall=None):
   inset=Image.new('1',mask.size)
   inset.paste(mask,(-1,-2))
   mask=ImageChops.logical_and(mask,inset)
+  # A thin sun-facing rim breaks up the largest flat blocks.
+  if min(w,h)>=9 and max(w,h)>=16:
+   im.paste(edge,(x,z,x+w,z+h),mask)
+   inset=Image.new('1',mask.size)
+   inset.paste(mask,(1,1))
+   mask=ImageChops.logical_and(mask,inset)
  im.paste(fill,(x,z,x+w,z+h),mask)
  if outline:d.polygon(p,outline=outline)
 
 for c in cells:
- for f in c['parks']:footprint(f,'#70a769','#578950')
+ for f in c['parks']:footprint(f,'#6da466','#578950',lawn=True)
 for c in cells:
  for f in c['water']:footprint(f,'#42a6bd','#35788a')
 
@@ -78,6 +90,7 @@ for c in cells:
  for f in c['railways']:d.line(pts(f['points']),fill='#606e65',width=max(1,round(.18/(maxx-minx)*W)))
 # A shared shadow layer keeps neighbouring roofs intact on dense terraces.
 brick=['#b98d70','#cea87e','#bd9071','#dec095'];roofs=['#536a7b','#7b8c97','#5d7787','#969d99']
+edges=['#728698','#96a5ae','#7d94a2','#afb3ac']
 for c in cells:
  for f in c['buildings']:footprint(f,'#84917c',dx=2,dy=3)
 for c in cells:
@@ -85,12 +98,14 @@ for c in cells:
   if f['id'] in pilot_ids:footprint(f,pilot['roof'],pilot['brick'])
   else:
    tone=abs(f['id'])%4
-   footprint(f,roofs[tone],wall=brick[tone])
+   footprint(f,roofs[tone],wall=brick[tone],edge=edges[tone])
 excluded=set(json.load(open('src/scene/borough-tree-overlaps.json')))
 trees=[f['points'][0] for c in cells for f in c['trees'] if f['id'] not in excluded]
+crowns=['#809957','#739456','#698e56','#789955']
 for x,z in pts(trees+planting['trees']):
- d.ellipse((x-1,z-1,x+2,z+2),fill='#6d855e')
- d.ellipse((x-1,z-1,x+1,z+1),fill='#809957')
+ d.ellipse((x-1,z-1,x+3,z+3),fill='#647d57')
+ d.ellipse((x-2,z-2,x+2,z+2),fill=crowns[(int(x)^int(z))%4])
+ d.ellipse((x-1,z-1,x,z),fill='#92ab67')
 for f in m['courts']:d.polygon(pts(f['points']),fill='#4e8b86',outline='#dce4d1')
 # Only York Bridge was surveyed west of the main grid. Mask features that
 # extend beyond it, including on the small Atlas map without a shader.
