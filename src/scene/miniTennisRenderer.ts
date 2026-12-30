@@ -8,7 +8,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, walkingRacquet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchLight, matchWeather } from './matchConditions.ts'
 import { createMatchCrew, createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -627,8 +627,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const finishing=state.phase==='point-end' && state.who[i].swing>=0
       const pose=finishing?undefined:p.details?.poses?.[i], bend=pose?.bend??0
       const idle=p.details?.rest?.[i], fixing=idle?.strings??0, resting=pose?.rest??0
-      const shoulderCarry=pose?.carry===1 && !bend && !resting
-      const both=pose?.carry===2 && !bend && pose.throw==null && !resting
+      const settled=pose?.settled??1
+      const raised=(1-(pose?.lower??0))*(1-resting)
+      const shoulderCarry=pose?.carry===1?raised:0
+      const both=pose?.carry===2?raised:0
       const sit=pose?.sit??0, drink=pose?.drink??0
       bottle.visible=drink>0
       const person=pose?{...state.who[i],...pose,serving:false,swing:-1,moved:0}:state.who[i],b=state.ball,s=i?1:-1
@@ -660,7 +662,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       sideways+=((person.moved?lateral*(person.vy??0)/speed:0)-sideways)*balance
       forward+=((person.moved?s*(person.vx??0)/speed:0)-forward)*balance
       body.position.set(person.x*p.x,.002,person.y*p.y)
-      body.rotation.y=pose?.yaw??s*Math.PI/2
+      body.rotation.y=pose?Math.atan2(p.x*Math.sin(pose.yaw),p.y*Math.cos(pose.yaw)):s*Math.PI/2
       function local(q:Point){
         const v=new V(q.x*p.x,q.z,q.y*p.y)
         if(q.z<.9)v.y-=(p.ballRadius-ballRadiusAt(v))*(1-smoothstep(q.z,p.ballRadius,.9))
@@ -763,19 +765,25 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),plant,stepIn,brace)
       const {turn,pace:running,step}=pose?{turn:0,pace:0,step:0}:stride
       const feet=pose?stride.feet.map(shoe=>({...shoe})):stride.feet
+      // The site projects the two court axes at different scales. Count
+      // steps by distance on that surface, including on a diagonal.
+      const bearing=pose?.heading??0
+      const gait=pose?pose.stride*4.84*Math.hypot(p.x*Math.sin(bearing),p.y*Math.cos(bearing)):0
       if(pose)for(const shoe of feet){
-        const phase=pose.stride*4.84+(shoe.side>0?Math.PI:0)
+        const phase=gait+(shoe.side>0?Math.PI:0)
         const u=phase/Math.PI%2
+        // Step around on the balls of the feet before the underarm pass.
+        const pivotStep=Math.max(0,shoe.side*Math.sin(2*Math.PI*(pose.pivot??0)))
         const skip=Math.max(0,Math.sin(phase))*pose.walking
         // Move the planted shoe back by exactly the ground travelled.
         // Roll off the toe, then swing the free foot to a heel landing.
         const reach=Math.PI/(2*4.84*size)
         const swing=u<1 ? 2*u-1-.32*Math.sin(2*Math.PI*u) : 3-2*u
-        shoe.x=shoe.side*(.177-.065*pose.walking+.044*bend)
+        shoe.x=shoe.side*(.177-.065*pose.walking+.044*bend-.024*pivotStep)
         shoe.z=reach*swing*pose.walking+.221*sit
         shoe.yaw=.12*shoe.side
-        shoe.lift=.057*skip
-        shoe.pitch=(.14+.29*Math.cos(phase))*skip
+        shoe.lift=.057*skip+.043*pivotStep
+        shoe.pitch=(.14+.29*Math.cos(phase))*skip+.22*pivotStep
       }
       // A small split step on the opponent's strike, then absorb the
       // landing through the knees before pushing off towards the ball.
@@ -930,11 +938,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // This leaves the wrist at an angle to the grip as the elbow rises.
       const axis=new V(Math.cos(angle),Math.sin(angle),driveZ-(.65+.32*running)*lag-.86*wrap-1.28*backWrap).normalize()
       if(pose){
-        if(pose.shake!=null)axis.set(.21,-.64,-.73)
-        else if(shoulderCarry)axis.set(-.09,.64,-.75)
-        else if(both)axis.set(-.48,.83,.27)
-        else axis.set(.49,-.57,.67)
-        axis.normalize()
+        if(pose.shake!=null)axis.set(.21,-.64,-.73).normalize()
+        else walkingRacquet(axis,pose.carry,raised,settled)
       }
       if(fixing)axis.lerp(new V(-.76,.64,.11),fixing).normalize()
       if(steer){
@@ -950,10 +955,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const atContact=service ? direction.set(Math.cos(square),Math.sin(square),-Math.sin(square)*pitch).normalize() : axis
       const hold=strings.addScaledVector(atContact,-stringCentre)
       if(pose){
-        if(shoulderCarry)hold.set(.247,.747,.183)
-        else if(both)hold.set(.065,.625,.298)
-        else hold.set(.32,.51-.16*bend,.16+.086*Math.sin(pose.stride*4.84)*pose.walking)
-        hold.lerp(new V(.174,.385,.237),resting)
+        const walking=new V(.32,.51-.16*bend,.16+.086*Math.sin(gait)*pose.walking)
+        if(shoulderCarry)walking.lerp(new V(.247,.747,.183),shoulderCarry)
+        if(both)walking.lerp(new V(.065,.625,.298),both)
+        walking.lerp(new V(.174,.385,.237),resting)
+        hold.lerp(walking,settled)
       }
       if(fixing)hold.lerp(new V(.148,.628,.332),fixing)
       if(service)serveWrist(hold,shoulderPivot,toss,drop,rise)
@@ -980,7 +986,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // counterbalance the block without snapping away from the throat.
       const releaseWeight=block && plan ? smoothstep(until,.015,.206) : 1-accelerating
       const support=(cut ? prepare*releaseWeight : prepare+swing)*backhand
-      const weight=pose?Number(both):Math.min(1,guide+support)*(1-fixing)
+      const weight=pose?T.MathUtils.lerp(guide,both,settled):Math.min(1,guide+support)*(1-fixing)
       const gripAt=(.089+.05*(cut ? weight : guide))*racketScale
       const guideShoulder=joint(-.186,.78)
       // Bring the handle inside the guide arm's reach during the turn
@@ -1029,9 +1035,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // The knee bends across the hip–ankle axis, along the shoe's
         // heading. Adding bend straight ahead lengthened the trailing shin.
         const leg=direction.subVectors(ankle,hip)
-        const bend=Math.sqrt(Math.max(.0006,.263**2-.25*leg.lengthSq()))
+        const kneeFlex=Math.sqrt(Math.max(.0006,.263**2-.25*leg.lengthSq()))
         const pole=new V(Math.sin(heading),0,Math.cos(heading))
-        knee.add(pole.projectOnPlane(leg).setLength(bend))
+        knee.add(pole.projectOnPlane(leg).setLength(kneeFlex))
         thigh(hip,knee);calf(knee,ankle);foot.position.copy(ankle)
         shorts.position.copy(hip)
         shorts.scale.y=hip.distanceTo(knee)/.263
@@ -1088,7 +1094,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // the cut. On a two-handed drive the second hand stays on the grip.
         if(side<0){
           if(pose){
-            palm.set(-.27,.53+.17*(pose.throw??0),.16-.1*Math.sin(pose.stride*4.84)*pose.walking)
+            palm.set(-.27,.53,.16-.1*Math.sin(gait)*pose.walking)
             if(pose.shake){
               const other=new V(0,1.16+.046*Math.sin(state.time*10),-.13*p.y)
               palm.lerp(body.worldToLocal(other),pose.shake)
@@ -1101,8 +1107,13 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
               bottle.position.copy(palm)
             }
             palm.lerp(new V(-.169,.387,.231),resting)
+            if(pose.throw && pose.release){
+              const release=new V(pose.release.x*p.x,1.09,pose.release.y*p.y)
+              palm.lerp(body.worldToLocal(release),pose.throw)
+            }
             if(bend && pose.pickup){
               const ground=new V(pose.pickup.x*p.x,.066,pose.pickup.y*p.y)
+              ground.y=ballRadiusAt(ground)
               body.worldToLocal(ground)
               palm.lerp(ground,bend)
             }
@@ -1145,8 +1156,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         hand.position.copy(palm)
         if(side<0 && pose)body.localToWorld(palms[i].copy(palm))
         // Keep the heel of the hand on its bevel as the serve folds down.
-        if(both && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,1,'drive')
-        else if(side===1 && shoulderCarry)singleGrip(direction,racket.quaternion,'volley',.76)
+        if(both && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,both*settled,'drive')
+        else if(side===1 && shoulderCarry)singleGrip(direction,racket.quaternion,'volley',.76*shoulderCarry*settled)
         else if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+Math.sqrt(swing))
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support,stroke)

@@ -1,6 +1,10 @@
 import * as T from 'three'
 type Spot={x:number;y:number}
-export type BreakPose=Spot & {yaw:number;walking:number;stride:number;bend?:number;pickup?:Spot;throw?:number;rest?:number;carry?:number;sit?:number;drink?:number;shake?:number}
+export type BreakPose=Spot & {
+  yaw:number;heading?:number;walking:number;stride:number;settled?:number
+  bend?:number;pickup?:Spot;throw?:number;release?:Spot;lower?:number;pivot?:number
+  rest?:number;carry?:number;sit?:number;drink?:number;shake?:number
+}
 export type Details={
   poses?:BreakPose[]; ball?:Spot & {z:number}; inHand?:number; hidden?:boolean; spare?:Spot
   mark?:Spot & {at:number;angle:number}; netHit?:{at:number;y:number;z:number;by:number}

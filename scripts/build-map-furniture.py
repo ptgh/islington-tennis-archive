@@ -1106,6 +1106,18 @@ for i in range(8):
         buds = tuft(shade, x, y*.54+sign*.25, .045, .44, .444,
                     base+.225+.066*sign, i+sign)
         if sign < 0:
+            # Fold a contrasting leaf over each front tuft. Vary the
+            # droop and turn the tips inwards at the ends of the bed.
+            blade = sage if shade is leaf else leaf
+            lean = .20*cos(i*2.4)
+            root = buds[0].lerp(buds[1], .5)
+            reach = root.y-.345
+            tip = root.z*(.53+.09*cos(i*2))
+            a, b, c, d = [blade.verts.new(point) for point in (
+                (x, root.y, root.z-.005), (x-.12+lean*.5, reach+.14, root.z*.70),
+                (x+lean, reach, tip), (x+.12+lean*.5, reach+.14, root.z*.70))]
+            blade.faces.new((a, b, c))
+            blade.faces.new((a, c, d))
             # Root a five-petal bloom on the ridge between the two tips.
             # A small offset keeps neighbouring cups from touching.
             phase = i*2.4

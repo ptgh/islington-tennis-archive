@@ -124,6 +124,9 @@
   .jump-to-courts:disabled { background: transparent; color: #687967; cursor: default; }
 }
 .search-box .clear-search { flex: none; width: 42px; height: 42px; align-items: center; justify-content: center; }
+@media(pointer:coarse) {
+  .search-box .clear-search { width: 44px; height: 44px; }
+}
 .app .directory-panel .service-tools .gear-racquet-entry {
   width: 100%; margin: 12px 0 0; padding: 12px; gap: 10px;
 }

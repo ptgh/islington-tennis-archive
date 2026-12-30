@@ -51,9 +51,11 @@ export function moveDrag(drag, point, side, pointer) {
     if (drag.still) drag.thumb = drag.start.touchHeight ? {
       x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
     } : undefined;
-    // After a diagonal drag both axes are at full speed. Use the final
-    // nudge to distinguish deliberate steering from drift on release.
-    if (lifting && !drag.still && drag.start.relative && drag.start.touchHeight) {
+    // Relative drags advance their origin on every move. Direct drags
+    // keep the original half of the inset, so steady the quiet axis
+    // against the last point under the thumb instead of touchdown.
+    if (lifting && !drag.still && drag.start.touchHeight) {
+      const last = drag.lastPoint ?? drag.start;
       const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
       const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
       // A small diagonal lift can exceed the radial threshold even
@@ -61,10 +63,10 @@ export function moveDrag(drag, point, side, pointer) {
       if (!across && !along) return;
       if (!across) {
         x = drag.x;
-        point = {...point,y:drag.start.y};
+        point = {...point,y:last.y};
       } else if (!along) {
         y = drag.y;
-        point = {...point,x:drag.start.x};
+        point = {...point,x:last.x};
       }
     }
     drag.still = false;
@@ -103,6 +105,7 @@ export function moveDrag(drag, point, side, pointer) {
     drag.start = {...point,relative:true};
     drag.target = {...target,...spot};
   }
+  if (start.touchHeight) drag.lastPoint = point;
   return spot;
 }
 // A click anywhere during the incoming flight readies exactly one return.

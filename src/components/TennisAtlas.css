@@ -474,6 +474,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 @media(pointer:coarse){
  .atlas-search input,.atlas-calendar-heading :is(.atlas-month,.atlas-region),.atlas-session :is(input,select){font-size:16px}
  .atlas-calendar-heading .atlas-filters button,.atlas-event-tools .atlas-star,.atlas-map-tools button,.atlas-view-options button{min-height:44px}
+ .atlas-return,.atlas-event-detail .text-button,.atlas-session summary,.atlas-scores a,.atlas-lta a{min-height:44px}
+ .atlas-search .clear-search{min-width:44px}
 }
 @container atlas-body (max-width:340px){
  /* Separate East Asia and Oceania, and leave room below Event diary for Canada. */

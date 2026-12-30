@@ -12,11 +12,18 @@ function turn(from,to,t) {
   return from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*ease(t);
 }
 function walk(i,a,b,t,time,start=facing(i),end=facing(i)) {
-  const d=distance(a,b), u=clamp(t/time);
+  const d=distance(a,b);
   const heading=d<.1 ? end : Math.atan2(b.x-a.x,b.y-a.y);
+  // Turn in place before a short walk back the other way. Reserve a
+  // little overlap for the push-off but face forward by the first stride.
+  const pivot=angle=>Math.min(time*.29,.16*Math.acos(Math.cos(angle)));
+  const enter=pivot(heading-start),exit=pivot(end-heading);
+  const out=enter?clamp(t/enter):1, back=exit?clamp(1-(time-t)/exit):0;
+  const yaw=turn(turn(start,heading,out),end,back);
+  const u=clamp((t-.7*enter)/(time-.7*(enter+exit)));
   // Short ease at either end, constant walking speed through the middle.
   const v=u<.16 ? u*u/.32 : u>.84 ? .84-(1-u)**2/.32 : u-.08;
-  return {...spot(a,b,v/.84),yaw:turn(turn(start,heading,u*5),end,(u-.81)*5.3),
+  return {...spot(a,b,v/.84),heading,yaw,pivot:enter>.18 && out<1?out:exit>.18?back:0,
     stride:d*v/.84, walking:Math.min(1,d)*ease(u*6)*ease((1-u)*6)};
 }
 function home(i,next,side) {
@@ -116,11 +123,12 @@ export function intervals(seed=Date.now()) {
     if(spare && spare.until<=n)spare=null;
     const collector=stop.x>0?0:1;
     const from=g.who.map(({x,y})=>({x,y})),to=[0,1].map(i=>home(i,next,side));
+    const unwind=g.who.map(p=>p.swing>=0?(1-p.swing)*.5:0);
     const pick={x:stop.x-Math.sign(stop.x)*.39,y:stop.y*.982};
     const reach=Math.max(duration,.28+distance(from[collector],pick)/(2.35+random()*.33));
     const handoff=next!==collector;
     const across=handoff?Math.max(1.06,distance(stop,to[next])/13):0;
-    visit={change,sit,drinkTime:(sit?3.21:1.27)+random()*.35,at:g.time,from,to,next,ball,net,stop,duration,collector,pick,reach,across,leave,fault,
+    visit={change,sit,drinkTime:(sit?3.21:1.27)+random()*.35,at:g.time,from,to,unwind,next,ball,net,stop,duration,collector,pick,reach,across,leave,fault,
       start:current,age:wear[current],rally:g.rally};
     if(leave)spare={...stop,until:n+1+(random()<.5?0:1),index:current};
     if(leave || fault || random()<.32)do {current=(current+1)%4} while(spare?.index===current);
@@ -195,7 +203,11 @@ export function intervals(seed=Date.now()) {
       return final;
     }
     const waiting=g.phase==='serve-wait';
-    if(!waiting || (!still && !leave && !fault && t<reach+.64+across)){
+    const carryPose=(pose,j,style)=>({...pose,carry:style,
+      settled:ease((elapsed-visit.unwind[j])/.39),
+      rest:j===i?ease(elapsed/.31)*ease((rest-elapsed)/.34):0});
+    const releaseAt=reach+.82;
+    if(!waiting || (!still && !leave && !fault && t<releaseAt+across)){
       if(!leave||u<1)view.ball=loose;
       else view.hidden=true;
       view.wear=age;
@@ -234,34 +246,45 @@ export function intervals(seed=Date.now()) {
       const phase=t<reachTime?2.16*t/reachTime:t<release?2.16+.5*(t-reachTime)/.47:
         2.66+1.44*(t-release)/reachTime;
       view.runner={stop,phase,next};
-      view.poses=from.map((p,j)=>({...walk(j,p,to[j],t,.44+distance(p,to[j])/2.9),
-        carry:(carry+j)%3,rest:j===i?ease(elapsed/.31)*ease((rest-elapsed)/.34):0}));
+      view.poses=from.map((p,j)=>carryPose(walk(j,p,to[j],t,.44+distance(p,to[j])/2.9),j,(carry+j)%3));
       if(t<release)view.ball=loose;
       else if(t<release+flight)view.ball=pass(stop,to[next],(t-release)/flight);
       else view.hidden=true;
       return view;
     }
-    const start=reach+.64+across;
+    const start=releaseAt+across;
     const back=.42+distance(pick,to[i])/2.6;
     const other=.62+distance(from[1-i],to[1-i])/2.5;
     const done=leave?Math.max(other,.62+distance(from[i],to[i])/2.5):Math.max(other,start+back);
     if(t>=done && waiting)return idle(g,view,visit.at+done+rest);
-    view.poses=from.map((p,j)=>walk(j,p,to[j],t-.18,.44+distance(p,to[j])/2.5));
-    view.poses.forEach((p,j)=>{p.carry=(carry+j)%3; p.rest=j===i?ease(elapsed/.31)*ease((rest-elapsed)/.34):0;});
+    view.poses=from.map((p,j)=>carryPose(walk(j,p,to[j],t-.18,.44+distance(p,to[j])/2.5),j,(carry+j)%3));
     if(leave){if(u===1)view.hidden=true;return view;}
     const yaw=Math.atan2(stop.x-pick.x,stop.y-pick.y);
-    const pose=view.poses[i]=t<start ? walk(i,from[i],pick,t-.14,reach-.14,facing(i),yaw)
-      : walk(i,pick,to[i],t-start,back,yaw);
-    pose.carry=carry;
-    pose.rest=ease(elapsed/.31)*ease((rest-elapsed)/.34);
-    pose.bend=ease((t-reach+.18)/.37)*ease((reach+.61-t)/.42);
+    const send=Math.atan2(to[next].x-pick.x,to[next].y-pick.y);
+    const pose=view.poses[i]=carryPose(t<start ? walk(i,from[i],pick,t-.14,reach-.14,facing(i),yaw)
+      : walk(i,pick,to[i],t-start,back,send),i,carry);
+    // Free the supporting hand first and keep the frame low until the
+    // ball is pocketed or has left the hand. Use the same point for the
+    // end of the underarm motion and the beginning of the flight.
+    const release=t-releaseAt;
+    pose.lower=ease((t-reach+.65)/.53)*ease((.63-release)/.49);
+    pose.bend=ease((t-reach+.22)/.41)*ease((reach+.61-t)/.42);
     pose.pickup=stop;
-    const release=t-reach-.64;
+    if(t>=reach+.19 && t<start){
+      pose.pivot=clamp((t-reach-.19)/.63);
+      pose.yaw=turn(pose.yaw,send,pose.pivot);
+      // Once the fingers close, bring the ball around with the hips.
+      const d=distance(pick,stop);
+      pose.pickup={x:pick.x+d*Math.sin(pose.yaw),y:pick.y+d*Math.cos(pose.yaw)};
+    }
+    if(across){
+      pose.release=spot(pick,to[next],.49/distance(pick,to[next]));
+      pose.throw=ease((release+.26)/.26)*ease((.38-release)/.38);
+    }
     if(t>reach+.19 && release<=0) {
       view.inHand=i;
-      pose.throw=across?ease((release+.23)/.23):0;
     } else if(release>0 && release<across) {
-      view.ball=pass(stop,to[next],release/across);
+      view.ball=pass(pose.release,to[next],release/across);
     } else if(release>=across) view.hidden=true;
     return view;
   }

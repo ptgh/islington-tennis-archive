@@ -452,6 +452,24 @@ test('lifting after an inset adjustment keeps the quiet axis steady during a fin
   }
 })
 
+test('direct inset lifts keep the last visible width or depth while steering the other axis',()=>{
+  for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const style of ['serve','drop','lob','drive','topspin','slice']){
+    const unit=29/touchHeight,serve=style==='serve'
+    const x=serve||style==='drop'?-4:style==='lob'?-8.7:-7
+    const start={x:x-5*unit,y:0,inset:true,touchHeight}
+    const drag={start,target:{...pointerTarget(start,serve,side,style),style},still:true,x:0,y:0}
+    const move=(across:number,down:number,type='pointerup')=>moveDrag({...drag},
+      {...start,x:x+down*unit,y:-side*(2+across*unit)},side,
+      {clientX:side*(2/unit+across),clientY:5+down,pointerType:'touch',type})
+    const prior=moveDrag(drag,{...start,x,y:-2*side},side,
+      {clientX:side*2/unit,clientY:5,pointerType:'touch',type:'pointermove'})
+    assert.equal(move(2.5,2.5),undefined)
+    assert.deepEqual(move(2,4),{...move(2,4,'pointermove'),y:prior.y})
+    assert.deepEqual(move(4,-2),{...move(4,-2,'pointermove'),x:prior.x})
+    assert.deepEqual(move(3,3),move(3,3,'pointermove'))
+  }
+})
+
 test('changing placement keeps the original lob deep and drop shot short',()=>{
   for(const side of [1,-1])for(const x of [7,-8]){
     const start={x,y:0};
@@ -2334,7 +2352,8 @@ test('a slice comes back to ready with the same grip roll at different elbow ang
       return hand.quaternion.clone();
     };
     const early=strokeTiming(.51,'slice',false);
-    assert.ok(early.weight>.95 && early.weight<1,'begin lifting while the arm is still extended');
+    assert.equal(strokeTiming(.44,'slice',false).weight,1,'hold the face just after contact');
+    assert.ok(early.weight>.95 && early.weight<.97,'begin lifting while the arm is still extended');
     for(const weight of [.12,.38,.64,.85]){
       assert.ok(roll(.44,weight).angleTo(roll(1.3,weight))<1e-6);
     }

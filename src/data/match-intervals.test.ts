@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { walkingRacquet } from '../scene/miniTennisMotion.ts';
 
 const {intervals,rollPath,changeEnds}=await import(new URL('../../public/games/tie-break/intervals.js',import.meta.url).href);
 const {newMatch,award,server:serving}=await import(new URL('../../public/games/tie-break/match.js',import.meta.url).href);
@@ -111,6 +113,58 @@ test('both collectors stay on their side and send the ball over the net with one
       }
     }
     assert.equal(bounces,1);
+  }
+});
+
+test('a short reversal turns before striding, then the free hand comes up into the pass',()=>{
+  for(const server of [0,1]){
+    const {g,end,frame}=fixture(server);
+    const sign=server?1:-1, i=1-server;
+    Object.assign(g.who[i],{x:sign*11.3,y:0,swing:.5});
+    Object.assign(g.ball,{x:sign*12.8,y:0,vy:0});
+    end();
+    assert.equal(frame(.24).poses[i].settled,0,'let the stroke unwind first');
+    let stride=false, picked=false, passed=false;
+    for(let k=0;k<360;k++){
+      const view=frame(k/120),p=view.poses[i];
+      if(p.walking===1){
+        assert.ok(Math.cos(p.yaw-p.heading)>.999);
+        stride=true;
+      }
+      if(view.inHand===i){
+        assert.equal(p.lower,1);
+        assert.ok(stride);
+        if(!picked)assert.ok(p.bend>.99);
+        picked=true;
+      }else if(picked){
+        assert.ok(p.throw>.99 && p.lower===1);
+        assert.ok(Math.hypot(view.ball.x-p.release.x,view.ball.y-p.release.y)<.12);
+        assert.ok(Math.sin(p.yaw)*sign<-.99);
+        passed=true;
+        break;
+      }
+    }
+    assert.ok(passed);
+  }
+});
+
+test('the racquet sweeps clear of the body before a pickup with either carry',()=>{
+  for(const seed of [7,17]){
+    const {end,frame}=fixture(0,seed);
+    end();
+    const ready=new Vector3(.17,.98,1.02).normalize();
+    let previous=ready, low=false, resumed=false;
+    for(let k=0;k<300;k++){
+      const p=frame(k/60).poses?.[1];
+      if(!p)break;
+      const axis=walkingRacquet(ready.clone(),p.carry,1-p.lower,p.settled);
+      assert.ok(axis.angleTo(previous)<.16,'no instant change of grip');
+      assert.ok(Math.abs(axis.length()-1)<1e-8);
+      if(p.bend>.5){assert.ok(axis.y<-.5);low=true;}
+      if(low && axis.y>.6)resumed=true;
+      previous=axis;
+    }
+    assert.ok(resumed);
   }
 });
 

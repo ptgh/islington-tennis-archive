@@ -55,6 +55,17 @@ export function racquetCarry(pace:number,turn:number,step:number) {
   }
 }
 
+// Rotate around the outside of the hitting shoulder. A straight blend
+// between nearly opposite shafts can flip the string bed in a single step.
+export function walkingRacquet(axis:Vector3,carry:number|undefined,raised:number,settled:number) {
+  const side=-.86
+  const angle=carry===1?1.71:carry===2?2.095:side
+  const tilt=carry===1?-.86:carry===2?.274:.728
+  const az=lerp(Math.atan2(axis.y,axis.x),lerp(side,angle,raised),settled)
+  const el=lerp(Math.asin(axis.z),lerp(.728,tilt,raised),settled)
+  return axis.set(Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el))
+}
+
 // A change of direction can make a ball reachable halfway into a turn.
 // Ease into that pose with the time left, still reaching the ball on time.
 export function returnPreparation(until:number,age:number,missed:number) {
@@ -184,8 +195,9 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   const drive=!serving && (stroke==='drive' || stroke==='topspin')
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
-  // Lift a lob over a longer arc and start relaxing the arm on the way up.
-  const recover=serving?serveRecovery:drop?.50:punch?.58:lob?.35:stroke==='slice'?.32:drive?.47:.72
+  // Start lifting a slice while the elbow is still extended so the
+  // wrist has the rest of the cut to roll back to the ready bevel.
+  const recover=serving?serveRecovery:drop?.50:punch?.58:lob?.35:stroke==='slice'?.24:drive?.47:.72
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }

@@ -429,3 +429,9 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - The park shares one schedule for quiet visitors. Outdoor matches follow visitor time across a 24-minute day, with explicit indoor and floodlit choices preserved. The sound control gates the effects. No new settings or music.
 - Separated walking foot placement from rally footwork. A short diagonal thumb lift now keeps fine aim. On tour keeps visible focus through a phone rotation without undoing manual scrolling.
 - Rebuilt floodlights, street lanterns and articulated umpire sleeves in Blender. Two exports matched. The production build and 588 tests passed. Browser checks covered all seven groups in order, harder rivals and the existing computer serve deadline. Phone and sound checks used emulation.
+
+## 30 December 2026 · Pickups, pivots and direct touch aim
+- Corrected the knee flex variable masking the pickup reach. Both players now ease out of the last swing, lower the frame, reach the ball and turn into the handoff. The visual pass starts from the reaching hand. The existing scoring, skip and computer serve clocks are unchanged.
+- Measured stride in projected court units, separated short pivots from full stride and started slice recovery earlier. Direct drags on the far half of the touch inset now filter incidental single-axis lift drift.
+- Increased touch targets in the hub and Atlas. Rebuilt the shared folded leaves in Blender with unchanged bounds. Two bakes matched.
+- Passed 591 tests and the production build. Compared 11,748 sampled frames of 92 returns against 5f1c62f, including both hands. All nine browser groups passed. Use a day timezone for the park sequence, since the hour starts on the visitor clock. Tested WebKit and Chromium touch emulation in both orientations. Physical iPhone feel and audio remain to be checked on hardware.
