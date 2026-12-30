@@ -7,7 +7,7 @@ type PinCentre = {x:number;y:number};
 
 // The 44px button is centred 22px above the geographic anchor. When a
 // dot passes directly underneath, arc over it instead of jumping 64px.
-export function overviewPinShift(width:number,x:number,y:number,sites:readonly PinCentre[],placed:readonly PinCentre[]=[]){
+export function overviewPinShift(width:number,x:number,y:number,sites:readonly PinCentre[],placed:readonly PinCentre[]=[],toolbar?:MapLabelBox){
   const {clamp,smoothstep}=THREE.MathUtils;
   const centre=y-22;
   let left=0,right=0;
@@ -19,7 +19,10 @@ export function overviewPinShift(width:number,x:number,y:number,sites:readonly P
     left=Math.min(left,move);
     right=Math.max(right,move);
   }
-  const shift=clamp(left+right,Math.min(0,22-x),Math.max(0,width-22-x));
+  // Leave a finger's width beside the phone's vertical zoom controls.
+  const edge=toolbar && centre>toolbar.top-22 && centre<toolbar.bottom+22
+    ? toolbar.left-24-x : Math.max(0,width-22-x);
+  const shift=clamp(left+right,Math.min(0,22-x),edge);
   let lift=0;
   for(const site of sites){
     const dx=Math.abs(x+shift-site.x),dy=centre-site.y;
@@ -31,10 +34,12 @@ export function overviewPinShift(width:number,x:number,y:number,sites:readonly P
   // At the screen edge the first choice can land on a second court.
   // Try nearby positions without moving any dot or previously placed pin.
   const blocked=(u:number,v:number)=>
+    (!!toolbar && x+u>toolbar.left-22 && centre-v>toolbar.top-22 && centre-v<toolbar.bottom+22) ||
     sites.some(p=>Math.abs(x+u-p.x)<23 && Math.abs(centre-v-p.y)<23) ||
-    placed.some(p=>Math.hypot(x+u-p.x,centre-v-p.y)<28);
+    // The numbered button has square corners beyond the painted circle.
+    placed.some(p=>Math.max(Math.abs(x+u-p.x),Math.abs(centre-v-p.y))<24 || Math.hypot(x+u-p.x,centre-v-p.y)<28);
   if(blocked(shift,lift)){
-    for(const u of [0,16,-16,28,-28,40,-40])for(const v of [0,16,-16,32]){
+    for(const u of [0,16,-16,28,-28,40,-40,56,-56,-72,-88])for(const v of [0,16,-16,32,-32,48]){
       if(x+u>=22 && x+u<=width-22 && centre-v>=22 && !blocked(u,v))return {shift:u,lift:v};
     }
   }
@@ -84,6 +89,14 @@ export function zoomToBorough(camera:THREE.OrthographicCamera,target:THREE.Vecto
     camera.position.distanceToSquared(home.eye.clone().addScaledVector(delta,from))>1e-8)return;
   target.addScaledVector(delta,to-from);
   camera.position.addScaledVector(delta,to-from);
+}
+
+// At full extent on a short phone the open map is below the screen
+// centre. Orbit around that patch of ground while the view is still fitted.
+export function orbitBorough(camera:THREE.OrthographicCamera,target:THREE.Vector3,from:number,to:number,distance:number) {
+  const delta=new THREE.Vector3(Math.sin(from)-Math.sin(to),0,Math.cos(from)-Math.cos(to)).multiplyScalar(distance);
+  target.add(delta);
+  camera.position.add(delta);
 }
 
 /** Keep the geography fixed. Reserve pins first, then roundels, then names.

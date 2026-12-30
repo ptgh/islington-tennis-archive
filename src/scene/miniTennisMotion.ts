@@ -349,6 +349,9 @@ export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:
       const release=Math.max(0,1-support/(drop?.8:.74))
       return wrist.lerp(bevel.applyQuaternion(frame),1-release**(drop?2.8:1.5))
     }
+    // On a block volley the supporting hand leaves before the hit.
+    // Close the fingers over the whole preparation, without a late twist.
+    if(stroke==='volley')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support/.85)**1.7)
     support=Math.sqrt(support)
     // As the high loop comes down, ease the guiding hand off its
     // bevel over the full return to the throat of the racquet.
@@ -489,7 +492,8 @@ export function createSteps(){
           const braking=smoothstep(pace-run,0,.18)
           // On the first step straight back, slow the shoe just after
           // the top of its arc. A sustained run needs the extra reach.
-          const returning=smoothstep(-forward,.75,.98)*smoothstep(run-pace,.025,.125)
+          const returning=plant && foot.side*stance>0 ? smoothstep(-forward,0,.45)
+            : smoothstep(-forward,.75,.98)*smoothstep(run-pace,.025,.125)
           const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(-forward,0,.45))
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support
@@ -542,7 +546,10 @@ export function createSteps(){
           // A shorter stride can skim the ground earlier. Only settle
           // it early when slowing down, not during a continuing shuffle.
           const skimming=foot.air>.8 && foot.lift<.006 && (speed<.55 || pace-run>.01)
-          if(plant && (foot.air>.92 || skimming)){
+          // A wide back foot already has room to bear weight. Finish
+          // the descent there instead of pulling it forward under the hips.
+          const braced=(dz<0 || !travel) && foot.air>.67 && foot.side*stance>0 && foot.side*foot.x>.19 && foot.z<-.07
+          if(plant && (foot.air>.92 || skimming || braced)){
             foot.x-=dx
             foot.z-=dz
             foot.lift=Math.max(0,foot.lift-dt*1.6)

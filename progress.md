@@ -462,3 +462,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Measured court labels from the displayed number after avoiding neighbouring pins. At 320 × 568, the same 65 turns now show zero clipped labels instead of twelve. At 390 × 844 none clipped either. Both Golden Lane taps reached the correct court. Fixed controls can still cover markers when turning the map.
 - Kept the focused local comparison time visible through rotation unless the visitor had scrolled away. Checked the hub, both Atlas clubs, all 82 On tour events at four sizes and 25 map venues. Reshaped the two courtside racquet forks in Blender. Repeated exports matched with unchanged bounds and triangle counts.
 - All 605 tests and the production build passed.
+
+## 30 December 2026 · Retreating footwork, volley grip and phone map rotation
+- Both players now settle the outside foot sooner when braking backwards. The supporting hand closes more gradually on a backhand volley. The largest turn while gripping fell from 15.76 to 12.95 degrees per frame at 60 fps. All 11,748 frames across 92 returns matched 99cebc3 for player positions, ball, landings, aim, targets and score.
+- Kept straight baseline drags on the intended line when a small wobble clips a boundary. All 85 Chromium and WebKit pointer sequences passed, and five queued slices landed as aimed. Checked nine match scenarios in order and replayed the production build. Phone checks used emulation.
+- Rotating the fitted phone overview keeps the court group below the controls. No visible numbered centre was covered or opened a different court in 260 views across four sizes. Two production-build tilt and turn round trips restored all eight centres to the pixel. Small secondary dots retain their map positions and can still pass under controls.
+- Kept On tour map controls and nearby stops in view after rotating with a city focused. Checked 82 events at four sizes, both Atlas clubs, the phone hub, 25 borough venues and five Golden Lane taps. Rebuilt the shared park flowers as open cups in Blender with unchanged bounds and triangle count.
+- All 610 tests and the production build passed.

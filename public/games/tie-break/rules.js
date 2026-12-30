@@ -57,10 +57,10 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
       drag.thumb = drag.start.touchHeight ? {
         x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
       } : undefined;
-      // Direct taps can arrive as a short drag just before lift. Wait
-      // for each axis independently, then allow one-pixel corrections.
-      const direct = aligned && drag.start.x < 0 && !drag.start.relative;
-      drag.holdWidth = drag.holdDepth = direct;
+      // Wait for each screen axis separately on a straight court.
+      // Relative inset drags already soften small movements via thumb.
+      const fineInset = drag.thumb && (drag.start.x >= 0 || drag.start.relative);
+      drag.holdWidth = drag.holdDepth = aligned && !fineInset;
     }
     drag.holdWidth &&= !across;
     drag.holdDepth &&= !along;

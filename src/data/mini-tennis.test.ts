@@ -507,6 +507,27 @@ test('direct touch aim holds the other axis until it engages even when a move pr
   }
 })
 
+test('relative baseline aim stays on the line when a thumb wobbles and comes back',()=>{
+  for(const side of [-1,1])for(const serve of [true,false])for(const width of [true,false]){
+    const target=pointerTarget({x:width?-20:-4,y:width?-side:-20*side},serve,side)
+    for(const start of [{x:5,y:0},{x:-.5,y:0,relative:true}]){
+      const drag={start,target,still:true,x:0,y:0}
+      const move=(travel:number,wobble:number)=>{
+        const dx=side*(width?travel:wobble),dy=width?-wobble:travel
+        return moveDrag(drag,{x:start.x+dy/16,y:start.y-dx/16},side,
+          {clientX:dx,clientY:dy,pointerType:'touch',type:'pointermove'},true)
+      }
+      const axis=width?'x':'y'
+      assert.equal(move(5,2.5)[axis],target[axis])
+      assert.equal(move(6,0)[axis],target[axis],'a clipped wobble must not pull a straight drag off the line')
+      assert.equal(move(7,-2)[axis],target[axis])
+      const turn=move(8,-3)
+      assert.equal(turn[axis],target[axis]+(width?1:side)*3/32)
+      assert.equal(move(9,-2)[axis],target[axis]+(width?1:side)*2/32)
+    }
+  }
+})
+
 test('the first diagonal thumb wobble holds the tap until one axis engages',()=>{
   for(const touchHeight of [undefined,72,113])for(const startX of [-7,5])for(const side of [-1,1]){
     const start={x:startX,y:-side,touchHeight},target={x:-7,y:-side,serve:false}
@@ -2359,6 +2380,31 @@ test('the last few millimetres of a recovery stride settle vertically even at fu
     }
     assert.ok(count>0)
   }
+})
+
+test('a retreat into a short ball leaves the outside foot behind the hips as it lands',()=>{
+  for(const hz of [60,75,90,120])for(const side of [-1,1]){
+    const step=createSteps(),brake=Math.round(1.23*hz)
+    let x=0,z=0,last=0
+    for(let j=0;j<=brake+10;j++){
+      const rate=Math.max(0,Math.min(1,(brake+4-j)/4))
+      x+=side*1.44*rate/hz
+      z-=.94*rate/hz
+      const foot=step(j/hz,x,z,side*.095,j>=brake-6,.08).feet[side>0?1:0]
+      if(j>brake && j<=brake+6)assert.ok(z+foot.z<=last+.001,'avoid a forward kick before landing')
+      if(j===brake+10)assert.equal(foot.lift,0)
+      last=z+foot.z
+    }
+  }
+})
+
+test('the guiding hand closes progressively as the backhand volley comes up',()=>{
+  const frame=new Object3D().quaternion,wrist=new Vector3(0,0,-1)
+  const palm=(weight:number)=>backhandGrip(wrist.clone(),frame,-1,weight,'volley')
+  assert.deepEqual(palm(0),wrist)
+  assert.deepEqual(palm(.85),palm(1))
+  assert.ok(palm(.1).distanceTo(wrist)>.16*palm(1).distanceTo(wrist))
+  assert.ok(palm(.5).distanceTo(wrist)<.82*palm(1).distanceTo(wrist))
 })
 
 test('the first step back after a slice slows progressively on the way down',()=>{

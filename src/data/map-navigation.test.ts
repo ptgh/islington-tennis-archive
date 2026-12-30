@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { clubCourtEye,clubOverviewEye,courtLabelLayout,dotTouchInsets,overviewPinShift,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
+import { clubCourtEye,clubOverviewEye,courtLabelLayout,dotTouchInsets,overviewPinShift,orbitBorough,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
 
 test('the borough overview eases away from Highbury and leaves a manual pan or orbit alone',()=>{
@@ -31,6 +31,42 @@ test('the borough overview eases away from Highbury and leaves a manual pan or o
  zoom(.4);
  assert.deepEqual(target,panned);
 });
+
+test('a full phone orbit keeps the fitted borough below the top row without drifting',()=>{
+  const camera=new THREE.OrthographicCamera(-160,160,284,-284,1,2000)
+  const target=new THREE.Vector3()
+  camera.position.set(0,480,548)
+  camera.lookAt(target)
+  camera.updateMatrixWorld()
+  const pivot=new THREE.Vector3(0,0,48*camera.position.length()/480)
+  const initial=pivot.clone().project(camera)
+  const step=Math.PI/32
+  for(let i=0;i<64;i++){
+    orbitMapCamera(camera,target,.2,1.4,step,0)
+    orbitBorough(camera,target,i*step,(i+1)*step,pivot.z)
+    camera.updateMatrixWorld()
+    assert.ok(pivot.clone().project(camera).distanceTo(initial)<1e-8)
+  }
+  assert.ok(target.length()<1e-8)
+  // Turn back at a different tilt, then restore the original tilt.
+  orbitMapCamera(camera,target,.2,1.4,Math.PI,.24)
+  orbitBorough(camera,target,0,Math.PI,pivot.z)
+  orbitMapCamera(camera,target,.2,1.4,-Math.PI,-.24)
+  orbitBorough(camera,target,Math.PI,0,pivot.z)
+  assert.ok(target.length()<1e-8)
+  assert.ok(camera.position.distanceTo(new THREE.Vector3(0,480,548))<1e-8)
+})
+
+test('overview numbers clear the zoom controls, court dots and square button corners',()=>{
+  const tools={left:328,right:372,top:455,bottom:699}
+  const dot={x:338,y:556}
+  const {shift,lift}=overviewPinShift(390,349,583,[dot],[],tools)
+  assert.ok(349+shift+22<=tools.left)
+  assert.ok(Math.max(Math.abs(349+shift-dot.x),Math.abs(561-lift-dot.y))>22)
+  assert.deepEqual(overviewPinShift(390,349,430,[],[],tools),{shift:0,lift:0})
+  const next=overviewPinShift(390,150,400,[],[{x:171,y:400}],tools)
+  assert.ok(Math.max(Math.abs(21-next.shift),Math.abs(22+next.lift))>=24)
+})
 
 test('the Barbican overview pin clears the Golden Lane dot without pushing the number off screen',()=>{
   for(const [width,x,y,dx,dy] of [[390,114,597,15,-17],[320,116,430,8,-8],[1296,528,670,22,-26]]){

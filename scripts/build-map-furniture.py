@@ -1056,6 +1056,7 @@ def mound(bm, x, y, z, rx, ry, h, phase, sides):
     top = bm.verts.new((x+rx*.25*cos(phase), y+ry*.25*sin(phase), z+h))
     for i in range(sides):
         bm.faces.new((ring[i-1], ring[i], top))
+    return top
 
 
 def tuft(mesh, x, y, z, rx, ry, top, phase):
@@ -1167,14 +1168,31 @@ for i, x in enumerate((-1.16, -.61, -.02, .63, 1.16)):
         a = k*tau/7+i
         skirt.append(bank.verts.new((x+.578*cos(a), y+.55*sin(a), .022)))
         shoulder.append(bank.verts.new((x+.44*cos(a), y+.395*sin(a), h*(.63+.12*cos(4*a)))))
-    centre = bank.verts.new((x+.09*sin(i), y, h))
+    # Part the foliage diagonally so the two flower heads clear the crown.
+    centre = bank.verts.new((x-.078, y+.044, h) if i % 2 == 0 else (x+.09*sin(i), y, h))
     for k in range(7):
         bank.faces.new((skirt[k-1], skirt[k], shoulder[k], shoulder[k-1]))
         bank.faces.new((shoulder[k-1], shoulder[k], centre))
-    mound(shoots, x+.13, y+.14, h*.57, .34, .32, h*.46, i, 6)
-    if i % 2 == 0:
-        for s in (-1, 1):
-            mound(caps, x+.126*s, y+.093*s, h*.86, .135, .14, .138, i+s, 6)
+    tip = mound(shoots, x+.13, y+.14, h*.57, .34, .32, h*.46, i, 6)
+    if i % 2:
+        continue
+    # Turn the pale shoot away from the rear bloom. Fold each six-sided
+    # head into a cup with three petals opening towards the path.
+    tip.co.xy = x+.26, y-.065
+    for s, offset in [(-1, 0), (1, 1)]:
+        u, v, z = x+.126*s, y+.093*s, h*.86
+        # Lift the front cups up the two taller banks, rooting their
+        # centres just below the leaves while the petal rims stay clear.
+        root = z+.007*(4-i) if s < 0 else z
+        bud = caps.verts.new((u, v-.037*s, root))
+        rim = []
+        for j in range(6):
+            a = i+s+(j+offset)*tau/6
+            r = .58 if j % 2 else 1
+            rise = .138+.032*min(0, sin(a))
+            rim.append(caps.verts.new((u+.135*r*cos(a), v+.14*r*sin(a), z+rise*r)))
+        for j in range(6):
+            caps.faces.new((rim[j-1], rim[j], bud))
 
 # The same planting can sit in a raised box outside a show court. Keep
 # the lip below the leaves and the soil just proud of the folded edge.

@@ -477,7 +477,8 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         visible.closest('.atlas-event-detail,.atlas-club-detail')?.scrollIntoView({block:'start'});
         visible.scrollIntoView({block:'nearest'});
       }
-      else visible.scrollIntoView({block:'center'});
+      // Centring a visible city can push the map controls and nearby stops off screen.
+      else visible.scrollIntoView({block:visible.matches('.atlas-city')?'nearest':'center'});
     });
     content.addEventListener('focusin',track);
     resize.observe(content);

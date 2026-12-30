@@ -4,7 +4,7 @@ import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
 import {canonburyRail} from '../scene/stationRail'
-import { attachMapOrbitGesture, courtLabelLayout, dotTouchInsets, flightPlan, flightZoom, orbitMapCamera, overviewPinShift, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
+import { attachMapOrbitGesture, courtLabelLayout, dotTouchInsets, flightPlan, flightZoom, orbitBorough, orbitMapCamera, overviewPinShift, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
 import { CloseButton } from './CloseButton';
 import { destinationLabelHeight } from '../scene/destinationHighlight';
 import type { ViewSettings } from '../data/viewQuality'
@@ -627,6 +627,16 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     // as well as the span, otherwise the western edge falls off a phone.
     const overviewTarget=new THREE.Vector3()
     let previousZoom=camera.zoom
+    const orbitTarget=new THREE.Vector3()
+    let orbitBearing:number|undefined,orbitRadius=0
+    let overviewTools:MapLabelBox|undefined
+    const measureTools=()=>{
+      const tools=host.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect()
+      const bounds=host.getBoundingClientRect()
+      overviewTools=tools&&width<=760&&tools.width<tools.height
+        ? {left:tools.left-bounds.left,right:tools.right-bounds.left,top:tools.top-bounds.top,bottom:tools.bottom-bounds.top}
+        : undefined
+    }
     const boroughFitZoom=()=>{
       const center=world.anchors.get('highbury-fields')!,preview=camera.clone()
       preview.position.copy(center).add(CAMERA_OFFSET);preview.lookAt(center);preview.zoom=1;preview.updateProjectionMatrix();preview.updateMatrixWorld()
@@ -659,6 +669,12 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         x-=(inset-tools)/(width*zoom)
       }
       if(height>=540)y=Math.max(y,north-(1-2*(width<=760?232:128)/height)/zoom)
+      // The extra row of phone controls can push the fitted courts below
+      // centre. Keep their midpoint as the pivot through a full rotation.
+      const middle=(north+Math.min(...pins.map(p=>p.y)))/2
+      // Measure on the ground once. Recomputing at each tilt would
+      // move the pivot when turning back at a different pitch.
+      orbitRadius=width<=760 && height>=540 ? Math.max(0,y-middle)*preview.top*CAMERA_OFFSET.length()/CAMERA_OFFSET.y : 0
       raycaster.setFromCamera(new THREE.Vector2(x,y),preview)
       raycaster.ray.intersectPlane(ground,overviewTarget)
       overviewTarget.y=0
@@ -679,6 +695,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       quality.pause()
     }
     const fitHomeToHub = () => {
+      measureTools()
       if(width>760){
         // Opening the directory at full extent must not cover the western
         // pins. Leave an independently panned or tilted view untouched.
@@ -705,6 +722,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const changed=width!==host.clientWidth||height!==host.clientHeight
       if(changed){stationLabelWidths.clear();siteLabelWidths.clear()}
       width = host.clientWidth; height = host.clientHeight
+      if(changed)orbitBearing=undefined
+      measureTools()
       if (!width || !height) return
       // Cache the desktop sheet edge here to avoid reading layout during a pan.
       const directory = host.parentElement?.querySelector<HTMLElement>('.directory-panel')
@@ -796,6 +815,13 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
           zoomToBorough(camera,controls.target,previousZoom,controls.minZoom,homeView,overviewTarget)
         previousZoom=camera.zoom
       }
+      if(orbitRadius && camera.zoom===controls.minZoom && !journey && !game && !runtimeRef.current.activeVisitId && !followedRoute &&
+          controls.target.distanceToSquared(orbitBearing===undefined?overviewTarget:orbitTarget)<1e-8){
+        const bearing=controls.getAzimuthalAngle()
+        if(orbitBearing!==undefined && bearing!==orbitBearing)orbitBorough(camera,controls.target,orbitBearing,bearing,orbitRadius)
+        orbitTarget.copy(controls.target)
+        orbitBearing=bearing
+      }else orbitBearing=undefined
       if (quality.setPreset(runtimeRef.current.viewSettings.preset)) applyResolution()
       applyViewFocus(lens.uniforms, runtimeRef.current.viewSettings.sharp)
       weatherWorld.setKind(runtimeRef.current.weather)
@@ -872,7 +898,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const pin=markerRefs.current.get(venue.id)
         const point=project(world.anchors.get(venue.id)!,pin,runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
         if(!point||!pin)continue
-        const {shift,lift}=showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres)
+        const {shift,lift}=showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres,inset?undefined:overviewTools)
         const x=point.x+shift,y=point.y-lift
         // The label and next-free time travel with the number, away from the anchor.
         fitPinLabel(pin,x,y)
