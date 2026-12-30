@@ -53,20 +53,28 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
     const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
     const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
     if ((drag.still || lifting) && !across && !along) return;
-    if (drag.still) drag.thumb = drag.start.touchHeight ? {
-      x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
-    } : undefined;
+    if (drag.still) {
+      drag.thumb = drag.start.touchHeight ? {
+        x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
+      } : undefined;
+      // Direct taps can arrive as a short drag just before lift. Wait
+      // for each axis independently, then allow one-pixel corrections.
+      const direct = aligned && drag.start.x < 0 && !drag.start.relative;
+      drag.holdWidth = drag.holdDepth = direct;
+    }
+    drag.holdWidth &&= !across;
+    drag.holdDepth &&= !along;
     // Relative drags advance their origin on every move. Direct drags
     // keep the original half of the court, so steady the quiet axis
     // against the last point under the thumb instead of touchdown.
-    if (lifting) {
+    if (lifting || drag.holdWidth || drag.holdDepth) {
       // A quick tap can lift before the first move. Anchor it at the
       // press, or at the new touch position after a phone rotation.
       const last = drag.still ? drag.start : drag.lastPoint ?? drag.start;
-      if (aligned && !across) {
+      if (drag.holdWidth || (lifting && aligned && !across)) {
         x = drag.x;
         point = {...point,y:last.y};
-      } else if (aligned && !along) {
+      } else if (drag.holdDepth || (lifting && aligned && !along)) {
         y = drag.y;
         point = {...point,x:last.x};
       }

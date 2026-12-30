@@ -455,3 +455,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Repositioned crowded overview numbers while rotating the map. In two phone layouts across 65 angles each, 37 marker centres opened a different court before the change and none did afterwards. The fixed controls can still obscure locations during rotation. Both edge taps opened Golden Lane Estate.
 - Kept focused London club details visible across rotation. Checked all 82 On tour events at four sizes, both clubs and 25 map venues. Rebuilt the shared courtside holdall in Blender with a tapered grip end. Two exports matched with the same triangle count and bounds.
 - All 602 tests and the production build passed.
+
+## 30 December 2026 · Slice recovery and steady touch aim
+- Spread the first backward step's slowdown over the descent and eased the supporting palm off the drop shot. Across six backhand drops at 60 fps, peak hand rotation fell from 15.04 to 14.14 degrees per frame. Against ef2a385, all 11,748 frames from 92 returns matched for player positions, ball flight, landings, targets and scores.
+- Kept a small crosswise finger movement from changing the other aim coordinate on direct touches. Passed 45 Chromium and WebKit phone checks, nine match scenarios in sequence and a real-time production-build replay. Physical iPhone feel and speaker output remain unverified.
+- Measured court labels from the displayed number after avoiding neighbouring pins. At 320 × 568, the same 65 turns now show zero clipped labels instead of twelve. At 390 × 844 none clipped either. Both Golden Lane taps reached the correct court. Fixed controls can still cover markers when turning the map.
+- Kept the focused local comparison time visible through rotation unless the visitor had scrolled away. Checked the hub, both Atlas clubs, all 82 On tour events at four sizes and 25 map venues. Reshaped the two courtside racquet forks in Blender. Repeated exports matched with unchanged bounds and triangle counts.
+- All 605 tests and the production build passed.

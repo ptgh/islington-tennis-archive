@@ -453,11 +453,12 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     resize.observe(map);
     return()=>resize.disconnect();
   },[view]);
-  // Rotation can move the diary or club details off screen when the map stacks.
+  // Rotation can move the diary, club details or local planner off screen
+  // when the columns stack. Court view manages its own scroll sheet.
   // Follow only the focused item the visitor was still looking at.
   useEffect(()=>{
     const content=contentRef.current;
-    if(!content||(view!=='season'&&view!=='london'))return;
+    if(!content||view==='court')return;
     let width=content.offsetWidth,visible:Element|null=null;
     const visibility=new IntersectionObserver(([entry])=>{
       visible=entry.isIntersecting?entry.target:null;

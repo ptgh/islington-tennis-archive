@@ -717,16 +717,25 @@ for i, current in enumerate(rim):
             cord.faces.new([cord.verts.new(v.co) for v in face])
         else:
             hoop.faces.new(face)
+# Carry the finishing tape into the flared yoke. The two arms meet the
+# shoulders underneath the beam rather than ending at its outside edge.
 for side in (-1, 1):
-    face_up(hoop, [(side*x, y) for x, y in ((0, .207), (.016, .207), (.10, .425), (.078, .42))], .505)
-# Flare the butt towards the end tape. Both spare frames use this grip.
+    tape, edge, shoulder, outer, inner, fork = [hoop.verts.new((side*x, y, z)) for x, y, z in [
+        (0, .187, .515), (.017, .177, .515), (.021, .25, .515),
+        (.099, .432, .505), (.078, .426, .505), (0, .256, .515)]]
+    hoop.faces.new((tape, edge, shoulder, fork))
+    hoop.faces.new((fork, shoulder, outer, inner))
+# Flare the butt towards the end tape. The underside rests against the
+# slats. Use those two triangles for the shoulders on the visible side.
 loft(cord, [[(x, y, z) for x, z in [(-w, .484), (w, .484), (w, .513), (-w, .513)]]
             for y, w in [(.005, .024), (.21, .017)]])
 bmesh.ops.recalc_face_normals(cord, faces=list(cord.faces))
-# Binding tape at the butt and throat. Cut each string just inside the
+for face in list(cord.faces):
+    if all(abs(v.co.z-.484) < .0001 for v in face.verts):
+        cord.faces.remove(face)
+# Binding tape at the butt. Cut each string just inside the
 # outer rim so the shorter crosses still meet the faceted frame.
-for y, offset, w in [(.006, 0, .023), (.175, .012, .017)]:
-    face_up(hoop, [(-w, y), (w, y+offset), (w, y+offset+.021), (-w, y+.021)], .515)
+face_up(hoop, [(-.023, .006), (.023, .006), (.023, .027), (-.023, .027)], .515)
 for k in range(6):
     x = (k-2.5)*.032
     dy = .151*sqrt(1-(x/.119)**2)

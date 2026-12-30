@@ -342,11 +342,12 @@ export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:
   // The upper hand travels back up the handle during recovery. Keep
   // the heel on its bevel until the fingers begin to release.
   if(side<0){
-    // On a lob the elbow drops under the handle. Unwind the palm
-    // with that movement, before the forearm lines up with the shaft.
-    if(stroke==='lob'){
-      const release=Math.max(0,1-support/.74)
-      return wrist.lerp(bevel.applyQuaternion(frame),1-release**1.5)
+    // The drop has a shorter finish than the lob. Keep the palm
+    // seated through contact and roll it off as the elbow folds.
+    if(stroke==='lob'||stroke==='drop'){
+      const drop=stroke==='drop'
+      const release=Math.max(0,1-support/(drop?.8:.74))
+      return wrist.lerp(bevel.applyQuaternion(frame),1-release**(drop?2.8:1.5))
     }
     support=Math.sqrt(support)
     // As the high loop comes down, ease the guiding hand off its
@@ -486,7 +487,10 @@ export function createSteps(){
           // On a retreat the next stride can pull a descending shoe
           // backwards even at constant speed. Set its mark before landing.
           const braking=smoothstep(pace-run,0,.18)
-          const land=smoothstep(foot.air,.76,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(-forward,0,.45))
+          // On the first step straight back, slow the shoe just after
+          // the top of its arc. A sustained run needs the extra reach.
+          const returning=smoothstep(-forward,.75,.98)*smoothstep(run-pace,.025,.125)
+          const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(-forward,0,.45))
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support
           // the instant the stride crosses the release distance.

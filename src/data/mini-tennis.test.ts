@@ -487,6 +487,26 @@ test('quick inset releases without a move event steady the tap but retain delibe
   }
 })
 
+test('direct touch aim holds the other axis until it engages even when a move precedes lift',()=>{
+  for(const touchHeight of [undefined,72,113])for(const side of [-1,1])for(const width of [true,false]){
+    const start={x:-7,y:-side,touchHeight},unit=touchHeight?29/touchHeight:.05
+    const fresh=()=>({start,target:{...start,serve:false},still:true,x:0,y:0})
+    const move=(drag:ReturnType<typeof fresh>,travel:number,wobble:number,type='pointermove')=>{
+      const dx=side*(width?travel:wobble),dy=width?wobble:travel
+      return moveDrag(drag,{...start,x:start.x+dy*unit,y:start.y-dx*unit},side,
+        {clientX:dx,clientY:dy,pointerType:'touch',type},!touchHeight)
+    }
+    const drag=fresh()
+    assert.deepEqual(move(drag,5,2.5),move(fresh(),5,2.5,'pointerup'))
+    assert.deepEqual(move(drag,6,-2),move(fresh(),6,0))
+    const turn=move(drag,7,3)
+    assert.deepEqual(turn,move(fresh(),7,3))
+    const axis=width?'x':'y'
+    const reversal=move(drag,6,2)
+    assert.ok(Math.abs(Math.abs(reversal[axis]-turn[axis])-unit)<1e-6,'one pixel steers back after the turn')
+  }
+})
+
 test('the first diagonal thumb wobble holds the tap until one axis engages',()=>{
   for(const touchHeight of [undefined,72,113])for(const startX of [-7,5])for(const side of [-1,1]){
     const start={x:startX,y:-side,touchHeight},target={x:-7,y:-side,serve:false}
@@ -514,7 +534,9 @@ test('touch release ignores small wobble on both views and keeps diagonal court 
     assert.deepEqual(move(4,-2),move(4,0,'pointermove'))
     assert.deepEqual(move(3,3),move(3,3,'pointermove'))
     assert.equal(move(2.5,2.5,'pointerup',false),undefined)
-    assert.deepEqual(move(2,4,'pointerup',false),move(2,4,'pointermove'))
+    const diagonal=move(2,4,'pointerup',false)
+    assert.deepEqual(diagonal,move(2,4,'pointermove',false))
+    assert.ok(diagonal.x!==target.x && diagonal.y!==target.y,'a diagonal camera preserves both coordinates')
     const prior=moveDrag(drag,{x:start.x+.24,y:start.y-.2*side},side,
       {clientX:side*4,clientY:4,pointerType:'touch',type:'pointermove'},true)
     assert.equal(move(6,8).y,prior.y)
@@ -2337,6 +2359,37 @@ test('the last few millimetres of a recovery stride settle vertically even at fu
     }
     assert.ok(count>0)
   }
+})
+
+test('the first step back after a slice slows progressively on the way down',()=>{
+  for(const hz of [60,75,120])for(const side of [-1,1]){
+    const step=createSteps()
+    let x=0,z=0,lastX=0,lastZ=0,previous=0,peak=0
+    for(let frame=0;frame<=.3*hz;frame++){
+      const time=frame/hz,ramp=Math.min(1,time/.145)
+      x-=side*ramp*.72/hz
+      z-=ramp*3.76/hz
+      const {feet}=step(time,x,z,-side*.095*(1-ramp),ramp<1,.075*(1-ramp*.5))
+      const foot=feet[side===1?1:0]
+      const speed=frame?Math.hypot(x+foot.x-lastX,z+foot.z-lastZ)*hz:0
+      assert.ok((previous-speed)*hz<300,'spread deceleration across the landing')
+      peak=Math.max(peak,speed)
+      lastX=x+foot.x
+      lastZ=z+foot.z
+      previous=speed
+    }
+    assert.ok(peak>6,'the player still pushes off into a full stride')
+  }
+})
+
+test('the upper hand unwinds with the forearm on a backhand drop',()=>{
+  const wrist=new Vector3(0,0,-1),frame=new Object3D().quaternion
+  const hand=(support:number)=>backhandGrip(wrist.clone(),frame,-1,support,'drop')
+  assert.deepEqual(hand(.8),hand(1))
+  assert.deepEqual(hand(0),wrist)
+  const seated=hand(.25).distanceTo(wrist)/hand(1).distanceTo(wrist)
+  assert.ok(seated>.6 && seated<.7)
+  assert.ok(hand(.005).distanceTo(wrist)>0)
 })
 
 test('topspin eases off the shoulder with the upper hand still guiding the handle',()=>{

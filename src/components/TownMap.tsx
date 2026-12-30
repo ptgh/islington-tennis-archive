@@ -728,6 +728,21 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       else if(wasMobile!==(width<=760)&&!pinched&&atHome())reset()
       frame()
     }
+    const fitPinLabel = (element: HTMLElement, x: number, y: number) => {
+      // The label starts 26px from the anchor. Leave another 8px at the edge.
+      const inset = host.parentElement?.classList.contains('panel-open') ? directoryRight : 0
+      const left = x - inset - 34, right = width - x - 34
+      const faceLeft = right < 245 && left > right
+      element.toggleAttribute('data-label-left', faceLeft)
+      element.toggleAttribute('data-label-below', y < LABEL_CLEAR_TOP)
+      element.style.setProperty('--pin-space', `${Math.floor(THREE.MathUtils.clamp(faceLeft ? left : right, 1, 245))}px`)
+      // Short free-time chips keep their usual side until they run out of room.
+      // On the smallest overview, placing Highbury's time towards
+      // the centre can cover the next pin. Use the free outside edge.
+      const outside=width<=360 && x>width/2 && right>=70 && camera.zoom<=.48
+      element.toggleAttribute('data-tight-left', outside || (left < 110 && right > left))
+      element.toggleAttribute('data-tight-right', !outside && right < 110 && left > right)
+    }
     const project = (point: THREE.Vector3, element: HTMLElement | undefined | null, enabled = true, lift = 0, top = 32, bottom = 40) => {
       if (!element) return
       projection.copy(point).project(camera)
@@ -737,21 +752,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       element.style.display = visible ? '' : 'none'
       if (visible) {
         element.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`
-        if (element.classList.contains('town-pin')) {
-          // The label starts 26px from the anchor. Leave another 8px at the edge.
-          const inset = host.parentElement?.classList.contains('panel-open') ? directoryRight : 0
-          const left = x - inset - 34, right = width - x - 34
-          const faceLeft = right < 245 && left > right
-          element.toggleAttribute('data-label-left', faceLeft)
-          element.toggleAttribute('data-label-below', y < LABEL_CLEAR_TOP)
-          element.style.setProperty('--pin-space', `${Math.floor(THREE.MathUtils.clamp(faceLeft ? left : right, 1, 245))}px`)
-          // Short free-time chips keep their usual side until they run out of room.
-          // On the smallest overview, placing Highbury's time towards
-          // the centre can cover the next pin. Use the free outside edge.
-          const outside=width<=360 && x>width/2 && right>=70 && camera.zoom<=.48
-          element.toggleAttribute('data-tight-left', outside || (left < 110 && right > left))
-          element.toggleAttribute('data-tight-right', !outside && right < 110 && left > right)
-        }
+        if (element.classList.contains('town-pin--camera') || element.classList.contains('town-pin--shop')) fitPinLabel(element,x,y)
         if(element===placeRef.current){element.style.setProperty('--label-x',`${x}px`);element.style.setProperty('--label-width',`${width}px`)}
         return {x,y}
       }
@@ -873,6 +874,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         if(!point||!pin)continue
         const {shift,lift}=showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres)
         const x=point.x+shift,y=point.y-lift
+        // The label and next-free time travel with the number, away from the anchor.
+        fitPinLabel(pin,x,y)
         if(!showSiteNames)overviewCentres.push({x,y:y-22})
         pin.toggleAttribute('data-offset',!!(shift||lift))
         if(shift||lift){
