@@ -5,6 +5,20 @@ type StationAnchor = { x:number; y:number; labelWidth:number };
 
 type PinCentre = {x:number;y:number};
 
+// A phone's zoom controls can cover an entire court dot. Bring just that
+// dot in from the edge and leave room for the next one in a tight cluster.
+export function overviewDotPosition(dot:PinCentre,sites:readonly PinCentre[],tools:MapLabelBox){
+  const {left,right,top,bottom}=tools
+  if(dot.x<left-12 || dot.x>right+12 || dot.y<top-12 || dot.y>bottom+12)return dot
+  const vertical=bottom-top>right-left
+  let x=vertical?left-14:dot.x,y=vertical?dot.y:top-14
+  while(sites.some(p=>p!==dot && Math.hypot(p.x-x,p.y-y)<14)){
+    if(vertical)x-=15
+    else y-=15
+  }
+  return {x,y}
+}
+
 // The 44px button is centred 22px above the geographic anchor. When a
 // dot passes directly underneath, arc over it instead of jumping 64px.
 export function overviewPinShift(width:number,x:number,y:number,sites:readonly PinCentre[],placed:readonly PinCentre[]=[],toolbar?:MapLabelBox){

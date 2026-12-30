@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { clubCourtEye,clubOverviewEye,courtLabelLayout,dotTouchInsets,overviewPinShift,orbitBorough,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
+import { clubCourtEye,clubOverviewEye,courtLabelLayout,dotTouchInsets,overviewDotPosition,overviewPinShift,orbitBorough,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
 
 test('the borough overview eases away from Highbury and leaves a manual pan or orbit alone',()=>{
@@ -105,6 +105,25 @@ test('a blocked escape at the edge or in a cluster keeps the other centres tappa
     for(const other of [...dots,...placed])
       assert.ok(Math.max(Math.abs(x+shift-other.x),Math.abs(y-lift-other.y))>22)
   }
+})
+
+test('overview dots clear either phone toolbar without stacking on a neighbouring court',()=>{
+  const row={left:70,right:308,top:446,bottom:490}
+  const regents={x:159,y:452}
+  const above=overviewDotPosition(regents,[regents],row)
+  assert.equal(above.x,regents.x)
+  assert.ok(above.y<=row.top-12)
+  const column={left:328,right:372,top:455,bottom:699}
+  const dots=[{x:312,y:574},{x:347,y:589},{x:334,y:587}]
+  const anchors=dots.map(p=>({...p}))
+  for(const [i,dot] of dots.entries())dots[i]=overviewDotPosition(dot,dots,column)
+  assert.deepEqual(dots[0],anchors[0])
+  for(const [i,dot] of dots.entries()){
+    assert.equal(dot.y,anchors[i].y)
+    assert.ok(dot.x<=column.left-12)
+    for(const other of dots)if(other!==dot)assert.ok(Math.hypot(dot.x-other.x,dot.y-other.y)>=14)
+  }
+  assert.deepEqual(overviewDotPosition({x:350,y:260},dots,column),{x:350,y:260})
 })
 
 test('crowded overview dots share the gap and retain the outer side of each touch target',()=>{

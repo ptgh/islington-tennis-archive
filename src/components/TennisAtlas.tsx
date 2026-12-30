@@ -472,8 +472,12 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
       if(width===content.offsetWidth)return;
       width=content.offsetWidth;
       if(!visible||visible!==document.activeElement||(window.visualViewport?.scale??1)!==1)return;
-      if(visible.id==='atlas-diary')calendar.current?.scrollIntoView({block:'start'});
-      else if(visible.matches('.atlas-event-detail h3,.atlas-club-detail h3')){
+      if(visible.closest('.atlas-calendar-heading')){
+        // Keep the search and both filter rows together after rotation.
+        // If the keyboard leaves less room, favour the focused control.
+        calendar.current?.scrollIntoView({block:'start'});
+        visible.scrollIntoView({block:'nearest'});
+      }else if(visible.matches('.atlas-event-detail h3,.atlas-club-detail h3')){
         visible.closest('.atlas-event-detail,.atlas-club-detail')?.scrollIntoView({block:'start'});
         visible.scrollIntoView({block:'nearest'});
       }

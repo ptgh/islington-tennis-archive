@@ -342,13 +342,10 @@ export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:
   // The upper hand travels back up the handle during recovery. Keep
   // the heel on its bevel until the fingers begin to release.
   if(side<0){
-    // The drop has a shorter finish than the lob. Keep the palm
-    // seated through contact and roll it off as the elbow folds.
-    if(stroke==='lob'||stroke==='drop'){
-      const drop=stroke==='drop'
-      const release=Math.max(0,1-support/(drop?.8:.74))
-      return wrist.lerp(bevel.applyQuaternion(frame),1-release**(drop?2.8:1.5))
-    }
+    // On a lob the elbow drops late. Start rolling off the bevel
+    // gently from the top of the arc. A drop has a shorter finish.
+    if(stroke==='lob')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support)**2)
+    if(stroke==='drop')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support/.8)**2.8)
     // On a block volley the supporting hand leaves before the hit.
     // Close the fingers over the whole preparation, without a late twist.
     if(stroke==='volley')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support/.85)**1.7)
@@ -486,14 +483,17 @@ export function createSteps(){
           const track=width*Math.cos(turn)+.052*Math.abs(lateral)
           // Match the ground velocity at both ends, including any part
           // of the frame after touchdown. Keep the heel close mid-stride.
-          const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
+          let lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
+          // A recovery step can already be in the air as the run starts.
+          // Keep its momentum instead of pushing off the court a second time.
+          if(foot.fromLift && u<.5)lag*=1-smoothstep(foot.fromLift,0,.035)*(1-smoothstep(u,0,.5))
           // On a retreat the next stride can pull a descending shoe
           // backwards even at constant speed. Set its mark before landing.
           const braking=smoothstep(pace-run,0,.18)
-          // On the first step straight back, slow the shoe just after
-          // the top of its arc. A sustained run needs the extra reach.
+          // Brake earlier on the first diagonal step back. A mostly
+          // sideways shuffle or a sustained run still needs full reach.
           const returning=plant && foot.side*stance>0 ? smoothstep(-forward,0,.45)
-            : smoothstep(-forward,.75,.98)*smoothstep(run-pace,.025,.125)
+            : smoothstep(-forward,.33,.55)*smoothstep(run-pace,.025,.125)
           const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(-forward,0,.45))
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support

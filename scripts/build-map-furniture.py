@@ -297,29 +297,31 @@ net_post = model("netPost", (.04, .15, .12), 4.25)
 foot, top = loft(net_post, [[(x, y, z) for x, y in [
     (a, b), (b, a), (-b, a), (-a, b), (-a, -b), (-b, -a), (b, -a), (a, -b)]]
     for z, a, b in [(0, .085, .035), (.027, .085, .035), (.095, .049, .036),
-                    (1.023, .049, .036), (1.046, .068, .045), (1.075, .068, .045)]])
+                    (1.028, .049, .036), (1.048, .068, .043), (1.075, .06, .027)]])
 net_post.faces.remove(foot)
 net_post.normal_update()
 bmesh.ops.poke(net_post, faces=[top], offset=.035)
 
-# The turned wooden grip swells towards the end of the brass crank.
+# Spend the drum's third ring on a shouldered crank with a broad heel
+# under the wooden grip. The socket still ends inside the post.
 winder = model("netWinder", (.65, .42, .16), 4.25)
 grip = model("netGrip", (.18, .043, .022), 4.25)
 net_ends = {}
 for mesh, x, z, sides, profile in [
-        (winder, 0, .83, 6, [(.029, .05), (.105, .06), (.12, .036)]),
-        (grip, .045, .709, 5, [(.14, .014), (.174, .027), (.19, .018)])]:
+        (winder, 0, .83, 6, [(.029, .05), (.12, .06)]),
+        (grip, .045, .709, 5, [(.14, .011), (.178, .027), (.19, .014)])]:
     ends = loft(mesh, [[(x+r*sin(tau*i/sides), y, z+r*cos(tau*i/sides))
                         for i in range(sides)] for y, r in profile])
     net_ends[mesh] = ends[:1]
-rail(winder, [(.029, .685), (.07, .701), (.014, .846), (-.022, .831)], .026, .131)
+rail(winder, [(.041, .685), (.07, .701), (.026, .772), (.028, .838),
+              (0, .86), (-.022, .833), (.017, .717)], .026, .131)
 
 # Run the tension cable over the outside of the collar and into the drum,
 # keeping the net plane and the 1.06 m tape attachment clear.
 cable = model("netCable", (.71, .72, .65), 4.25)
 net_ends[cable] = loft(cable, [
     [(x+.009*cos(tau*i/3), y+.009*sin(tau*i/3), z) for i in range(3)]
-    for x, y, z in [(.03, .085, .858), (.015, .084, 1.031), (.008, .052, 1.067)]])
+    for x, y, z in [(.03, .085, .858), (.015, .085, 1.025), (.008, .052, 1.067)]])
 
 
 def courses(mesh, rows):

@@ -98,6 +98,8 @@
 .court-site:is(:hover,:focus-visible) .court-site__time{display:block}
 @media(pointer:coarse){.court-site__dot::before{content:'';position:absolute;inset:-14px;border-radius:50%}}
 .town-map[data-far] .court-site__dot{clip-path:inset(var(--touch-trim,-12px))}
+.town-map[data-far] .court-site[data-tether]{translate:calc(-1 * var(--court-dx)) calc(-1 * var(--court-dy))}
+.town-map[data-far] .court-site[data-tether]::before{content:'';position:absolute;left:0;top:0;width:max(1px,var(--court-dx));height:max(1px,var(--court-dy));background:#fffdf0cc;pointer-events:none}
 .court-site[data-label-left] .court-site__label{left:auto;right:11px}
 .town-map:not([data-far]) .court-site__label{top:calc(-12px + var(--site-shift,0px))}
 .town-map:not([data-far]) .court-site[data-crowded]:not(:hover,:focus-visible) .court-site__label{visibility:hidden}

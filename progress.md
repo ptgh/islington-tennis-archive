@@ -469,3 +469,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Rotating the fitted phone overview keeps the court group below the controls. No visible numbered centre was covered or opened a different court in 260 views across four sizes. Two production-build tilt and turn round trips restored all eight centres to the pixel. Small secondary dots retain their map positions and can still pass under controls.
 - Kept On tour map controls and nearby stops in view after rotating with a city focused. Checked 82 events at four sizes, both Atlas clubs, the phone hub, 25 borough venues and five Golden Lane taps. Rebuilt the shared park flowers as open cups in Blender with unchanged bounds and triangle count.
 - All 610 tests and the production build passed.
+
+## 30 December 2026 · Lob recovery, touch aim and court markers
+- Both players now carry momentum into the next stride and brake earlier on a diagonal retreat. The supporting hand releases more gradually on a backhand lob. Its peak turn fell from 14.07 to 13.36 degrees per frame at 60 fps. Across 92 returns all 11,748 frames matched 35f1e77 for player positions, ball, landings, aim, targets and score.
+- Lifting a finger just across the drag threshold no longer pulls a straight shot off line. All 144 simulated touch sequences passed and all six queued slices landed as aimed.
+- On small phone overviews, court dots beside the toolbar move clear of it with a fine line back to the court. Across 260 views at four sizes, toolbar overlaps with these dots fell from 138 to zero. Five targeted taps opened the intended courts. Visited 25 venues and reshaped the shared borough and Atlas net fittings in Blender within the same 163 triangles per post.
+- On tour keeps the diary search and filters together on rotation, prioritising the focused control when space is tight. Checked 30 rotations in Chromium and WebKit. Phone checks used emulation.
+- All 613 tests, the production build and nine ordered browser scenarios passed. Used a daylight starting hour to check the squirrel, then checked the fox and owl at night.

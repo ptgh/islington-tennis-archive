@@ -4,7 +4,7 @@ import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
 import {canonburyRail} from '../scene/stationRail'
-import { attachMapOrbitGesture, courtLabelLayout, dotTouchInsets, flightPlan, flightZoom, orbitBorough, orbitMapCamera, overviewPinShift, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
+import { attachMapOrbitGesture, courtLabelLayout, dotTouchInsets, flightPlan, flightZoom, orbitBorough, orbitMapCamera, overviewDotPosition, overviewPinShift, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
 import { CloseButton } from './CloseButton';
 import { destinationLabelHeight } from '../scene/destinationHighlight';
 import type { ViewSettings } from '../data/viewQuality'
@@ -633,7 +633,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const measureTools=()=>{
       const tools=host.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect()
       const bounds=host.getBoundingClientRect()
-      overviewTools=tools&&width<=760&&tools.width<tools.height
+      overviewTools=tools&&width<=760&&height>=540&&tools.width
         ? {left:tools.left-bounds.left,right:tools.right-bounds.left,top:tools.top-bounds.top,bottom:tools.bottom-bounds.top}
         : undefined
     }
@@ -879,12 +879,8 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const point=project(new THREE.Vector3(site.x,.15,site.z),pin,!!visible,0,LABEL_CLEAR_TOP,LABEL_CLEAR_BOTTOM)
         if(!point||!pin)continue
         const {x,y}=point
-        if(runtime.showTransit)pinSpace.push({left:x-11,right:x+11,top:y-14,bottom:y+14})
         if(!showSiteNames){
           sitePoints.push({x,y,labelWidth:0,pin})
-          // Overview dots reveal one name at a time, on the roomier side.
-          pin.toggleAttribute('data-label-left',x-inset>width-x)
-          pin.style.setProperty('--site-room',`${Math.floor(Math.max(width-x,x-inset)-19)}px`)
           continue
         }
         let span=siteLabelWidths.get(site.id)
@@ -894,11 +890,30 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         }
         sitePoints.push({x,y,labelWidth:span,pin})
       }
+      const tools=inset?undefined:overviewTools
+      for(const site of sitePoints){
+        const {pin}=site
+        if(!showSiteNames){
+          const spot=tools?overviewDotPosition(site,sitePoints,tools):site
+          pin.toggleAttribute('data-tether',spot!==site)
+          if(spot!==site){
+            pin.style.setProperty('--court-dx',`${site.x-spot.x}px`)
+            pin.style.setProperty('--court-dy',`${site.y-spot.y}px`)
+            site.x=spot.x
+            site.y=spot.y
+          }
+          // Measure the label and touch space from the displayed dot.
+          pin.toggleAttribute('data-label-left',site.x-inset>width-site.x)
+          pin.style.setProperty('--site-room',`${Math.floor(Math.max(width-site.x,site.x-inset)-19)}px`)
+        }
+        if(runtime.showTransit)pinSpace.push({left:site.x-11,right:site.x+11,top:site.y-14,bottom:site.y+14})
+      }
+      const sideTools=tools&&tools.bottom-tools.top>tools.right-tools.left?tools:undefined
       for (const venue of venues) {
         const pin=markerRefs.current.get(venue.id)
         const point=project(world.anchors.get(venue.id)!,pin,runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
         if(!point||!pin)continue
-        const {shift,lift}=showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres,inset?undefined:overviewTools)
+        const {shift,lift}=showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres,sideTools)
         const x=point.x+shift,y=point.y-lift
         // The label and next-free time travel with the number, away from the anchor.
         fitPinLabel(pin,x,y)

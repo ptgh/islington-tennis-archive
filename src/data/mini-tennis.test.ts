@@ -528,6 +528,29 @@ test('relative baseline aim stays on the line when a thumb wobbles and comes bac
   }
 })
 
+test('a tiny release past the threshold leaves the held axis at its visible placement',()=>{
+  for(const side of [-1,1])for(const width of [true,false])for(const start of [
+    {x:-7,y:-side,touchHeight:72},{x:-7,y:-side},{x:4,y:0}
+  ]){
+    const unit=start.touchHeight?29/start.touchHeight:.05
+    const steer=(minor:number,major:number)=>{
+      const drag={start,target:{x:-7,y:-side,serve:false},still:true,x:0,y:0}
+      const move=(travel:number,wobble:number,type:string)=>{
+        const dx=side*(width?travel:wobble),dy=width?wobble:travel
+        return moveDrag(drag,{...start,x:start.x+dy*unit,y:start.y-dx*unit},side,
+          {clientX:dx,clientY:dy,pointerType:'touch',type},!start.touchHeight)
+      }
+      return [move(5,2.9,'pointermove'),move(5+major,2.9+minor,'pointerup')]
+    }
+    assert.equal(steer(.2,0)[1],undefined)
+    const [prior,nudge]=steer(.2,4)
+    const quiet=width?'x':'y',active=width?'y':'x'
+    assert.equal(nudge[quiet],prior[quiet])
+    assert.notEqual(nudge[active],prior[active])
+    assert.notEqual(steer(3,0)[1][quiet],prior[quiet])
+  }
+})
+
 test('the first diagonal thumb wobble holds the tap until one axis engages',()=>{
   for(const touchHeight of [undefined,72,113])for(const startX of [-7,5])for(const side of [-1,1]){
     const start={x:startX,y:-side,touchHeight},target={x:-7,y:-side,serve:false}
@@ -2407,6 +2430,27 @@ test('the guiding hand closes progressively as the backhand volley comes up',()=
   assert.ok(palm(.5).distanceTo(wrist)<.82*palm(1).distanceTo(wrist))
 })
 
+test('the first diagonal recovery step slows before the shoe reaches the court',()=>{
+  for(const hz of [60,75,90,120])for(const side of [-1,1]){
+    const step=createSteps()
+    let x=0,z=0,prevX=side*.194,prevZ=.175,speed=0,peak=0
+    for(let j=0;j<=.29*hz;j++){
+      const t=j/hz,rate=Math.min(1,Math.max(0,(t-.015)*6))
+      x+=side*2.69*rate/hz
+      z-=1.48*rate/hz
+      const stride=step(t,x,z,-side*.095*Math.max(0,1-t*7),t<.12,.08*Math.max(0,1-t*3.3))
+      const foot=stride.feet[side>0?1:0]
+      const next=hz*Math.hypot(x+foot.x-prevX,z+foot.z-prevZ)
+      if(t>.18)peak=Math.max(peak,hz*Math.abs(next-speed))
+      prevX=x+foot.x
+      prevZ=z+foot.z
+      speed=next
+    }
+    assert.ok(peak<195,'spread the final slowdown over the descent')
+    assert.ok(speed<.001,'the shoe takes weight on landing')
+  }
+})
+
 test('the first step back after a slice slows progressively on the way down',()=>{
   for(const hz of [60,75,120])for(const side of [-1,1]){
     const step=createSteps()
@@ -2616,6 +2660,10 @@ test('a lob lifts through the turn and lets the upper hand unwind before the elb
     const hand=(weight:number,stroke='lob')=>backhandGrip(wrist.clone(),frame.quaternion,side,weight,stroke);
     assert.deepEqual(hand(1),hand(1,'drive'));
     assert.deepEqual(hand(0),wrist);
+    if(side<0){
+      const firstTurn=hand(.85).angleTo(hand(1))
+      assert.ok(firstTurn>0 && firstTurn<.04,'start easing the palm off the bevel as the lob comes down')
+    }
     assert.equal(hand(.25).distanceTo(wrist)<hand(.25,'drive').distanceTo(wrist),side<0);
   }
 });

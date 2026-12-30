@@ -50,8 +50,11 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
     // Use the same threshold for both, keeping every move once engaged.
     let {clientX:x,clientY:y} = pointer;
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
-    const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
-    const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
+    // A held axis still measures intent from touchdown. On release it
+    // must also move far enough from the last actual finger position.
+    const held = lifting && !drag.still && drag.heldPointer;
+    const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD && (!held || Math.abs(x-held.x)>=DRAG_THRESHOLD);
+    const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD && (!held || Math.abs(y-held.y)>=DRAG_THRESHOLD);
     if ((drag.still || lifting) && !across && !along) return;
     if (drag.still) {
       drag.thumb = drag.start.touchHeight ? {
@@ -64,6 +67,7 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
     }
     drag.holdWidth &&= !across;
     drag.holdDepth &&= !along;
+    drag.heldPointer = drag.holdWidth || drag.holdDepth ? {x,y} : undefined;
     // Relative drags advance their origin on every move. Direct drags
     // keep the original half of the court, so steady the quiet axis
     // against the last point under the thumb instead of touchdown.
