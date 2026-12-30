@@ -444,6 +444,15 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
   const [month,setMonth]=useState('');
   const [filter,setFilter]=useState<TournamentFilter|'saved'>('all');
   const calendar=useRef<HTMLElement>(null);
+  // Each region reserves different amounts of room for the city labels.
+  // Let tall maps scroll to their bottom edge before they stick beside the details.
+  useEffect(()=>{
+    const map=contentRef.current?.querySelector<HTMLElement>('.atlas-london,.atlas-tour-map');
+    if(!map)return;
+    const resize=new ResizeObserver(([entry])=>map.style.setProperty('--atlas-map-height',entry.contentRect.height+'px'));
+    resize.observe(map);
+    return()=>resize.disconnect();
+  },[view]);
   // Rotation can move the diary by several screens when the map stacks.
   // Follow only the focused item the visitor was still looking at.
   useEffect(()=>{
@@ -615,6 +624,13 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
       else content?.querySelector<HTMLSelectElement>('.atlas-local>section>.tennis-choice')?.focus({preventScroll:true});
     });
   }
+  function selectLondonClub(id:IconicClubId){
+    setClubId(id);
+    // A pinned map stays usable even at the end of the previous club's details.
+    const content=contentRef.current;
+    const detail=content?.querySelector('.atlas-club-detail');
+    if(content&&detail&&detail.getBoundingClientRect().top<content.getBoundingClientRect().top)content.scrollTop=0;
+  }
   function showClub(id:IconicClubId){setClubId(id);switchView('court');}
   function showEvent(id:string){
     const event=upcoming.find(t=>t.id===id);
@@ -693,7 +709,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           :park?<NearbyParks proposal={proposal} now={now} park={park} choose={setParkId} onHub={onHub}/>
           :<AtlasLocal proposal={proposal} times={times} forecast={forecast} night={night} plan={plan} now={now} onHub={onHub} onBooking={onBooking}/>}
       </>:view==='london'?<>
-        <div className="atlas-feature"><LondonMap clubId={clubId} onClub={setClubId} onExplore={id=>{setClubId(id);switchView('court');}} onHome={onHome}/><article className="atlas-club-detail" key={clubId}>
+        <div className="atlas-feature"><LondonMap clubId={clubId} onClub={selectLondonClub} onExplore={id=>{setClubId(id);switchView('court');}} onHome={onHome}/><article className="atlas-club-detail" key={clubId}>
           <span className="atlas-eyebrow">LONDON ICON / {club.id==='wimbledon'?'01':'02'}</span><h3 tabIndex={-1}>{club.name}</h3><p className="atlas-event-venue">{club.area}</p>
           <button className="atlas-explore-courts" onClick={()=>switchView('court')}><Icon name="court" size={18}/> Explore courts in 3D <Icon name="arrow" size={17}/></button>
           <p>{club.description}</p>

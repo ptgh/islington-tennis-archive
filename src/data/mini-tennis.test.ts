@@ -487,6 +487,27 @@ test('quick inset releases without a move event steady the tap but retain delibe
   }
 })
 
+test('touch release ignores small wobble on both views and keeps diagonal court turns intact',()=>{
+  for(const side of [-1,1])for(const serve of [true,false])for(const relative of [true,false]){
+    const target={x:serve?-4:-7,y:-2*side,serve}
+    const start=relative?{x:5,y:0}:target
+    const drag={start,target,still:true,x:0,y:0}
+    const move=(dx:number,dy:number,type='pointerup',baseline=true)=>moveDrag({...drag},
+      {x:start.x+dy*.06,y:start.y-dx*.05*side},side,
+      {clientX:side*dx,clientY:dy,pointerType:'touch',type},baseline)
+    assert.equal(move(2.5,2.5),undefined)
+    assert.deepEqual(move(2,4),move(0,4,'pointermove'))
+    assert.deepEqual(move(4,-2),move(4,0,'pointermove'))
+    assert.deepEqual(move(3,3),move(3,3,'pointermove'))
+    assert.equal(move(2.5,2.5,'pointerup',false),undefined)
+    assert.deepEqual(move(2,4,'pointerup',false),move(2,4,'pointermove'))
+    const prior=moveDrag(drag,{x:start.x+.24,y:start.y-.2*side},side,
+      {clientX:side*4,clientY:4,pointerType:'touch',type:'pointermove'},true)
+    assert.equal(move(6,8).y,prior.y)
+    assert.equal(move(8,2).x,prior.x)
+  }
+})
+
 test('changing placement keeps the original lob deep and drop shot short',()=>{
   for(const side of [1,-1])for(const x of [7,-8]){
     const start={x,y:0};
@@ -2221,7 +2242,7 @@ test('braking into a wide return keeps a descending shoe on its mark',()=>{
       const step=createSteps(),feet=step(0,0,0,0,false).feet;
       let x=0,z=0,tick=0;
       for(let frame=1;frame<=fps;frame++){
-        const marks=feet.map(f=>({x:x+f.x,z:z+f.z,air:f.air}));
+        const marks=feet.map(f=>({x:x+f.x,z:z+f.z,air:f.air,lift:f.lift}));
         for(;tick<Math.floor(frame*150/fps);tick++){
           const d=2.42*Math.max(0,Math.min(1,tick/23,(stop-tick)/13))/150;
           x+=side*Math.sin(angle)*d;
@@ -2231,7 +2252,8 @@ test('braking into a wide return keeps a descending shoe on its mark',()=>{
         step(tick/150,x,z,plant?side*.095:0,plant,plant?.043:0);
         feet.forEach((foot,i)=>{
           const last=marks[i];
-          if(tick>stop-8 && last.air>.92 && !foot.air){
+          const skimming=last.air>.8 && last.lift<.006;
+          if(tick>stop-8 && (last.air>.92 || skimming) && !foot.air){
             assert.ok(Math.hypot(x+foot.x-last.x,z+foot.z-last.z)<.01,'land before adjusting');
             landings++;
           }
@@ -2302,7 +2324,7 @@ test('drives extend through contact before wrapping and a slice releases the bev
     const {weight}=strokeTiming(.35+i/60,'slice',false);
     const grip=singleGrip(wrist.clone(),frame.quaternion,'slice',weight);
     const roll=Math.atan2(-grip.y,-grip.z);
-    assert.ok(roll>=last && (roll-last)*120<20,'no sudden wrist turn as the slicing arm relaxes');
+    assert.ok(roll>=last && (roll-last)*120<12,'no sudden wrist turn as the slicing arm relaxes');
     last=roll;
   }
   assert.equal(last,Math.PI/2);

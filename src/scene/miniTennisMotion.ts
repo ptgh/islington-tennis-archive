@@ -323,9 +323,9 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
   const open=cut||stroke==='lob'||stroke==='volley'
   if(open)bevel.set(0,0,-1)
   else bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
-  // The short volley already eases back to ready. Easing the grip again
-  // concentrates the wrist turn in the middle of that recovery.
-  const grip=stroke==='volley'?Math.min(1,weight/.85):
+  // Both the volley and slice already ease back to ready. Easing the
+  // grip again concentrates the wrist turn in the middle of recovery.
+  const grip=stroke==='volley'||stroke==='slice'?Math.min(1,weight/.85):
     open?smoothstep(weight,0,.85):smoothstep(weight,stroke==='topspin'?0:.14,.76)
   // The forearm can almost line up with the handle on a low slice.
   // Give its direction around the shaft equal weight as the arm folds.
@@ -529,7 +529,10 @@ export function createSteps(){
           // When braking for a shot the stance target keeps moving as
           // the hips slow down. Take the weight on the landing spot,
           // then adjust on the next step instead of dragging the sole.
-          if(plant && foot.air>.92){
+          // A shorter stride can skim the ground earlier. Only settle
+          // it early when slowing down, not during a continuing shuffle.
+          const skimming=foot.air>.8 && foot.lift<.006 && (speed<.55 || pace-run>.01)
+          if(plant && (foot.air>.92 || skimming)){
             foot.x-=dx
             foot.z-=dz
             foot.lift=Math.max(0,foot.lift-dt*1.6)

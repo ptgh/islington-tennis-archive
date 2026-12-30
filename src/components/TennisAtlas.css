@@ -32,8 +32,8 @@
   .atlas-home-place{width:min(37%,clamp(146px,30cqh,270px))}
   .atlas-london .atlas-map-caption{max-width:32%}
 }
-@container atlas-body (min-width:735px) and (min-height:480px){
-  .atlas-feature .atlas-london,.atlas-feature .atlas-tour-map{position:sticky;top:0}
+@container atlas-body (min-width:735px){
+  .atlas-feature .atlas-london,.atlas-feature .atlas-tour-map{position:sticky;top:min(0px,100cqh - var(--atlas-map-height,100cqh))}
 }
 @container atlas-body (max-width:946px){
   .atlas-london .atlas-map-caption{display:none}

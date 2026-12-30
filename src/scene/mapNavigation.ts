@@ -3,6 +3,32 @@ import * as THREE from 'three';
 export type MapLabelBox = { left:number; right:number; top:number; bottom:number };
 type StationAnchor = { x:number; y:number; labelWidth:number };
 
+// A number sits in a 44px square above its geographic anchor. Keep the
+// nearest overview dot clear of that hit area, easing out as it leaves.
+export function overviewPinShift(width:number,x:number,y:number,sites:{x:number;y:number}[]){
+  let shift=0;
+  for(const site of sites){
+    const dx=x-site.x, dy=Math.abs(y-22-site.y);
+    if(Math.abs(dx)>=32 || dy>=42)continue;
+    const move=(32-Math.abs(dx))*(1-THREE.MathUtils.smoothstep(dy,30,42));
+    if(move>Math.abs(shift))shift=dx<0?-move:move;
+  }
+  return THREE.MathUtils.clamp(shift,Math.min(0,22-x),Math.max(0,width-22-x));
+}
+
+// Bisect the gap on the side facing another dot. The 6px radius plus
+// 12px touch padding can cover a neighbour only 7px away at borough scale.
+export function dotTouchInsets(dot:{x:number;y:number},sites:{x:number;y:number}[]){
+  const edges=[-12,-12,-12,-12];
+  for(const site of sites){
+    if(site===dot)continue;
+    const dx=site.x-dot.x,dy=site.y-dot.y;
+    const edge=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);
+    edges[edge]=Math.max(edges[edge],6-Math.max(Math.abs(dx),Math.abs(dy))/2);
+  }
+  return edges.some(edge=>edge>-12)?edges.join('px ')+'px':'';
+}
+
 /** Keep every court dot in place. Swing its name to the other side, then
  * stagger a close pair vertically. Leave the dot operable if neither fits. */
 export function courtLabelLayout(width:number, inset:number, occupied:MapLabelBox[], sites:StationAnchor[]) {

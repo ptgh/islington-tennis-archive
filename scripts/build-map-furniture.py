@@ -90,14 +90,16 @@ for y in (-.68, .68):
     left, right = (-.77, -.22) if y < 0 else (.22, .77)
     studs.faces.new([studs.verts.new(back_point(x, z, .0255))
                      for x, z in [(left, 0), (y, .018), (right, 0), (y, -.018)]])
-    # Splay the feet below a single pointed arch.
+    # Open up the arch under the seat. Move one bend from each cast
+    # arm into the leg profile to keep the existing triangle budget.
     rail(iron, [(-.28, 0), (-.205, .427), (.235, .427), (.315, .875),
-                (.373, .875), (.293, 0), (.222, 0), (.006, .327), (-.21, 0)], .065, y)
+                (.373, .875), (.293, 0), (.222, 0), (.144, .344),
+                (-.105, .344), (-.21, 0)], .065, y)
 # Cast arms turn down into the leading board. Their inner faces start
 # at 880 mm, beyond the courtside holdall, drinks flask and spare balls.
 for y in (-.898, .898):
-    rail(iron, [(-.217, .478), (-.184, .609), (-.256, .677), (-.227, .733),
-                (.267, .717), (.263, .677), (-.122, .638), (-.16, .478)], .036, y)
+    rail(iron, [(-.217, .478), (-.165, .692), (-.119, .733), (.267, .717),
+                (.263, .677), (-.118, .658), (-.16, .478)], .036, y)
 
 housing = model("housing", (.09, .14, .12), 1)
 fins = model("lampFins", (.26, .32, .28), 1)
@@ -763,9 +765,13 @@ for target in (park_rim, parts["parkCord"][1]):
 towel = model("courtTowel", (.98, .93, .8), 20)
 stripe = model("towelStripe", (.09, .29, .28), 20)
 folds = []
-for y, dx, dz in [(.17, .005, .049), (.327, -.058, .006), (.442, .01, .022), (.61, -.037, .062)]:
-    folds.append([(.162 + dx, y, .55 + dz), (.17 + dx, y, .568 + dz),
-                  (.177 + dx, y, .593 + dz), (.189 + dx, y, .64 + dz), (.264, y, .934)])
+# Let the cloth follow the slope of the crest, gathering towards the hem.
+towel_rise = .011
+for y, hem, dx, dz in [(.17, .204, -.037, .065), (.327, .315, .01, .036),
+                       (.442, .419, -.058, .006), (.61, .574, .005, .017)]:
+    folds.append([(.162 + dx, hem, .55 + dz), (.17 + dx, hem, .568 + dz),
+                  (.177 + dx, hem, .593 + dz), (.189 + dx, hem, .64 + dz),
+                  (.264, y, .934 + (y-.61)*towel_rise/.44)])
 for a, b in zip(folds, folds[1:]):
     for i, mesh in enumerate((stripe, towel, stripe, towel)):
         mesh.faces.new([mesh.verts.new(co) for co in (a[i], a[i+1], b[i+1], b[i])])
@@ -773,7 +779,7 @@ profile = [(.264, .934), (.337, .934), (.367, .89), (.342, .705),
            (.349, .658), (.361, .633), (.372, .615)]
 for (x, z), (u, h), mesh in zip(profile, profile[1:], (towel, towel, towel, stripe, towel, stripe)):
     mesh.faces.new([mesh.verts.new(co) for co in (
-        (x, .17, z), (u, .17, h), (u, .61, h), (x, .61, z))])
+        (x, .17, z-towel_rise), (u, .17, h-towel_rise), (u, .61, h), (x, .61, z))])
 
 # Six-metre station shopfront, fitted to the width of each recorded entrance.
 # The three shallow treads stay inside the original landing. Negative Y faces

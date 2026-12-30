@@ -40,8 +40,11 @@ const DRAG_THRESHOLD = 3 - .0001;
 // Discard overtravel on engaged axes so a thumb coming back from
 // a corner moves the target on the first inward pixel. Keep the
 // original stroke, input surface and drag mode until the finger lifts.
-export function moveDrag(drag, point, side, pointer) {
+export function moveDrag(drag, point, side, pointer, baseline = false) {
   const previousY = drag.y;
+  // Only the baseline and the inset put court depth along the screen's
+  // vertical axis. In the diagonal view a straight drag steers both axes.
+  const aligned = baseline || drag.start.touchHeight;
   if (pointer) {
     // A thumb can drift a couple of CSS pixels on lift, enough to move
     // the inset target visibly. Keep every live adjustment once moving.
@@ -52,9 +55,9 @@ export function moveDrag(drag, point, side, pointer) {
       x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},
     } : undefined;
     // Relative drags advance their origin on every move. Direct drags
-    // keep the original half of the inset, so steady the quiet axis
+    // keep the original half of the court, so steady the quiet axis
     // against the last point under the thumb instead of touchdown.
-    if (lifting && drag.start.touchHeight) {
+    if (lifting) {
       // A quick tap can lift before the first move. Anchor it at the
       // press, or at the new touch position after a phone rotation.
       const last = drag.still ? drag.start : drag.lastPoint ?? drag.start;
@@ -63,10 +66,10 @@ export function moveDrag(drag, point, side, pointer) {
       // A small diagonal lift can exceed the radial threshold even
       // when neither axis has moved far enough to change the selection.
       if (!across && !along) return;
-      if (!across) {
+      if (aligned && !across) {
         x = drag.x;
         point = {...point,y:last.y};
-      } else if (!along) {
+      } else if (aligned && !along) {
         y = drag.y;
         point = {...point,x:last.x};
       }
@@ -107,7 +110,7 @@ export function moveDrag(drag, point, side, pointer) {
     drag.start = {...point,relative:true};
     drag.target = {...target,...spot};
   }
-  if (start.touchHeight) drag.lastPoint = point;
+  if (aligned) drag.lastPoint = point;
   return spot;
 }
 // A click anywhere during the incoming flight readies exactly one return.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { clubCourtEye,clubOverviewEye,courtLabelLayout,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
+import { clubCourtEye,clubOverviewEye,courtLabelLayout,dotTouchInsets,overviewPinShift,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
 
 test('the borough overview eases away from Highbury and leaves a manual pan or orbit alone',()=>{
@@ -31,6 +31,30 @@ test('the borough overview eases away from Highbury and leaves a manual pan or o
  zoom(.4);
  assert.deepEqual(target,panned);
 });
+
+test('the Barbican overview pin clears the Golden Lane dot without pushing the number off screen',()=>{
+  for(const [width,x,y,dx,dy] of [[390,114,597,15,-17],[320,116,430,8,-8],[1296,528,670,22,-26]]){
+    for(const side of [1,-1]){
+      const dot={x:x+side*dx,y:y+dy}
+      const shift=overviewPinShift(width,x,y,[dot])
+      assert.ok(Math.abs(x+shift-dot.x)>=30)
+      assert.ok(Math.abs(shift)<=24)
+      assert.equal(overviewPinShift(width,x,y,[]),0)
+      assert.equal(overviewPinShift(width,x,y,[{...dot,y:y+27}]),0)
+      assert.equal(overviewPinShift(width,x,y,[{...dot,x:x+38}]),0)
+    }
+  }
+  assert.ok(overviewPinShift(390,24,500,[{x:38,y:484}])>=-2)
+  assert.ok(overviewPinShift(390,366,500,[{x:353,y:484}])<=2)
+})
+
+test('crowded overview dots share the gap and retain the outer side of each touch target',()=>{
+  const waterlow={x:106,y:236},channing={x:113,y:238},far={x:200,y:345};
+  const sites=[waterlow,channing,far];
+  assert.equal(dotTouchInsets(waterlow,sites),'-12px 2.5px -12px -12px');
+  assert.equal(dotTouchInsets(channing,sites),'-12px -12px -12px 2.5px');
+  assert.equal(dotTouchInsets(far,sites),'');
+})
 
 test('close court names clear the other dot and stagger when the edge blocks a side',()=>{
  const waterlow={x:296,y:365,labelWidth:116},channing={x:346,y:380,labelWidth:178}

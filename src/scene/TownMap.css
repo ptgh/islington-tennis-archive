@@ -42,6 +42,10 @@
 @media(prefers-reduced-motion:reduce){.town-map__loading-ball{animation:none}.town-pin__number,.town-pin__label{transition:none}}
 /* Give map markers a real, keyboard- and touch-accessible hit area. */
 .town-pin{width:44px;height:44px;margin-left:-22px;margin-top:-44px}
+/* Tether a displaced overview number to its court. The leader never takes a tap. */
+.town-map[data-far] .town-pin[data-offset]{translate:calc(var(--pin-shift) * 1px) 0}
+.town-map[data-far] .town-pin[data-offset]::before{content:'';position:absolute;left:21px;bottom:0;height:22px;width:2px;background:#fffdf0;transform-origin:top;transform:matrix(1,0,calc(var(--pin-shift) / -22),1,0,0);pointer-events:none}
+.town-map[data-far] .town-pin[data-offset] .town-pin__number:before{display:none}
 .town-pin__number{left:5px;bottom:5px}
 .town-pin__label{left:48px;bottom:8px}
 .town-pin[data-label-left] .town-pin__label{left:auto;right:48px}
@@ -93,6 +97,7 @@
 .court-site[data-label-left] .court-site__time{left:auto;right:0}
 .court-site:is(:hover,:focus-visible) .court-site__time{display:block}
 @media(pointer:coarse){.court-site__dot::before{content:'';position:absolute;inset:-14px;border-radius:50%}}
+.town-map[data-far] .court-site__dot{clip-path:inset(var(--touch-trim,-12px))}
 .court-site[data-label-left] .court-site__label{left:auto;right:11px}
 .town-map:not([data-far]) .court-site__label{top:calc(-12px + var(--site-shift,0px))}
 .town-map:not([data-far]) .court-site[data-crowded]:not(:hover,:focus-visible) .court-site__label{visibility:hidden}

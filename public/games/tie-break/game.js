@@ -1278,7 +1278,7 @@ function pointAt(event) {
         rebase:false, still:true, x:event.clientX, y:event.clientY});
       return;
     }
-    const spot = moveDrag(aimDrag,point,G.side,event);
+    const spot = moveDrag(aimDrag,point,G.side,event,projection.baseline);
     if (spot) setAim(0,spot);
   } else if (embeddedCourt && G.match && event.pointerType === 'touch' && (!closeUp || point.inset) &&
       point.x < 0 && point.x >= -(point.netMargin ?? 1)) {
