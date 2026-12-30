@@ -678,15 +678,22 @@ for mesh, x, low, high, heel, lip in [(straps, -.214, .544, .682, .123, .104),
 flask = model("courtFlask", (.15, .36, .35), 20)
 lid = model("courtFlaskLid", (.97, .88, .68), 20)
 balls = model("courtBalls", (.82, .92, .12), 20)
-# Share the shoulder between the flask and cap without any hidden faces.
-shoulder = (-.804, .731, .054, 0)
-for mesh, profile in [(flask, [(-.804, .483, .052, 0), shoulder]),
-                      (lid, [shoulder, (-.804, .771, .036, 0)])]:
-    sweep(mesh, profile, 6)
-    bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
-    for face in list(mesh.faces):
-        if len(face.verts) == 6 and face.calc_center_median().z < .75:
-            mesh.faces.remove(face)
+# Turn the drinking spout towards the court. Exchange alternate corners
+# of the cap for the raised lip, keeping the same sixteen triangles.
+base, shoulder = sweep(flask, [(-.804, .483, .046, 0), (-.804, .731, .054, 0)], 6)
+skirt = [lid.verts.new(v.co) for v in shoulder.verts]
+flask.faces.remove(base)
+flask.faces.remove(shoulder)
+neck, lip = [[lid.verts.new((x+r*cos(i*tau/3), .804+r*sin(i*tau/3), z))
+              for i in range(3)] for x, r, z in [(-.013, .015, .750), (-.018, .019, .771)]]
+for i in range(3):
+    a, b, c = skirt[2*i-2], skirt[2*i-1], skirt[2*i]
+    lid.faces.new((a, b, neck[i-1]))
+    lid.faces.new((b, neck[i], neck[i-1]))
+    lid.faces.new((b, c, neck[i]))
+    lid.faces.new((neck[i-1], neck[i], lip[i], lip[i-1]))
+lid.faces.new(lip)
+
 for x, y in [(-.184, .756), (-.175, .835)]:
     # Two staggered rings round the silhouette from both court and map.
     rim = [balls.verts.new((x+.034*cos(i*tau/8), y+.034*sin(i*tau/8),

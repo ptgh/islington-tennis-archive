@@ -1278,7 +1278,8 @@ function pointAt(event) {
         rebase:false, still:true, heldPointer:undefined, x:event.clientX, y:event.clientY});
       return;
     }
-    const spot = moveDrag(aimDrag,point,G.side,event,projection.baseline);
+    const previewDepth = aimDrag.preview ? G.who[0].aimPoint?.x ?? -SHOT_X : undefined;
+    const spot = moveDrag(aimDrag,point,G.side,event,projection.baseline,previewDepth);
     if (spot) setAim(0,spot);
   } else if (embeddedCourt && G.match && event.pointerType === 'touch' && (!closeUp || point.inset) &&
       point.x < 0 && point.x >= -(point.netMargin ?? 1)) {

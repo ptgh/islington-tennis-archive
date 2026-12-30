@@ -948,6 +948,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         if(shift||lift){
           pin.style.setProperty('--pin-shift',shift.toFixed(1))
           pin.style.setProperty('--pin-lift',lift.toFixed(1))
+          // From the displaced centre back to the original court, even
+          // when the number sits level with its court in landscape.
+          pin.style.setProperty('--pin-length',`${Math.hypot(shift,22+lift)}px`)
+          pin.style.setProperty('--pin-angle',`${Math.atan2(22+lift,-shift)}rad`)
         }
         if(time && spot){
           pin.toggleAttribute('data-time-crowded',!spot.chip)

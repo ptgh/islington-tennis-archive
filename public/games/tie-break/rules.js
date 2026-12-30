@@ -40,7 +40,7 @@ const DRAG_THRESHOLD = 3 - .0001;
 // Discard overtravel on engaged axes so a thumb coming back from
 // a corner moves the target on the first inward pixel. Keep the
 // original stroke, input surface and drag mode until the finger lifts.
-export function moveDrag(drag, point, side, pointer, baseline = false) {
+export function moveDrag(drag, point, side, pointer, baseline = false, previewDepth) {
   const previousY = drag.y;
   // Only the baseline and the inset put court depth along the screen's
   // vertical axis. In the diagonal view a straight drag steers both axes.
@@ -125,6 +125,11 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
     drag.target = {...target,...spot};
   }
   if (aligned) drag.lastPoint = point;
+  // A sideways nudge mustn't commit a lob or drop's depth limit. Keep
+  // the visible spot as the drag origin, but remember the original
+  // placement if the player switches back before queuing the return.
+  if (relative && point.x === start.x && spot.x === target.x && Number.isFinite(previewDepth) &&
+      (target.style === 'drop' || target.style === 'lob')) return {...spot,x:previewDepth};
   return spot;
 }
 // A click anywhere during the incoming flight readies exactly one return.

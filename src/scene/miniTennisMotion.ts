@@ -180,13 +180,13 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // Give groundstrokes another beat to extend towards the target before
   // the elbows fold across the chest. Keep the initial contact speed.
   const lob=!serving && stroke==='lob'
-  const duration=serving?.4:punch?.26:stroke==='topspin'?.515:lob?.44:stroke==='drive'?.43:.39
+  const drop=punch && stroke==='drop'
+  const duration=serving?.4:drop?.28:punch?.26:stroke==='topspin'?.515:lob?.44:stroke==='drive'?.43:stroke==='slice'?.415:.39
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
   // Let the drop soften earlier than a volley. The low finish needs
   // more time to return to the upright carry as the feet change direction.
-  const drop=punch && stroke==='drop'
   // A kick still travels out to the hitting side while the flatter
   // serves have already started folding across the body.
   const serveRecovery=stroke==='topspin'?.72:.5
@@ -197,8 +197,8 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // and use the rest of the swing to bring it up to the ready position.
   // Start lifting a slice while the elbow is still extended so the
   // wrist has the rest of the cut to roll back to the ready bevel.
-  const recover=serving?serveRecovery:drop?.50:punch?.58:lob?.35:stroke==='slice'?.24:driveRecovery
-  const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.96:1)
+  const recover=serving?serveRecovery:drop?.42:punch?.58:lob?.35:stroke==='slice'?.225:driveRecovery
+  const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.98:1)
   return {finish,through:smoothstep(finish,0,1),weight,duration}
 }
 
@@ -333,7 +333,10 @@ export function singleGrip(wrist:Vector3,frame:Quaternion,stroke:string|undefine
     wrist.projectOnPlane(handle.set(1,0,0).applyQuaternion(frame))
     wrist.divideScalar(Math.max(.25,wrist.length()))
   }
-  return wrist.lerp(bevel.applyQuaternion(frame),cut?Math.sqrt(grip):grip)
+  // Keep a little pressure on the bevel while the low slice unwinds.
+  // Both the contact grip and the fully released palm stay unchanged.
+  const hold=stroke==='slice'?Math.sqrt(grip)*(1+.1*(1-grip)):cut?Math.sqrt(grip):grip
+  return wrist.lerp(bevel.applyQuaternion(frame),hold)
 }
 
 export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:number,stroke?:string) {
@@ -398,7 +401,9 @@ function takeOff(foot:Shoe,phase=0){
 }
 
 function swingTo(foot:Shoe,x:number,z:number,yaw:number,t:number,height:number,dt:number,lagX=0,lagZ=0){
-  const s=Math.sin(Math.PI*t), arc=s*(.4+.6*s), w=smoothstep(t,0,1)
+  // Keep the same clearance, easing the heel down in the second half.
+  const s=Math.sin(Math.PI*t), w=smoothstep(t,0,1)
+  const arc=s*(.4+.6*s-.2*(1-s)*smoothstep(t,.5,1))
   // A reversal moves the target across the entire stance. Bound the
   // swing and pivot in player space without dragging a planted shoe.
   const dx=lerp(foot.fromX,x,w)-lagX-foot.x, dz=lerp(foot.fromZ,z,w)-lagZ-foot.z
@@ -502,7 +507,7 @@ export function createSteps(){
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support
           // the instant the stride crosses the release distance.
-          const push=(1-smoothstep(u,.02,.16))*(1-smoothstep(foot.fromLift,0,.02))
+          const push=(1-smoothstep(u,0,.16))*(1-smoothstep(foot.fromLift,0,.02))
           // A stretched leg can reach the release limit just before
           // touchdown. Finish landing before choosing a new foothold.
           const touchdown=foot.air>.9 ? 1-smoothstep(foot.lift,.003,.007) : 0

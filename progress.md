@@ -483,3 +483,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Reshaped the shared racquet throat and shoulder inlays in Blender. Two exports matched and the frame, strings and handle together still use 588 triangles.
 - Landscape markers fit around the controls and keep their court anchors. The listed time stays beside the corresponding number where space permits. Across 65 views at each of six landscape sizes no court marker centre was covered. Checked both Atlas club links on narrow screens and all 82 On tour entries at four phone sizes.
 - All 616 tests, the production build and nine ordered game scenarios passed. Rechecked the build and the shortest keyboard label layouts after clearing the second toolbar row. Phone checks used emulation.
+
+## 30 December 2026 · Slice and drop recovery, touch previews and court numbers
+- Both players ease their heels down and push off progressively. Extended the slice and drop finishes and supported the slice grip as the elbow folds. At 60 fps the largest hand turns on a backhand slice and drop fell from 14.0 to 13.6 and from 14.0 to 13.2 degrees per frame respectively. Ball, target, player and score data matched the previous build across 92 returns and 11,748 frames.
+- A sideways adjustment during a drop or lob preview keeps the original depth when switching back. Deliberate depth changes still start at the visible preview.
+- Rotated the line from each displaced number to its court so it stays visible at shallow angles. Checked 1,729 displaced numbers across 390 views at six landscape sizes. No covered marker centres or clipped number labels.
+- The shared Blender water bottle has a tapered base and raised spout. Two exports matched at the original 28 triangles. On tour keeps the selected region and Indoor events in view at 568 by 320 and gives search more room on short screens.
+- All 617 tests, the production build and nine ordered game scenarios passed. Checked On tour at 15 sizes in each of WebKit and Chromium. Phone checks used emulation.

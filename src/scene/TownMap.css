@@ -44,7 +44,7 @@
 .town-pin{width:44px;height:44px;margin-left:-22px;margin-top:-44px}
 /* Tether a displaced overview number to its court. The leader never takes a tap. */
 .town-map[data-far] .town-pin[data-offset]{translate:calc(var(--pin-shift) * 1px) calc(var(--pin-lift) * -1px)}
-.town-map[data-far] .town-pin[data-offset]::before{content:'';position:absolute;left:21px;bottom:0;height:22px;width:2px;background:#fffdf0;transform-origin:top;transform:matrix(1,0,calc(var(--pin-shift) / -22),calc(1 + var(--pin-lift) / 22),0,0);pointer-events:none}
+.town-map[data-far] .town-pin[data-offset]::before{content:'';position:absolute;left:22px;top:21px;height:2px;width:var(--pin-length);background:#fffdf0;transform-origin:left;transform:rotate(var(--pin-angle));pointer-events:none}
 .town-map[data-far] .town-pin[data-offset] .town-pin__number:before{display:none}
 .town-pin__number{left:5px;bottom:5px}
 .town-pin__label{left:48px;bottom:8px}

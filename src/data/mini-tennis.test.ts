@@ -393,6 +393,25 @@ test('switching strokes while steering across the inset measures depth from the 
   }
 })
 
+test('steering a lob or drop sideways preserves the original depth when switching back',()=>{
+  for(const touchHeight of [undefined,72,113,225])for(const side of [-1,1])for(const style of ['drop','lob']){
+    const depth=style==='lob'?-4:-8
+    const start={x:5,y:0,touchHeight}
+    const target={...pointerTarget({x:depth,y:0},false,side,style),style}
+    const drag={start,target,still:true,x:0,y:0}
+    const across={...start,y:side*2}
+    const adjusted=moveDrag(drag,across,side,{clientX:-12*side,clientY:0,pointerType:'touch'},true,depth)
+    assert.deepEqual(pointerTarget(adjusted,false,side,style),{x:target.x,y:side,serve:false})
+    assert.deepEqual(pointerTarget(adjusted,false,side,'slice'),{x:depth,y:side,serve:false})
+    // A deliberate depth change starts at the visible preview and sticks.
+    const delta=style==='lob'?-1:1
+    const moved=moveDrag(drag,{...across,x:start.x+delta},side,
+      {clientX:-12*side,clientY:7*delta,pointerType:'touch'},true,depth)
+    assert.ok((moved.x-target.x)*delta>0)
+    assert.deepEqual(pointerTarget(moved,false,side,'slice'),moved)
+  }
+})
+
 test('fine aim reverses immediately at both limits and stays relative across the net',()=>{
   for(const side of [-1,1]){
     const serve={start:{x:2,y:0},target:{x:-4,y:-2*side,serve:true}};
@@ -2471,6 +2490,7 @@ test('the first step back after a slice slows progressively on the way down',()=
   for(const hz of [60,75,120])for(const side of [-1,1]){
     const step=createSteps()
     let x=0,z=0,lastX=0,lastZ=0,previous=0,peak=0
+    let lastLift=0,landingSpeed=Infinity
     for(let frame=0;frame<=.3*hz;frame++){
       const time=frame/hz,ramp=Math.min(1,time/.145)
       x-=side*ramp*.72/hz
@@ -2479,12 +2499,15 @@ test('the first step back after a slice slows progressively on the way down',()=
       const foot=feet[side===1?1:0]
       const speed=frame?Math.hypot(x+foot.x-lastX,z+foot.z-lastZ)*hz:0
       assert.ok((previous-speed)*hz<300,'spread deceleration across the landing')
+      if(lastLift>0 && !foot.air && !Number.isFinite(landingSpeed))landingSpeed=(lastLift-foot.lift)*hz
+      lastLift=foot.lift
       peak=Math.max(peak,speed)
       lastX=x+foot.x
       lastZ=z+foot.z
       previous=speed
     }
     assert.ok(peak>6,'the player still pushes off into a full stride')
+    assert.ok(landingSpeed>=0 && landingSpeed<.12,'the heel settles softly onto the court')
   }
 })
 
@@ -2518,6 +2541,8 @@ test('topspin eases off the shoulder with the upper hand still guiding the handl
 test('drops soften before volleys and topspin unwinds into the ready grip',()=>{
   assert.equal(strokeTiming(.45,'drop',false).weight,1);
   assert.ok(strokeTiming(.5,'drop',false).weight<strokeTiming(.5,'volley',false).weight);
+  const drop=strokeTiming(.55,'drop',false).through;
+  assert.ok(drop>.78 && drop<.82 && drop<strokeTiming(.55,'volley',false).through);
   assert.ok(strokeTiming(.58,'topspin',false).through<.5);
   const frame=new Object3D().quaternion, wrist=new Vector3(0,-1,0);
   const roll=(weight:number)=>singleGrip(wrist.clone(),frame,'topspin',weight).angleTo(wrist);
@@ -2529,6 +2554,7 @@ test('drops soften before volleys and topspin unwinds into the ready grip',()=>{
 test('drives extend through contact before wrapping and a slice releases the bevel gradually',()=>{
   const finish=(stroke:string)=>strokeTiming(.35+.2,stroke,false);
   assert.ok(finish('drive').through<.48 && finish('topspin').through<finish('drive').through);
+  assert.ok(finish('slice').through>finish('drive').through && finish('slice').through<.5);
   for(const shot of ['drive','topspin']){
     assert.equal(finish(shot).weight,1);
     assert.equal(strokeTiming(1,shot,false).weight,0);
@@ -2536,6 +2562,8 @@ test('drives extend through contact before wrapping and a slice releases the bev
   }
   const frame=new Object3D();
   const wrist=new Vector3(0,-1,0);
+  const pressure=-singleGrip(wrist.clone(),frame.quaternion,'slice',.425).z;
+  assert.ok(pressure>.73 && pressure<.76,'support the open face as the elbow folds');
   let last=0;
   for(let i=0;i<=120;i++){
     const {weight}=strokeTiming(.35+i/60,'slice',false);
