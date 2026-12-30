@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../src/scene/terraceLawn.ts'
-import { boroughCourts, boroughGeography, buildingHeight, containsPoint, footprintArea, type BoroughCell, type GeoFeature } from '../src/scene/boroughGeometry.ts'
+import { boroughBounds, boroughCourts, boroughGeography, buildingHeight, containsPoint, footprintArea, westernLimit, type BoroughCell, type GeoFeature } from '../src/scene/boroughGeometry.ts'
 import { avenueTreeSites, benchSites, busStopSites, flowerBorderSites } from '../src/scene/boroughFurniture.ts'
 import pilot from '../src/scene/highbury-pilot.json' with {type:'json'}
 import { boroughRoadProfile } from '../src/scene/boroughStreetEdges.ts'
@@ -250,6 +250,36 @@ for(const {id,data} of cells){
 const trees=Object.values(gardens).flat()
 for(const {lawn,record} of planned)if(hedgeBlocked(lawn,trees))record.push(1)
 
+// Short rows of illustrative street trees in the open space beyond pavements.
+// Check an 8 m square against all cells, including reserved gardens and paths.
+const streetTrees:Record<string,Site[]>={}
+for(const {id,data} of cells){
+ const sites:Site[]=[]
+ // Highbury's detailed terrace already uses most of the cell's triangle budget.
+ const limit=data.buildings.some(f=>pilot.buildingIds.includes(Number(f.id)))?4:16
+ verges:for(const road of data.roads){
+  if(!streets.has(road.kind??'')||road.kind==='service')continue
+  const offset=boroughRoadProfile(road.kind).width/2+.6
+  for(let i=1;i<road.points.length;i++){
+   const [x,z]=road.points[i-1],dx=road.points[i][0]-x,dz=road.points[i][1]-z,len=Math.hypot(dx,dz)
+   if(len<1.6)continue
+   const nx=-dz/len,nz=dx/len
+   for(let d=.8;d<len-.7;d+=1.85)for(const side of [-1,1]){
+    const site:Site=[+(x+nz*d+nx*offset*side).toFixed(2),+(z-nx*d+nz*offset*side).toFixed(2)]
+    // Some source ways continue beyond the survey. Keep the whole crown inside.
+    const [u,v]=site
+    if(v<boroughBounds.minZ+.4||v>boroughBounds.maxZ-.4||u>boroughBounds.maxX-.4||
+       u<Math.max(westernLimit(v-.4),westernLimit(v+.4))+.4)continue
+    if(!fits({x:u,z:v,nx,nz,width:.8,depth:.8,angle:0},true))continue
+    sites.push(site)
+    reserve([site],.78)
+    if(sites.length===limit)break verges
+   }
+  }
+ }
+ if(sites.length)streetTrees[id]=sites
+}
+
 // Borders belong inside parks, which were off limits for residential gardens.
 // Reuse the spatial index with a two-metre clearance around each full bed.
 grid.clear()
@@ -396,7 +426,7 @@ for(const ref of [highbury,gillespie,caledonian,arlington,culpeper]){
   }
  }
 }
-for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts,courtyards,borders,'park-details':parkDetails})){
+for(const [name,data] of Object.entries({gardens,lawns,frontages:fronts,courtyards,borders,'park-details':parkDetails,'street-trees':streetTrees})){
  const lines=Object.entries(data).map(([id,sites])=>JSON.stringify(id)+':'+JSON.stringify(sites))
  fs.writeFileSync('src/scene/borough-'+name+'.json','{\n'+lines.join(',\n')+'\n}\n')
 }

@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as THREE from 'three'
-import { boroughGeography, boroughBounds, overviewBounds, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
+import { boroughGeography, boroughBounds, overviewBounds, westernLimit, boroughCourts, containsPoint, courtsNearVenue, boroughCourtDimensions, buildingHeight, detailCellLimit, detailCellsInView, footprintArea, type BoroughCell } from '../scene/boroughGeometry.ts'
 import lawns from '../scene/borough-lawns.json' with {type:'json'}
 import frontages from '../scene/borough-frontages.json' with {type:'json'}
 import courtyards from '../scene/borough-courtyards.json' with {type:'json'}
 import treeOverlaps from '../scene/borough-tree-overlaps.json' with {type:'json'}
 import { terraceLawn, frontGarden, courtyard, hedgeBlocked, type Lawn } from '../scene/terraceLawn.ts'
 import gardens from '../scene/borough-gardens.json' with {type:'json'}
+import streetTrees from '../scene/borough-street-trees.json' with {type:'json'}
 import { boroughRoadProfile, boroughStreetDecorations } from '../scene/boroughStreetEdges.ts'
 import { avenueTreeSites, benchSites, flowerBorderSites } from '../scene/boroughFurniture.ts'
 import { dormerSites } from '../scene/boroughRoofDetails.ts'
@@ -594,6 +595,15 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
    assert.ok(Math.hypot(position.x-x,position.z-z)<.00002)
    assert.ok(position.y>-.004&&position.y<0,'shade sits above grass and below water')
   })
+  const leaves=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.finishes.foliageGeometry) as THREE.InstancedMesh[]
+  assert.equal(leaves.length,1,'street trees share the existing crown draw')
+  const crowns=Array.from({length:leaves[0].count},(_,i)=>{
+   leaves[0].getMatrixAt(i,matrix)
+   return new THREE.Vector3().setFromMatrixPosition(matrix)
+  })
+  for(const [x,z] of streetTrees['2_-1']){
+   assert.equal(crowns.filter(p=>Math.hypot(p.x-x,p.z-z)<.00002).length,1,'one compact street crown')
+  }
   assert.ok(Math.abs(buildingHeight({height:'12'})-1.2)<1e-10)
   assert.ok(Math.abs(buildingHeight({'building:levels':'4'})-1.2)<1e-10)
   assert.ok(Number.isFinite(buildingHeight({height:'unknown'})))
@@ -795,12 +805,19 @@ test('courtyards, terrace lawns and front gardens keep whole plots off mapped fe
  }
 })
 
-test('illustrative gardens stay clear of mapped features, including across cell edges',()=>{
- const sites=Object.values(gardens).flat()
- for(const [id,group] of Object.entries(gardens)){
-  assert.ok(boroughGeography.cells.some(c=>c.id===id)&&group.length<=48,id)
+for(const [name,planting,limit] of [['gardens',gardens,48],['street trees',streetTrees,16]] as const)
+test(`illustrative ${name} stay clear of mapped features, including across cell edges`,()=>{
+ const street=name==='street trees'
+ const sites=Object.values(planting).flat()
+ assert.ok(sites.length>0)
+ for(const [id,group] of Object.entries(planting)){
+  assert.ok(boroughGeography.cells.some(c=>c.id===id)&&group.length<=limit,id)
   for(const [x,z] of group){
    assert.ok(Number.isFinite(x)&&Number.isFinite(z))
+   if(street){
+    assert.ok(x>=westernLimit(z)+.4&&x<=boroughBounds.maxX-.4,id)
+    assert.ok(z>=boroughBounds.minZ+.4&&z<=boroughBounds.maxZ-.4,id)
+   }
    assert.ok(!boroughCourts.some(c=>Math.hypot(x-c.x,z-c.z)<Math.max(c.width,c.depth)+.5),id)
   }
  }
@@ -823,13 +840,14 @@ test('illustrative gardens stay clear of mapped features, including across cell 
     }
    }
   }
-  for(const f of data.buildings)check(f.points,.45,true)
+  for(const f of data.buildings)check(f.points,street?.44:.45,true)
   for(const f of data.water)check(f.points,.5,true)
   for(const f of data.parks)check(f.points,.95,true)
   for(const f of data.railways)check(f.points,.75)
   for(const f of data.roads){
    const {walking,width}=boroughRoadProfile(f.kind)
-   check(f.points,width/2+(walking?.55:.72))
+   // Street crowns have a four-metre clearance beyond the path/pavement.
+   check(f.points,width/2+(street?(walking?.415:.54):(walking?.55:.72)))
   }
   for(const tree of data.trees){
    const [x,z]=tree.points[0]

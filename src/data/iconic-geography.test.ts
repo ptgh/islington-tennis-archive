@@ -7,7 +7,7 @@ import {
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { footprint, inside, roofDetailFits, mappedCourtPosition, venueGeography } from '../scene/mappedVenue.ts'
+import { courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, venueGeography } from '../scene/mappedVenue.ts'
 
 // A court rotated in world space must keep its real dimensions and orientation.
 test('mapped court rectangles preserve metres, rotation and centre', () => {
@@ -21,6 +21,23 @@ test('mapped court rectangles preserve metres, rotation and centre', () => {
     assert.ok(Math.abs(Math.sin(box.angle-angle))<1e-6)
     assert.ok(inside([box.x,box.z],points))
     assert.equal(inside([box.x+40,box.z],points),false)
+  }
+})
+
+test('club planting clears rotated court aprons and the larger illustrated stands',()=>{
+  for(const [club,id] of [['wimbledon',1370859960],['queens',225547287]] as const){
+    const court=footprint(venueGeography[club].features.find(f=>f.id===id)!.points)
+    const c=Math.cos(court.angle),s=Math.sin(court.angle)
+    const local=(x:number,z:number)=>[court.x+x*c+z*s,court.z-x*s+z*c]
+    const regular=courtPlantingClearance(0,court),show=courtPlantingClearance(id,court)
+    const edge=court.width/1.76+2.5,baseline=court.depth/1.76+2.5
+    for(const side of [-1,1]){
+      assert.equal(regular(local(side*(edge+2),0),3),false)
+      assert.equal(regular(local(0,side*(baseline+2)),3),false)
+      assert.equal(regular(local(side*(edge+4),0),3),true)
+      assert.equal(show(local(side*(edge+4),0),3),false)
+      assert.equal(show(local(0,side*70),3),true)
+    }
   }
 })
 

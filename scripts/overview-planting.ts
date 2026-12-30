@@ -8,6 +8,7 @@ import lawns from '../src/scene/borough-lawns.json' with {type:'json'}
 import fronts from '../src/scene/borough-frontages.json' with {type:'json'}
 import yards from '../src/scene/borough-courtyards.json' with {type:'json'}
 import parks from '../src/scene/borough-park-details.json' with {type:'json'}
+import streetTrees from '../src/scene/borough-street-trees.json' with {type:'json'}
 
 function rectangle({x,z,nx,nz,width,depth}:Lawn, w=width, d=depth, across=0, out=0){
  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
@@ -38,6 +39,7 @@ for(const {id,url} of boroughGeography.cells){
   for(const side of [-1,1])plots.push(rectangle(plot,bed-.035,depth-.275,side*(plot.width/2-bed/2-.025),.08))
  }
  for(const {x,z} of avenueTreeSites(cell))trees.push([x,z])
+ trees.push(...sites(streetTrees))
  for(const habit of ['plane','wood','fruit']){
   for(const [x,z] of parkSites[id]?.[habit]??[])trees.push([x,z])
  }

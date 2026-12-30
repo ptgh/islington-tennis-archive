@@ -180,27 +180,41 @@ html:not(.has-models) :is(.model-guide,#venue-choice){display:none}
   .stadium dialog{inset:52px 0 0;max-height:calc(100% - 62px)}
 }
 #sets{width:100%;color:#e4edc4;text-align:center;font-size:12px;font-weight:600;letter-spacing:.025em}
-#setup{font-variant-numeric:tabular-nums;width:min(676px,calc(100% - 18px));box-shadow:0 18px 54px #091f2259}
-#setup[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:26px;align-items:start}
-#setup h2{font-size:29px;letter-spacing:-.025em}
+#setup{font-variant-numeric:tabular-nums;width:min(768px,calc(100% - 18px));padding:16px 22px 0;scroll-padding-bottom:80px;box-shadow:0 18px 54px #091f2259}
+#setup[open]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-areas:"title title" "score settings" "stats settings" "actions actions";gap:14px 26px;align-items:start}
+#setup header{grid-area:title;display:flex;align-items:center;gap:16px}
+#setup h2{font-size:30px;letter-spacing:-.025em;margin-right:auto;white-space:nowrap}
 html:not([data-keyboard]) #setup-heading:focus{outline:none}
-#setup :is(h2,#summary){grid-column:1/-1}
-#setup #summary{margin:5px 0 15px;color:#526654;font-size:13px}
-#setup thead th{padding-block:6px}
-#setup tbody :is(th,td){padding-block:7px;border-top:1px solid #e4e7dc}
+#match-location{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:#526654}
+#setup header button{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:#edf0e5}
+#setup table{width:100%;border-collapse:collapse;text-align:right}
+#setup th:first-child{text-align:left}
+#summary{grid-area:score;border-radius:12px;background:#163e32;color:var(--paper);padding:0 16px}
+#summary thead th{font-size:12px;color:#d6e4cf;font-weight:500;padding:10px 0 7px}
+#summary tbody tr{border-top:1px solid #ffffff24}
+#summary tbody th{font-size:15px;font-weight:550}
+#summary td{font-size:19px;font-weight:500;padding:4px 0}
+#summary td:last-child{font-size:22px;font-weight:600;color:var(--ball)}
+#summary p{margin:0;display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;color:#d6e4cf;font-size:12px;border-top:1px solid #ffffff24;padding:8px 0}
+#summary b{color:var(--paper);font-size:14px;margin-left:4px}
+#service.serving::before{content:"";display:inline-block;width:8px;height:8px;background:var(--ball);border-radius:50%;margin-right:6px}
+#match-stats{grid-area:stats;font-size:13px}
+#match-stats :is(th,td){padding:8px 3px}
+#match-stats thead th{font-weight:600}
+#match-stats tbody tr{border-top:1px solid #dce2d6}
+#match-stats tbody th{font-weight:450;color:#456050}
+#match-stats td{width:21%;font-weight:550}
 #setup select:focus-visible{outline:2px solid #426654;outline-offset:2px}
 #setup select:disabled{opacity:.55}
 #setup button:hover{filter:brightness(.95)}
 #setup #movement-guide{font-size:12px;color:#375743;padding:10px 12px;background:#e9efe1;border-radius:9px;margin:0}
-#setup p{margin:7px 0}
-#summary{font-size:14px}
-#setup table{width:100%;font-size:13px;line-height:1.6;border-block:1px solid #d3dccf;padding-block:6px}
-#setup th:first-child{text-align:left;font-weight:500}
-#setup td,#setup thead th:not(:first-child){text-align:right}
-#setup form{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-#setup label{font-size:12px;font-weight:600}
-#setup select{display:block;appearance:none;text-overflow:ellipsis;cursor:pointer;background:#fffdf6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23365d4a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 13px center/16px no-repeat;width:100%;font:normal 14px system-ui;color:inherit;padding:9px 35px 9px 12px;border:1px solid #becdbc;border-radius:9px;min-height:44px;margin-top:3px}
-#setup form>div{display:flex;gap:6px}
+#setup form{display:contents}
+#match-settings{grid-area:settings;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#setup label{font-size:13px;font-weight:550}
+#match-settings>label:where(:not([hidden])){display:grid;grid-template-columns:86px minmax(0,1fr);align-items:center}
+#setup select{display:block;appearance:none;text-overflow:ellipsis;cursor:pointer;background:#fffdf6 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 6l5 5 5-5' fill='none' stroke='%23365d4a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 13px center/16px no-repeat;width:100%;font:normal 14px system-ui;color:inherit;padding:9px 35px 9px 12px;border:1px solid #becdbc;border-radius:9px;min-height:44px}
+#setup :is(#players,#views){display:flex;gap:8px}
+#views select{margin-top:4px}
 #setup #views label{flex:1;min-width:0}
 #setup #views[hidden]{display:none}
 @media(max-width:340px){#setup #views{flex-direction:column}}
@@ -218,41 +232,55 @@ html:not(.paired) #ends,.paired :is(#shots,#run){display:none}
 #ends{width:100%;padding:3px 0;font-size:13px;grid-column:1/-1}
 #ends b{padding:3px 7px;border-radius:6px;background:#216455;color:white}
 #ends>span+span b{background:#ab4c31}
-#setup #reset-note{font-size:12px;margin:0;color:#526654;width:100%}
-#setup #match-actions{flex-wrap:wrap;gap:10px 8px}
-/* Let the settings and stats scroll together above the match actions. */
-@media(max-width:625px),(max-height:540px){
-  #setup[open]{padding-bottom:0;scroll-padding-bottom:112px}
-  #setup #match-actions{position:sticky;bottom:0;padding:8px 0 12px;border-top:1px solid #d3dccf;background:var(--paper);font-size:14px;row-gap:7px;box-shadow:0 -6px 6px var(--paper)}
-  #setup select{font-size:16px}
-}
-@media(max-width:625px) and (min-height:461px),(max-width:464px){
-  #setup[open]{grid-template-columns:minmax(0,1fr);row-gap:6px}
-  #setup h2{font-size:26px}
-  #setup #summary{margin:0 0 3px}
-  #setup form{display:contents}
-  #setup label{font-size:13px}
-  #setup table{order:1;border:0;padding:0}
-  #setup thead th{padding-block:3px}
-  #setup tbody :is(th,td){padding-block:3px}
-  #setup #match-actions{order:2}
-}
-/* On short phones the sticky actions can cover even the player buttons.
-   Start both columns at the top and leave the dialog as the only scroller. */
-@media(min-width:465px) and (max-height:460px){
-  #setup[open]{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);grid-template-rows:auto auto 1fr;column-gap:14px;padding:8px 12px 0}
-  #setup :is(h2,#summary){grid-column:1}
-  #setup h2{font-size:24px}
-  #setup #summary{margin:3px 0 6px;text-wrap:balance}
-  #setup table{line-height:1.4;padding:0}
-  #setup thead th,#setup tbody :is(th,td){padding-block:2px}
-  @media(min-height:234px){#setup table{position:sticky;top:0}}
-  #setup form{grid-area:1/2/4;gap:4px}
-  #setup form>:where(label:not([hidden])){display:grid;grid-template-columns:69px minmax(0,1fr);align-items:center}
-  #setup form>label select{margin-top:0}
+/* One scrolling dialog, with both actions reachable even in a short iframe. */
+#match-actions{grid-area:actions;position:sticky;bottom:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;gap:26px;background:var(--paper);padding:14px 0 18px;border-top:1px solid #d3dccf;box-shadow:0 -6px 6px var(--paper)}
+#reset-note{font-size:12px;margin:0;color:#526654;text-wrap:balance}
+#match-actions div{display:flex;gap:8px}
+@media(pointer:coarse),(max-width:680px){#setup select{font-size:16px}}
+@media(max-width:680px),(max-height:540px){
+  #setup{padding:8px 12px 0}
+  #setup[open]{gap:8px 14px}
+  #setup h2{font-size:25px}
+  #setup header{gap:6px}
+  #match-settings{gap:6px}
+  #match-settings>label:not([hidden]){grid-template-columns:76px minmax(0,1fr)}
   #setup select{padding-inline:8px 26px;background-position:right 6px center}
+  #summary{padding:0 12px}
+  #summary thead th,#summary p{padding:6px 0}
+  #summary td{padding:2px 0}
+  #match-stats :is(th,td){padding:5px 2px}
+  #match-actions{gap:6px 14px;padding:8px 0 10px}
+}
+@media(max-width:680px){
+  #setup{scroll-padding-bottom:108px}
+  #setup[open]{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "score" "settings" "stats" "actions"}
+  #match-location{display:none}
+  #match-actions{grid-template-columns:minmax(0,1fr)}
+  #reset-note{text-wrap:pretty}
+}
+@media(max-width:335px){
+  #match-settings>label:not([hidden]){grid-template-columns:minmax(0,1fr);gap:3px}
+}
+/* Keep the score and first choices side by side on landscape phones. */
+@media(min-width:465px) and (max-height:460px){
+  #setup{scroll-padding-bottom:64px}
+  #setup[open]{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);grid-template-areas:"title settings" "score settings" "stats settings" "actions actions";grid-template-rows:max-content max-content auto auto;row-gap:4px}
+  #setup h2{font-size:clamp(19px,4vw,24px)}
+  #setup header{height:44px}
+  #setup header button{position:absolute;top:8px;right:12px}
+  #players{margin-right:52px;font-size:12px}
+  #match-location{display:none}
+  #summary{padding:0 8px}
+  #summary p,#summary thead th{font-size:11px;padding:3px 0}
+  #summary td,#summary td:last-child{font-size:16px}
+  #summary tbody th,#match-stats{font-size:12px}
+  #match-stats :is(th,td){padding:3px 0}
+  #match-settings{gap:4px}
+  #setup label{font-size:12px}
+  #match-settings>label:not([hidden]){grid-template-columns:69px minmax(0,1fr)}
   @media(max-width:519px){#setup #views{flex-direction:column}}
-  #setup #match-actions{padding:5px 0 8px;row-gap:4px}
+  #match-actions{grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);padding:6px 0 8px}
+  #reset-note{line-height:1.25}
 }
 .full .court-tools{width:min(100%,604px);flex-wrap:wrap}
 #shots{width:100%;display:flex;gap:3px;border-bottom:1px solid #d8dece;padding-bottom:5px}

@@ -3,7 +3,7 @@
 Requires Pillow and Node with TypeScript support. App builds use the saved WebPs.
 Re-run after scripts/import-islington-geography.py. North is image top.
 """
-from PIL import Image,ImageDraw
+from PIL import Image,ImageChops,ImageDraw
 import json,math,subprocess,sys
 from pathlib import Path
 PHONE_WIDTH=2048
@@ -16,11 +16,11 @@ W=4096;H=round(W*(maxz-minz)/(maxx-minx));im=Image.new('RGB',(W,H),ground);d=Ima
 def pts(p):return [((x-minx)/(maxx-minx)*W,(z-minz)/(maxz-minz)*H) for x,z in p]
 cells=[json.load(open('public/'+c['url'])) for c in m['cells']]
 pilot=json.load(open('src/scene/highbury-pilot.json'));pilot_ids=set(pilot['buildingIds'])
-def footprint(f,fill,outline=None,dx=0,dy=0):
+def footprint(f,fill,outline=None,dx=0,dy=0,wall=None):
  # Keep the ground underneath islands, clearings and courtyards. A hole
  # belongs to this polygon only, never erase other features inside it.
  p=[(x+dx,z+dy) for x,z in pts(f['points'])]
- if not f.get('holes'):
+ if not f.get('holes') and not wall:
   d.polygon(p,fill=fill,outline=outline)
   return
  xs,zs=zip(*p)
@@ -28,20 +28,27 @@ def footprint(f,fill,outline=None,dx=0,dy=0):
  w,h=math.ceil(max(xs))-x+1,math.ceil(max(zs))-z+1
  mask=Image.new('1',(w,h));brush=ImageDraw.Draw(mask)
  brush.polygon([(a-x,b-z) for a,b in p],fill=1)
- for hole in f['holes']:brush.polygon([(a+dx-x,b+dy-z) for a,b in pts(hole)],fill=0)
+ for hole in f.get('holes',[]):brush.polygon([(a+dx-x,b+dy-z) for a,b in pts(hole)],fill=0)
+ if wall:
+  # Keep both slate and brick within the footprint. The overview remains
+  # beneath the 3D streets, where projecting walls would stain the paving.
+  im.paste(wall,(x,z,x+w,z+h),mask)
+  inset=Image.new('1',mask.size)
+  inset.paste(mask,(-1,-2))
+  mask=ImageChops.logical_and(mask,inset)
  im.paste(fill,(x,z,x+w,z+h),mask)
  if outline:d.polygon(p,outline=outline)
 
 for c in cells:
- for f in c['parks']:footprint(f,'#80a35f','#74925e')
+ for f in c['parks']:footprint(f,'#70a769','#578950')
 for c in cells:
- for f in c['water']:footprint(f,'#5d9caa','#4b8386')
+ for f in c['water']:footprint(f,'#42a6bd','#35788a')
 
 # Keep streets, roofs and their shadows above the same illustrative planting
 # that comes into view at street scale. A front path is often just one pixel.
 helper=Path(__file__).with_name('overview-planting.ts')
 planting=json.loads(subprocess.check_output(['node','--experimental-strip-types',helper]))
-for p in planting['plots']:d.polygon(pts(p),fill='#86a26e',outline='#6e8d62')
+for p in planting['plots']:d.polygon(pts(p),fill='#78a071',outline='#588255')
 for p in planting['paving']:d.polygon(pts(p),fill='#bdbda5')
 gardens=json.load(open('src/scene/borough-gardens.json'))
 for shrubs in gardens.values():
@@ -60,28 +67,30 @@ for c in cells:
  for f in c['roads']:
   kind=f['kind'];p=pts(f['points'])
   if kind in ('footway','path','pedestrian','steps','cycleway','bridleway'):
-   stroke(p,'#d2cbb6',.21)
+   stroke(p,'#eadecc',.21)
   else:
    main=kind in ('primary','secondary','tertiary','trunk','primary_link','secondary_link')
    width=.75 if main else .32 if kind=='service' else .5
-   stroke(p,'#d2cbb6',width+.28)
+   stroke(p,'#eadecc',width+.28)
    streets.append((width,p))
-for width,p in sorted(streets,key=lambda s:s[0]):stroke(p,'#596967' if width==.75 else '#78817c',width)
+for width,p in sorted(streets,key=lambda s:s[0]):stroke(p,'#465958' if width==.75 else '#6a7777',width)
 for c in cells:
  for f in c['railways']:d.line(pts(f['points']),fill='#606e65',width=max(1,round(.18/(maxx-minx)*W)))
 # A shared shadow layer keeps neighbouring roofs intact on dense terraces.
-paint=['#bca58c','#c9b79d','#b69e86','#c1b297'];roofs=['#657674','#86887c','#62757c','#939584']
+brick=['#b98d70','#cea87e','#bd9071','#dec095'];roofs=['#536a7b','#7b8c97','#5d7787','#969d99']
 for c in cells:
  for f in c['buildings']:footprint(f,'#84917c',dx=2,dy=3)
 for c in cells:
  for f in c['buildings']:
-  is_pilot=f['id'] in pilot_ids
-  footprint(f,pilot['roof'] if is_pilot else roofs[abs(f['id'])%4],pilot['brick'] if is_pilot else paint[abs(f['id'])%4])
+  if f['id'] in pilot_ids:footprint(f,pilot['roof'],pilot['brick'])
+  else:
+   tone=abs(f['id'])%4
+   footprint(f,roofs[tone],wall=brick[tone])
 excluded=set(json.load(open('src/scene/borough-tree-overlaps.json')))
 trees=[f['points'][0] for c in cells for f in c['trees'] if f['id'] not in excluded]
 for x,z in pts(trees+planting['trees']):
- d.ellipse((x-2,z-2,x+3,z+3),fill='#486d4c')
- d.ellipse((x-2,z-2,x+1,z+1),fill='#719148')
+ d.ellipse((x-1,z-1,x+2,z+2),fill='#6d855e')
+ d.ellipse((x-1,z-1,x+1,z+1),fill='#809957')
 for f in m['courts']:d.polygon(pts(f['points']),fill='#4e8b86',outline='#dce4d1')
 # Only York Bridge was surveyed west of the main grid. Mask features that
 # extend beyond it, including on the small Atlas map without a shader.
@@ -103,5 +112,6 @@ print(W,H,Path('public/map/islington-overview.png').stat().st_size)
 im.save('public/map/islington-overview.webp',lossless=True,quality=100,method=6)
 print(W,H,Path('public/map/islington-overview.webp').stat().st_size)
 # Phones get a quarter of the pixels: less to download, a quarter of the GPU memory.
-phone=im.resize((PHONE_WIDTH,round(PHONE_WIDTH*H/W)),Image.LANCZOS);phone.save('public/map/islington-overview-phone.webp',quality=76,method=6)
+# The extra street contrast compresses less readily. Keep the download under 1.2 MB.
+phone=im.resize((PHONE_WIDTH,round(PHONE_WIDTH*H/W)),Image.LANCZOS);phone.save('public/map/islington-overview-phone.webp',quality=60,method=6)
 print(phone.size,Path('public/map/islington-overview-phone.webp').stat().st_size)

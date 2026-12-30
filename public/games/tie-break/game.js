@@ -1,7 +1,7 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
 import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, dragTarget, moveDrag, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim, padAim } from './rules.js';
-import { newMatch, server, award, pointCall, pointLabels, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
+import { newMatch, server, award, pointCall, pointLabels, scoreColumns, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, forehandSide, recoveryPace, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
 import { connectPad } from './gamepad.js';
 import { courtSound } from './courtSound.js';
@@ -171,6 +171,7 @@ let closeUp = false, autoReplay = !matchMedia('(prefers-reduced-motion: reduce)'
 const query = new URLSearchParams(location.search);
 const floodlit = query.get('lit') === '1';
 const home = new URLSearchParams(location.search).get('venue');
+if (query.get('court')) venue.options[0].textContent = query.get('court');
 if (home && [...venue.options].some(o => o.value === home && home !== 'local')) {
   venue.value = home;
   venue.options[0].remove();
@@ -284,7 +285,7 @@ function renderHud() {
   document.documentElement.classList.toggle('paired', G.twoPlayer);
   const names = playerNames();
   document.querySelectorAll('.team span').forEach((el,i)=>el.textContent=names[i]);
-  document.querySelectorAll('#setup thead th:not(:first-child)').forEach((el,i)=>el.textContent=names[i]);
+  document.querySelectorAll('#match-stats thead th:not(:first-child)').forEach((el,i)=>el.textContent=names[i]);
   renderShots();
   document.documentElement.classList.toggle('drill', !!G.drill);
   document.documentElement.classList.toggle('returns', returning());
@@ -1740,7 +1741,10 @@ function showPanel(id) {
   setPaused(true);
   panel.returnValue = '';
   panel.addEventListener('close', () => {
-    if (id === 'setup') document.getElementById('options').setAttribute('aria-expanded','false');
+    if (id === 'setup') {
+      document.getElementById('options').setAttribute('aria-expanded','false');
+      window.frameElement?.classList.remove('match-centre-open');
+    }
     const apply = panel.returnValue === 'new';
     const keepScore = apply && settingsOnly();
     if (apply) {
@@ -1778,6 +1782,7 @@ function showPanel(id) {
     canvas.focus({preventScroll:true});
   }, {once:true});
   panel.showModal();
+  if (id === 'setup') window.frameElement?.classList.add('match-centre-open');
   if (usingPad && id === 'setup') panel.querySelector('select:enabled')?.focus();
   else panel.scrollTop = 0;
 }
@@ -1841,6 +1846,36 @@ function showFormat() {
   start.textContent = classic ? 'Play archive' : settingsOnly() ? 'Apply changes' : 'Start match';
 }
 for (const field of [format,venue,opponent,movement,conditions,camera,replays]) field.addEventListener('change',showFormat);
+function showScorecard(m, finished) {
+  // Capture the match being played. Editing the form only previews the next setup.
+  const names = playerNames();
+  const columns = m ? scoreColumns(m) : [['Points',G.score]];
+  const table = document.querySelector('#summary table');
+  table.replaceChildren();
+  const heading = table.createTHead().insertRow();
+  const title = !m ? 'Archive' : m.format === 'tie-break' ? 'Tie-break' :
+    m.format === 'set' ? 'One set' : m.format === 'three' ? 'Best of 3' : 'Best of 5';
+  for (const label of [title,...columns.map(([label])=>label)]) {
+    const th = document.createElement('th');
+    th.textContent = label;
+    heading.append(th);
+  }
+  const body = table.createTBody();
+  names.forEach((name,i)=>{
+    const row = body.insertRow();
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.textContent = name;
+    row.append(th);
+    for (const [,values] of columns) row.insertCell().textContent = values[i];
+  });
+  const service = document.getElementById('service');
+  const serving = m ? server(m) : serverForPoint(G.first,totalPoints());
+  service.textContent = finished ? 'Final' : names[serving] + ' serving';
+  service.classList.toggle('serving',!finished);
+  document.getElementById('longest').textContent = G.longest;
+  document.querySelector('#match-location span').textContent = m ? venue.selectedOptions[0].textContent : 'Pixel archive';
+}
 document.getElementById('options').addEventListener('click', () => {
   document.getElementById('options').setAttribute('aria-expanded','true');
   pairing = G.twoPlayer;
@@ -1856,8 +1891,7 @@ document.getElementById('options').addEventListener('click', () => {
   const finished = G.phase === 'over';
   const won = m ? m.winner === 0 : G.score[0] > G.score[1];
   document.getElementById('setup-heading').textContent = finished ? victory(won ? 0 : 1) : 'Match centre';
-  document.getElementById('summary').textContent = format.selectedOptions[0].textContent +
-    ' · ' + (m && m.format !== 'tie-break' ? setLine(m) : G.score.join('–')) + ' · Longest rally ' + G.longest;
+  showScorecard(m,finished);
   const stats = document.getElementById('stats');
   stats.replaceChildren();
   const row = (label, values) => {

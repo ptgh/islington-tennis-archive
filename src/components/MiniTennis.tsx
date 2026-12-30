@@ -140,11 +140,12 @@ export function MiniTennis({onClose,onPlan,pitch,map,drill,clubCourt,weather,win
     };
   },[]);
   const sizeLabel=expanded?'Restore court view':'Full view';
-  const source=pitch ? 'aspect='+pitch.length/pitch.width+(surface==='grass'?'&surface=grass':'') : 'aspect=1.57&venue='+clubCourt;
+  const pitchLabel=pitch ? pitch.name+(pitch.view?' · View '+pitch.view:'') : '';
+  const source=pitch ? 'aspect='+pitch.length/pitch.width+'&court='+encodeURIComponent(pitchLabel)+(surface==='grass'?'&surface=grass':'') : 'aspect=1.57&venue='+clubCourt;
   return <dialog ref={root} className={`mini-tennis ${expanded?'is-expanded':''}${venue?' is-stadium':''}${clubCourt?' from-atlas':''}`} aria-label="Mini tennis"
     onCancel={event=>{event.preventDefault();event.stopPropagation();if(expanded)toggleView();else onClose();}}>
     <header className="mini-tennis__heading">
-      <div><Icon name="ball" size={24}/><div><strong>Mini tennis</strong><span>{change?'Change ends':venue||(pitch?pitch.name+(pitch.view?' · View '+pitch.view:''):'Tennis atlas')}</span></div></div>
+      <div><Icon name="ball" size={24}/><div><strong>Mini tennis</strong><span>{change?'Change ends':venue||pitchLabel||'Tennis atlas'}</span></div></div>
       <button className="mini-tennis__size" onClick={toggleView} aria-pressed={expanded} aria-keyshortcuts="F" aria-label={sizeLabel} title={sizeLabel}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d={expanded?'M9 3v6H3m18 0h-6V3M3 15h6v6m6 0v-6h6':'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6'}/>

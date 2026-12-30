@@ -3,6 +3,7 @@ import {bayCornersFit,createDormer,createFlowerBorder,createGardenIron,createGar
 import {canalSites} from './canalDetails.ts'
 import parkSites from './borough-park-details.json' with {type:'json'}
 import gardenSites from './borough-gardens.json' with {type:'json'}
+import streetTreeSites from './borough-street-trees.json' with {type:'json'}
 import borderSites from './borough-borders.json' with {type:'json'}
 import lawnSites from './borough-lawns.json' with {type:'json'}
 import frontageSites from './borough-frontages.json' with {type:'json'}
@@ -672,6 +673,17 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    parkTrees++
   }
  }
+ // The verges have less space than park walks. One compact crown per
+ // street tree uses the same wind, trunk, shade and shadow-proxy batches.
+ const streetTrees=cellId?(streetTreeSites as Record<string,number[][]>)[cellId]??[]:[]
+ for(const [x,z] of streetTrees){
+  const seed=houseSeed(Math.round(x*100)*65536+Math.round(z*100))
+  const radius=.26+(seed%5)*.01,height=.55+((seed>>>8)%8)*.02,angle=(seed%360)*Math.PI/180
+  part(trunk,x,height/2,z,.024,height,.024,angle)
+  part(materials.treeShade,x,-.002,z,radius*4,1,radius*4,0,caps)
+  crowns.push(new THREE.Matrix4().makeRotationY(angle).scale(new THREE.Vector3(radius,height*.64,radius)).setPosition(x,height,z))
+  crownTints.push(new THREE.Color(treeColours[(seed>>>16)%treeColours.length]).lerp(newGrowth,.1))
+ }
  yield
  const borders=cellId?(borderSites as Record<string,number[][]>)[cellId]??[]:[]
  // Vary neighbouring lawns and clipped hedges in one grass batch.
@@ -1013,7 +1025,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const proxies=batch(finishes.foliageShadowGeometry,finishes.foliageShadowProxy,crowns.concat(gardenShadows),true);if(proxies){if(proxies.boundingSphere)proxies.boundingSphere.radius+=.05;proxies.layers.set(SHADOW_PROXY_LAYER);proxies.customDepthMaterial=finishes.foliageShadowDepth}
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
- const decorativePlanting=planted+parkTrees+scrub.length
+ const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
   courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,gardenTables:tables.length,recordedBusStops:stops.length}
  return {root,life,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}

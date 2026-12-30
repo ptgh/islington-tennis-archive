@@ -23,7 +23,7 @@ export type VenuePrimitives = {
   parkedCar: (colour:string,variation:number)=>void
   court: (x:number,z:number,width?:number,depth?:number,apron?:number,surface?:ClubCourtSurface)=>void
   extractor: (x:number,y:number,z:number)=>void
-  rooflight: (x:number,y:number,z:number)=>void
+  rooflight: (x:number,y:number,z:number,scale:number)=>void
   dormer: (x:number,y:number,z:number,angle:number,detailed:boolean)=>void
   border: (x:number,z:number,angle:number)=>void
   sash: (y:number,width:number,height:number,hood?:boolean)=>void
@@ -65,6 +65,21 @@ export function footprint(points:Point[]) {
   if(best.width>best.depth) [best.width,best.depth,best.angle]=[best.depth,best.width,best.angle+Math.PI/2]
   return best
 }
+// Half-spans in world metres, rounded outwards to clear stand roofs and decks.
+const standBounds:Record<number,[number,number]>={
+  1370859960:[53,64],1370859959:[50,59],1370859961:[24,30],1370859962:[26,33],225547287:[25,31],
+}
+
+/** Keep planting off the illustrated stands and the full fenced aprons,
+ * including the extra run-off beyond the corners of each mapped pitch. */
+export function courtPlantingClearance(id:number,b:ReturnType<typeof footprint>){
+  const [hx,hz]=standBounds[id]??[b.width/1.76+2.5,b.depth/1.76+2.5]
+  const c=Math.cos(b.angle),s=Math.sin(b.angle)
+  return ([px,pz]:Point,r:number)=>{
+    const x=px-b.x,z=pz-b.z
+    return Math.abs(x*c-z*s)>=hx+r||Math.abs(x*s+z*c)>=hz+r
+  }
+}
 const random=(n:number)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)}
 const paint=['#b39a79','#c7b090','#b0876e','#d1bba0','#ad8269','#c4ad90','#9e775f']
 const roofs=['#7c8983','#6b7a74','#87918a','#74807b']
@@ -80,6 +95,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
   const buildings=features.filter(f=>f.tags.building && closed(f.points) && f.tags.building!=='roof')
   const roads=features.filter(f=>f.tags.highway && !['steps','platform','corridor'].includes(f.tags.highway))
   const pitches=features.filter(f=>f.tags.leisure==='pitch' && (f.tags.sport==='tennis'||/^Court No/.test(f.tags.name||'')) && closed(f.points))
+  const otherPitches=features.filter(f=>f.tags.leisure==='pitch'&&closed(f.points)&&!pitches.includes(f))
   const grounds=venue?.points||[]
   const outlines=venue?.outlines||[grounds]
   const withinVenue=(p:Point)=>outlines.some(outline=>inside(p,outline))
@@ -123,7 +139,10 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     else if(['park','garden','recreation_ground'].includes(f.tags.leisure)||['grass','forest','cemetery','meadow'].includes(f.tags.landuse)||['wood','scrub','grassland'].includes(f.tags.natural))shape(f.points,-.12,mat(f.tags.natural==='wood'?'#788e60':'#91a774','grass'))
     else if(f.tags.natural==='water'&&water)shape(f.points,-.10,water.material)
   }
-  for(const outline of outlines)if(outline.length)shape(outline,-.14,id==='wimbledon'?mat('#cfd0c8','paving'):mat('#a1b180','grass'))
+  for(const outline of outlines)if(outline.length)shape(outline,-.14,id==='wimbledon'?mat('#e2d9c3','paving'):mat('#a1b180','grass'))
+  // The cricket outfield by the lake and the croquet lawns have their own
+  // surveyed edges. Keep the markings and orientation of play unspecified.
+  for(const pitch of otherPitches)if(pitch.tags.surface==='grass')shape(pitch.points,-.11,mat('#a8bf81','grass'))
   // Sourced surface tracks only; the stored extract omits tunnels. Rail height
   // remains illustrative at ground level, as documented by the geography.
   const railway=mappedRailwayParts(data.railways)
@@ -357,10 +376,14 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
       if(inVenue)place(b.x,b.z,b.angle,1,()=>{
         const occupiedRoof:{x:number;z:number;width:number;depth:number}[]=[]
         const clear=(x:number,z:number,width:number,depth:number)=>roofDetailFits(f.points,b,x,z,width,depth)&&!occupiedRoof.some(item=>Math.abs(x-item.x)<(width+item.width)/2+.5&&Math.abs(z-item.z)<(depth+item.depth)/2+.5)
+        // Broader halls carry larger roof lanterns, using the same model
+        // and checking its full scaled outline against the parapet.
+        const scale=modern?Math.min(2.1,Math.max(1,b.width/16)):1
+        const width=1.65*scale,depth=2.65*scale
         for(let z=-b.depth/2+5;z<b.depth/2-3;z+=9)for(const x of [-b.width*.18,b.width*.18]) {
-          if(!clear(x,z,1.65,2.65))continue
-          occupiedRoof.push({x,z,width:1.65,depth:2.65})
-          api.rooflight(x,height+.035,z)
+          if(!clear(x,z,width,depth))continue
+          occupiedRoof.push({x,z,width,depth})
+          api.rooflight(x,height+.035,z,scale)
         }
         if(modern)for(let unit=0;unit<Math.min(4,Math.floor(b.area/1000));unit++){
           const x=(random(f.id+unit*13)-.5)*b.width*.55,z=(random(f.id+unit*29+9)-.5)*b.depth*.55
@@ -385,7 +408,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     const b=footprint(f.points)
     if(b.width>15||b.depth>29||b.width<8||b.depth<18)continue
     courtById.set(f.id,b)
-    const featured=id==='wimbledon'?[1370859959,1370859960,1370859961,1370859962].includes(f.id):f.id===225547287
+    const featured=f.id in standBounds
     place(b.x,b.z,b.angle,1,()=>{
       // The oval stands supply their own elliptical grass apron.
       if(featured&&f.id===1370859960)box(0,.065,0,38,.08,60,'#3b6e4b',false)
@@ -407,13 +430,54 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz)
   }
   const stadiums=features.filter(f=>f.tags.leisure==='stadium' && closed(f.points))
-  const blocked=(p:Point,r:number)=>stadiums.some(f=>inside(p,f.points)) || buildings.some(b=>inside(p,b.points)||b.points.some((a,i)=>i>0&&distance(p,b.points[i-1],a)<r)) || pitches.some(f=>inside(p,f.points)||f.points.some((a,i)=>i>0&&distance(p,f.points[i-1],a)<r+3)) || roadSegments.some(s=>distance(p,s.a,s.b)<s.width/2+r) || data.railways.some(way=>way.points.some((b,i)=>i>0&&distance(p,way.points[i-1],b)<1.7+r))
+  const near=(p:Point,points:Point[],r:number)=>points.some((a,i)=>i>0&&distance(p,points[i-1],a)<r)
+  const courtChecks=Array.from(courtById,([pitch,b])=>courtPlantingClearance(pitch,b))
+  const obstacles=[...otherPitches,...pitches.filter(f=>!courtById.has(f.id)),...waterAreas,...stadiums,...roads.filter(f=>f.tags.area==='yes')]
+  const gardenClear=(p:Point,r:number,crown=r)=>courtChecks.every(check=>check(p,crown))&&
+    !obstacles.some(f=>inside(p,f.points)||near(p,f.points,r))&&
+    !barriers.some(f=>near(p,f.points,r))&&
+    !roadSegments.some(s=>distance(p,s.a,s.b)<s.width/2+r)&&
+    !data.railways.some(way=>near(p,way.points,1.7+r))&&
+    !buildings.some(f=>inside(p,f.points)||near(p,f.points,r))
   const trees:Point[]=[]
+  // The widest club tree has a .62 offset and tilted outer lobes up to
+  // .59 wide, with leaves extending 1.18 times their unit scale.
+  const crownRadius=(size:number)=>size*1.33
   const plant=(p:Point,size:number,seed:number)=>{
     if(trees.some(t=>Math.hypot(p[0]-t[0],p[1]-t[1])<4.2))return
     trees.push(p);tree(p[0],p[1],size,foliage[seed%foliage.length])
   }
   for(const t of data.trees)plant(t.point,3.2+random(t.id)*1.7,t.id)
+  // Reserve part of the same tree budget for formal planting along the
+  // club walks, street trees and loose groups on the lake bank.
+  const edges=(points:Point[])=>points.slice(1).map((b,i)=>({a:points[i],b,width:0,path:false}))
+  const byCentre=({a,b}:{a:Point;b:Point})=>Math.hypot(a[0]+b[0],a[1]+b[1])
+  const avenue=[...roadSegments,...outlines.flatMap(edges),...otherPitches.flatMap(f=>edges(f.points))].sort((a,b)=>byCentre(a)-byCentre(b))
+  function plantEdges(lines:typeof roadSegments,kind:'club'|'street'|'bank',limit:number){
+    const lake=kind==='bank'
+    const cap=Math.min(650,trees.length+limit)
+    for(const [index,{a,b,width,path}] of lines.entries()){
+      const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
+      const count=Math.floor(length/(lake?8:11))
+      for(let i=0;i<count;i++)for(const side of [-1,1]){
+        if(trees.length>=cap)return
+        const seed=index*31+i*7+side+1,size=lake?3.2+random(seed)*1.6:2.7+random(seed)*1.4
+        const offset=side*(width/2+(lake?6+random(seed+11)*7:path?4.8:7)),t=(i+.5)/count
+        const p=[a[0]+dx*t-dz*offset/length,a[1]+dz*t+dx*offset/length]
+        if(!lake&&(withinVenue(p)!==(kind==='club')||outlines.some(ring=>near(p,ring,3))))continue
+        if(trees.some(tree=>Math.hypot(tree[0]-p[0],tree[1]-p[1])<7)||!gardenClear(p,crownRadius(size)))continue
+        plant(p,size,seed)
+        if(kind==='club'&&id==='wimbledon')place(p[0],p[1],-Math.atan2(dz,dx),1,()=>{
+          box(0,-.02,0,4.5,.32,2.6,'#ded6c4',false)
+          box(0,.19,0,4.1,.36,2.24,'#3b6e4b',false)
+        })
+      }
+    }
+  }
+  plantEdges(avenue,'club',92)
+  plantEdges(avenue.filter(s=>s.width>0&&!s.path),'street',52)
+  const lake=waterAreas.find(f=>f.id===4313893)
+  if(lake)plantEdges(edges(lake.points).sort((a,b)=>byCentre(a)-byCentre(b)),'bank',46)
   // Supplementary garden/park planting is decorative; mapped buildings/roads/courts stay clear.
   const green=features.filter(f=>closed(f.points)&&(['park','garden'].includes(f.tags.leisure)||['wood','scrub'].includes(f.tags.natural)||['grass','forest','cemetery'].includes(f.tags.landuse)))
   for(let i=0;i<8000;i++) {
@@ -421,17 +485,21 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     const inGrounds=withinVenue(p),inGreen=green.some(g=>inside(p,g.points))
     if(inGrounds&&!inGreen)continue
     if(!inGreen && random(i+57)>.20)continue
-    if(waterAreas.some(f=>inside(p,f.points))||blocked(p,1.8))continue
-    plant(p,2.6+random(i+94)*2.0,i)
+    const size=2.6+random(i+94)*2.0
+    // The outer lobes can overhang a park path, never the fenced courts.
+    if(!gardenClear(p,1.8,crownRadius(size)))continue
+    plant(p,size,i)
     if(trees.length>=650)break
   }
-  const walks=roadSegments.filter(s=>s.path)
-  const borders=flowerBorderSites(walks,green,1,64,(x,z,r)=>{
+  const borderBlocked=(x:number,z:number,r:number)=>{
     const p=[x,z]
-    return trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+.6)||
-      waterAreas.some(f=>inside(p,f.points)||f.points.some((a,i)=>i>0&&distance(p,f.points[i-1],a)<r))||
-      carriageways.some(s=>distance(p,s.a,s.b)<s.width/2+1.8+r)||blocked(p,r+.15)
-  })
+    return trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+2.65)||
+      carriageways.some(s=>distance(p,s.a,s.b)<s.width/2+1.8+r)||!gardenClear(p,r+.15)
+  }
+  const borders=flowerBorderSites(avenue.filter(s=>s.path),outlines.map(points=>({id:venue.id,points})),1,32,borderBlocked)
+  const parkBorders=flowerBorderSites(roadSegments.filter(s=>s.path),green,1,64-borders.length,
+    (x,z,r)=>borders.some(b=>Math.hypot(b.x-x,b.z-z)<2*r)||borderBlocked(x,z,r))
+  borders.push(...parkBorders)
   for(const {x,z,angle} of borders)api.border(x,z,angle)
   const lampSites: {x:number;z:number;heading:number}[]=[]
   // Benches, street lamps and parked cars give the mapped streets a lived-in scale.

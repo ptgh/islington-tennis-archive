@@ -62,13 +62,26 @@
     <button id="plan" type="button" aria-label="Plan this drill locally" aria-haspopup="dialog">Plan locally</button>
   </nav>
   <dialog id="setup" aria-labelledby="setup-heading">
-    <h2 id="setup-heading" tabindex="-1" autofocus>Match centre</h2>
-    <p id="summary"></p>
-    <table aria-label="Match statistics">
-      <thead><tr><th>Current match</th><th>You</th><th>Rival</th></tr></thead>
+    <header>
+      <h2 id="setup-heading" tabindex="-1" autofocus>Match centre</h2>
+      <span id="match-location">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span></span>
+      </span>
+      <button type="submit" form="setup-form" value="close" aria-label="Close match centre">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg>
+      </button>
+    </header>
+    <div id="summary">
+      <table aria-label="Current score"></table>
+      <p><span id="service"></span><span>Longest rally <b id="longest"></b></span></p>
+    </div>
+    <table id="match-stats" aria-label="Match statistics">
+      <thead><tr><th>Statistics</th><th>You</th><th>Rival</th></tr></thead>
       <tbody id="stats"></tbody>
     </table>
-    <form method="dialog">
+    <form id="setup-form" method="dialog">
+      <div id="match-settings">
       <div id="players" role="group" aria-label="Players">
         <button type="button" aria-pressed="true">One player</button>
         <button type="button" aria-pressed="false">Two players</button>
@@ -137,9 +150,10 @@
         Left stick to move, RB / R1 to sprint. Aim with the right stick and hit with A / ✕ or RT / R2.
       </section>
       <p id="movement-guide" hidden>Move with the left stick, WASD or touch pad. Aim with the right stick, arrows or a tap. Hold RB or Shift to sprint.</p>
+      </div>
       <div id="match-actions">
         <p id="reset-note"></p>
-        <button value="cancel">Back to court</button><button value="new">Start match</button>
+        <div><button value="cancel">Back to court</button><button value="new">Start match</button></div>
       </div>
     </form>
   </dialog>

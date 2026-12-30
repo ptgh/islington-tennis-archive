@@ -944,7 +944,7 @@ test('Both cameras keep a smaller visible ball through changes in depth and view
   assert.ok(matchBallRadius(10,false)<=.155);
 });
 
-const {newMatch, server, pointCall, pointLabels, inTieBreak, pressure, award, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet} =
+const {newMatch, server, pointCall, pointLabels, scoreColumns, inTieBreak, pressure, award, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet} =
   await import(new URL('../../public/games/tie-break/match.js',import.meta.url).href);
 
 test('point and replay calls distinguish the scorer from the player who missed',()=>{
@@ -1067,6 +1067,17 @@ function playGame(m: ReturnType<typeof newMatch>, winner:number) {
   for(let i=0;i<4;i++)award(m,winner,'winner',0);
 }
 
+test('Match centre separates points from games and keeps the final score after the counters reset',()=>{
+  const m=newMatch('set',0);
+  award(m,0,'ace',0);
+  assert.deepEqual(scoreColumns(m),[['Games',[0,0]],['Points',['15','0']]]);
+  for(const i of [1,0,1,0,1,0])award(m,i,'winner',0);
+  assert.deepEqual(scoreColumns(m),[['Games',[0,0]],['Points',['Ad','40']]]);
+  award(m,0,'winner',0);
+  for(let i=0;i<5;i++)playGame(m,0);
+  assert.deepEqual(scoreColumns(m),[['Games',[6,0]]]);
+});
+
 test('deuce, advantage, break points and second serves keep the server until a game ends',()=>{
   const m=newMatch('set',0);
   for(const i of [0,1,1,0,0,1])award(m,i,'winner',0);
@@ -1100,7 +1111,9 @@ test('6–6 tie-break serve rotation, extended tie-break and three-set decider',
   }
   award(m,0,'winner',0);
   assert.equal(pressure(m),'Set point · You');
+  assert.deepEqual(scoreColumns(m),[['1',[6,6]],['TB',['9','8']]]);
   assert.equal(award(m,0,'winner',0),'Set');
+  assert.deepEqual(scoreColumns(m),[['1',[7,6]],['2',[0,0]],['Points',['0','0']]]);
   assert.equal(server(m),1);
   assert.ok(!inTieBreak(m));
   for(let i=0;i<6;i++)playGame(m,1);
@@ -1112,6 +1125,7 @@ test('6–6 tie-break serve rotation, extended tie-break and three-set decider',
   assert.equal(award(m,0,'winner',0),'Match');
   assert.equal(m.winner,0);
   assert.deepEqual(m.sets,[[7,6],[0,6],[7,5]]);
+  assert.deepEqual(scoreColumns(m),[['1',[7,6]],['2',[0,6]],['3',[7,5]]]);
   const over=structuredClone(m);
   award(m,1,'winner',0);
   assert.deepEqual(m,over);
@@ -1143,6 +1157,7 @@ test('single set ends at six by two and quick mode still plays a standalone tie-
   award(quick,1,'winner',0);
   assert.equal(quick.winner,1);
   assert.deepEqual(quick.points,[6,8]);
+  assert.deepEqual(scoreColumns(quick),[['Points',[6,8]]]);
   assert.ok(shots.slice.bounce<shots.drive.bounce && shots.topspin.bounce>shots.drive.bounce);
   assert.ok(shots.lob.time>shots.topspin.time && shots.drop.carry<shots.slice.carry);
 });

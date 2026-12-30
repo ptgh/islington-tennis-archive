@@ -37,6 +37,16 @@ export function pointLabels(m) {
   return m.points.map((p,i) => p < 3 ? ['0','15','30'][p] : p > 3 && p > m.points[1-i] ? 'Ad' : '40');
 }
 
+// The last game resets both counters. Keep its completed set on the scorecard.
+export function scoreColumns(m) {
+  if (m.format === 'tie-break') return [['Points',m.points]];
+  const sets = m.sets.slice();
+  if (m.winner === null) sets.push(m.games);
+  const columns = sets.map((games,i) => [m.format === 'set' ? 'Games' : String(i+1),games]);
+  if (m.winner === null) columns.push([inTieBreak(m) ? 'TB' : sets.length > 2 ? 'Pts' : 'Points',pointLabels(m)]);
+  return columns;
+}
+
 function wonGame(m, i, extra) {
   const n = m.points[i] + extra;
   return n >= (inTieBreak(m) ? 7 : 4) && n - m.points[1-i] >= 2;

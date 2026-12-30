@@ -86,8 +86,10 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   carWheel.rotateX(Math.PI / 2)
   const finishes = createMiniatureMaterials()
   const surfaces = createClubSurfaces(finishes.parkGrass, invalidate)
-  // Keep the grass legible under the roof shade without changing the shared scene grade.
-  surfaces.grass.color.set('#b6db99')
+  // Keep the scanned finishes distinct under cloud and in roof shade. The
+  // club across the lake includes clay alongside the grass illustrations.
+  surfaces.grass.color.set('#c1ebaa')
+  surfaces.clay.color.set('#f2a37a')
   const unitPlane = new THREE.PlaneGeometry(1, 1)
   const fencePlane = courtFenceGeometry(1, 1)
   const pathJoinGeometry=new THREE.CircleGeometry(.5,16);pathJoinGeometry.rotateX(-Math.PI/2)
@@ -242,10 +244,10 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   const bracket=id==='queens'?createBalconyBracket():null
   const clockFace=createLandmarkClock()
   const clockCase=createCourtClockCase(id), lantern=createRoofLantern()
-  const rooflight=(x:number,y:number,z:number)=>{
+  const rooflight=(x:number,y:number,z:number,scale:number)=>{
     transform.position.set(x,y,z)
     transform.rotation.set(0,0,0)
-    transform.scale.setScalar(1)
+    transform.scale.setScalar(scale)
     instance(paintKit,false,lantern)
   }
   // Facade helpers work in the local outward-facing frame of each wall.
