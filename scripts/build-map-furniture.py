@@ -3067,9 +3067,12 @@ def rally_models():
     rim = []
     for i in range(29):
         a = tau*i/28
-        rim.append([(.43 + w*cos(a), y, h*sin(a))
-                    for w, h, y in ((.174, .145, -.011), (.16, .132, -.011),
-                                    (.16, .132, .011), (.174, .145, .011))])
+        # Sweep the outer edge of the green bands towards the tip.
+        # The inside ellipse stays put where the strings meet the beam.
+        edge = a - .02*(12-i) if 8 <= i < 12 else a + .02*(i-16) if 16 < i <= 20 else a
+        rim.append([(.43 + w*cos(t), y, h*sin(t))
+                    for w, h, y, t in ((.174, .145, -.011, edge), (.16, .132, -.011, a),
+                                       (.16, .132, .011, a), (.174, .145, .011, edge))])
     # Inlay the two green shoulder bands in the beam itself.
     for mesh, first, last in ((frame, 0, 7), (handle, 7, 8), (frame, 8, 20),
                               (handle, 20, 21), (frame, 21, 28)):
@@ -3083,10 +3086,14 @@ def rally_models():
                        (.178, .149, depth-.003), (.172, .143, depth))])
     loft(handle, guard)
     # The second fist sits at 89 mm on a drive and 139 mm when guiding
-    # the throat. Keep the shaft narrow until the last finger clears it.
+    # the throat. Bow each arm out after the last finger and flare the
+    # shoulder into the hoop. Omit the buried root and the shared seam.
     for s in (-1, 1):
-        rail(frame, [(.139, 0), (.139, s*.016), (.18, s*.02), (.206, s*.029),
-                     (.319, s*.104), (.301, s*.078), (.213, s*.015), (.176, 0)], .021)
+        start = len(frame.faces)
+        rail(frame, [(.139, 0), (.139, s*.016), (.18, s*.02), (.21, s*.032),
+                     (.25, s*.06), (.318, s*.104), (.295, s*.078),
+                     (.21, s*.011), (.18, 0)], .021)
+        hidden[frame].extend(list(frame.faces)[start+2:start+4])
     # Join the accent bands edge to edge with the octagonal grip. The
     # diagonal tape clears the fingers and leaves the grip radius intact.
     def bevel(x, radius, slope=0):

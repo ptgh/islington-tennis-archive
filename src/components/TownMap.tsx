@@ -4,7 +4,7 @@ import { bookableVenues } from '../data/venues'
 import { StationSymbol } from './StationSymbol';
 import {stationEntrances} from '../data/stationEntrances';
 import {canonburyRail} from '../scene/stationRail'
-import { attachMapOrbitGesture, courtLabelLayout, dotTouchInsets, flightPlan, flightZoom, orbitBorough, orbitMapCamera, overviewDotPosition, overviewPinShift, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
+import { attachMapOrbitGesture, courtLabelLayout, coversTime, dotTouchInsets, flightPlan, flightZoom, landscapeMarker, orbitBorough, orbitMapCamera, overviewDotPosition, overviewPinShift, stationLabelLayout, type MapLabelBox, wheelBelongsToMap, zoomToBorough } from '../scene/mapNavigation';
 import { CloseButton } from './CloseButton';
 import { destinationLabelHeight } from '../scene/destinationHighlight';
 import type { ViewSettings } from '../data/viewQuality'
@@ -389,7 +389,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const siteLabelWidths=new Map<string,number>()
     const phoneLayout=window.matchMedia('(max-width:760px)')
     const pinSpace:MapLabelBox[]=[]
-    const overviewCentres:{x:number;y:number}[]=[]
+    const overviewCentres:{x:number;y:number;chip?:MapLabelBox;pin:HTMLElement}[]=[]
     const sitePoints:{x:number;y:number;labelWidth:number;pin:HTMLButtonElement}[]=[]
     const viewSpace:{x:number;y:number}[]=[]
     const stationPoints:{x:number;y:number;labelWidth:number;element:HTMLDivElement}[]=[]
@@ -630,9 +630,18 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     const orbitTarget=new THREE.Vector3()
     let orbitBearing:number|undefined,orbitRadius=0
     let overviewTools:MapLabelBox|undefined
+    const landscapeTools:MapLabelBox[]=[]
     const measureTools=()=>{
       const tools=host.parentElement?.querySelector('.map-toolbar')?.getBoundingClientRect()
       const bounds=host.getBoundingClientRect()
+      landscapeTools.length=0
+      if(width>=500 && width>height && height<540){
+        const rows='.app-header,.layer-controls,.traffic-cameras,.map-toolbar,.map-bottom-actions,.map-footer__left,.mini-tennis-footer,.map-courts__trigger'
+        host.parentElement?.querySelectorAll(rows).forEach(el=>{
+          const b=el.getBoundingClientRect()
+          if(b.width && b.height)landscapeTools.push({left:b.left-bounds.left,right:b.right-bounds.left,top:b.top-bounds.top,bottom:b.bottom-bounds.top})
+        })
+      }
       overviewTools=tools&&width<=760&&height>=540&&tools.width
         ? {left:tools.left-bounds.left,right:tools.right-bounds.left,top:tools.top-bounds.top,bottom:tools.bottom-bounds.top}
         : undefined
@@ -753,7 +762,10 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       const left = x - inset - 34, right = width - x - 34
       const faceLeft = right < 245 && left > right
       element.toggleAttribute('data-label-left', faceLeft)
-      element.toggleAttribute('data-label-below', y < LABEL_CLEAR_TOP)
+      // The keyboard label opens upwards by default. Allow for a second
+      // toolbar row above the pin on short phones.
+      const underTools=landscapeTools.some(b=>b.bottom<height/2 && y<b.bottom+64)
+      element.toggleAttribute('data-label-below', y < LABEL_CLEAR_TOP || underTools)
       element.style.setProperty('--pin-space', `${Math.floor(THREE.MathUtils.clamp(faceLeft ? left : right, 1, 245))}px`)
       // Short free-time chips keep their usual side until they run out of room.
       // On the smallest overview, placing Highbury's time towards
@@ -891,14 +903,19 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         sitePoints.push({x,y,labelWidth:span,pin})
       }
       const tools=inset?undefined:overviewTools
+      const landscape=!inset && !showSiteNames && landscapeTools.length>0
+      host.toggleAttribute('data-compact-overview',landscape)
       for(const site of sitePoints){
         const {pin}=site
         if(!showSiteNames){
-          const spot=tools?overviewDotPosition(site,sitePoints,tools):site
+          const spot=landscape?landscapeMarker(site,width,height,landscapeTools,sitePoints):
+            tools?overviewDotPosition(site,sitePoints,tools):site
           pin.toggleAttribute('data-tether',spot!==site)
           if(spot!==site){
             pin.style.setProperty('--court-dx',`${site.x-spot.x}px`)
             pin.style.setProperty('--court-dy',`${site.y-spot.y}px`)
+            pin.style.setProperty('--court-length',`${Math.hypot(site.x-spot.x,site.y-spot.y)}px`)
+            pin.style.setProperty('--court-angle',`${Math.atan2(site.y-spot.y,site.x-spot.x)}rad`)
             site.x=spot.x
             site.y=spot.y
           }
@@ -913,15 +930,31 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
         const pin=markerRefs.current.get(venue.id)
         const point=project(world.anchors.get(venue.id)!,pin,runtime.visibleIds.includes(venue.id)&&venue.id!==runtime.activeVisitId,3)
         if(!point||!pin)continue
-        const {shift,lift}=showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres,sideTools)
+        const time=landscape && !!pin.querySelector('.town-pin__free')
+        const spot=landscape && landscapeMarker({x:point.x,y:point.y-22},width,height,landscapeTools,sitePoints,overviewCentres,time)
+        const {shift,lift}=spot?{shift:spot.x-point.x,lift:point.y-22-spot.y}:
+          showSiteNames?{shift:0,lift:0}:overviewPinShift(width,point.x,point.y,sitePoints,overviewCentres,sideTools)
         const x=point.x+shift,y=point.y-lift
         // The label and next-free time travel with the number, away from the anchor.
         fitPinLabel(pin,x,y)
-        if(!showSiteNames)overviewCentres.push({x,y:y-22})
+        if(spot){
+          for(const other of overviewCentres)if(other.chip && coversTime(spot.x,spot.y,other.chip)){
+            other.pin.toggleAttribute('data-time-crowded',true)
+            other.chip=undefined
+          }
+        }
+        if(!showSiteNames)overviewCentres.push({x,y:y-22,pin,chip:spot?spot.chip:undefined})
         pin.toggleAttribute('data-offset',!!(shift||lift))
         if(shift||lift){
           pin.style.setProperty('--pin-shift',shift.toFixed(1))
           pin.style.setProperty('--pin-lift',lift.toFixed(1))
+        }
+        if(time && spot){
+          pin.toggleAttribute('data-time-crowded',!spot.chip)
+          if(spot.chip){
+            pin.toggleAttribute('data-tight-left',spot.chip.left>x)
+            pin.toggleAttribute('data-tight-right',spot.chip.right<x)
+          }
         }
         if (runtime.showTransit||showSiteNames) {
           // Include the next-free chip on whichever side the pin actually uses.

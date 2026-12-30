@@ -1275,7 +1275,7 @@ function pointAt(event) {
     // Keep the chosen spot on release, or fine-tune from the new position.
     if (aimDrag.rebase) {
       Object.assign(aimDrag, {start:{...point,relative:true}, target:{...target,...aim()},
-        rebase:false, still:true, x:event.clientX, y:event.clientY});
+        rebase:false, still:true, heldPointer:undefined, x:event.clientX, y:event.clientY});
       return;
     }
     const spot = moveDrag(aimDrag,point,G.side,event,projection.baseline);

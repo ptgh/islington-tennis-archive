@@ -52,10 +52,15 @@ export function moveDrag(drag, point, side, pointer, baseline = false) {
     const lifting = pointer.pointerType === 'touch' && pointer.type === 'pointerup';
     // A held axis still measures intent from touchdown. On release it
     // must also move far enough from the last actual finger position.
-    const held = lifting && !drag.still && drag.heldPointer;
+    const held = lifting && drag.heldPointer;
     const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD && (!held || Math.abs(x-held.x)>=DRAG_THRESHOLD);
     const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD && (!held || Math.abs(y-held.y)>=DRAG_THRESHOLD);
-    if ((drag.still || lifting) && !across && !along) return;
+    if ((drag.still || lifting) && !across && !along) {
+      // A tap can drift just shy of the threshold before lifting.
+      // Remember that sample without moving the touchdown anchor.
+      if (drag.still) drag.heldPointer = {x,y};
+      return;
+    }
     if (drag.still) {
       drag.thumb = drag.start.touchHeight ? {
         x:drag.x, y:drag.y, start:{...drag.start,relative:true}, target:{...drag.target},

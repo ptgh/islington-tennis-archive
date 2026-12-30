@@ -180,7 +180,7 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // Give groundstrokes another beat to extend towards the target before
   // the elbows fold across the chest. Keep the initial contact speed.
   const lob=!serving && stroke==='lob'
-  const duration=serving?.4:punch?.26:stroke==='topspin'?.49:lob?.44:stroke==='drive'?.43:.39
+  const duration=serving?.4:punch?.26:stroke==='topspin'?.515:lob?.44:stroke==='drive'?.43:.39
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
@@ -192,7 +192,7 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   const serveRecovery=stroke==='topspin'?.72:.5
   // Bring the frame off the far shoulder at the same time after
   // impact on a long topspin loop as on a flat drive.
-  const driveRecovery=stroke==='topspin'?.41:stroke==='drive'?.47:.72
+  const driveRecovery=stroke==='topspin'?.39:stroke==='drive'?.47:.72
   // A block has a short forward path. Let the head start back sooner
   // and use the rest of the swing to bring it up to the ready position.
   // Start lifting a slice while the elbow is still extended so the
@@ -345,14 +345,16 @@ export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:
     // On a lob the elbow drops late. Start rolling off the bevel
     // gently from the top of the arc. A drop has a shorter finish.
     if(stroke==='lob')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support)**2)
-    if(stroke==='drop')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support/.8)**2.8)
+    // A topspin wrap carries the hand farther around the shoulder.
+    // Stay on the bevel through that turn, then unwind as the arm lowers.
+    if(stroke==='topspin'||stroke==='drop')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support/.8)**2.8)
     // On a block volley the supporting hand leaves before the hit.
     // Close the fingers over the whole preparation, without a late twist.
     if(stroke==='volley')return wrist.lerp(bevel.applyQuaternion(frame),1-Math.max(0,1-support/.85)**1.7)
     support=Math.sqrt(support)
-    // As the high loop comes down, ease the guiding hand off its
-    // bevel over the full return to the throat of the racquet.
-    if(stroke==='topspin')return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,0,.88))
+  }else if(stroke==='topspin'){
+    // Keep the lower palm aligned while the longer loop clears the shoulder.
+    support=support**.7
   }
   // Let the lower hand unwind as the frame wraps over the shoulder.
   // The upper hand still holds its bevel until the handle comes down.
@@ -382,6 +384,7 @@ export function racquetArc(wing:number,slope:number,stroke:string|undefined,serv
 const shoe=(side:number)=>({
   side,x:0,z:0,yaw:0,lift:0,pitch:0,
   fromX:0,fromZ:0,fromYaw:0,fromLift:0,fromPitch:0,air:0,takeOff:0,
+  carryX:0,carryZ:0,
 })
 type Shoe=ReturnType<typeof shoe>
 
@@ -472,6 +475,7 @@ export function createSteps(){
           }
           const anchorX=foot.x-dx,anchorZ=foot.z-dz,heading=foot.yaw
           if(!moving || !foot.air){
+            if(moving || !foot.air)foot.carryX=foot.carryZ=0
             const supported=release?0:Math.max(0,1-(t-ground)/(cadence*dt))
             foot.x-=dx*supported
             foot.z-=dz*supported
@@ -503,9 +507,12 @@ export function createSteps(){
           // touchdown. Finish landing before choosing a new foothold.
           const touchdown=foot.air>.9 ? 1-smoothstep(foot.lift,.003,.007) : 0
           const settle=Math.max(touchdown,release?push*(1-smoothstep(stretch,0,.09)):Math.max(land,push))
+          // A short adjustment can turn into a chase mid-step. Continue
+          // its velocity briefly, easing it out before the foot lands.
+          const follow=.14*u*(1-u)**3
           swingTo(foot,foot.side*track+reach*lateral*(1-cut),
             -foot.side*width*Math.sin(turn)*(1-cut)+reach*forward,turn+foot.side*.12,
-            u,.037+.105*pace,dt,lag*lateral,lag*forward)
+            u,.037+.105*pace,dt,lag*lateral-follow*foot.carryX,lag*forward-follow*foot.carryZ)
           foot.x=lerp(foot.x,anchorX,settle)
           foot.z=lerp(foot.z,anchorZ,settle)
           foot.yaw=lerp(foot.yaw,heading,settle)
@@ -550,6 +557,7 @@ export function createSteps(){
           // the descent there instead of pulling it forward under the hips.
           const braced=(dz<0 || !travel) && foot.air>.67 && foot.side*stance>0 && foot.side*foot.x>.19 && foot.z<-.07
           if(plant && (foot.air>.92 || skimming || braced)){
+            foot.carryX=foot.carryZ=0
             foot.x-=dx
             foot.z-=dz
             foot.lift=Math.max(0,foot.lift-dt*1.6)
@@ -590,7 +598,10 @@ export function createSteps(){
           // already has clearance so avoid lifting it again.
           const length=Math.hypot(tx-foot.fromX,tz-foot.fromZ)
           const lift=.035+.03*smoothstep(length,.18,.36)
+          const oldX=foot.x,oldZ=foot.z
           swingTo(foot,tx,tz,yaw,t,foot.takeOff ? 0 : lift,dt)
+          foot.carryX=(foot.x-oldX)/dt
+          foot.carryZ=(foot.z-oldZ)/dt
         }
         moving=false
       }
@@ -600,11 +611,15 @@ export function createSteps(){
       const yaw=(a.yaw+b.yaw)*.5, right=Math.cos(yaw), back=-Math.sin(yaw)
       const gap=sx*right+sz*back
       // Include the touchdown frame before the foothold becomes fixed.
-      if(gap<.115 && (a.air || b.air || leftAir || rightAir)){
-        const shift=.115-gap
+      const lift=a.lift+b.lift
+      const cushion=.05*smoothstep(lift,.015,.065)
+      if(gap<.115+cushion && (a.air || b.air || leftAir || rightAir)){
+        // Ease apart before the two tracks meet, without a sideways
+        // kick as the inside shoe first touches the clearance limit.
+        const overlap=.115-gap
+        const shift=overlap>=cushion ? overlap : (overlap+cushion)**2/(4*cushion)
         // During a change of direction the higher shoe can clear the
         // other track without pulling the pushing toes off their mark.
-        const lift=a.lift+b.lift
         const weight=a.air && b.air && lift>0 ? a.lift/lift : a.air || (!b.air && leftAir) ? 1 : 0
         a.x-=right*shift*weight
         a.z-=back*shift*weight

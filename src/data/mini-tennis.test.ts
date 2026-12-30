@@ -528,8 +528,8 @@ test('relative baseline aim stays on the line when a thumb wobbles and comes bac
   }
 })
 
-test('a tiny release past the threshold leaves the held axis at its visible placement',()=>{
-  for(const side of [-1,1])for(const width of [true,false])for(const start of [
+test('a tiny release past the threshold keeps a tap or a straight drag at its visible placement',()=>{
+  for(const initial of [0,5])for(const side of [-1,1])for(const width of [true,false])for(const start of [
     {x:-7,y:-side,touchHeight:72},{x:-7,y:-side},{x:4,y:0}
   ]){
     const unit=start.touchHeight?29/start.touchHeight:.05
@@ -540,7 +540,8 @@ test('a tiny release past the threshold leaves the held axis at its visible plac
         return moveDrag(drag,{...start,x:start.x+dy*unit,y:start.y-dx*unit},side,
           {clientX:dx,clientY:dy,pointerType:'touch',type},!start.touchHeight)
       }
-      return [move(5,2.9,'pointermove'),move(5+major,2.9+minor,'pointerup')]
+      const visible=move(initial,2.9,'pointermove')??drag.target
+      return [visible,move(initial+major,2.9+minor,'pointerup')]
     }
     assert.equal(steer(.2,0)[1],undefined)
     const [prior,nudge]=steer(.2,4)
@@ -2430,6 +2431,21 @@ test('the guiding hand closes progressively as the backhand volley comes up',()=
   assert.ok(palm(.5).distanceTo(wrist)<.82*palm(1).distanceTo(wrist))
 })
 
+test('an airborne adjustment step carries through the start of a chase on either side',()=>{
+  for(const side of [-1,1]){
+    const step=createSteps()
+    step(0,0,0,0,false)
+    const trail=side>0?0:1
+    const depth=(i:number,x=0,z=0)=>z+step(i/60,x,z,.115*side,i<=4,.115).feet[trail].z
+    depth(1)
+    depth(2)
+    const third=depth(3),fourth=depth(4)
+    const fifth=depth(5,.035*side,.008),sixth=depth(6,.07*side,.016)
+    assert.ok(fifth-fourth>(fourth-third)*.5,'avoid stopping in midair')
+    assert.ok(sixth>fifth && sixth-fifth<fifth-fourth,'ease into the new direction')
+  }
+})
+
 test('the first diagonal recovery step slows before the shoe reaches the court',()=>{
   for(const hz of [60,75,90,120])for(const side of [-1,1]){
     const step=createSteps()
@@ -2483,10 +2499,16 @@ test('the upper hand unwinds with the forearm on a backhand drop',()=>{
 })
 
 test('topspin eases off the shoulder with the upper hand still guiding the handle',()=>{
+  const arc=strokeTiming(.55,'topspin',false)
+  assert.ok(arc.through>.32 && arc.through<.35,'extend the shot before folding the elbows')
   const mid=strokeTiming(.62,'topspin',false)
   assert.ok(mid.weight>.91 && mid.weight<.95,'keep the loop high and start the return before the elbow folds')
   const frame=new Object3D(),wrist=new Vector3(0,0,-1)
   const palm=(support:number)=>backhandGrip(wrist.clone(),frame.quaternion,-1,support,'topspin')
+  const lower=(support:number)=>backhandGrip(wrist.clone(),frame.quaternion,1,support,'topspin')
+  const guide=palm(.3).distanceTo(wrist)/palm(1).distanceTo(wrist)
+  const hold=lower(.3).distanceTo(wrist)/lower(1).distanceTo(wrist)
+  assert.ok(guide>.71 && guide<.76 && hold>.4 && hold<.5,'let the lower hand unwind first')
   assert.deepEqual(palm(.8),palm(1))
   assert.ok(palm(.75).distanceTo(palm(1))>0)
   assert.ok(palm(.005).distanceTo(wrist)>0)

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { clubCourtEye,clubOverviewEye,courtLabelLayout,dotTouchInsets,overviewDotPosition,overviewPinShift,orbitBorough,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
+import { clubCourtEye,clubOverviewEye,courtLabelLayout,dotTouchInsets,landscapeMarker,overviewDotPosition,overviewPinShift,orbitBorough,orbitMapCamera,flightPlan,flightZoom,stationLabelLayout,wheelBelongsToMap,zoomClubOverview,zoomToBorough } from '../scene/mapNavigation.ts';
 import { supportsBusTour } from './busRoutes.ts';
 
 test('the borough overview eases away from Highbury and leaves a manual pan or orbit alone',()=>{
@@ -55,6 +55,43 @@ test('a full phone orbit keeps the fitted borough below the top row without drif
   orbitBorough(camera,target,Math.PI,0,pivot.z)
   assert.ok(target.length()<1e-8)
   assert.ok(camera.position.distanceTo(new THREE.Vector3(0,480,548))<1e-8)
+})
+
+test('landscape court markers clear both control rows when the nearest gap is full',()=>{
+  const bars=[
+    {left:12,right:556,top:8,bottom:60},
+    {left:143,right:454,top:70,bottom:118},
+    {left:310,right:551,top:196,bottom:240},
+    {left:309,right:549,top:250,bottom:300},
+  ]
+  const dots=[{x:400,y:114},{x:391,y:132},{x:421,y:212}]
+  for(const [i,p] of dots.entries())dots[i]=landscapeMarker(p,568,320,bars,dots)
+  assert.deepEqual(dots[1],{x:391,y:132})
+  assert.ok(dots.every(p=>p.y>=130 && p.y<=184))
+  const placed=[{x:262,y:150},{x:335,y:140},{x:211,y:140},{x:366,y:176},{x:294,y:176}]
+  const anchor={x:310,y:91}
+  const pin=landscapeMarker(anchor,568,320,bars,dots,placed)
+  assert.equal(anchor.y,91)
+  assert.ok(pin.y>=139 && (pin.x<=289 || pin.y<=175))
+  assert.ok(placed.every(p=>Math.hypot(p.x-pin.x,p.y-pin.y)>=35))
+  assert.ok(dots.every(p=>Math.max(Math.abs(p.x-pin.x),Math.abs(p.y-pin.y))>=24))
+})
+
+test('a landscape time stays level with its court and clears adjacent dots and pins',()=>{
+  const row={left:143,right:454,top:70,bottom:118}
+  const anchor={x:314,y:139},dot={x:379,y:137},neighbour={x:277,y:139}
+  const spot=landscapeMarker(anchor,568,320,[row],[dot],[neighbour],true)
+  assert.ok(spot.chip && spot.chip.left>spot.x)
+  assert.equal((spot.chip.top+spot.chip.bottom)/2,spot.y)
+  assert.ok(spot.chip.top>dot.y+8)
+  const crowded=landscapeMarker(anchor,568,320,[row,{left:344,right:568,top:64,bottom:320}],[dot],[neighbour],true)
+  assert.equal(crowded.chip,undefined)
+  assert.equal(crowded.x,anchor.x)
+  const gap=[{left:0,right:568,top:0,bottom:115},{left:0,right:568,top:164,bottom:320},
+    {left:0,right:310,top:0,bottom:320},{left:362,right:568,top:0,bottom:320}]
+  const placed={x:290,y:139,chip:{left:314,right:410,top:128,bottom:150}}
+  const next=landscapeMarker({x:318,y:133},568,320,gap,[],[placed])
+  assert.ok(next.x>=331 && next.x<=341,'keep a pin operable even in the only remaining gap')
 })
 
 test('overview numbers clear the zoom controls, court dots and square button corners',()=>{

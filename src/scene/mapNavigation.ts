@@ -4,6 +4,71 @@ export type MapLabelBox = { left:number; right:number; top:number; bottom:number
 type StationAnchor = { x:number; y:number; labelWidth:number };
 
 type PinCentre = {x:number;y:number};
+type OverviewPin = PinCentre & {chip?:MapLabelBox}
+
+export function coversTime(x:number,y:number,b:MapLabelBox){
+  return x>b.left-21 && x<b.right+21 && y>b.top-21 && y<b.bottom+21
+}
+
+// In landscape a phone can have two rows of controls at either end.
+// Project the centre into the nearest open strip, keeping the real court
+// at the other end of its leader. Only spread dots that need to move.
+export function landscapeMarker(point:PinCentre,width:number,height:number,tools:MapLabelBox[],dots:PinCentre[],numbers?:OverviewPin[],time=false):OverviewPin{
+  const pad=numbers?21:12
+  const clear=(x:number,y:number)=>y>=pad && y<=height-pad &&
+    !tools.some(b=>x>b.left-pad && x<b.right+pad && y>b.top-pad && y<b.bottom+pad)
+  if(!numbers && clear(point.x,point.y))return point
+  const rows=numbers?.some(p=>p.chip)?tools.concat(numbers.flatMap(p=>p.chip?[p.chip]:[])):tools
+  let best:OverviewPin=point,distance=Infinity
+  const tryAt=(x:number,y:number)=>{
+    // A time can yield its space to another court. Don't send a button
+    // under the toolbar or across the map just to preserve the time.
+    const occupied=numbers?.some(p=>p.chip && coversTime(x,y,p.chip))
+    const d=(x-point.x)**2+(y-point.y)**2+(occupied?128**2:0)
+    if(d>=distance || !clear(x,y))return
+    if(dots.some(p=>p!==point && Math.max(Math.abs(x-p.x),Math.abs(y-p.y))<(numbers?24:14)))return
+    if(numbers?.some(p=>Math.hypot(x-p.x,y-p.y)<35))return
+    // Keep the time level with its own number. It must also clear dots
+    // and earlier pins, even when the button itself still fits.
+    if(time){
+      for(const left of [x+24,x-120]){
+        const right=left+96,top=y-11,bottom=y+11
+        if(left<4 || right>width-4 || tools.some(b=>left<b.right && right>b.left && top<b.bottom && bottom>b.top))continue
+        if(dots.some(p=>p.x>left-9 && p.x<right+9 && Math.abs(y-p.y)<20))continue
+        const chip={left,right,top,bottom}
+        if(numbers?.some(p=>coversTime(p.x,p.y,chip) || (p.chip && left<p.chip.right && right>p.chip.left && top<p.chip.bottom && bottom>p.chip.top)))continue
+        best={x,y,chip}
+        distance=d
+        return
+      }
+    }
+    // Prefer a nearby spot with the time. In a crowd, keep the pin
+    // close to its court and leave the time in the accessible name.
+    const cost=d+(time?36**2:0)
+    if(cost<distance){
+      best={x,y}
+      distance=cost
+    }
+  }
+  for(const dx of [0,-18,18,-36,36,-54,54,-72,72,-90,90,-108,108]){
+    if(dx*dx>=distance)break
+    const x=point.x+dx
+    if(x<pad || x>width-pad)continue
+    tryAt(x,point.y)
+    for(const b of rows){
+      if(x<=b.left-pad || x>=b.right+pad)continue
+      tryAt(x,b.bottom+pad)
+      tryAt(x,b.top-pad)
+      // Another number may already occupy the edge of the control row.
+      if(numbers){
+        tryAt(x,b.bottom+pad+36)
+        tryAt(x,b.top-pad-36)
+      }
+    }
+    if(numbers)for(const dy of [-18,18,-36,36,-54,54])tryAt(x,point.y+dy)
+  }
+  return best
+}
 
 // A phone's zoom controls can cover an entire court dot. Bring just that
 // dot in from the edge and leave room for the next one in a tight cluster.
