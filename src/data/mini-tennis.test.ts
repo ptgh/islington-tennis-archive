@@ -412,6 +412,23 @@ test('steering a lob or drop sideways preserves the original depth when switchin
   }
 })
 
+test('an angled drag along a preview limit keeps the old depth until the spot moves inward',()=>{
+  for(const style of ['drop','lob']){
+    const depth=style==='lob'?-4:-8
+    const target={...pointerTarget({x:depth,y:0},false,1,style),style}
+    const start={x:5,y:0},drag={start,target,still:true,x:0,y:0}
+    // On the angled court, a horizontal finger movement steers both axes.
+    const sign=style==='lob'?1:-1
+    const swipe=(d:number)=>moveDrag(drag,{x:start.x+sign*d,y:-sign*d},1,
+      {clientX:sign*d*12,clientY:0,pointerType:'touch'},false,depth)
+    const across=swipe(1)
+    assert.equal(across.x,depth)
+    assert.equal(across.y,-sign*.5)
+    assert.equal(drag.target.x,target.x)
+    assert.equal(swipe(.75).x,target.x-sign*.125,'reversing moves off the displayed limit immediately')
+  }
+})
+
 test('fine aim reverses immediately at both limits and stays relative across the net',()=>{
   for(const side of [-1,1]){
     const serve={start:{x:2,y:0},target:{x:-4,y:-2*side,serve:true}};

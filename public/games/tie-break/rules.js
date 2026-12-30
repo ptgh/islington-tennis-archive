@@ -125,10 +125,10 @@ export function moveDrag(drag, point, side, pointer, baseline = false, previewDe
     drag.target = {...target,...spot};
   }
   if (aligned) drag.lastPoint = point;
-  // A sideways nudge mustn't commit a lob or drop's depth limit. Keep
-  // the visible spot as the drag origin, but remember the original
-  // placement if the player switches back before queuing the return.
-  if (relative && point.x === start.x && spot.x === target.x && Number.isFinite(previewDepth) &&
+  // On the angled court a sideways drag can push against a depth limit.
+  // Commit the new depth only when the preview actually moves in depth.
+  // Keep the visible spot as the drag origin for immediate reversals.
+  if (relative && spot.x === target.x && Number.isFinite(previewDepth) &&
       (target.style === 'drop' || target.style === 'lob')) return {...spot,x:previewDepth};
   return spot;
 }
