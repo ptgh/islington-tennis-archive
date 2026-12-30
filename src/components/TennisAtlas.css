@@ -473,7 +473,8 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 @media(max-width:620px){.atlas-search{width:100%}.atlas-search input{font-size:16px}}
 @media(pointer:coarse){
  .atlas-search input,.atlas-calendar-heading :is(.atlas-month,.atlas-region),.atlas-session :is(input,select){font-size:16px}
- .atlas-calendar-heading .atlas-filters button,.atlas-event-tools .atlas-star,.atlas-map-tools button,.atlas-view-options button{min-height:44px}
+ .atlas-content .atlas-filters button,.atlas-event-tools .atlas-star,.atlas-map-tools button,.atlas-view-options button{min-height:44px}
+ .atlas-local-switch button,.atlas-local-links a,.atlas-racquet button,.atlas-source{min-height:44px}
  .atlas-return,.atlas-event-detail .text-button,.atlas-session summary,.atlas-scores a,.atlas-lta a{min-height:44px}
  .atlas-search .clear-search{min-width:44px}
 }
@@ -605,7 +606,11 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-distance>section:first-child:has(.court-connections[open]){position:static}
 .atlas-practice .atlas-filters button{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:44px;text-align:left}
 .atlas-practice button svg{flex:none}
-@media(max-width:760px){
+@media(max-width:760px),(pointer:coarse){
   .atlas-booking-links a,.atlas-booking-links button{min-height:44px}
   .atlas-booking-day .tennis-choice,.atlas-hour input,.atlas-hour .tennis-choice{font-size:16px}
+}
+@media(pointer:coarse){
+  .atlas-local select.tennis-choice{font-size:16px}
+  .atlas-booking-time a,.atlas-hour .text-button{min-height:44px}
 }

@@ -720,7 +720,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       }
       const wing=sideOfBall??1
       const committed=!state.match || !human || state.queuedHit
-      const duration=stroke==='volley'?.096:stroke==='drop'?.125:stroke==='topspin'?.17:.155
+      // Start the topspin loop just before the end of the unit turn.
+      // The grip can drop with the frame instead of snapping down late.
+      const duration=stroke==='volley'?.096:stroke==='drop'?.125:stroke==='topspin'?.19:.155
       const backhand=overhead?0:(1-wing)*.5
       const slice=stroke==='slice' && !overhead
       const lob=stroke==='lob' && !overhead

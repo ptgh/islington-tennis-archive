@@ -54,8 +54,10 @@ export function moveDrag(drag, point, side, pointer) {
     // Relative drags advance their origin on every move. Direct drags
     // keep the original half of the inset, so steady the quiet axis
     // against the last point under the thumb instead of touchdown.
-    if (lifting && !drag.still && drag.start.touchHeight) {
-      const last = drag.lastPoint ?? drag.start;
+    if (lifting && drag.start.touchHeight) {
+      // A quick tap can lift before the first move. Anchor it at the
+      // press, or at the new touch position after a phone rotation.
+      const last = drag.still ? drag.start : drag.lastPoint ?? drag.start;
       const across = Math.abs(x-drag.x)>=DRAG_THRESHOLD;
       const along = Math.abs(y-drag.y)>=DRAG_THRESHOLD;
       // A small diagonal lift can exceed the radial threshold even

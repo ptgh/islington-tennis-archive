@@ -466,8 +466,8 @@ upper = crown.verts.new((.26, -.18, .95))
 tiers = []
 for level, angle, radii, heights in [
         (-.49, .08, [.78, .56, .86, .61, .76], [-.14, .11, .14, -.20, .09]),
-        (.08, .62, [1.06, .72, 1.08, .83, .99], [.02, .21, -.17, .12, -.14]),
-        (.60, .13, [.82, .61, .72, .84, .67], [-.09, .23, -.21, .17, .06])]:
+        (.08, .62, [1.06, .72, 1.08, .83, .99], [.24, .21, -.17, .12, -.14]),
+        (.60, .13, [.82, .61, .83, .84, .67], [-.09, .23, .00, .17, .06])]:
     row = []
     for i, (r, dz) in enumerate(zip(radii, heights)):
         a = angle + tau*i/5
@@ -488,8 +488,11 @@ bpy.data.objects["sideBough"].location.z = 1
 tips = {}
 for vert in crown.verts:
     x, y, z = vert.co
-    tips[vert] = side.verts.new((x * 1.04 + .21*z, y * (.89 - .14*z),
-                                 .69*z + .31*x + .11*x*x))
+    # Keep one raised leader on the side bough. Pull the two shoulders
+    # back and down so the lower branches sweep out below the crown.
+    shoulder = vert in (tiers[2][1], tiers[2][4])
+    tips[vert] = side.verts.new((x * 1.04 + .21*z, y * (.89 - .14*z - (.11 if shoulder else 0)),
+                                 .69*z + .31*x + .11*x*x - (.19 if shoulder else 0)))
 for face in crown.faces:
     side.faces.new([tips[v] for v in face.verts])
 
@@ -2966,11 +2969,35 @@ def rally_models():
                 (.01, .053, .096, .035), (.044, .047, .054, -.002)])
     sweep(shoe, [(0, .035, .042, 0), (0, .094, .046, 0)], 8)
 
-    # Heel tabs, striped crew socks and three raised lace bars.
+    # Wrap the heel tab and the three laces around the upper. The ends
+    # tuck into the leather, and the inside faces stay below the surface.
+    hidden = {frame: [], handle: [], sole: [], tread: []}
+
+    def trim(mesh, profiles):
+        start = len(mesh.faces)
+        hidden[mesh].extend(loft(mesh, profiles))
+        # The last-to-first edge of each profile forms the buried back.
+        hidden[mesh].extend(list(mesh.faces)[start:-2:len(profiles[0])])
+
+    def trainer(mesh, heel, laces):
+        trim(mesh, [[(s*x, depth, low), (s*x, depth+.007, low),
+                     (s*x, depth+.004, high), (s*x, depth-.006, high)]
+                    for s in (-1, 1) for x, depth, low, high in heel[::-s]])
+        # Alternate the diagonal and follow the slope down to the toes.
+        for i, (forward, height, span) in enumerate(laces):
+            profiles = []
+            for x, shift, drop in [(-span, -.003, .014), (-.018, -.002, 0),
+                                   (.018, .002, 0), (span, .003, .014)]:
+                skew = -shift if i % 2 else shift
+                y = -forward-skew
+                z = height-drop-skew*.43
+                profiles.append([(x, y-.003, z-.007), (x, y, z), (x, y+.003, z-.005)])
+            trim(mesh, profiles)
+
+    # Striped crew socks and court shoes for the miniature players.
     sweep(sole, [(0, .071, .047, 0), (0, .081, .047, 0)], 8)
-    board(sole, 0, .012, .042, .029, .014, at=.059, bevel=.005)
-    for i in range(3):
-        band(sole, 0, .039-i*.007, .054-i*.004, .006, .007, -.065-i*.016)
+    trainer(sole, [(.028, .031, .001, .017), (.014, .059, -.008, .026)],
+            [(.065, .040, .031), (.081, .033, .030), (.097, .026, .028)])
 
     # Match trainer, ankle at the origin. The flat heel and forefoot touch
     # at -52 and +120 mm along the shoe, 40 mm below the ankle. The raised
@@ -2990,9 +3017,8 @@ def rally_models():
                    (.53,1), (.85,.75), (1,.25), (.98,0))]
                  for f,w,base,mid,top in shoe_sections])
     # Heel counter, tapered instep and laces.
-    board(tread, 0, .009, .032, .032, .009, at=.057, bevel=.004)
-    for i in range(3):
-        band(tread, 0, .031-i*.006, .045-i*.004, .004, .006, -.042-i*.014)
+    trainer(tread, [(.023, .040, .001, .017), (.012, .055, -.008, .025)],
+            [(.046, .032, .028), (.061, .026, .027), (.076, .019, .025)])
     # The striped cuff follows the shin independently of the shoe. Allow
     # for the corners of the calf as the two meshes rotate relative to it.
     oval(sock, [(.009,.035,.035,0), (.055,.039,.039,0),
@@ -3008,7 +3034,6 @@ def rally_models():
                     for w, h, y in ((.174, .145, -.011), (.16, .132, -.011),
                                     (.16, .132, .011), (.174, .145, .011))])
     # Inlay the two green shoulder bands in the beam itself.
-    hidden = {frame: [], handle: []}
     for mesh, first, last in ((frame, 0, 7), (handle, 7, 8), (frame, 8, 20),
                               (handle, 20, 21), (frame, 21, 28)):
         hidden[mesh].extend(loft(mesh, rim[first:last+1]))
@@ -3081,7 +3106,8 @@ def rally_models():
     loft(free, [[(x+r*cos(a),y+r*sin(a),z) for a in (tau*j/6 for j in range(6))]
                 for z,x,y,r in ((-.026,-.014,.005,.01), (-.011,-.023,.01,.013),
                                 (.004,-.032,.02,.009), (.018,-.034,.027,.006))])
-    return {"rallyFrame": hidden[frame], "rallyGrip": hidden[handle]}
+    return {"rallyFrame": hidden[frame], "rallyGrip": hidden[handle],
+            "rallySole": hidden[sole], "rallyTread": hidden[tread]}
 
 
 rally_caps = rally_models()

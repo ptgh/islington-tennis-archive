@@ -470,6 +470,23 @@ test('direct inset lifts keep the last visible width or depth while steering the
   }
 })
 
+test('quick inset releases without a move event steady the tap but retain deliberate steering',()=>{
+  for(const touchHeight of [72,113,225])for(const side of [-1,1])for(const serve of [true,false])for(const relative of [true,false]){
+    const unit=29/touchHeight,target={x:serve?-4:-7,y:-2*side,serve}
+    const start={x:relative?5:target.x,y:relative?0:target.y,inset:true,touchHeight}
+    const move=(across:number,down:number,type='pointerup',lastPoint?:{x:number,y:number})=>moveDrag(
+      {start,target,still:true,x:0,y:0,lastPoint},
+      {...start,x:start.x+down*unit,y:start.y-across*side*unit},side,
+      {clientX:side*across,clientY:down,pointerType:'touch',type})
+    assert.equal(move(2.5,2.5),undefined)
+    assert.deepEqual(move(2,4),move(0,4,'pointermove'))
+    assert.deepEqual(move(4,-2),move(4,0,'pointermove'))
+    assert.deepEqual(move(3,3),move(3,3,'pointermove'))
+    // A rotation re-anchors a held thumb, leaving the old move behind.
+    if(relative)assert.deepEqual(move(2,4,'pointerup',{x:1,y:4}),move(2,4))
+  }
+})
+
 test('changing placement keeps the original lob deep and drop shot short',()=>{
   for(const side of [1,-1])for(const x of [7,-8]){
     const start={x,y:0};
@@ -2197,6 +2214,35 @@ test('braking near touchdown keeps the last stride on its landing mark on either
   }
 });
 
+test('braking into a wide return keeps a descending shoe on its mark',()=>{
+  for(const fps of [30,60,75,120])for(const side of [-1,1]){
+    let landings=0;
+    for(const angle of [.45,.7,.95,1.25])for(let stop=58;stop<=100;stop+=2){
+      const step=createSteps(),feet=step(0,0,0,0,false).feet;
+      let x=0,z=0,tick=0;
+      for(let frame=1;frame<=fps;frame++){
+        const marks=feet.map(f=>({x:x+f.x,z:z+f.z,air:f.air}));
+        for(;tick<Math.floor(frame*150/fps);tick++){
+          const d=2.42*Math.max(0,Math.min(1,tick/23,(stop-tick)/13))/150;
+          x+=side*Math.sin(angle)*d;
+          z-=Math.cos(angle)*d;
+        }
+        const plant=tick>stop-31;
+        step(tick/150,x,z,plant?side*.095:0,plant,plant?.043:0);
+        feet.forEach((foot,i)=>{
+          const last=marks[i];
+          if(tick>stop-8 && last.air>.92 && !foot.air){
+            assert.ok(Math.hypot(x+foot.x-last.x,z+foot.z-last.z)<.01,'land before adjusting');
+            landings++;
+          }
+        });
+      }
+      assert.ok(feet.every(f=>!f.air && f.x*f.side>.12));
+    }
+    assert.ok(landings>10);
+  }
+});
+
 test('the shoe holds its mark through landing and push-off during a diagonal retreat',()=>{
   for(const [fps,limit] of [[30,.045],[60,.015],[75,.006],[120,.003]])for(const side of [-1,1]){
     let distance=0, landings=0, drift=0, starts=0;
@@ -2299,6 +2345,17 @@ test('the guiding hand keeps its bevel longer than the lower hand during backhan
     assert.deepEqual(at(0),wrist);
     assert.equal(at(.75).distanceTo(at(1))<1e-6,side<0);
     assert.ok(at(.24).distanceTo(at(1))>at(.5).distanceTo(at(1)));
+  }
+});
+
+test('the lower hand unwinds gradually during a two-handed follow-through',()=>{
+  const frame=new Object3D(),wrist=new Vector3(0,0,-1);
+  for(const shot of ['drive','topspin','lob']){
+    const palm=(weight:number)=>backhandGrip(wrist.clone(),frame.quaternion,1,weight,shot);
+    assert.deepEqual(palm(1),palm(.97),'hold the bevel through contact');
+    assert.ok(palm(.9).distanceTo(palm(1))>0,'ease out before the elbow folds');
+    assert.ok(palm(.06).distanceTo(wrist)>0,'finish the turn as the shaft comes back up');
+    assert.deepEqual(palm(0),wrist);
   }
 });
 

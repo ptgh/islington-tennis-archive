@@ -350,7 +350,10 @@ export function backhandGrip(wrist:Vector3,frame:Quaternion,side:number,support:
     }
     support=Math.sqrt(support)
   }
-  return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,.08,.85))
+  // Let the lower hand unwind as the frame wraps over the shoulder.
+  // The upper hand still holds its bevel until the handle comes down.
+  const wrap=side>0 && (stroke==='topspin'||stroke==='drive'||stroke==='lob')
+  return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(support,wrap?0:.08,wrap?.95:.85))
 }
 
 // Describe the handle-to-head direction as an angle in the string plane
@@ -479,7 +482,8 @@ export function createSteps(){
           const lag=(t<start?t:(1-foot.takeOff)*u*(1-u)*(1-2*u)**3)*speed/cadence
           // On a retreat the next stride can pull a descending shoe
           // backwards even at constant speed. Set its mark before landing.
-          const land=smoothstep(foot.air,.76,.995)*Math.max(smoothstep(pace-run,0,.18),smoothstep(-forward,0,.45))
+          const braking=smoothstep(pace-run,0,.18)
+          const land=smoothstep(foot.air,.76,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(-forward,0,.45))
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support
           // the instant the stride crosses the release distance.
@@ -522,6 +526,16 @@ export function createSteps(){
           // A chase can end exactly on the stance marks with a shoe
           // pointing down the sideline. Turn it on the next free step.
           const twisted=!plant && speed<.1 && Math.abs(foot.yaw-yaw)>.35
+          // When braking for a shot the stance target keeps moving as
+          // the hips slow down. Take the weight on the landing spot,
+          // then adjust on the next step instead of dragging the sole.
+          if(plant && foot.air>.92){
+            foot.x-=dx
+            foot.z-=dz
+            foot.lift=Math.max(0,foot.lift-dt*1.6)
+            if(!foot.lift)foot.air=foot.pitch=0
+            continue
+          }
           if(moving && foot.air){
             // A stop just before touchdown should not drag that foot to
             // neutral. Let it take the weight until the other shoe lands.
