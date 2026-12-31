@@ -28,14 +28,23 @@ const pramWalks=new Set([
  3048464192,3418552393,234054133,952767684,694293746,1648555044,
  702486514,2087673950,
 ])
-function walkParts(seed:number,scooter:boolean){
- const fabric=['#bf5b46','#448982','#cf9041','#6685b3'][(scooter?seed>>>4:seed)%4],trim='#fae3ba',frame='#434e51'
+function walkParts(seed:number,kind:'pram'|'scooter'|'tote'){
+ const fabric=['#bf5b46','#448982','#cf9041','#6685b3'][(kind==='pram'?seed:seed>>>4)%4],trim='#fae3ba',frame='#434e51'
  const parts:{tint:string;matrix:THREE.Matrix4}[]=[]
  function box(tint:string,x:number,y:number,z:number,w:number,h:number,d:number,pitch=0){
   const matrix=new THREE.Matrix4().makeRotationX(pitch).scale(new THREE.Vector3(w,h,d)).setPosition(x,y,z)
   parts.push({tint,matrix})
  }
- if(scooter){
+ if(kind==='tote'){
+  // The two handles meet at the hand. A loaf and greens peek over the rim.
+  for(const side of [-1,1])box(trim,0,-.008,side*.005,.004,.021,.003,-side*.56)
+  box(fabric,0,-.032,0,.017,.035,.031)
+  box(trim,0,-.041,0,.0175,.005,.0315)
+  box('#e29f4a',0,-.012,.012,.009,.032,.009,.25)
+  box('#72a64e',0,-.009,-.012,.012,.019,.01,-.31)
+  return parts
+ }
+ if(kind==='scooter'){
   // Offset the deck under the left shoe, leaving room to kick on the right.
   box(fabric,-.011,.0115,.004,.02,.005,.069)
   box(frame,-.011,.047,.037,.005,.075,.005)
@@ -319,7 +328,11 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    ['path','footway','pedestrian'].includes(f.kind??''))
  }):-1
  const owner=Math.max(pusher,rider)
- const walkKit=owner<0?[]:walkParts(pedestrians[owner].path.seed,rider>=0)
+ const walkKit=owner<0?[]:walkParts(pedestrians[owner].path.seed,rider>=0?'scooter':'pram')
+ // Only the adult at the start of a pavement pair. The other hand is
+ // free for their conversation, even if the companion rides a scooter.
+ const shopper=routes.cycles.length&&streetWalk&&streetWalk.path.seed%5<2?routes.walkers.length:-1
+ const tote=shopper<0?[]:walkParts(pedestrians[shopper].path.seed,'tote')
  const carAxles=routes.cars.length*2
  const axles=batch('axle',carAxles+(walkKit.length?2:0))
  let lastAlong=0,wheelAngle=0
@@ -342,8 +355,9 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  // courier's insulated bag in the same draw, all on checked cycle runs.
  const courier=cycleRoutes.findIndex(r=>r.seed%3===1),pack=cycleRoutes.length*8
  const bikeParts=pack+(courier<0?0:3)
- const cycleLegs=batch('cycleleg',bikeParts+walkKit.length),spokes=batch('spoke',cycleRoutes.length*2)
- walkKit.forEach(({tint},i)=>cycleLegs?.setColorAt(bikeParts+i,color.set(tint)))
+ const walkingParts=[...tote,...walkKit]
+ const cycleLegs=batch('cycleleg',bikeParts+walkingParts.length),spokes=batch('spoke',cycleRoutes.length*2)
+ walkingParts.forEach(({tint},i)=>cycleLegs?.setColorAt(bikeParts+i,color.set(tint)))
  for(let i=0;i<pack;i++)cycleLegs?.setColorAt(i,color.set(['#344859','#506378','#f6e5cd','#bcc4ba'][i%4]))
  if(courier>=0){
   const tint=['#2eb5a1','#ec7140','#ce5161'][(cycleRoutes[courier].seed>>>8)%3]
@@ -473,7 +487,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    const pushing=i===pusher,riding=i===rider,size=riding?.7:1
    const yaw=heading('person'+i,p.heading+(pushing&&p.stopped?Math.PI:0),roadDelta)
    // Distance drives the gait, so feet slow down with the body at turns.
-   const step=Math.sin(along*Math.PI/(jog?.096:.064)+i)*moving
+   const gait=along*Math.PI/(jog?.096:.064)+i,step=Math.sin(gait)*moving
    const stride=step*(jog?.65:.42),y=riding?.014:.006+Math.abs(step)*(jog?.006:.003)
    const lean=jog?.105*moving:0,sin=Math.sin(yaw),cos=Math.cos(yaw)
    const rise=Math.cos(lean),hip=.08*Math.sin(lean),shoulder=.1325*Math.sin(lean)
@@ -500,14 +514,24 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
      reach+=(.065/sole-size)*contact
     }
     put(legs,index,p.x+dx*.017*size+sin*hip,y+.08*rise*size,p.z+dz*.017*size+cos*hip,yaw,reach,0,pitch)
-    const swing=i===owner?-.84:dog>=0&&side===1?0:-stride*side*.8-(jog?.3*moving:0)
+    const carrying=i===shopper&&side===1
+    const swing=carrying?.20-stride*.19:
+     i===owner?-.84:dog>=0&&side===1?0:-stride*side*.8-(jog?.3*moving:0)
     const lift=side===pair?gesture:0
     put(arms,index,p.x+dx*.037*size+sin*shoulder,y+.1325*rise*size,p.z+dz*.037*size+cos*shoulder,yaw,size,side*.25*lift,swing-1.04*lift)
+    if(carrying){
+     // Pivot about the hand, trailing the shorter arm swing in either
+     // direction. The bag settles vertically before the walker turns.
+     transform.position.set(0,-.0627,.0132).applyMatrix4(transform.matrix)
+     transform.rotation.set(-.105*Math.sin(gait+(p.forward?-.75:.75))*moving,yaw,0,'YXZ')
+     transform.updateMatrix()
+     tote.forEach(({matrix},j)=>cycleLegs?.setMatrixAt(bikeParts+j,responsePose.multiplyMatrices(transform.matrix,matrix)))
+    }
    }
    if(i===owner){
     // The walker bobs slightly. Keep the wheels level on the paving.
     transform.matrix.makeRotationY(yaw).setPosition(p.x,0,p.z)
-    walkKit.forEach(({matrix},j)=>cycleLegs?.setMatrixAt(bikeParts+j,responsePose.multiplyMatrices(transform.matrix,matrix)))
+    walkKit.forEach(({matrix},j)=>cycleLegs?.setMatrixAt(bikeParts+tote.length+j,responsePose.multiplyMatrices(transform.matrix,matrix)))
     const scale=riding?.14:.3,radius=tyreRadius*scale,side=riding?-.011:0
     wheelAngle+=Math.abs(along-lastAlong)/radius
     lastAlong=along
@@ -605,7 +629,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   }
  }
  draw(1)
- root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,couriers:courier<0?0:1,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,prams:pusher>=0?1:0,scooters:rider>=0?1:0,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:birdCount,flyingBirds:flying,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
+ root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,couriers:courier<0?0:1,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,shoppers:shopper>=0?1:0,prams:pusher>=0?1:0,scooters:rider>=0?1:0,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:birdCount,flyingBirds:flying,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
  // Only called on demand by Places. A zero matrix belongs to a hidden
  // or unclaimed road user, so never treat it as a stop at the map origin.
  function lifeTarget(kind:MovingLife,near?:THREE.Vector3){

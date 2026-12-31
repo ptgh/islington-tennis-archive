@@ -103,6 +103,22 @@ export function touchStep(drop:boolean,prepare:number,meet:number,finish:number,
   }
 }
 
+// Keep the slice travelling out beside the lead knee while the wrist
+// starts back. On a low ball the legs absorb more of the cut.
+export function sliceFollow(wing:number,height:number,weight:number,through:number) {
+  const cut=smoothstep(through,.02,.56)
+  const reach=weight*cut
+  const low=1-smoothstep(height,.19,.68)
+  return {
+    reach,
+    bend:(.018+.023*low)*reach,
+    spread:wing*(wing<0?.124:.085)*reach,
+    // Let the elbow lead the recovery so the wrist doesn't have to roll
+    // upright at the same instant as the strings lift off a low ball.
+    roll:wing*.18*cut*(1-(1-weight)**3)
+  }
+}
+
 // Plant a shorter step for drives and lobs. Keep some flex as the weight
 // leaves the outside leg, then extend through the finish.
 export function driveStep(prepare:number,meet:number,finish:number) {

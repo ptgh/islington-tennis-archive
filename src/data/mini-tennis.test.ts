@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveFollow, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveFollow, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, sliceFollow, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -1883,6 +1883,28 @@ test('a slice carries the bend through impact and a drop eases back to ready wit
       previous=weight;
     }
     assert.equal(previous,0);
+  }
+});
+
+test('a slice extends beside the knee before the frame rolls back to ready on either wing',()=>{
+  for(const wing of [-1,1])for(const hz of [30,60,75,120]){
+    let previous=0, peak=0, edge=0;
+    for(let tick=0;tick<=Math.ceil(.33*hz);tick++){
+      const t=tick/hz;
+      const {weight,through}=strokeTiming(.35+2*t,'slice',false);
+      const cut=sliceFollow(wing,.31,weight,through);
+      if(!tick||t>=.325)assert.ok(!cut.roll&&!cut.spread&&!cut.bend&&!cut.reach,'exact contact and ready');
+      assert.ok(Math.abs(cut.spread-previous)*hz<2.4,'smooth lateral release');
+      previous=cut.spread;
+      if(cut.reach>peak){peak=cut.reach;edge=t;}
+      if(t>=.1&&t<=.13){
+        assert.ok(cut.spread*wing>.06 && cut.roll*wing>.15,'keep the head out and below the wrist');
+        assert.ok(cut.bend>sliceFollow(wing,.82,weight,through).bend+.01,'flex further on a low slice');
+      }
+    }
+    assert.ok(edge>=.09 && edge<=.13,'carry the cut through the first recovery step');
+    const recovery=sliceFollow(wing,.31,.5,.9);
+    assert.ok(recovery.reach===.5 && recovery.roll*wing>.15,'let the elbow recover ahead of the wrist');
   }
 });
 

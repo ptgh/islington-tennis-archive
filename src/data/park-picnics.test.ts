@@ -84,14 +84,24 @@ test('picnics fit a two-metre radius on their mapped lawn, clear of neighbouring
 })
 
 test('park visitors stay inside the cleared disc with a bounded number of painted boxes',()=>{
+ let shades=0
  for(const [id,sites] of Object.entries(picnicSites)){
-  let parts=0
+  let parts=0,panels=0,poles=0
   addParkPicnics(id,(colour,x,y,z,w,h,d,angle,pitch=0)=>{
    assert.match(colour,/^#[0-9a-f]{6}$/)
    assert.ok(Number.isFinite(angle+y+pitch)&&w>0&&h>0&&d>0)
    assert.ok(sites.some(([u,v])=>Math.hypot(u-x,v-z)+Math.hypot(w,h,d)/2<=.2))
+   if(colour==='#83512d')poles++
+   if(y>.14){
+    panels++
+    // Even the downturned outer corners must clear both seated visitors.
+    assert.ok(y-(h*Math.cos(pitch)+w*Math.abs(Math.sin(pitch)))/2>.106)
+   }
    parts++
   })
   assert.ok(parts>0&&parts<=sites.length*28)
+  assert.equal(panels,poles*4)
+  shades+=poles
  }
+ assert.ok(shades>0&&shades<Object.values(picnicSites).flat().length)
 })

@@ -558,3 +558,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Compared 92 returns over 11,748 frames against 01bf9a2. Both players turn through the finish on drives and topspin. Contacts, ball flight and scores matched. Checked the Close-up aiming line on serves, drops and lobs, including release, plus single-key adjustments before queuing a return.
 - Checked the saved Rallies filter through search, booking and rotation. Tested Travel & access for both London clubs, including keyboard focus and 275-pixel-high landscape. Phone checks used browser emulation.
 - All 673 tests, the production build, a standalone serve and nine 3D scenarios passed locally.
+
+### Pavement shoppers, garden glasshouses and low slice returns
+
+- Built all 300 cells and counted 176 illustrative greenhouses in 103 cells. Added swinging shopping bags on 97 pavement walks, striped shades at 31 of 77 picnics and warmer lamps behind selected windows after dark. Inspected day and night views. Highbury measured 689,824 triangles in 70 draws.
+- Compared 156 returns over 19,318 frames against 44fa690. Both players keep their knees flexed and lift the rear heel as the frame extends after low slices. Contacts, ball flight and scores matched. Checked temporary keyboard and simulated gamepad placement guides, touch serves, drops and lobs.
+- Checked the four-stop Places tour through backtracking, restart and end. Checked the Atlas Week and People shortcuts and return to Court times with venue and period preserved. WebKit and Chromium checks included rotation and 275-pixel-high landscape. Phone checks used browser emulation.
+- All 675 tests, the production build, a standalone serve and nine 3D scenarios passed locally.

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CourtForecast } from '../data/weather';
 import type { CourtPlan } from './useCourtPlan';
 import { courtStarts, timetableForDay } from '../data/courtInvites';
@@ -32,6 +32,27 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
   const [hour,setHour]=useState({venueId,time:proposal?.time});
   const session=stamp===undefined?undefined:{...proposal,stamp,time:hour.venueId===venueId?hour.time:undefined};
   const venue=courts.find(v=>v.id===venueId);
+  const timesTitle=useRef<HTMLHeadingElement>(null);
+  const week=useRef<HTMLDivElement>(null);
+  const peopleTitle=useRef<HTMLHeadingElement>(null);
+  function showWeek(){
+    const planner=week.current?.querySelector('details');
+    if(!planner)return;
+    planner.open=true;
+    planner.querySelector('summary')?.focus({preventScroll:true});
+    week.current?.scrollIntoView({block:'start'});
+  }
+  function showPeople(){
+    peopleTitle.current?.focus({preventScroll:true});
+    peopleTitle.current?.closest('section')?.scrollIntoView({block:'start'});
+  }
+  function returnToTimes(){
+    timesTitle.current?.focus({preventScroll:true});
+    timesTitle.current?.closest('.atlas-content')?.scrollTo({top:0});
+  }
+  const backToTimes=<button className="atlas-times-back" onClick={returnToTimes} aria-controls="local-book">
+    Court times <Icon name="arrow" size={15} style={{rotate:'-90deg'}}/>
+  </button>;
   // The scene is illustrative. Never map a Better slot to a numbered enclosure.
   const rally=venue && courtsNearVenue(venue.lat,venue.lng).find(c=>!night||c.lit);
   const range = {start:times.start,end:times.end};
@@ -61,7 +82,17 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
   return <div className="atlas-local">
     <section aria-labelledby="local-book">
       <span className="atlas-eyebrow">ISLINGTON · LONDON TIME</span>
-      <h3 id="local-book">Court times</h3>
+      <div className="atlas-times-heading">
+        <h3 id="local-book" ref={timesTitle} tabIndex={-1}>Court times</h3>
+        <div>
+          <button onClick={showWeek} aria-controls="atlas-week" aria-label="Plan the week">
+            <Icon name="calendar" size={16}/><span>Plan the week</span><span>Week</span>
+          </button>
+          <button onClick={showPeople} aria-controls="local-people" aria-label="People and services">
+            <Icon name="people" size={16}/> People
+          </button>
+        </div>
+      </div>
       <select className="tennis-choice" aria-label="Choose a venue for times and local tennis" value={venueId} onChange={e=>plan.visit(e.target.value)}>
         <option value="">All bookable venues</option>
         {courts.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}
@@ -103,13 +134,16 @@ export function AtlasLocal({ now, night, forecast, plan, onHub, onBooking, times
         </div>
       </>}
       {!venue && <p>Times from Better’s open data (CC BY 4.0). Choose a venue for prices and booking. Confirm availability with Better.</p>}
-      <LocalWeek session={session} forecast={forecast} now={now} venues={venue?[venue]:courts}
-        onChange={(day,time)=>{setStamp(day);if(time!==undefined)setHour({venueId,time});}}/>
+      <div id="atlas-week" ref={week}>
+        <div className="atlas-local-return"><span className="atlas-eyebrow">{venue?.name??'All bookable venues'}</span>{backToTimes}</div>
+        <LocalWeek session={session} forecast={forecast} now={now} venues={venue?[venue]:courts}
+          onChange={(day,time)=>{setStamp(day);if(time!==undefined)setHour({venueId,time});}}/>
+      </div>
       <button className="primary-button" onClick={()=>onHub('courts')}>Browse the court directory <Icon name="arrow" size={17}/></button>
     </section>
     <section aria-labelledby="local-people">
-      <span className="atlas-eyebrow">TENNIS HUB</span>
-      <h3 id="local-people">People & services</h3>
+      <div className="atlas-local-return"><span className="atlas-eyebrow">TENNIS HUB</span>{backToTimes}</div>
+      <h3 id="local-people" ref={peopleTitle} tabIndex={-1}>People & services</h3>
       {destinations.map(([id,icon,name,note,at])=><button key={id} className="atlas-local-row" onClick={()=>onHub(id,at)}>
         <Icon name={icon} size={20}/><span><strong>{name}</strong><small>{note}</small></span><Icon name="arrow" size={17}/>
       </button>)}

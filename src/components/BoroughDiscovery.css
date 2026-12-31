@@ -105,8 +105,11 @@
 .places-tour small { color: #ecf1c9; font-size: 13px; margin-top: 3px; }
 .places-tour div { padding: 12px 15px 0; }
 .places-tour p { color: inherit; }
-.places-tour button:not(:only-child) { padding: 0 15px; font-size: 13px; }
-.places-tour button:not(:only-child) svg { vertical-align: middle; }
+.places-tour:first-child { margin-top: 0; }
+.places-tour footer { display: flex; flex-wrap: wrap; border-top: 1px solid #ffffff29; }
+.places-tour footer button { display: flex; align-items: center; justify-content: center; min-width: 44px; gap: 4px; padding: 0 9px; font-size: 13px; }
+.places-tour footer button:disabled { opacity: .42; cursor: default; }
+.places-tour .tour-forward { flex: 1; background: #ffffff12; border-inline: 1px solid #ffffff29; }
 .places-tour button:focus-visible { outline: 2px solid #e8ec90; outline-offset: -4px; border-radius: 12px; }
 .places-result[aria-current], .places-result button:hover, .places-group:hover, .places-result a:hover,
 .places-note summary:hover, .places-note button:hover, .places-more:hover { background: #e4ead9; }
@@ -150,3 +153,8 @@
 /* When the keyboard shrinks the visible viewport, allow the header to scroll too. */
 html[data-map-short] .app .app-header .places-panel { overflow-y: auto; }
 html[data-map-short] .places-content { overflow: visible; mask-image: none; }
+/* Keep the stop name and controls together above short landscape toolbars. */
+html[data-map-short] .places-tour div { padding: 4px 9px 0; }
+html[data-map-short] .places-tour div small { float: right; margin: 4px 0 0 5px; font-size: 11px; }
+html[data-map-short] .places-tour div strong { font-size: 19px; }
+html[data-map-short] .places-tour p { margin: 2px 0 4px; line-height: 1.2; }

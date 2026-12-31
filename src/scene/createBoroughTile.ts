@@ -976,7 +976,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  const lawnTints:THREE.Color[]=[]
  const gardens=cellId?(gardenSites as Record<string,number[][]>)[cellId]??[]:[]
- let dryingLines=0
+ let dryingLines=0,greenhouses=0
  if(plots.length||fronts.length||yards.length){
   const houses=new Map(data.buildings.map(f=>[f.id,f]))
   const greens=['#f0ede2','#e6ece1','#fbf4e6','#eeeffd'].map(hex=>new THREE.Color(hex).multiplyScalar(1.19))
@@ -1038,6 +1038,26 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      peg('#92aecb',.086,.117,.058,.098,.006,.09)
      peg('#f9f3dd',.089,.081,.058,.009,.007,.09)
      dryingLines++
+    }
+   }else if(greenhouses<2&&run>.9&&width>.48&&(seed>>>16)%3===1){
+    // Small glazed houses at the far end of open lawns. Leave the patio,
+    // hedge and existing trees clear, using the shared furniture batch.
+    const x=cx+nx*(run/2-.24),z=cz+nz*(run/2-.24)
+    if(!gardens.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<.56)&&
+       !trees.some(t=>Math.hypot(x-t.points[0][0],z-t.points[0][1])<.36)){
+     const frame=(colour:string,u:number,y:number,v:number,w:number,h:number,d:number,tilt=0)=>
+      paintBox(colour,x+nz*u+nx*v,y,z-nx*u+nz*v,w,h,d,angle,tilt)
+     const trim='#e0ddbd'
+     frame('#568580',0,.068,0,.18,.14,.245)
+     frame('#97624d',0,.009,0,.188,.03,.252)
+     for(const side of [-1,1]){
+      frame('#99babc',side*.048,.164,0,.109,.009,.266,-side*.47)
+      for(const v of [-.048,.048])frame(trim,side*.091,.079,v,.007,.12,.008)
+      frame(trim,side*.04,.071,-.124,.007,.136,.007)
+     }
+     frame(trim,0,.19,0,.012,.013,.27)
+     frame(trim,0,.138,-.124,.087,.008,.007)
+     greenhouses++
     }
    }
    if(id%4===0){
@@ -1327,7 +1347,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,aerials,pubSigns,marketStalls,flowerStands,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,roofPergolas,pitchedArrays,workVans,parklets,dryingLines,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length-parklets,gardenTables:tables.length,recordedBusStops:stops.length}
+  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,roofPergolas,pitchedArrays,workVans,parklets,dryingLines,greenhouses,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length-parklets,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)
   if(painted)painted.count=value?dayCount-daylightParts:dayCount

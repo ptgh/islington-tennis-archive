@@ -508,6 +508,11 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
         visible.scrollIntoView({block:'nearest'});
       }else if(travel){
         scrollClubTravel(travel);
+      }else if(visible.matches('#atlas-week .local-week>summary,#atlas-week .week-days button')){
+        visible.closest('#atlas-week')?.scrollIntoView({block:'start'});
+        visible.scrollIntoView({block:'nearest'});
+      }else if(visible.matches('#local-people')){
+        visible.closest('section')?.scrollIntoView({block:'start'});
       }else if(visible.matches('.atlas-event-detail h3,.atlas-club-detail h3')){
         visible.closest('.atlas-event-detail,.atlas-club-detail')?.scrollIntoView({block:'start'});
         visible.scrollIntoView({block:'nearest'});

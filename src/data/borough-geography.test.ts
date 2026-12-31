@@ -602,9 +602,18 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
    stacks.getMatrixAt(i,panel)
    return new THREE.Vector3().setFromMatrixPosition(panel)
   })
-  let posts=0,aerials=0
+  let posts=0,aerials=0,greenhouses=0
   for(let i=0;i<furniture.count;i++){
    furniture.getColorAt(i,tint)
+   if(tint.getHex()===0x568580){
+    furniture.getMatrixAt(i,panel)
+    const {x,z}=new THREE.Vector3().setFromMatrixPosition(panel)
+    assert.ok(rearPlots.some(p=>{
+     const u=(x-p.x)*p.nz-(z-p.z)*p.nx,v=(x-p.x)*p.nx+(z-p.z)*p.nz
+     return Math.abs(u)+.1<p.width/2-.08&&v+p.depth/2>.4&&v+.135<p.depth/2-.08
+    }),'glazing and eaves clear the patio and garden boundaries')
+    greenhouses++
+   }
    if(tint.getHex()===0x485359){
     furniture.getMatrixAt(i,panel)
     const {x,y,z}=new THREE.Vector3().setFromMatrixPosition(panel)
@@ -625,6 +634,8 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   assert.ok(aerials>0&&aerials<=12)
   assert.equal(aerials,tile.root.userData.coverage.aerials)
   assert.equal(posts,tile.root.userData.coverage.dryingLines*2)
+  assert.ok(greenhouses>0&&greenhouses<=2)
+  assert.equal(greenhouses,tile.root.userData.coverage.greenhouses)
   for(let i=0;i<borderPlanting+frontPlanting;i++){
    shrubs[0].getMatrixAt(i,panel)
    const {x,z}=new THREE.Vector3().setFromMatrixPosition(panel)

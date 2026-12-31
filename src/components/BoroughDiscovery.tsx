@@ -22,10 +22,11 @@ type Props = {
   onLocate:(lat:number, lng:number, zoom:number, name:string) => void;
   onClose:() => void;
   children:ReactNode;
+  touring:boolean;
   onFindLife:(kind:SceneKind, label:string) => boolean;
 };
 
-export function BoroughDiscovery({selected, onLocate, onClose, children, onFindLife}: Props) {
+export function BoroughDiscovery({selected, onLocate, onClose, children, touring, onFindLife}: Props) {
   const [lifeError, setLifeError] = useState(false);
   const [group, setGroup] = useState<Page>();
   const [query, setQuery] = useState('');
@@ -106,6 +107,7 @@ export function BoroughDiscovery({selected, onLocate, onClose, children, onFindL
         <p>Follow the miniatures through Islington. Choosing foxes switches the map to night.</p>
         <div className="places-scenes">{sceneRows}</div>
       </> : !group && !searching ? <>
+        {touring && children}
         {(Object.keys(groups) as PlaceGroup[]).map(id => <button className="places-group" key={id} data-group={id} onClick={() => browse(id)}>
           <span><Icon name={groups[id].icon} size={19}/></span>
           {groups[id].label}<small>{searchPlaces('', id).length}</small><Icon name="arrow" size={17}/>
@@ -114,7 +116,7 @@ export function BoroughDiscovery({selected, onLocate, onClose, children, onFindL
           <span><Icon name="people" size={19}/></span>
           Street life<small>{streetScenes.length} scenes</small><Icon name="arrow" size={17}/>
         </button>
-        {children}
+        {!touring && children}
         <details className="places-note">
           <summary>About the map <Icon name="plus" size={16}/></summary>
           <p>OpenStreetMap snapshot · {boroughAmenities.checked}. Street furniture and emergency miniatures are illustrative.</p>

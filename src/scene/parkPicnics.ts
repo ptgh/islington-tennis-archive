@@ -80,13 +80,21 @@ export function addParkPicnics(parkId:number|string,paint:PaintBox){
   function box(colour:string,u:number,y:number,v:number,w:number,h:number,d:number,pitch=0){
    paint(colour,x+c*u+s*v,y,z-s*u+c*v,w,h,d,angle,pitch)
   }
-  // A woven rug with contrasting end stripes, a hamper and a flask.
+  // Trade the hamper and rug trim for a striped sunshade on some lawns.
+  // The pole sits between the seats, beyond the visitors' outstretched feet.
   const cream='#f2e5c8'
   box(blankets[seed%4],0,-.001,0,.25,.006,.186)
-  for(const side of [-1,1])box(cream,side*.104,.003,0,.011,.002,.186)
-  box('#b37b44',.026,.016,-.066,.047,.028,.035)
-  box('#dab279',.026,.031,-.066,.05,.005,.038)
-  box('#426e75',-.017,.018,-.064,.013,.032,.013)
+  if(seed%3===0){
+   box('#83512d',0,.094,.069,.006,.188,.006)
+   const stripe=['#c55644','#368481','#df9d3a'][(seed>>>5)%3]
+   for(const side of [-1,1])for(const row of [-1,1])
+    box(row===side?stripe:cream,side*.038,.172,.069+row*.032,.082,.005,.064,-side*.34)
+  }else{
+   for(const side of [-1,1])box(cream,side*.104,.003,0,.011,.002,.186)
+   box('#b37b44',.026,.016,-.066,.047,.028,.035)
+   box('#dab279',.026,.031,-.066,.05,.005,.038)
+   box('#426e75',-.017,.018,-.064,.013,.032,.013)
+  }
 
   // Two offset seats, knees lifted and forearms resting on the legs.
   for(const side of [-1,1]){

@@ -225,12 +225,14 @@ const heldKeys = new Set();
 const padRun = [null,null];
 let touchRun, pads = [null,null], pairing = false, padLost = false;
 let aimDrag = null;
+let aimNudge = null;
 const hasBoth = () => !pads.includes(null);
 const endOf = i => i ? -1 : 1;
 const playerNames = () => G.twoPlayer ? ['P1','P2'] : ['You','Rival'];
 const victory = i => G.twoPlayer ? playerNames()[i] + ' wins' : i ? 'Rival wins' : 'You win';
 function releaseFeet() {
   aimDrag = null;
+  aimNudge = null;
   padRun.fill(null);
   touchRun = null;
   heldKeys.clear();
@@ -345,6 +347,7 @@ const botSpeed = () => G.match ? opponents[G.level].speed : 4.2;
 /* ---------- points ---------- */
 function startPoint() {
   aimDrag = null;
+  aimNudge = null;
   const n = totalPoints();
   G.collection = null;
   G.bounce = null;
@@ -569,6 +572,18 @@ function setAim(i, spot) {
     G.shotTarget.x = spot.x * endOf(i);
     G.shotTarget.y = spot.y;
   }
+}
+// A key or stick has no held pointer. Show the same placement guides
+// briefly, ending on the toss, a new strike or a switch to touch/mouse.
+function nudgeAim(i, spot) {
+  setAim(i, spot);
+  if (G.match && !G.twoPlayer) aimNudge = {ball:G.ball, until:G.time+1.2};
+}
+function adjustingAim() {
+  if (G.paused || replay.active) return false;
+  if (aimDrag) return aimDrag.ball === G.ball;
+  return aimNudge?.ball === G.ball && G.time < aimNudge.until &&
+    (G.phase === 'serve-wait' || G.phase === 'rally' || receivingServe());
 }
 function activeRetry() {
   if (!G.previousMisses.length || G.queuedHit || G.autoServe || !aim()) return;
@@ -1075,7 +1090,7 @@ window.attachCourt = (drawCourt, elevation = Math.PI/6, portrait = Math.PI/4) =>
   fitCourt();
   return projection;
 };
-function drawLocator(target,range) {
+function drawLocator(target,range,adjusting) {
   function place(id,point) {
     const el = document.getElementById(id);
     el.style.display = point ? '' : 'none';
@@ -1092,14 +1107,14 @@ function drawLocator(target,range) {
   // Keep the direction readable behind a thumb, ending just outside
   // the aim ring. Stop drawing as soon as a strike replaces the ball.
   const line = document.getElementById('aim-line');
-  if (sight && aimDrag && aimDrag.ball === G.ball && !G.paused) {
+  if (sight && adjusting) {
     const player = G.who[0], dx = sight.x-player.x, dy = sight.y-player.y;
     const gap = 1.3/Math.hypot(dx,dy);
     line.setAttribute('d',`M${-player.y*10} ${player.x*10} L${(dy*gap-sight.y)*10} ${(sight.x-dx*gap)*10}`);
     line.style.display = '';
   } else line.style.display = 'none';
   const strip = document.getElementById('shot-range');
-  if (sight && range && (!G.queuedHit || aimDrag)) {
+  if (sight && range && (!G.queuedHit || adjusting)) {
     strip.setAttribute('x',Math.sign(sight.y)*(range.offset ?? 0)*-10-range.width*5);
     strip.setAttribute('y',(sight.x<0 ? range.deep : -range.short)*10);
     strip.setAttribute('width',range.width*10);
@@ -1119,15 +1134,16 @@ function draw() {
   if (courtRenderer) {
     const clip = replay.active ? replay.sample() : null;
     const target = G.drill || clip ? null : aim();
+    const adjusting = adjustingAim();
     // Show the full service box at rest, then the reachable strip while
     // placing the serve. Both cameras use the same limits as pointerTarget.
     const range = G.match && target && (target.serve
-      ? aimDrag?.target.serve && G.phase==='serve-wait' && serveRange
+      ? adjusting && G.phase==='serve-wait' && serveRange
       : shotRange(G.queuedHit ? target.style : G.who[G.twoPlayer ? 1-G.ball.by : 0].shot));
     projection.focus = clip ? clip.focus : G.match && closeUp ? 0 : null;
     projection.replay = !!clip;
     if (clip) replayBar.style.transform = 'scaleX('+clip.progress+')';
-    else if (projection.focus !== null) drawLocator(target,range);
+    else if (projection.focus !== null) drawLocator(target,range,adjusting);
     // Display the recorded motion with the awarded score. No second
     // physics update, crowd cue, ball collection or scoring event.
     const details = !clip && G.match ? life.sample(G,still.matches) : null;
@@ -1138,7 +1154,7 @@ function draw() {
     }
     const display = previousScore ? {...G,match:previousScore} : G;
     courtRenderer(clip ? {...display,...clip.frame,collection:null,clap:0,timer:0} : display,
-      range ? {...target,range} : target, !!G.classic, !!aimDrag);
+      range ? {...target,range} : target, !!G.classic, adjusting);
     if (!clip && models && G.match) parkSound(projection.park?.cue);
   }
   if (models && !G.drill) {
@@ -1288,6 +1304,7 @@ function pointAt(event) {
     if (!aimDrag && event.type === 'pointermove' && event.buttons) return;
   }
   const point = courtPoint(event);
+  if (!aimDrag) aimNudge = null;
   if (aimDrag) {
     const {target,ball} = aimDrag;
     if (ball !== G.ball || G.paused || G.ball.hit) return;
@@ -1417,7 +1434,7 @@ document.addEventListener('keydown', e => {
       e.preventDefault();
       // Keep the same fine step before and after a swing is queued.
       const fine = G.match && !e.repeat;
-      setAim(0,moveAim(target,e.key,G.side,fine,courtRenderer && G.match && !G.baseline && projection));
+      nudgeAim(0,moveAim(target,e.key,G.side,fine,courtRenderer && G.match && !G.baseline && projection));
       draw();
     }
   }
@@ -1611,7 +1628,7 @@ document.addEventListener('pointerdown',()=>{ usingPad = false; });
 document.addEventListener('keydown',()=>{ usingPad = false; });
 function renderControls() {
   let hint = G.status;
-  const placing = aimDrag && aimDrag.ball === G.ball && !G.paused && !replay.active &&
+  const placing = adjustingAim() &&
     (G.showAim || G.level === 'social' || closeUp);
   if (G.paused && G.twoPlayer && !hasBoth()) hint = 'Paused · Reconnect ' + playerNames().filter((_,i)=>pads[i]===null).join(' and ') + ' to play';
   else if (G.paused && G.conditions === 'delay') hint = usingPad || G.twoPlayer ? 'Rain delay · Press Start for dry play' : 'Rain delay · Resume for dry play';
@@ -1643,9 +1660,10 @@ function renderControls() {
     const situation = pressure(G.match,playerNames());
     const action = G.twoPlayer ? G.status + ' · A / ✕' : G.server ? (G.faults ? 'Rival’s second serve' : 'Rival to serve') :
       (G.faults ? 'Second serve · ' : '') + (usingPad ? 'A / ✕ to serve' : aimDrag ? 'Release to serve' :
+        placing ? 'Space to serve' :
         coarsePointer.matches ? 'Tap or drag to serve' : 'Click, drag or press Space to serve');
     const sameServer = G.twoPlayer && situation.endsWith(' · ' + playerNames()[G.server]);
-    const lane = placing && !situation && !G.faults && !usingPad && choosingServe()
+    const lane = placing && !situation && !G.faults && choosingServe()
       ? placementLabel(selectedTarget(true)) + ' · ' : '';
     hint = sameServer ? situation + (G.faults ? ' · Second serve' : '') + ' · A / ✕ to serve' :
       situation ? situation + ' · ' + action : lane + action;
@@ -1675,7 +1693,7 @@ function renderControls() {
     else if (!G.twoPlayer && G.queuedHit && G.shotTarget.style !== currentShot(0)) {
       hint = shotLabel(G.shotTarget.style) + ' queued · ' + shotLabel(currentShot(0)) + ' next';
     } else if (placing && !G.manual && !G.rush) {
-      if (aimDrag.preview && canAimAhead()) {
+      if (canAimAhead()) {
         hint = shotLabel(currentShot(0)) + ' · ' + placementLabel(selectedTarget(),projection.baseline);
       } else if (G.queuedHit) {
         hint += ' · ' + placementLabel(G.shotTarget,projection.baseline);
@@ -2018,7 +2036,7 @@ if (withMatches) connectPad((i,pressed,x,y,dt,sticks) => {
   const target = active && (x || y) && adjustableTarget(i,sticks.hitting);
   if (target) {
     const diagonal = G.match && !G.baseline && projection;
-    setAim(i,padAim(target,x,y,dt,G.side,endOf(i),diagonal));
+    nudgeAim(i,padAim(target,x,y,dt,G.side,endOf(i),diagonal));
   }
   const hit = pressed(0) || (G.match && pressed(7));
   const between = G.phase === 'point-end' || G.phase === 'over';

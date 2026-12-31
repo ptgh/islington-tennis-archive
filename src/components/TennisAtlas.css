@@ -228,6 +228,36 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-local>section{padding:26px 30px}
 .atlas-local>section+section{background:#f1f2e7;border-left:1px solid var(--line)}
 .atlas-local h3{font:33px/1.1 var(--serif);margin:7px 0 18px}
+.atlas-times-heading,.atlas-local-return{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.atlas-times-heading{margin:3px 0 14px;flex-wrap:wrap}
+.atlas-times-heading>div{display:flex;gap:5px}
+.atlas-times-heading h3{margin:0}
+.atlas-times-heading button,.atlas-times-back{display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:0 10px;border-radius:9px;background:#e8ecdf;font-size:12px;font-weight:500}
+.atlas-times-heading button:hover,.atlas-times-back:hover{background:#dde6d5}
+.atlas-times-heading button span+span,#atlas-week:not(:has(.local-week[open])) .atlas-local-return{display:none}
+.atlas-times-back{flex:none}
+#atlas-week .atlas-local-return{padding-top:6px}
+#atlas-week .atlas-eyebrow{text-transform:uppercase}
+#atlas-week .local-week[open]{margin-top:5px}
+#atlas-week .local-week>summary{padding-inline:7px;margin-inline:-7px;border-radius:9px}
+#atlas-week .local-week>summary:focus-visible{outline-offset:-3px}
+@container (min-width:791px){
+  .atlas-times-heading [aria-controls="local-people"],[aria-labelledby="local-people"] .atlas-times-back{display:none}
+  [aria-labelledby="local-people"] .atlas-local-return{min-height:23px}
+}
+@container (max-width:790px){
+  [aria-labelledby="local-people"] .atlas-local-return{margin-top:-10px}
+}
+@container (max-width:410px){
+  .atlas-times-heading button{flex-direction:column;gap:2px;min-width:54px;padding:3px 8px;font-size:11px}
+  .atlas-times-heading button span:first-of-type{display:none}
+  .atlas-times-heading button span+span{display:inline}
+  .atlas-times-heading h3{font-size:29px}
+}
+@container atlas-body (max-height:230px){
+  .atlas-local>section[aria-labelledby="local-book"]{padding-top:6px}
+  .atlas-times-heading{margin-bottom:8px}
+}
 .atlas-local p,.atlas-local small{font-size:12px;line-height:1.55;color:#526952}
 .atlas-local p{margin:14px 0}
 .atlas-local .atlas-filters{margin-bottom:16px}

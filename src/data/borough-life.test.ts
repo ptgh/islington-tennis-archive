@@ -161,6 +161,44 @@ test('park and pavement companions keep their gap, turn to chat and exchange the
  }finally{life.dispose();assets.dispose()}
 })
 
+test('shopping swings from the free hand, stays on the pavement and settles while the pair chat',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('2_-1'),assets)
+ try{
+  const mesh=(name:string)=>life.root.getObjectByName('Borough '+name) as THREE.InstancedMesh
+  const people=mesh('person'),arms=mesh('arm'),kit=mesh('cycleleg')
+  const {shoppers,cycles,couriers}=life.root.userData.counts
+  assert.equal(shoppers,1)
+  const shopper=life.routes.walkers.length,start=cycles*8+couriers*3
+  const body=new THREE.Matrix4(),pose=new THREE.Matrix4(),point=new THREE.Vector3(),hand=new THREE.Vector3()
+  let forward=false,back=false,chatting=false
+  for(let frame=0;frame<1200;frame++){
+   life.animate(.05,true,false)
+   people.getMatrixAt(shopper,body);body.invert()
+   arms.getMatrixAt(shopper*2+1,pose)
+   hand.set(0,-.0627,.0132).applyMatrix4(pose)
+   for(let i=0;i<6;i++){
+    kit.getMatrixAt(start+i,pose)
+    if(i<2)assert.ok(point.set(0,.5,0).applyMatrix4(pose).distanceTo(hand)<.0013)
+    pose.premultiply(body)
+    for(const x of [-.5,.5])for(const y of [-.5,.5])for(const z of [-.5,.5]){
+     point.set(x,y,z).applyMatrix4(pose)
+     assert.ok(Math.hypot(point.x,point.z)<.055&&point.y>.015&&point.x>.028)
+    }
+   }
+   kit.getMatrixAt(start+2,pose)
+   const tilt=Math.atan2(-pose.elements[9]/.031,pose.elements[5]/.035)
+   forward||=tilt>.09;back||=tilt<-.09
+   arms.getMatrixAt(shopper*2,pose)
+   if(pose.elements[5]<.7){chatting=true;assert.ok(Math.abs(tilt)<1e-6)}
+  }
+  assert.ok(forward&&back&&chatting)
+  const bag=()=>kit.instanceMatrix.array.slice(16*start,16*(start+6))
+  const paused=bag()
+  life.setNight(true);life.animate(2,false,true);life.clearTraffic()
+  assert.deepEqual(bag(),paused)
+ }finally{life.dispose();assets.dispose()}
+})
+
 test('joggers and walkers share the existing batches and keep their clothing on pause',()=>{
  const assets=createBoroughLifeAssets(),life=createBoroughLife(source('2_-1'),assets)
  try{

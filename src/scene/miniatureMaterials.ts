@@ -226,9 +226,20 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         vec3 lampTone = mix(vec3(1.17,.89,.74), vec3(.90,1.09,1.64), fract(pane * 17.31));
         float ceiling = 1. + paneDetail * .32 * skyReflection;
         totalEmissiveRadiance *= mix(vec3(1.), lampTone * ceiling, occupied * glassVertical * paneDetail);
+        // A warm pool of lamplight on one side of a small room. Keep the
+        // existing occupancy and hide the shade behind curtains and blinds.
+        float lamp = occupied * clearGlass * (1.-blind) * step(glassSpan.x,1.65)
+          * step(1.,glassSpan.y) * step(.43,fract(31.27*pane));
+        vec2 localLamp = vec2(curtainX-.68,paneLocal.y-.37);
+        vec2 pool = localLamp*vec2(2.4,1.9);
+        float glow = max(0.,1.-dot(pool,pool));
+        float lampEdge = max(abs(localLamp.x)-.15+.38*localLamp.y,abs(localLamp.y)-.105);
+        float softness = max(.025,max(edgeSoftness.x,edgeSoftness.y));
+        float shadeLight = 1.-smoothstep(-softness,softness,lampEdge);
+        totalEmissiveRadiance *= mix(vec3(1.),vec3(.54)+vec3(1.25,.92,.57)*(glow*glow+shadeLight),lamp);
       `)
   }
-  material.customProgramCacheKey = () => `architecture-glass-v9-${worldScale}`
+  material.customProgramCacheKey = () => `architecture-glass-v10-${worldScale}`
 }
 
 function surface(size: number, pixel: (x: number, y: number) => Pixel, color = true) {
