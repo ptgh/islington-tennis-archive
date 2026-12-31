@@ -31,7 +31,7 @@ test('Street life can frame actual miniature starting positions before detail st
     assert.ok(actor&&pose&&Math.hypot(point.x-pose.x,point.z-pose.z)<.05,kind)
     life.animate(.5,false,false)
     assert.deepEqual(life.readTarget(actor),pose)
-    if(kind==='jogger'||kind==='dog'||kind==='boat'){
+    if(kind==='jogger'||kind==='dog'||kind==='boat'||kind==='courier'){
      // The boat accelerates slowly from the end of its canal segment.
      for(let i=0;i<(kind==='boat'?200:10);i++)life.animate(.05,true,false)
      const moved=life.readTarget(actor)
@@ -43,6 +43,12 @@ test('Street life can frame actual miniature starting positions before detail st
    const point=new THREE.Vector3(x,0,z)
    assert.deepEqual(world.lifeLocation('picnic',point),point)
   }
+  const reader=world.lifeLocation('reader',new THREE.Vector3())
+  const materials=createBoroughMaterials(),tile=createBoroughTile(source('2_-1'),materials,undefined,'2_-1')
+  try{
+   assert.ok(reader&&tile.readerSeats.some(({park,x,z})=>park&&Math.hypot(reader.x-x,reader.z-z)<.001))
+   assert.equal(world.lifeMarker(),null)
+  }finally{tile.dispose();materials.dispose()}
  }finally{world.dispose();assets.dispose()}
 })
 
@@ -580,6 +586,60 @@ test('local cars keep their paint and roll both axles only as far as traffic per
   assert.equal(cars.instanceColor!.version,upload)
   life.clearTraffic();assert.ok(axles.instanceMatrix.array.every(v=>v===0))
  }finally{life.dispose();assets.dispose()}
+})
+
+test('the overview courier can still start when adjacent cells claim their roads first',()=>{
+ const assets=createBoroughLifeAssets(),traffic=createTrafficSpace()
+ const {cell,x,z}=streetLifeStarts.courier,[col,row]=cell.split('_').map(Number)
+ const neighbours=boroughGeography.cells.filter(({id})=>{
+  const [u,v]=id.split('_').map(Number)
+  return id!==cell&&Math.abs(u-col)<=1&&Math.abs(v-row)<=1
+ }).map(({id})=>createBoroughLife(source(id),assets,traffic))
+ const life=createBoroughLife(source(cell),assets,traffic)
+ try{
+  life.clearTraffic()
+  life.animate(.04,true,false)
+  const rider=life.lifeTarget('courier')
+  assert.ok(rider&&Math.hypot(rider.point.x-x,rider.point.z-z)<.05)
+ }finally{life.dispose();neighbours.forEach(n=>n.dispose());assets.dispose()}
+})
+
+test('the courier shortcut follows only a packed rider and clears with traffic',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('-1_-1'),assets),plain=createBoroughLife(source('-1_-5'),assets)
+ try{
+  assert.ok(plain.lifeTarget('cycle'))
+  assert.equal(plain.lifeTarget('courier'),null)
+  const nearest=life.lifeTarget('cycle')!,courier=life.lifeTarget('courier',nearest.point)!
+  assert.notEqual(nearest.index,courier.index)
+  const bikes=life.root.getObjectByName('Borough cycle') as THREE.InstancedMesh
+  const kit=life.root.getObjectByName('Borough cycleleg') as THREE.InstancedMesh
+  assert.equal(kit.count,8*bikes.count+3)
+  const inverse=new THREE.Matrix4(),pose=new THREE.Matrix4()
+  function local(index:number,end=0){
+   kit.getMatrixAt(index,pose)
+   return new THREE.Vector3(0,end,0).applyMatrix4(pose).applyMatrix4(inverse)
+  }
+  for(let frame=0;frame<100;frame++){
+   life.animate(.05,true,false)
+   bikes.getMatrixAt(courier.index,inverse);inverse.invert()
+   assert.ok(local(bikes.count*8).distanceTo(new THREE.Vector3(0,.151,-.061))<.00002)
+   const centre=new THREE.Vector3()
+   for(const side of [-1,1]){
+    const leg=courier.index*8+(side===1?4:0)
+    assert.ok(local(leg,-.5).distanceTo(new THREE.Vector3(side*.021,.115,-.025))<.00002)
+    assert.ok(local(leg,.5).distanceTo(local(leg+1,-.5))<.00002,'knee detached')
+    const foot=local(leg+2)
+    foot.z-=.006
+    assert.ok(foot.distanceTo(local(leg+1,.5))<.00002,'ankle detached')
+    assert.ok(foot.distanceTo(local(leg+3,.5))<.0071,'shoe slipped off the pedal')
+    centre.addScaledVector(foot,.5)
+   }
+   assert.ok(centre.distanceTo(new THREE.Vector3(0,.056,-.005))<.00002,'pedals out of phase')
+  }
+  life.clearTraffic()
+  assert.equal(life.lifeTarget('courier'),null)
+  assert.equal(life.readTarget(courier),null)
+ }finally{life.dispose();plain.dispose();assets.dispose()}
 })
 
 test('cyclist pedals and spokes follow movement and freeze while only trains animate',()=>{

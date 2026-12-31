@@ -129,13 +129,13 @@ export function moveDrag(drag, point, side, pointer, baseline = false, previewDe
       if (thumb.across && thumb.along) drag.thumb = undefined;
     }
     drag.start = {...point,relative:true};
-    drag.target = {...target,...spot};
   }
   if (aligned) drag.lastPoint = point;
-  // On the angled court a sideways drag can push against a depth limit.
-  // Commit the new depth only when the preview actually moves in depth.
-  // Keep the visible spot as the drag origin for immediate reversals.
-  return relative ? keepPreviewDepth(spot,target,previewDepth,1) : spot;
+  // Compare against the last visible depth even on a direct drag. Moving
+  // sideways across a clipped lob or drop mustn't erase the drive behind it.
+  // Only relative drags move the pointer origin along with the spot.
+  if (relative || Number.isFinite(previewDepth)) drag.target = {...target,...spot};
+  return keepPreviewDepth(spot,target,previewDepth,1);
 }
 function keepPreviewDepth(spot,target,depth,end) {
   // Controller targets are in world coordinates. Saved depth is relative to the hitter.

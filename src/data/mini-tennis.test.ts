@@ -1815,7 +1815,29 @@ test('slices and drops plant the opposite foot and stay low through contact on e
     }
     const finish=touchStep(drop,0,0,1);
     assert.ok(touchStep(drop,1,1,0).bend>finish.bend && finish.bend>0);
-    assert.deepEqual(touchStep(drop,0,0,0),{advance:0,bend:0});
+    assert.deepEqual(touchStep(drop,0,0,0),{advance:0,bend:0,support:0});
+  }
+});
+
+test('a low touch shot keeps the front foot down until the strings start coming back',()=>{
+  for(const drop of [false,true])for(const wing of [-1,1])for(const hz of [30,60,75,120]){
+    const step=createSteps();
+    let released=false;
+    for(let i=-Math.floor(hz/2);i<=hz*.36;i++){
+      const t=i/hz,prepare=t<0?returnPreparation(-t,.15,0):0;
+      const {weight,through}=strokeTiming(t<0?-1:.35+2*t,drop?'drop':'slice',false);
+      const meet=weight*(1-through),finish=weight*through;
+      const {advance,support}=touchStep(drop,prepare,meet,finish,.2);
+      assert.equal(touchStep(drop,prepare,meet,finish,.8).support,0,'leave a high pickup free');
+      const stance=wing*.095*Math.max(prepare,meet+support);
+      const front=step(1+t,0,0,stance,meet>.12||prepare>.55,advance).feet.find(f=>f.side===-wing)!;
+      if(t>=.12 && t<.15){
+        assert.ok(support>.3 && front.lift<1e-8 && front.z>.13,'brace the low finish');
+      }
+      if(t>.15 && front.lift>.01)released=true;
+      if(t>.34)assert.ok(front.z<.06 && front.lift<1e-8);
+    }
+    assert.ok(released,'step back to ready after the pickup');
   }
 });
 
@@ -1999,6 +2021,19 @@ test('serve extension meets the timed toss and mirrored strokes wrap or block be
   const finish=(shot:string)=>racquetArc(1,.2,shot,false,1);
   assert.ok(finish('topspin')>finish('drive') && finish('drive')>Math.PI/2);
   assert.ok(finish('slice')<0 && finish('volley')<Math.PI/4);
+});
+
+test('crosscourt follow-through eases in and out without a sideways kick at contact',()=>{
+  for(const stroke of ['drive','topspin','slice','drop','volley','lob','smash']){
+    const {duration}=strokeTiming(.35,stroke,false);
+    const turn=(u:number)=>strokeTiming(.35+u*duration,stroke,false).steer;
+    const dt=.00001;
+    assert.ok(turn(dt)/dt<.001 && turn(1-dt)/dt<.001,'match the sideways velocity at both ends');
+    assert.equal(turn(0),0);
+    assert.ok(turn(1)<1e-12);
+    const compact=stroke==='volley'||stroke==='drop';
+    assert.ok(compact ? turn(.5)>.5 && turn(.5)<=.6 : turn(.5)>.8,'shorten the block and keep the full swing');
+  }
 });
 
 test('the serve travels through the ball in one swing, even when waiting past the apex',()=>{

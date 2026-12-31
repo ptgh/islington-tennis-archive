@@ -104,7 +104,7 @@ export function BoroughDiscovery({selected, onLocate, onClose, children, onFindL
     <div className="places-content" ref={list}>
       {group === 'life' ? <>
         <p>Follow the miniatures through Islington. Choosing foxes switches the map to night.</p>
-        {sceneRows}
+        <div className="places-scenes">{sceneRows}</div>
       </> : !group && !searching ? <>
         {(Object.keys(groups) as PlaceGroup[]).map(id => <button className="places-group" key={id} data-group={id} onClick={() => browse(id)}>
           <span><Icon name={groups[id].icon} size={19}/></span>

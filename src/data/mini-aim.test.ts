@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-const {moveAim,padAim,pointerTarget}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href)
+const {moveAim,moveDrag,padAim,pointerTarget}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href)
 
 test('sideways and clipped key nudges keep the original placement behind a drop or lob preview',()=>{
  for(const [style,previewDepth,blocked] of [['drop',-8.6,'ArrowUp'],['lob',-3.2,'ArrowDown']] as const){
@@ -28,5 +28,27 @@ test('either controller can reverse off the visible limit immediately and a queu
   const diagonal=padAim(preview,-end,0,.05,1,end,{elevation:.67,x:1,y:1})
   assert.equal(diagonal.x,-9)
   assert.notEqual(diagonal.y,1)
+ }
+})
+
+test('changing shot over a direct drag preserves drive depth while adjusting width',()=>{
+ for(const [style,depth,inward] of [['drop',-8.6,-4],['lob',-3.2,-9]] as const){
+  for(const pointerType of ['touch','mouse'])for(const touchHeight of [undefined,90]){
+   const start={x:depth,y:0,touchHeight}
+   const target={...pointerTarget(start,false,1,'drive'),style:'drive'}
+   const drag={start,target,still:pointerType==='touch',x:0,y:0}
+   const move=(x:number,y:number,raw?:number)=>moveDrag(drag,{...start,x,y},1,
+     {pointerType,type:'pointermove',clientX:-8*y,clientY:8*(x-depth)},true,raw)
+   const first=move(depth,1,depth)
+   Object.assign(drag.target,pointerTarget(first,false,1,style),{style})
+   const across=move(depth,2,first.x)
+   assert.deepEqual(pointerTarget(across,false,1,'drive'),{x:depth,y:2,serve:false})
+   assert.equal(pointerTarget(across,false,1,style).x,drag.target.x)
+   const adjusted=move(inward,2,across.x)
+   assert.equal(adjusted.x,inward,'intentional depth changes still land under the pointer')
+   const edge=move(depth,2,adjusted.x)
+   assert.equal(edge.x,pointerTarget(start,false,1,style).x,'returning to the limit updates depth')
+   assert.equal(move(depth,3).x,edge.x,'a queued return stays inside its selected range')
+  }
  }
 })

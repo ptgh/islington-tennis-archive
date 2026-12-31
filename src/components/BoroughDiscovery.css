@@ -129,6 +129,24 @@
   .places-tour { margin-top: 10px; }
   .places-tour button:only-child > svg { height: 70px; }
 }
+/* Keep the full Street life list compact without changing mixed search results. */
+@media(max-width:760px), (max-height:520px) {
+  .places-scenes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 10px; }
+  .places-scenes p { grid-column: 1/-1; }
+  .places-scenes .places-group {
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    align-content: center;
+    gap: 2px 7px;
+    min-height: 56px;
+    padding: 8px 0;
+    font-size: 13px;
+    line-height: 1.22;
+  }
+  .places-scenes .places-group span { width: 30px; height: 30px; grid-row: 1/3; }
+  .places-scenes .places-group small { grid-column: 2; margin: 0; font-size: 11px; text-align: left; }
+  .places-scenes .places-group > svg { display: none; }
+}
 /* When the keyboard shrinks the visible viewport, allow the header to scroll too. */
 html[data-map-short] .app .app-header .places-panel { overflow-y: auto; }
 html[data-map-short] .places-content { overflow: visible; mask-image: none; }

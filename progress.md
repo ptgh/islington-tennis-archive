@@ -529,3 +529,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Softened lateral foot plants for both players and completed the weight transfer on serve landings. In 92 controlled returns across 11,748 frames, player coordinates, targets, shots, ball paths and score matched 533bf29.
 - Added optional Show my aim for Club and Expert, plus drop and lob ranges in Close-up. Checked that applying the guide keeps the score. Tested phone Stats, pending settings and portrait to landscape changes in emulated WebKit, including 320 × 568, 390 × 844 and 844 × 390.
 - TypeScript, all 652 tests, the production build, a standalone serve and nine 3D gameplay scenarios passed locally.
+
+### Cycle couriers, bench readers and touch aiming
+
+- Built all 300 cells. Counted 147 courier slots among 644 cyclists, 782 readers on existing benches and 285 washing lines in rear gardens. Neighbouring cells share road occupancy, so these are totals across individual cells. Omitting buried faces on paving and roads kept Highbury at 689,566 triangles and 70 draws.
+- Added Readers and Couriers to Places → Street life and arranged the ten choices in two columns on phones. A paused start exposed a shared road claim that could leave the courier pin without a rider. Reproduced it with neighbouring cells loaded first, then verified the new starting route in the same test and mobile WebKit.
+- Checked the two end boards and pin placement on each of the five Atlas show courts at Wimbledon and Queen’s.
+- Softened both players’ follow-through and extended the lead foot plant on low slices and drops. Compared 92 returns over 11,748 frames with 2df83dc. Player positions, shot targets, ball paths and scores matched. Tested sideways touch drags across drop and lob previews on the court and Close-up inset. Both restore the original depth on switching back.
+- Checked a standalone serve and nine 3D gameplay scenarios locally. Tested mobile menu fit and final-row taps in WebKit at widths from 320 to 844 CSS pixels.

@@ -28,13 +28,14 @@ const BUILD_MS_WITH_3D=6,BUILD_MS_FLAT=14,BUILD_MS_NO_FRAMES=60
 /** Browsers build cells across frames; tests and tools have no frames to wait for. */
 const buildInSlices=typeof window!=='undefined'
 export type BusRideStatus={id:string;progress:number;destinationId:string;walkMetres:number}
-export type StreetLife=MovingLife|'picnic'
+export type StreetLife=MovingLife|'picnic'|'reader'
 // At overview zoom no actors are drawn. Frame a checked starting point on
 // an existing route, or use its current pose if the cell was retained.
 export const streetLifeStarts:Record<MovingLife,{cell:string;x:number;z:number}>={
  dog:{cell:'-3_-4',x:-99.81912,z:-142.52393},
  jogger:{cell:'2_-1',x:93.01,z:-24.79},
  cycle:{cell:'1_-1',x:43.23,z:-2.78},
+ courier:{cell:'1_-1',x:70.577,z:-13.155},
  emergency:{cell:'4_4',x:161.81,z:164.73},
  fox:{cell:'-2_0',x:-58.31,z:23.08},
  boat:{cell:'3_4',x:116.25,z:183.96},
@@ -217,6 +218,13 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
   if(kind==='picnic'){
    const groups=Object.values(picnicSites).flat().map(([x,z])=>new THREE.Vector3(x,0,z))
    return groups.sort((a,b)=>a.distanceToSquared(near)-b.distanceToSquared(near))[0]??null
+  }
+  if(kind==='reader'){
+   // From the overview, start on a checked Highbury bench.
+   const seats=Array.from(loaded.values()).flatMap(({tile})=>tile.root.visible?tile.readerSeats:[])
+   const distance=({x,z}:typeof seats[number])=>(x-near.x)**2+(z-near.z)**2
+   const seat=seats.sort((a,b)=>distance(a)-distance(b))[0]
+   return seat?new THREE.Vector3(seat.x,0,seat.z):new THREE.Vector3(102.6435,0,-24.65436)
   }
   let best=Infinity
   for(const [cell,{tile}] of loaded){

@@ -51,6 +51,27 @@ const blankets=['#ad5252','#4f8295','#d49243','#668d78']
 const tops=['#e5b651','#587ca6','#408682','#cb6c56','#ece2cd']
 const faces=['#b67b53','#dfb186','#8d5c45','#edbf99']
 
+/** The bench faces local -X. Keep the shoes and book inside its checked footprint. */
+export function addBenchReader({x,z,heading}:{x:number;z:number;heading:number},paint:PaintBox){
+ const angle=heading+Math.PI/2,c=Math.cos(angle),s=Math.sin(angle)
+ const seed=Math.abs(Math.round(x*1231+z*1979)),offset=seed%2?.032:-.032
+ const coat=tops[seed%tops.length],skin=faces[(seed>>>4)%faces.length]
+ function box(colour:string,u:number,y:number,v:number,w:number,h:number,d:number,pitch=0){
+  paint(colour,x+c*u+s*(v+offset),y,z-s*u+c*(v+offset),w,h,d,angle,pitch)
+ }
+ box('#364555',-.011,.056,0,.044,.016,.035)
+ for(const side of [-1,1]){
+  box('#364555',-.03,.03,side*.011,.014,.044,.014)
+  box('#eee2c9',-.034,.006,side*.011,.021,.011,.015)
+  box(coat,-.016,.084,side*.022,.037,.013,.012,.52)
+ }
+ box(coat,.001,.085,0,.027,.048,.037,.15)
+ box(skin,-.007,.119,0,.021,.023,.022,.25)
+ box(seed%3?'#49342d':'#bca088',-.004,.129,0,.024,.013,.024,.25)
+ box('#ae5042',-.033,.08,0,.024,.005,.044,-.59)
+ for(const side of [-1,1])box('#fcf4dc',-.031,.083,side*.01,.022,.003,.019,-.59)
+}
+
 /** Shared painted boxes, with no extra scene objects or animation clock. */
 export function addParkPicnics(parkId:number|string,paint:PaintBox){
  for(const [x,z] of picnicSites[parkId]??[]){

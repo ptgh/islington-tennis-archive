@@ -106,7 +106,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     try { draw() } finally { placement = previous }
   }
   const matches: RallyCourt[] = []
-  const boardFrames: THREE.Matrix4[] = []
+  const boardFrames: {placement:THREE.Matrix4;centre:number}[] = []
   const grassColours = new Set(['#a4bd8b', '#a9bd90', '#8eac70', '#95b579', '#668e4d', '#6d9653', '#739b57', '#2f6948', '#3b6e4b'])
   const pavingColours = new Set(['#d6d5bf', '#dcdac4', '#d8d4be', '#ddd7c4', '#ded9c6'])
   const material = (colour: string) => {
@@ -366,7 +366,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
         // A matching cabinet opposite each clock counts the illustrated rally.
         place(cx+side*(fenceX-2.35),cz+side*(fenceZ-.1),side>0?Math.PI:0,1,()=>{
           prop(clockCase,0,.185,0)
-          boardFrames.push(placement.clone())
+          boardFrames.push({placement:placement.clone(),centre:fenceX-2.35})
         })
         for(const half of [-1,1]){
           padRun(cx+side*fenceX,cz+half*(fenceZ+1.1)/2,0,fenceZ-1.1)
@@ -882,12 +882,13 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         const point = mappedCourtPosition(activeId,selectedCourt.current)
         const projected = new THREE.Vector3(point.x,0,point.z).project(camera)
         const x = (projected.x + 1) * element.clientWidth / 2
-        // On show courts clear the crew behind the far baseline as well as the lines.
-        const clearance = world.showCourts.some(p => Math.hypot(p.x-point.x,p.z-point.z) < 1) ? 17 : 14
+        // The fixed-size pin needs more clearance over the end panels at phone scale.
+        const narrow = element.clientWidth <= 520
+        const clearance = world.showCourts.some(p => Math.hypot(p.x-point.x,p.z-point.z) < 1) ? (narrow ? 19 : 17.5) : 14
         const y = (1 - projected.y) * element.clientHeight / 2 - clearance * camera.zoom * element.clientHeight / viewSpan - 10
         // On phones the two control groups share the top row. Let the
         // label disappear before the text slides underneath them at zoom.
-        const minLabelY = element.clientWidth <= 520 ? 92 : 38
+        const minLabelY = narrow ? 92 : 38
         label.style.display = Math.abs(projected.z)<1 && x>35 && x<element.clientWidth-35 && y>minLabelY && y<element.clientHeight-45 ? '' : 'none'
         label.style.transform = `translate3d(${x}px,${y}px,0)`
         label.style.setProperty('--label-x',`${x}px`)

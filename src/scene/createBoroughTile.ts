@@ -1,5 +1,5 @@
 import {avenueTreeSites,benchSites,busStopSites} from './boroughFurniture.ts'
-import {addParkPicnics} from './parkPicnics.ts'
+import {addBenchReader,addParkPicnics} from './parkPicnics.ts'
 import {bayCornersFit,createDormer,createFlowerBorder,createGardenIron,createGardenTable,createGardenWall,createMapBay,createMapBench,createMapBusStop,createMapDoorcase,createMapKerb,createMapPot,createMapStem,createMapSurround,createMapWindow,createRoofExtractor,createRooflight,createLandmarkDetails,createCanalDetails,createParkDetails,createRailwayDetails,createStationFront} from './mapFurniture.ts'
 import {canalSites} from './canalDetails.ts'
 import parkSites from './borough-park-details.json' with {type:'json'}
@@ -260,11 +260,15 @@ export function createBoroughMaterials() {
  }
  treeShade.customProgramCacheKey=()=>'borough-tree-shade-v3'
  const box=new THREE.BoxGeometry(1,1,1),circle=new THREE.CircleGeometry(.5,12);circle.rotateX(-Math.PI/2)
+ // Road and paving undersides are buried. Keep all four exposed edges.
+ const slab=box.clone()
+ slab.clearGroups()
+ slab.setIndex(Array.from(box.index!.array).filter(i=>box.getAttribute('normal').getY(i)>=0))
  // The pilot's shared wall material uses vertex tinting. Neutral box colours
  // keep its instanced parapets/chimneys consistent with the merged facades.
  box.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(box.getAttribute('position').count*3).fill(1),3))
  return {railwayDetails,landmarkDetails,parkDetails,canalDetails,busStop,bench,windowFrame,highbury,stationFront,stationSigns,overgroundOrange,stationBrick,londonBrick,londonRoof,terracotta,liftRed,bronze,weatheringSteel,streetSigns,finishes,brick,roofs,flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water,box,circle,lifeAssets,
- animateSurfaces,treeShade,bay,plane,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,extractor,surround,dormer,flowers,detailPaint,
+ animateSurfaces,treeShade,bay,plane,slab,masonry,pots,gardenTable,gardenWall,stem,kerb,doorcase,paint,iron,rooflight,extractor,surround,dormer,flowers,detailPaint,
  setNight(night:boolean){
   // Keep the routes through dark parks legible without lighting the turf.
   treeShade.color.set(night?'#040804':'#182317')
@@ -287,7 +291,7 @@ export function createBoroughMaterials() {
   for(const g of Object.values(landmarkDetails))g.dispose()
   for(const m of [treeShade,...stationSigns.values(),overgroundOrange,stationBrick,londonBrick,londonRoof,terracotta,liftRed,bronze,weatheringSteel,...streetSigns.values(),...brick,...roofs,...flatRoofs,concrete,glass,paving,parkPath,road,railBallast,trim,fineTrim,stone,door,trunk,metal,white,stopRed,water])m.dispose()
   for(const material of [...streetSigns.values(),...stationSigns.values()])material.map?.dispose()
-  box.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()
+  box.dispose();slab.dispose();circle.dispose();bench.dispose();windowFrame.dispose();highbury.dispose();finishes.dispose();lifeAssets.dispose()
  }}
 }
 export type BoroughMaterials=ReturnType<typeof createBoroughMaterials>
@@ -396,6 +400,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   car(colour,-.012,.134,0,.011,.048,.154)
  }
  const benches=benchSites(data),stops=busStopSites(data,cellId)
+ const readerSeats=benches.filter(({park,x,z})=>park||houseSeed(Math.round(x*1000)^Math.round(z*1000))%5===0)
+  .sort((a,b)=>Number(b.park)-Number(a.park)).slice(0,3)
  // The Blender seat faces local -X. Align it to the original +Z path normal.
  const benchMatrices=benches.map(site=>new THREE.Matrix4().makeRotationY(site.heading+Math.PI/2)
   .scale(new THREE.Vector3(.1,.1,.1)).setPosition(site.x,0,site.z))
@@ -860,6 +866,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  }
  const lawnTints:THREE.Color[]=[]
  const gardens=cellId?(gardenSites as Record<string,number[][]>)[cellId]??[]:[]
+ let dryingLines=0
  if(plots.length||fronts.length||yards.length){
   const houses=new Map(data.buildings.map(f=>[f.id,f]))
   const greens=['#f0ede2','#e6ece1','#fbf4e6','#eeeffd'].map(hex=>new THREE.Color(hex).multiplyScalar(1.19))
@@ -902,6 +909,25 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      plantShrub(x,-.006,z,r,angle,houseSeed(seed+i))
      part(materials.treeShade,x,-.002,z,r*2.6,1,r*2.6,0,caps)
      borderPlanting++
+    }
+   }else if(dryingLines<3&&run>.84&&width>.46&&(seed>>>7)%3===0){
+    // Peg a few shirts and towels across open rear gardens, beyond the patio.
+    const x=cx+nx*.06,z=cz+nz*.06
+    if(!gardens.some(([gx,gz])=>Math.hypot(x-gx,z-gz)<.56)&&
+       !trees.some(t=>Math.hypot(x-t.points[0][0],z-t.points[0][1])<.36)){
+     const peg=(colour:string,u:number,y:number,w:number,h:number,d:number,tilt=0)=>
+      paintBox(colour,x+nz*u,y,z-nx*u,w,h,d,angle,tilt)
+     for(const side of [-1,1]){
+      peg('#886c48',side*.14,.087,.009,.184,.009)
+      peg('#514737',side*.07,.162,.142,.003,.003,side*.09)
+     }
+     peg('#faf2df',-.089,.126,.068,.081,.006,-.09)
+     const cotton=['#e68d74','#78b5c3','#edbc66'][(seed>>>11)%3]
+     peg(cotton,0,.129,.05,.058,.008)
+     peg(cotton,0,.148,.079,.018,.009)
+     peg('#92aecb',.086,.117,.058,.098,.006,.09)
+     peg('#f9f3dd',.089,.081,.058,.009,.007,.09)
+     dryingLines++
     }
    }
    if(id%4===0){
@@ -1152,10 +1178,12 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // Put the daylight visitors last so dusk only shortens the existing draw.
  const permanent=paintTints.length
  for(const green of data.parks)addParkPicnics(green.id,paintBox)
+ for(const seat of readerSeats)addBenchReader(seat,paintBox)
  const painted=paintedBoxes(instances),dayCount=painted?.count??0
- const picnicParts=paintTints.length-permanent
+ const daylightParts=paintTints.length-permanent
  yield
  const shapes=new Map<THREE.Material,THREE.BufferGeometry>([
+  [road,materials.slab],[parkPath,materials.slab],[paving,materials.slab],
   [materials.extractor.material,materials.extractor.geometry],
   [materials.rooflight.material,materials.rooflight.geometry],[materials.iron.material,materials.iron.geometry],
   [kerb.material,kerb.geometry],[materials.stationFront.material,materials.stationFront.geometry],
@@ -1188,10 +1216,10 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,workVans,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
+  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,workVans,dryingLines,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)
-  if(painted)painted.count=value?dayCount-picnicParts:dayCount
+  if(painted)painted.count=value?dayCount-daylightParts:dayCount
  }
- return {root,life,setNight,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
+ return {root,life,readerSeats,setNight,setFineDetail(show:boolean){for(const mesh of fineMeshes)mesh.visible=show},destinationAt:(x:number,z:number,park:boolean)=>destinationFeature(data,x,z,park),dispose(){life.dispose();owned.forEach(g=>g.dispose());root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose()})}}
 }

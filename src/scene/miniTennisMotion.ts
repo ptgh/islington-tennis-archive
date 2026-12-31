@@ -73,9 +73,9 @@ export function returnPreparation(until:number,age:number,missed:number) {
   return entry*(1-smoothstep(until,.17,.46))*(1-smoothstep(-until,.06,.26))*(1-smoothstep(missed,0,.21))
 }
 
-// Ease the frame down with the wrist, starting and ending at rest.
-function dipArc(drive:number) {
-  const arc=4*drive*(1-drive)
+// An out-and-back movement that starts and ends at rest.
+function strokeArc(t:number) {
+  const arc=4*t*(1-t)
   return arc*arc
 }
 
@@ -87,16 +87,19 @@ export function groundSet(stroke:string|undefined,height:number,prepare:number,d
   if(stroke==='slice')return MathUtils.clamp(height+.36,.64,1.26)
   const spin=stroke==='topspin'||stroke==='lob'
   const set=MathUtils.clamp(height-(spin?.19:.12),.39,.94)
-  return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*dipArc(drive)
+  return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*strokeArc(drive)
 }
 
 // Step towards a soft ball with the opposite foot. Stay flexed through
 // contact, then release the weight as the racquet finishes out in front.
-export function touchStep(drop:boolean,prepare:number,meet:number,finish:number) {
+export function touchStep(drop:boolean,prepare:number,meet:number,finish:number,height=.68) {
   const loaded=Math.max(prepare,meet+.72*finish)
   return {
     advance:(drop?.081:.075)*loaded,
-    bend:(drop?.063:.068)*(meet+.64*finish)
+    bend:(drop?.063:.068)*(meet+.64*finish),
+    // Keep the knee and lead shoe under a low pickup until the
+    // racquet starts coming back. A high cut can recover straight away.
+    support:.68*finish*(1-smoothstep(height,.19,.68))
   }
 }
 
@@ -128,7 +131,7 @@ export function volleySet(height:number,prepare:number,meet:number,finish:number
 // Drop the head below the hands into the forward swing. Keep the dip
 // small on low pickups, returning to the contact angle at full speed.
 export function topspinDip(drive:number,height:number) {
-  return .2*dipArc(drive)*smoothstep(height,.2,.58)
+  return .2*strokeArc(drive)*smoothstep(height,.2,.58)
 }
 
 // Open the upper hand away from the shaft before withdrawing across the
@@ -208,7 +211,10 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // wrist has the rest of the cut to roll back to the ready bevel.
   const recover=serving?serveRecovery:drop?.42:punch?.58:lob?.35:stroke==='slice'?.225:driveRecovery
   const weight=swing<0?0:1-smoothstep(swing,.35+duration*recover,drop?.98:1)
-  return {finish,through:smoothstep(finish,0,1),weight,duration}
+  // Ease the shoulder and strings towards the outgoing line without
+  // adding sideways speed at impact. Keep the turn short on a block.
+  const steer=weight*strokeArc(finish)*(punch?.6:1)
+  return {finish,through:smoothstep(finish,0,1),weight,duration,steer}
 }
 
 // Bring the frame up before the optional power tap. Reserve the last

@@ -695,7 +695,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const selected=incoming && !state.queuedHit?person.shot:person.stroke
       const volley=incoming && (b.volley||plan?.volley)
       const stroke=volley?(plan?.volley && selected==='drive' && plan.z>1.75?'smash':'volley'):selected
-      const {weight:swing,finish:finishTime,through,duration:followTime}=strokeTiming(person.swing,stroke,person.serving)
+      const {weight:swing,finish:finishTime,through,duration:followTime,steer:turnWeight}=strokeTiming(person.swing,stroke,person.serving)
       // Take the contact in the player's frame once. Sprinting across
       // the old contact point mustn't switch wings mid-follow-through.
       if(swing && person.contact && contact!==person.contact){
@@ -749,13 +749,15 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const finish=swing*through
       const soft=slice||stroke==='drop'
       const ground=!overhead && (stroke==='drive'||stroke==='topspin')
-      const approach=ground || lob ? driveStep(prepare,meet,finish) : soft ? touchStep(stroke==='drop',prepare,meet,finish) : null
+      const softStep=soft ? touchStep(stroke==='drop',prepare,meet,finish,target.y) : null
+      const approach=ground || lob ? driveStep(prepare,meet,finish) : softStep
+      const lowFinish=softStep?.support??0
       const stepIn=net ? .095*Math.max(prepare,swing*(1-smoothstep(finishTime,.45,1))) : approach?.advance??0
       const lift=serve ? serve.lift/size : smash ? smash.lift*smashWeight/size : meet*T.MathUtils.clamp((target.y-1.52)*.54,0,.205)
       // Get down to low groundstrokes during the turn. Waiting until the
       // strings reach the ball leaves no time for the knees to extend.
       const block=stroke==='volley'?volleySet(target.y,prepare,meet,finish):null
-      const low=block?.bend??(meet+(overhead?0:.68*wind))*(1-smoothstep(target.y,.19,.68))
+      const low=block?.bend??((meet+(overhead?0:.68*wind))*(1-smoothstep(target.y,.19,.68))+lowFinish)
       // Stagger the server's feet. The receiver waits with knees flexed
       // and a hand on the throat until committing to a side.
       const stance=service?1-toss:0
@@ -767,7 +769,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Walking between points uses a separate gait. Never pass a
       // walking shoe or a rotated position back to the rally solver.
       const stride=steps(state.time,lateral*state.who[i].y*p.y/size,s*state.who[i].x*p.x/size,
-        person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet)),plant,stepIn,brace)
+        person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet+lowFinish)),plant,stepIn,brace)
       const {turn,pace:running,step}=pose?{turn:0,pace:0,step:0}:stride
       const feet=pose?stride.feet.map(shoe=>({...shoe})):stride.feet
       // The site projects the two court axes at different scales. Count
@@ -808,7 +810,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // The recorded destination stays fixed even if the next aim changes.
       const line=hit && b.land && contact ? T.MathUtils.clamp(
         lateral*(b.land.y-contact.y)*p.y/Math.max(1,Math.abs(b.land.x-contact.x)*p.x),-.55,.55) : 0
-      const steer=line*swing*Math.sin(Math.PI*finishTime)
+      const steer=line*turnWeight
       const compact=stroke==='volley'||stroke==='drop'
       const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish)
       const coil=service?.121*wind*(1-(serve?.toe??0)):(lob?.112:.082)*wind

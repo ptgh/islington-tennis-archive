@@ -565,6 +565,21 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   for(let i=0;i<shrubs[0].count;i++){shrubs[0].getColorAt(i,tint);tints.add(tint.getHex())}
   assert.ok(tints.size>=7,'mixed planting shares one draw')
   const rearPlots=plots.filter(p=>!p[3]).map(([id,edge,depth])=>terraceLawn(plotsByHouse.get(id)!,edge,depth)!)
+  const furniture=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint&&o.visible) as THREE.InstancedMesh
+  let posts=0
+  for(let i=0;i<furniture.count;i++){
+   furniture.getColorAt(i,tint)
+   if(tint.getHex()!==0x886c48)continue
+   furniture.getMatrixAt(i,panel)
+   const {x,z}=new THREE.Vector3().setFromMatrixPosition(panel)
+   assert.ok(rearPlots.some(p=>{
+    const u=(x-p.x)*p.nz-(z-p.z)*p.nx,v=(x-p.x)*p.nx+(z-p.z)*p.nz
+    return Math.abs(u)<p.width/2-.08&&v+p.depth/2>.3&&v<p.depth/2-.08
+   }),'line post stays inside the rear lawn beyond the patio')
+   posts++
+  }
+  assert.ok(posts>0&&posts<=6)
+  assert.equal(posts,tile.root.userData.coverage.dryingLines*2)
   for(let i=0;i<borderPlanting+frontPlanting;i++){
    shrubs[0].getMatrixAt(i,panel)
    const {x,z}=new THREE.Vector3().setFromMatrixPosition(panel)

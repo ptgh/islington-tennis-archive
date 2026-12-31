@@ -6,6 +6,7 @@ import {
 } from '../scene/mapFurniture.ts'
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows.ts'
 import { createClubPennants } from '../scene/clubPennants.ts'
+import { clubNameplate } from '../scene/clubRallyBoards.ts'
 import { Vector3 } from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -313,6 +314,29 @@ test('club details stay within the model clearances on both courts and roofs',()
    assert.ok(5.3-b.max.x>1.1&&b.max.x-b.min.x<9.45-5.3,'entrances and adjacent boxes stay clear')
   }finally{pad.dispose();box.dispose()}
  }
+})
+
+test('club lettering centres between both baseline attendants above the pad base',()=>{
+  for(const [club,stops] of [['wimbledon',['centre','number-one','number-two','number-three']],['queens',['arena']]] as const){
+    const pad=createCourtPad(club)
+    pad.computeBoundingBox()
+    try {
+      for(const stop of stops){
+        const court=mappedCourtPosition(club,stop)
+        assert.ok('width' in court)
+        const centre=court.width/1.76+4.8-2.35
+        const panel=clubNameplate(centre)
+        try {
+          panel.computeBoundingBox()
+          const {min,max}=panel.boundingBox!
+          assert.ok(Math.abs((min.x+max.x)/2-centre)<1e-5)
+          assert.ok(min.x>1.55 && max.x-centre<court.width/2-.38-.45)
+          assert.ok(min.y>.18+.147 && max.y<.18+1.268)
+          assert.ok(.1+min.z>pad.boundingBox!.max.x)
+        } finally {panel.dispose()}
+      }
+    } finally {pad.dispose()}
+  }
 })
 
 test('show court parasols and planters fit the apron with a clear path beside the net',()=>{

@@ -444,7 +444,7 @@ export default function App() {
               return true;
             }
             setLightingTime(null);setNight(kind==='fox');
-            if(kind!=='picnic')setMotionRunning(true);
+            if(kind!=='picnic'&&kind!=='reader')setMotionRunning(true);
             locateMap(point.lat,point.lng,60);
             setLocatedPlace({...point,name:kind==='fox'?'Fox habitat':label,wildlife:true});
             return true;

@@ -7,10 +7,10 @@ import {avenueTreeSites,benchSites} from '../scene/boroughFurniture.ts'
 import {boroughRoadProfile} from '../scene/boroughStreetEdges.ts'
 import parkDetails from '../scene/borough-park-details.json' with {type:'json'}
 import borders from '../scene/borough-borders.json' with {type:'json'}
-import {addParkPicnics,picnicSites} from '../scene/parkPicnics.ts'
+import {addBenchReader,addParkPicnics,picnicSites} from '../scene/parkPicnics.ts'
 import {createBoroughMaterials,createBoroughTile} from '../scene/createBoroughTile.ts'
 
-test('night hides only the picnic groups in the shared Highbury street furniture draw',()=>{
+test('night hides only the picnic groups and readers in the shared Highbury street furniture draw',()=>{
  const {id,url}=boroughGeography.cells.find(c=>c.id==='2_0')!
  const data=JSON.parse(fs.readFileSync('public/'+url,'utf8')) as BoroughCell
  const materials=createBoroughMaterials(),tile=createBoroughTile(data,materials,undefined,id)
@@ -18,11 +18,24 @@ test('night hides only the picnic groups in the shared Highbury street furniture
   const mesh=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint&&o.visible) as THREE.InstancedMesh
   let picnicParts=0
   for(const park of data.parks)addParkPicnics(park.id,()=>picnicParts++)
+  const benches=benchSites(data)
+  assert.ok(tile.readerSeats.length>0&&tile.readerSeats.length<=3)
+  let readerParts=0
+  for(const seat of tile.readerSeats){
+   assert.ok(benches.some(b=>b.x===seat.x&&b.z===seat.z&&b.heading===seat.heading))
+   addBenchReader(seat,(_,x,y,z,w,h,d,angle,pitch=0)=>{
+    const u=(x-seat.x)*Math.cos(angle)-(z-seat.z)*Math.sin(angle)
+    const v=(x-seat.x)*Math.sin(angle)+(z-seat.z)*Math.cos(angle)
+    assert.ok(Math.abs(u)+(w*Math.abs(Math.cos(pitch))+h*Math.abs(Math.sin(pitch)))/2<=.045)
+    assert.ok(Math.abs(v)+d/2<=.105&&y>0&&y<.15)
+    readerParts++
+   })
+  }
   const count=mesh.count
-  assert.ok(count>picnicParts&&picnicParts>0)
+  assert.ok(count>picnicParts+readerParts&&picnicParts>0&&readerParts>0)
   tile.setNight(true)
   tile.setNight(true)
-  assert.equal(mesh.count,count-picnicParts)
+  assert.equal(mesh.count,count-picnicParts-readerParts)
   tile.setNight(false)
   assert.equal(mesh.count,count)
  }finally{tile.dispose();materials.dispose()}
