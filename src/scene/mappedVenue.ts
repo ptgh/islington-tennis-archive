@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { connectAccessPaths, connectedWalkRoutes, crossingSegments } from './accessPaths.ts'
-import { streetEdgePieces } from './streetNetwork.ts'
+import { streetEdgePieces, type StreetSegment } from './streetNetwork.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import geography from '../data/iconic-geography.json' with { type: 'json' }
 import { cloneArchitecturalFinish } from './miniatureMaterials.ts'
@@ -23,6 +23,8 @@ export type VenuePrimitives = {
   pathJoin: (x:number,z:number,width:number,colour?:string)=>void
   place: (x:number,z:number,angle:number,scale:number,draw:()=>void)=>void
   tree: (x:number,z:number,size:number,shade:string)=>void
+  windowBox: (sill:number)=>void
+  parkBenchPair: (x:number,z:number,angle:number)=>void
   parkedCar: (colour:string,variation:number)=>void
   court: (x:number,z:number,width?:number,depth?:number,apron?:number,surface?:ClubCourtSurface)=>void
   extractor: (x:number,y:number,z:number)=>void
@@ -84,6 +86,23 @@ export function courtPlantingClearance(id:number,b:ReturnType<typeof footprint>)
     return Math.abs(x*c-z*s)>=hx+r||Math.abs(x*s+z*c)>=hz+r
   }
 }
+/** Return along the other side of the same straight path. The visitor
+ * animation closes each walk, so both turns must also fit on the paving. */
+export function visitorCircuit(road:StreetSegment,side:-1|0|1,streets:StreetSegment[],boundaries:StreetSegment[]){
+  const offset=(road.width/2+1)*side
+  const {a,b}=road,length=Math.hypot(b[0]-a[0],b[1]-a[1])
+  if(length<26)return
+  const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length
+  const at=(d:number,r=0)=>[a[0]+d*dx-(offset+r)*dz,a[1]+d*dz+(offset+r)*dx]
+  const from=Math.max(5,length/2-24),to=length-from
+  const p=at(from),q=at(to)
+  // A single unbroken strip must clear side streets and protected edges.
+  const clear=(edges:StreetSegment[])=>streetEdgePieces(p,q,edges,.95)
+    .some(([u,v])=>Math.hypot(u[0]-v[0],u[1]-v[1])>=to-from-.01)
+  if(!clear(streets.filter(s=>s!==road))||!clear(boundaries))return
+  return {p,q,dx,dz,points:[at(from,.36),at(to,.36),at(to,-.36),at(from,-.36)]}
+}
+
 const random=(n:number)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)}
 const paint=['#b39a79','#c7b090','#b0876e','#d1bba0','#ad8269','#c4ad90','#9e775f']
 const roofs=['#7c8983','#6b7a74','#87918a','#74807b']
@@ -154,6 +173,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
   for(const part of railway.sleepers)place(part.x,part.z,part.angle,1,()=>box(0,.135,0,RAIL_SLEEPER_LENGTH,.12,2.6,'#746b51',false))
   for(const part of railway.rails)place(part.x,part.z,part.angle,1,()=>box(0,.255,0,part.length,.13,.075,'#3f5b49',false))
   const roadSegments:{a:Point;b:Point;width:number;path:boolean}[]=[]
+  const visitorStreets:typeof roadSegments=[]
   for(const f of roads) {
     if(f.tags.area==='yes') { shape(f.points,.01,mat('#c7c5b0','paving')); continue }
     const path=['footway','path','pedestrian','cycleway'].includes(f.tags.highway)
@@ -163,7 +183,9 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
       const a=f.points[i-1],b=f.points[i]
       segment(a,b,width+(path?.3:3.6),.01,path?pathColour:'#ccc5b0')
       if(!path)segment(a,b,width,.065,'#85897e')
-      roadSegments.push({a,b,width,path})
+      const road={a,b,width,path}
+      roadSegments.push(road)
+      if(['footway','path','pedestrian','residential','tertiary','secondary'].includes(f.tags.highway)&&Math.hypot(b[0]-a[0],b[1]-a[1])>=26)visitorStreets.push(road)
     }
     if(path)for(let i=1;i<f.points.length-1;i++){
       const a=f.points[i-1],p=f.points[i],b=f.points[i+1],first=Math.hypot(p[0]-a[0],p[1]-a[1]),last=Math.hypot(b[0]-p[0],b[1]-p[1])
@@ -221,6 +243,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
       }
     }
   }
+  const windows:{x:number;z:number;angle:number;sill:number}[]=[]
   // Real building footprints, individually detailed with the same sash windows,
   // stone cornices, dormers and chimney pots as the Highbury miniature.
   for(const f of buildings) {
@@ -230,6 +253,7 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     const inVenue=withinVenue([b.x,b.z])
     const floors=Math.min(6,Math.max(1,Number(f.tags['building:levels'])||(f.tags.building==='apartments'?4:inVenue?2:id==='queens'?3:2)))
     const height=Math.min(24,Number.parseFloat(f.tags.height)||floors*2.8)
+    const residential=!inVenue&&['house','apartments','terrace','residential','semidetached_house'].includes(f.tags.building)
     const clubhouse=id==='queens' && f.id===698577941
     // Clubhouse colours and balcony detail reference the club's own About photograph:
     // https://www.queensclub.co.uk/About_the_Club.aspx
@@ -333,7 +357,9 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
           if(door)api.doorway(clubhouse?'#25395b':['#344c44','#3b504f','#724740'][Math.abs(f.id+Math.floor(j/3))%3])
           for(let level=door?1:0;level<floors;level++){
             const hood=clubhouse||(level===0&&f.id%3===0)
-            api.sash((level+.535)*storey,1.02,Math.min(1.35,storey*.46),hood)
+            const y=(level+.535)*storey,h=Math.min(1.35,storey*.46)
+            api.sash(y,1.02,h,hood)
+            if(residential&&level===1&&j%3===1&&storey>=2.5)windows.push({x,z,angle:outward,sill:y-h*.52})
           }
         })
       }
@@ -405,6 +431,16 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
         }
       })
     }
+  }
+  // Pick first-floor sashes facing a street, nearest the centre of the view.
+  const streets=carriageways.filter(s=>s.width>=5.5)
+  let boxes=0
+  for(const {x,z,angle,sill} of windows.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z))){
+    const nx=Math.sin(angle),nz=Math.cos(angle),front=[x+10*nx,z+10*nz]
+    if(!streets.some(s=>distance(front,s.a,s.b)<6))continue
+    if(buildings.some(f=>inside([x+nx*.6,z+nz*.6],f.points)))continue
+    place(x,z,angle,1,()=>api.windowBox(sill))
+    if(++boxes===32)break
   }
   // Courts use mapped playing rectangles, including their actual orientation.
   const courtById=new Map<number,ReturnType<typeof footprint>>()
@@ -536,13 +572,52 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
       })
     }
   }
+  // Keep the original walks inside the grounds. Add at most eight short
+  // neighbourhood walks to the same visitor batch and motion clock.
+  const walks=connectedWalkRoutes([...access.paths,...access.links])
+  const boundaries=[...barriers,...buildings,...obstacles].flatMap(f=>edges(f.points))
+  for(const ring of outlines)boundaries.push(...edges(ring))
+  for(const way of data.railways)for(const edge of edges(way.points))boundaries.push({...edge,width:3.4})
+  const stops:Point[]=[]
+  const candidates=visitorStreets.map(road=>{
+    const {a,b}=road,mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]
+    const park=road.path&&green.some(f=>inside(mid,f.points))
+    return {road,priority:Math.hypot(...mid)-(park?130:0)}
+  }).sort((a,b)=>a.priority-b.priority)
+  for(const path of [true,false]){
+    let count=0
+    for(const {road} of candidates.filter(c=>c.road.path===path).slice(0,52)){
+      if(count===4)break
+      // Use the pavement opposite the lamp posts and parked cars.
+      const pavement=path?0:roadSegments.indexOf(road)%2?-1:1
+      const walk=visitorCircuit(road,pavement,roadSegments,boundaries)
+      if(!walk)continue
+      const {p,q,dx,dz,points}=walk,mid=[(p[0]+q[0])/2,(p[1]+q[1])/2]
+      if(withinVenue(mid)||stops.some(s=>Math.hypot(s[0]-mid[0],s[1]-mid[1])<56)||
+        trees.some(t=>distance(t,p,q)<1.25)||lampSites.some(l=>distance([l.x,l.z],p,q)<1.1)||
+        buildings.some(f=>inside(mid,f.points))||obstacles.some(f=>inside(mid,f.points))||
+        !courtChecks.every(check=>check(mid,Math.hypot(q[0]-p[0],q[1]-p[1])/2+1)))continue
+      stops.push(mid);walks.push(points);count++
+      if(!path)continue
+      // Check the two benches and the raised bed between them independently.
+      for(const side of [-1,1]){
+        const x=mid[0]-dz*side*3.1,z=mid[1]+dx*side*3.1
+        if([-3,0,3].some(d=>{
+          const u=x+dx*d,v=z+dz*d
+          return withinVenue([u,v])||furnitureBlocked(u,v,1.4)||borders.some(b=>Math.hypot(b.x-u,b.z-v)<3.8)
+        }))continue
+        api.parkBenchPair(x,z,Math.atan2(-dx*side,-dz*side))
+        break
+      }
+    }
+  }
   // Merge irregular ground/building meshes by material; facade details remain instanced.
   for(const [m,geometries] of geometryBatches) {
     const merged=mergeGeometries(geometries,false)
     geometries.forEach(g=>g.dispose())
     if(merged){const mesh=new THREE.Mesh(merged,m);mesh.castShadow=Boolean(m.userData.castsShadow);mesh.receiveShadow=true;scene.add(mesh)}
   }
-  const paths=connectedWalkRoutes([...access.paths,...access.links]).map(route=>route.map(([x,z])=>new THREE.Vector3(x,0,z)))
+  const paths=walks.map(route=>route.map(([x,z])=>new THREE.Vector3(x,0,z)))
 
   return {paths,lampSites,accessLinkCount:access.links.length,animateWater:water?.animate}
 }

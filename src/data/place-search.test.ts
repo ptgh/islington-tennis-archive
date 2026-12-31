@@ -43,8 +43,8 @@ test('station search recognises station suffixes and matches named lines to enti
 });
 
 test('Street life is searchable without mixing miniatures into real place records', () => {
-  assert.equal(searchStreetLife('Street life').length,7);
-  for (const [query,kind] of [['running','jogger'],['picnics','picnic'],['BIKES','cycle'],['narrow-boat','boat'],['fire engine','emergency'],['fox','fox'],['train','train']]) {
+  assert.equal(searchStreetLife('Street life').length,8);
+  for (const [query,kind] of [['running','jogger'],['dogs','dog'],['dog walkers','dog'],['picnics','picnic'],['BIKES','cycle'],['narrow-boat','boat'],['fire engine','emergency'],['fox','fox'],['train','train']]) {
     assert.deepEqual(searchStreetLife(query).map(row=>row[0]),[kind]);
   }
   assert.deepEqual(searchStreetLife('Highbury Fields'),[]);

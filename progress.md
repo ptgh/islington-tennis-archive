@@ -506,3 +506,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Added rolling axles and paint variations to traffic, plus illustrated outdoor tables at Wimbledon and Queen’s. Checked pause and resume and kept both clubs’ furniture clear of mapped paths.
 - Street life now follows the selected instance by cell and batch, without holding on to evicted geometry. Scene searches also recognise terms such as “bikes” and “narrow boat”. Checked all seven arrivals in desktop Chromium and emulated WebKit, including a moving jogger label and a stationary picnic label. Checked keyboard focus, search, short landscape and all five hub tabs.
 - All 635 tests and the production build passed. All nine ordered play scenarios passed with a fixed morning start. A run starting in the afternoon had crossed into the in-game evening before the daytime squirrel check.
+
+### Park walks, street windows and volley footwork
+
+- Added dogs on checked paths with their walkers and a Places shortcut to follow them. Checked all eight Street life choices on mobile WebKit. Window boxes face mapped streets, partial blinds respond to room lighting and small drifts of flowers fade out on park lawns with distance.
+- Both Atlas clubs gained neighbourhood walks, planting and benches. The taller phone directory keeps the same filters and scroll surface across all five sections. Court detail keeps the original height.
+- Smoothed the extended foot on the first diagonal step back. Compared 92 returns over 11,748 frames with d565d9a. Ball motion, targets, player coordinates and score matched. The standalone game client reached a rally with a keyboard serve.
+- Built all 300 map cells locally. Found 3,229 window boxes across 224 cells and 27 dogs in 19 parks. The Highbury pilot used 687,916 triangles and 70 draws. Chromium and WebKit checks covered expanding and restoring the directory, filters, court details and rotation.
+- All 640 automated tests, the production build and nine ordered 3D tennis scenarios passed. Phone checks used browser emulation.

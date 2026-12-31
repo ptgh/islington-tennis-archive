@@ -192,6 +192,13 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         float curtain = (1.0 - smoothstep(curtainEdge - curtainSoftness, curtainEdge + curtainSoftness, curtainX)) * step(.48, pane) * glassVertical;
         curtain = mix(.13 * glassVertical, curtain, paneDetail);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .43, .34), curtain * .42);
+        // A partly drawn linen blind on some single sashes. Use the same
+        // room seed by day and night, and leave skylights and shop strips clear.
+        float drop = .22 + .46 * fract(pane * 13.71);
+        float blind = smoothstep(1.-drop-edgeSoftness.y, 1.-drop+edgeSoftness.y, paneLocal.y);
+        blind *= glassVertical * paneDetail * step(.77,pane) * step(glassSpan.x,1.6) * step(1.,glassSpan.y);
+        vec3 linen = mix(vec3(.52,.44,.30),vec3(.30,.42,.38),fract(pane * 21.23));
+        diffuseColor.rgb = mix(diffuseColor.rgb, linen, blind * .68);
         // The masonry shades the outside of the opening, not each pane.
         // Measure in metres and soften the head shadow at oblique angles.
         vec2 revealGap = (.5 - vec2(abs(glassPanel.x),glassPanel.y)) * glassSpan;
@@ -209,11 +216,11 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         float glint=smoothstep(.32,.93,glancing+.12*pane);
         float skyline=smoothstep(-.9,-.18,skyRay.y+.32*paneLocal.y+.14*skyRay.x);
         float clearGlass=glassVertical*paneDetail*(1.-edgeShade)*(1.-curtain)*(1.-reveal);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.59,.68),clearGlass*(.045+.16*glint)*skyline);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.59,.68),clearGlass*(1.-blind)*(.045+.16*glint)*skyline);
       `).replace('#include <emissivemap_fragment>', `
         #include <emissivemap_fragment>
         float occupied = step(.60, pane);
-        float roomGlow = mix(.055, 1.0, occupied) * (1.0 - curtain * .65);
+        float roomGlow = mix(.055, 1.0, occupied) * (1.0 - curtain * .65) * (1.0 - blind * .76);
         totalEmissiveRadiance *= mix(.36, roomGlow, paneDetail);
         // Stable room temperatures. Resolve the brighter ceiling only up close.
         vec3 lampTone = mix(vec3(1.17,.89,.74), vec3(.90,1.09,1.64), fract(pane * 17.31));
@@ -221,7 +228,7 @@ function architecturalGlass(material: THREE.MeshStandardMaterial, worldScale = 1
         totalEmissiveRadiance *= mix(vec3(1.), lampTone * ceiling, occupied * glassVertical * paneDetail);
       `)
   }
-  material.customProgramCacheKey = () => `architecture-glass-v8-${worldScale}`
+  material.customProgramCacheKey = () => `architecture-glass-v9-${worldScale}`
 }
 
 function surface(size: number, pixel: (x: number, y: number) => Pixel, color = true) {
@@ -701,7 +708,19 @@ export function createMiniatureMaterials(worldScale=1) {
         diffuseColor.rgb *= 1.0+lawnBlade*.065*(1.0-smoothstep(.025,.12,lawnFilter));
         // Broader, gently uneven mowing passes on open park lawns.
         ${material===parkGrass
-          ? 'diffuseColor.rgb *= 1.0+sin(lawnRun*.84+lawnFine*.55)*.045*(1.0-smoothstep(.75,3.0,lawnFilter));'
+          ? `diffuseColor.rgb *= 1.0+sin(lawnRun*.84+lawnFine*.55)*.045*(1.0-smoothstep(.75,3.0,lawnFilter));
+             // Clumps of clover and buttercups on park grass only. Each
+             // patch fades with its projected size before it can sparkle.
+             float bloomMask = smoothstep(.60,.79,lawnFine) * (1.-smoothstep(.14,.48,lawnFilter));
+             if(bloomMask>0.){
+               vec2 cell=lawnWorld*1.75+vec2(lawnFine,lawnBroad)*3.;
+               float seed=lawnHash(floor(cell));
+               vec2 centre=.22+.56*fract(seed*vec2(19.,41.));
+               float radius=length(fract(cell)-centre);
+               float tuft=1.-smoothstep(.035,.21+.07*fract(seed*11.),radius);
+               vec3 blossom=mix(vec3(.93,.74,.24),vec3(.88,.89,.69),step(.74,seed));
+               diffuseColor.rgb=mix(diffuseColor.rgb,blossom,.78*bloomMask*tuft*step(.56,seed));
+             }`
           : 'diffuseColor.rgb *= 1.0+sin(lawnRun*1.35)*.012*(1.0-smoothstep(2.0,6.0,lawnFilter));'}
         float lawnGust=sin(dot(lawnWorld,vec2(.28,.17))-miniatureLawnTime*.9);
         diffuseColor.rgb *= 1.0+lawnGust*min(.025,miniatureLawnWind/${worldScale.toFixed(3)}*.075)*(1.0-smoothstep(2.0,8.0,lawnFilter));
@@ -710,7 +729,7 @@ export function createMiniatureMaterials(worldScale=1) {
     material.customProgramCacheKey = () => key+'-metres-blade-gust-v5-'+worldScale
   }
   mottle(grass, 'miniature-lawn-v1')
-  mottle(parkGrass, 'miniature-park-lawn-v2')
+  mottle(parkGrass, 'miniature-park-lawn-v3')
   const gravelMap = surface(128, (x, y) => {
     const grain = noise(x, y, 313) - .5
     const patches = field(x, y, 16, 317) - .5

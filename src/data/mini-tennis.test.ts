@@ -2537,6 +2537,28 @@ test('the first diagonal recovery step slows before the shoe reaches the court',
   }
 })
 
+test('the leading shoe settles gradually on a shallow diagonal back from a wide volley',()=>{
+  for(const hz of [30,60,75,90,120])for(const side of [-1,1]){
+    const step=createSteps()
+    let x=0,z=0,lastX=-side*.194,lastZ=.19,speed=0,peak=0
+    for(let j=0;j<=.26*hz;j++){
+      const t=j/hz,run=Math.min(1,Math.max(0,(t-.012)/.135))
+      x-=side*3.6*run/hz
+      z-=1.31*run/hz
+      const advance=.095*Math.min(1,Math.max(0,(.125-t)/.07))
+      const {feet}=step(t,x,z,side*advance,t<.1,advance,t<.036)
+      const foot=feet[side>0?0:1]
+      const next=hz*Math.hypot(x+foot.x-lastX,z+foot.z-lastZ)
+      if(t>.14)assert.ok((speed-next)*hz<210,'spread braking over the descent')
+      peak=Math.max(peak,next)
+      lastX=x+foot.x
+      lastZ=z+foot.z
+      speed=next
+    }
+    assert.ok(peak>6 && speed<.001,'complete the full push-off and hold the new foothold')
+  }
+})
+
 test('the first step back after a slice slows progressively on the way down',()=>{
   for(const hz of [60,75,120])for(const side of [-1,1]){
     const step=createSteps()

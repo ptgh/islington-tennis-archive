@@ -232,6 +232,22 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     transform.scale.set(1,height,1)
     instance(finish,true,geometry)
   }
+  const windowBox = (sill:number) => {
+    transform.position.set(0,sill,.405)
+    transform.rotation.set(0,0,0)
+    transform.scale.set(.30,.37,.22)
+    instance(paintKit,false,planters)
+  }
+  const parkBenchPair = (x:number,z:number,angle:number) => place(x,z,angle,1,()=>{
+    for(const d of [-3,3]){
+      box(0,-.12,d,1.05,.26,2.2,'#ddd7c4',false)
+      prop(bench.geometry,0,.01,d,0,bench.material)
+    }
+    transform.position.set(0,.08,0)
+    transform.rotation.set(0,Math.PI/2,0)
+    transform.scale.set(.60,.75,.82)
+    instance(paintKit,false,planters)
+  })
   let fan: ReturnType<typeof createRoofExtractor> | undefined
   const extractor = (x:number,y:number,z:number) => {
     fan ??= createRoofExtractor()
@@ -576,7 +592,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       instance(paintKit,true,frame)
     })
   }
-  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, rooflight, dormer, border, terraceTable, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
+  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, parkBenchPair, windowBox, extractor, rooflight, dormer, border, terraceTable, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
   const spectatorKit=createSpectatorKit()
   const stands=Array.from(occupied,([match,seats])=>{
     const crowd=createStandSpectators(seats,spectatorKit,paintKit)

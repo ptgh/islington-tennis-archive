@@ -415,6 +415,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const nearbyCourts=cellBounds?boroughCourts.filter(c=>c.x>cellBounds[0]-5&&c.z>cellBounds[1]-5&&c.x<cellBounds[2]+5&&c.z<cellBounds[3]+5):boroughCourts
  const nearCourt=(x:number,z:number)=>nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
  const shopWall=shopWallSelector(data)
+ let windowBoxes=0,frontsChecked=0
  let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0,shops=0
  for(const f of data.buildings){
   if(++done%14===0)yield
@@ -485,6 +486,14 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const cornice=parapet||(!modern&&(seed>>>11)%3===0)?stone:trim
   const signed=f.points.slice(1).reduce((sum,b,i)=>sum+f.points[i][0]*b[1]-b[0]*f.points[i][1],0),sign=signed>0?1:-1
   const frontage=shops<16&&!pavilion&&storey>=.275?shopWall(f,sign):0
+  // Reuse the shopfront clearance check on a sample of residential walls.
+  // Bound the street searches separately from the number of successful sites.
+  const hasGuards=floors>=3&&(seed>>>9)%7===0
+  let planters=0
+  if(recessed&&!hasGuards&&windowBoxes<30&&frontsChecked<56&&(seed>>>16)%3===0&&f.tags?.building!=='yes'){
+   frontsChecked++
+   planters=shopWall(f,sign,'planter')
+  }
   for(let i=1;i<f.points.length;i++){
    const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(!len)continue
    const nx=dz/len*sign,nz=-dx/len*sign,angle=-Math.atan2(dz,dx)
@@ -572,7 +581,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
        part(cornice,x+nx*.008,y+h*.553,z+nz*.008,.021,.024,.015,angle)
       // Short cast-iron window guards on selected first-floor sills. Use
       // the existing close-up metalwork batch, including the two returns.
-      if(floor===1&&floors>=3&&columns>=2&&(seed>>>9)%7===0&&guards<48){
+      if(floor===1&&hasGuards&&columns>=2&&guards<48){
        const base=y-h*.51,reach=.014
        for(const side of [-1,1]){
         part(metal,x+nx*reach,base+.028+side*.022,z+nz*reach,w,.005,.005,angle,fine)
@@ -581,6 +590,21 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
        for(const offset of [-.48,-.16,.16,.48])
         part(metal,x+nx*reach+offset*nz*w,base+.027,z+nz*reach-offset*nx*w,.004,.058,.004,angle,fine)
        guards++
+      }
+      // First-floor geraniums. The trough sits outside the stone sill, so
+      // both the leaves and flower heads read from above the street.
+      if(floor===1&&i===planters&&(columns===1||col%3===1)&&windowBoxes<30){
+       const sill=y-h*.5,flower=['#e25440','#f1ab9b','#fff1cb','#a38acb'][(seed>>>6)%4]
+       const boxPart=(tint:string,u:number,lift:number,v:number,width:number,tall:number,depth:number)=>
+        paintBox(tint,x+nz*u+nx*v,sill+lift,z-nx*u+nz*v,width,tall,depth,outward)
+       boxPart(seed&1?'#a25b41':'#365549',0,-.009,.020,w+.006,.023,.031)
+       boxPart(seed&1?'#ce8559':'#537664',0,.002,.020,w+.011,.006,.035)
+       for(const side of [-1,0,1]){
+        const u=side*w*.34,lift=side===0?.019:.013
+        boxPart(side===0?'#65803d':'#426237',u,lift,.025,w*.38,.023,.034)
+        boxPart(flower,u+side*.004,lift+.013,.024+side*.006,.022,.016,.019)
+       }
+       windowBoxes++
       }
       continue
      }
@@ -1117,7 +1141,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
+  courtyards:yards.length,courtyardPlanting,windowBoxes,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)
   if(painted)painted.count=value?dayCount-picnicParts:dayCount

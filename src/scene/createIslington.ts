@@ -32,6 +32,7 @@ export type StreetLife=MovingLife|'picnic'
 // At overview zoom no actors are drawn. Frame a checked starting point on
 // an existing route, or use its current pose if the cell was retained.
 export const streetLifeStarts:Record<MovingLife,{cell:string;x:number;z:number}>={
+ dog:{cell:'-3_-4',x:-99.81912,z:-142.52393},
  jogger:{cell:'2_-1',x:93.01,z:-24.79},
  cycle:{cell:'1_-1',x:43.23,z:-2.78},
  emergency:{cell:'4_4',x:161.81,z:164.73},

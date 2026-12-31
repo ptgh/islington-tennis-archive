@@ -226,3 +226,20 @@ html[data-map-short] .app:has(.map-stations__panel,.map-courts__panel) .app-head
  }
  .app.court-visit:has(.places-panel,.weather-panel,.lighting-popover,.traffic-cameras-panel,.map-toolbar .quality-panel) .visit-bar{visibility:hidden}
 }
+
+/* Expand a phone directory in place. Details retain their map framing, and
+   going back restores the taller list and its single scroll surface. */
+.app .map-bottom-actions .hub-resize{display:none}
+@media(min-width:340px) and (max-width:760px) and (min-height:650px) and (orientation:portrait){
+ html:not([data-map-short]) .app .map-bottom-actions .hub-resize{
+  display:grid;place-items:center;width:44px;padding:0;background:transparent
+ }
+ .app .hub-resize[aria-pressed=true] svg{transform:rotate(180deg)}
+ html:not([data-map-short]) .app.panel-open.hub-tall{
+  --hub-height:max(calc(var(--app-visible-height,100dvh)*.54),calc(var(--app-visible-height,100dvh) - 202px - env(safe-area-inset-top)))
+ }
+ html:not([data-map-short]) .app.panel-open.hub-tall .map-footer .layer-controls{display:none}
+ html:not([data-map-short]) .app.panel-open.hub-tall .directory-panel:not(.has-detail){height:var(--hub-height);max-height:var(--hub-height)}
+ html:not([data-map-short]) .app.panel-open.hub-tall .mobile-panel-toggle{bottom:calc(var(--hub-height) + 14px)}
+ html:not([data-map-short]) .app.panel-open.hub-tall .map-attribution{bottom:var(--hub-height)}
+}

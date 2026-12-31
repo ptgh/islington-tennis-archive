@@ -12,17 +12,20 @@ function shopStreets(roads:GeoFeature[]){
  return streets
 }
 
-/** An illustrative shop window goes on one outward wall facing a mapped
- * shopping street. Skip service yards, shared walls and narrow returns. */
+/** Choose one outward wall facing a mapped street for a shop or window
+ * box. Skip service yards, shared walls and narrow returns. */
 export function shopWallSelector(data:BoroughCell){
  let streets:ReturnType<typeof shopStreets>|undefined
- return (f:GeoFeature,sign:number)=>{
-  if(f.tags?.building!=='retail'&&f.tags?.building!=='pub')return 0
+ return (f:GeoFeature,sign:number,feature:'shop'|'planter'='shop')=>{
+  const use=f.tags?.building
+  if(feature==='shop'){
+   if(use!=='retail'&&use!=='pub')return 0
+  }else if(use!=='house'&&use!=='residential'&&use!=='apartments'&&use!=='terrace')return 0
   streets??=shopStreets(data.roads)
   let edge=0,best=1.35
   walls:for(let i=1;i<f.points.length;i++){
    const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
-   if(len<.48||len>2.4)continue
+   if(len<(feature==='shop' ? .48 : .37)||len>2.4)continue
    const nx=sign*dz/len,nz=-sign*dx/len,x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
    // Cast from the wall midpoint to the centreline. A street running
    // towards the gable is not evidence that this is the shopfront.

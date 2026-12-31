@@ -31,7 +31,7 @@ test('Street life can frame actual miniature starting positions before detail st
     assert.ok(actor&&pose&&Math.hypot(point.x-pose.x,point.z-pose.z)<.05,kind)
     life.animate(.5,false,false)
     assert.deepEqual(life.readTarget(actor),pose)
-    if(kind==='jogger'||kind==='boat'){
+    if(kind==='jogger'||kind==='dog'||kind==='boat'){
      // The boat accelerates slowly from the end of its canal segment.
      for(let i=0;i<(kind==='boat'?200:10);i++)life.animate(.05,true,false)
      const moved=life.readTarget(actor)

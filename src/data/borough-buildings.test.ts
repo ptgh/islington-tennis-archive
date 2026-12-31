@@ -55,3 +55,33 @@ test('canvas falls towards the pavement and solar rows stay on the cleared roof,
   assert.equal(panels,12*sites.length)
  }finally{tile.dispose();materials.dispose()}
 })
+
+test('window boxes face the street on either winding and sit outside first-floor sashes',()=>{
+ const materials=createBoroughMaterials()
+ try{
+  for(const reversed of [false,true]){
+   const house={...shop,tags:{building:'house',height:'6'},points:reversed?[...shop.points].reverse():shop.points}
+   const data=cell(house,[street])
+   const tile=createBoroughTile(data,materials)
+   try{
+    assert.equal(tile.root.userData.coverage.windowBoxes,1)
+    const painted=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint&&o.visible) as THREE.InstancedMesh[]
+    assert.equal(painted.length,1)
+    const matrix=new THREE.Matrix4(),colour=new THREE.Color()
+    let blooms=0
+    for(let i=0;i<painted[0].count;i++){
+     painted[0].getColorAt(i,colour)
+     if(!['e25440','f1ab9b','fff1cb','a38acb'].includes(colour.getHexString()))continue
+     painted[0].getMatrixAt(i,matrix)
+     const {x,y,z}=new THREE.Vector3().setFromMatrixPosition(matrix)
+     assert.ok(Math.abs(x-.5)<.1&&y>.39&&y<.5&&z<0&&z>-.05)
+     blooms++
+    }
+    assert.equal(blooms,3)
+   }finally{tile.dispose()}
+   data.buildings.push({...house,id:9,points:house.points.map(([x,z])=>[x,z-.7])})
+   assert.equal(shopWallSelector(data)(house,reversed?-1:1,'planter'),0)
+   assert.equal(shopWallSelector(cell(house,[]))(house,reversed?-1:1,'planter'),0)
+  }
+ }finally{materials.dispose()}
+})

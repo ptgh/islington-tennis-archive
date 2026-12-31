@@ -503,10 +503,12 @@ export function createSteps(){
           // On a retreat the next stride can pull a descending shoe
           // backwards even at constant speed. Set its mark before landing.
           const braking=smoothstep(pace-run,0,.18)
-          // Brake earlier on the first diagonal step back. A mostly
-          // sideways shuffle or a sustained run still needs full reach.
+          // The foot that stepped into a wide volley has further to travel
+          // back under the hips. Brake it earlier even on a shallow diagonal,
+          // keeping full reach from a neutral stance or on a sustained run.
+          const extended=smoothstep(Math.hypot(foot.fromX,foot.fromZ),.21,.28)
           const returning=plant && foot.side*stance>0 ? smoothstep(-forward,0,.45)
-            : smoothstep(-forward,.33,.55)*smoothstep(run-pace,.025,.125)
+            : smoothstep(-forward+.19*extended,.33,.55)*smoothstep(run-pace,.025,.125)
           const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(-forward,0,.45))
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support

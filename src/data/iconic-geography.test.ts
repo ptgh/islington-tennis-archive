@@ -7,7 +7,7 @@ import {
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, TERRACE_SHADE, venueGeography } from '../scene/mappedVenue.ts'
+import { courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, TERRACE_SHADE, venueGeography, visitorCircuit } from '../scene/mappedVenue.ts'
 
 // A court rotated in world space must keep its real dimensions and orientation.
 test('mapped court rectangles preserve metres, rotation and centre', () => {
@@ -320,4 +320,25 @@ test('terrace parasols clear both chairs and fit inside the checked footprint',(
       } finally {shade.dispose()}
     }
   } finally {table.dispose()}
+})
+
+test('visitors turn on the same walk or pavement and avoid junctions and barriers',()=>{
+  for(const pavement of [0,1,-1] as const){
+    const street={a:[0,0],b:[48,36],width:pavement?5.5:2.4}
+    const offset=pavement*3.75
+    const walk=visitorCircuit(street,pavement,[street],[])
+    assert.ok(walk)
+    for(const [x,z] of walk.points){
+      const progress=x*.8+z*.6,side=z*.8-x*.6
+      assert.ok(progress>=5 && progress<=55)
+      assert.ok(Math.abs(side-offset)<.37)
+      if(offset)assert.ok(Math.abs(side)>street.width/2+.5 && Math.abs(side)<street.width/2+1.5)
+    }
+    const junction={a:[24,0],b:[24,36],width:4.2}
+    assert.equal(visitorCircuit(street,pavement,[street,junction],[]),undefined)
+    const fence={a:[24,0],b:[24,36],width:0}
+    assert.equal(visitorCircuit(street,pavement,[street],[fence]),undefined)
+  }
+  const short={a:[0,0],b:[17,0],width:2.4}
+  assert.equal(visitorCircuit(short,0,[short],[]),undefined)
 })

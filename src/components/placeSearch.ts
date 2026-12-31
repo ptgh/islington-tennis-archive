@@ -21,6 +21,7 @@ export function normalisePlace(text: string) {
 // Keep illustrated scenes separate from the index of real destinations.
 export const streetScenes = [
   ['jogger', 'Joggers', 'Footpaths', 'person', 'runners running'],
+  ['dog', 'Dog walkers', 'Park paths', 'paw', 'dogs walking puppy puppies'],
   ['picnic', 'Picnic blankets', 'Open lawns', 'tree', 'picnics'],
   ['cycle', 'Cyclists', 'Local streets', 'cycle', 'bikes bicycles cycling'],
   ['boat', 'Narrowboats', 'On the water', 'boat', 'canal narrow boats'],
