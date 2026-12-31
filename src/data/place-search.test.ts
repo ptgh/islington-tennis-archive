@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {searchPlaces} from '../components/placeSearch.ts';
+import {searchPlaces, searchStreetLife} from '../components/placeSearch.ts';
 import {boroughAmenities, notedParks} from './boroughAmenities.ts';
 import {mapStations} from './transit.ts';
 import {places} from './places.ts';
@@ -40,4 +40,13 @@ test('station search recognises station suffixes and matches named lines to enti
   assert.ok(!northern.some(s => s.name === 'Highbury & Islington'));
   assert.ok(searchPlaces('Elizabeth line','stations').some(s => s.name === 'Farringdon'));
   assert.ok(searchPlaces('Windrush line','stations').some(s => s.name === 'Canonbury'));
+});
+
+test('Street life is searchable without mixing miniatures into real place records', () => {
+  assert.equal(searchStreetLife('Street life').length,7);
+  for (const [query,kind] of [['running','jogger'],['picnics','picnic'],['BIKES','cycle'],['narrow-boat','boat'],['fire engine','emergency'],['fox','fox'],['train','train']]) {
+    assert.deepEqual(searchStreetLife(query).map(row=>row[0]),[kind]);
+  }
+  assert.deepEqual(searchStreetLife('Highbury Fields'),[]);
+  assert.deepEqual(searchStreetLife(''),[]);
 });

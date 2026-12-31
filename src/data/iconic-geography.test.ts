@@ -1,13 +1,13 @@
 import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
   createCourtClockCase, createRoofLantern,
-  createDormer, createFlowerBorder, createLandmarkClock, createStandAisle, createStandSeat,
+  createDormer, createFlowerBorder, createGardenTable, createLandmarkClock, createStandAisle, createStandSeat,
   createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture.ts'
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, venueGeography } from '../scene/mappedVenue.ts'
+import { courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, TERRACE_SHADE, venueGeography } from '../scene/mappedVenue.ts'
 
 // A court rotated in world space must keep its real dimensions and orientation.
 test('mapped court rectangles preserve metres, rotation and centre', () => {
@@ -298,4 +298,26 @@ test('show court parasols and planters fit the apron with a clear path beside th
       assert.ok(shade.getAttribute('position').count/3<900)
     } finally {shade.dispose()}
   }
+})
+
+test('terrace parasols clear both chairs and fit inside the checked footprint',()=>{
+  const table=createGardenTable()
+  try {
+    table.geometry.computeBoundingBox()
+    const {min,max}=table.geometry.boundingBox!
+    const {width,depth,radius}=TERRACE_SHADE
+    assert.ok(Math.hypot(max.x,max.z)<radius)
+    for(const club of ['wimbledon','queens'] as const){
+      const shade=createChangeoverShade(club)
+      try {
+        const p=shade.getAttribute('position')
+        for(let i=0;i<p.count;i++){
+          const x=p.getX(i)*width,z=p.getZ(i)*depth
+          assert.ok(Math.hypot(x,z)<radius)
+          // The central pole passes through the table. Keep the pots outside both chairs.
+          if(p.getY(i)<1.8 && Math.abs(z)>.1 && x>min.x && x<max.x)assert.ok(z<min.z || z>max.z)
+        }
+      } finally {shade.dispose()}
+    }
+  } finally {table.dispose()}
 })

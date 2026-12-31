@@ -3,7 +3,7 @@ import type { ViewSettings } from '../data/viewQuality'
 import {
   createBalconyBracket, createChangeoverShade, createClubSash, createClubTrunk, createCourtPad,
   createCourtClockCase, createRoofLantern,
-  createDormer, createFlowerBorder, createLandmarkClock, createMapBench, createMapCourtKit,
+  createDormer, createFlowerBorder, createGardenTable, createLandmarkClock, createMapBench, createMapCourtKit,
   createMapDoorcase, createMapNetPost, createRoofExtractor, createSpectatorKit, createStandAisle, createStandSeat,
   createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture'
@@ -34,7 +34,7 @@ import { createVenueLighting } from '../scene/createVenueLighting'
 import { updateSceneLight, weatherWind } from '../scene/sceneAtmosphere'
 import { createClubStreetlights, CLUB_UNITS_PER_MAP_UNIT } from '../scene/streetLighting'
 import { createWeather, weatherZoom, type WeatherSceneKind } from '../scene/createWeather'
-import { createMappedVenue, mappedCourtPosition } from '../scene/mappedVenue'
+import { createMappedVenue, mappedCourtPosition, TERRACE_SHADE } from '../scene/mappedVenue'
 import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, fitBoroughHaze, SCENE_TONE_MAPPING, collectOcclusionExclusions } from '../scene/renderQuality'
 import { courtFenceGeometry, createClubSurfaces, type ClubCourtSurface } from '../scene/clubSurfaces'
 import { createAntialiasedBeauty } from '../scene/antialiasedBeauty'
@@ -239,6 +239,17 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   }
   const dormer = (x:number,y:number,z:number,angle:number,detailed:boolean) => prop(detailed?gable:distantGable,x,y,z,angle)
   const border = (x:number,z:number,angle:number) => prop(flowers,x,-.12,z,angle)
+  let bistro: ReturnType<typeof createGardenTable> | undefined
+  const terraceTable = (x:number,y:number,z:number,angle:number) => {
+    bistro ??= createGardenTable()
+    transform.position.set(x,y,z)
+    transform.rotation.set(0,angle,0)
+    // Share the show-court batch, leaving room for both chairs between the pots.
+    transform.scale.set(TERRACE_SHADE.width,1,TERRACE_SHADE.depth)
+    instance(paintKit,true,shade)
+    transform.scale.set(1,1,1)
+    instance(bistro.material,true,bistro.geometry)
+  }
   const plainSash=createClubSash(false), hoodedSash=createClubSash(true), entrance=createMapDoorcase()
   const ivy=id==='wimbledon'?createWallIvy():null
   const bracket=id==='queens'?createBalconyBracket():null
@@ -565,7 +576,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       instance(paintKit,true,frame)
     })
   }
-  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, rooflight, dormer, border, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
+  const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, extractor, rooflight, dormer, border, terraceTable, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
   const spectatorKit=createSpectatorKit()
   const stands=Array.from(occupied,([match,seats])=>{
     const crowd=createStandSpectators(seats,spectatorKit,paintKit)

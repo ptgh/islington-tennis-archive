@@ -2,33 +2,22 @@ import {useRef, useState} from 'react';
 import {borough} from '../data/borough';
 import {BoroughDiscovery, type LocatedPlace} from './BoroughDiscovery';
 import {Icon} from './Icon';
+import type {SceneKind} from './placeSearch';
 
-type Life = 'cycle' | 'fox' | 'emergency' | 'train';
 type Props = {
   selected: LocatedPlace | null;
   onLocate: (lat:number, lng:number, zoom?:number, name?:string) => void;
-  onFindLife: (kind:Life) => boolean;
+  onFindLife: (kind:SceneKind, label:string) => boolean;
   open: boolean;
   onOpenChange: (open:boolean) => void;
 };
 
 export function MapPlaces({selected, onLocate, onFindLife, open, onOpenChange}: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
-  const [lifeStatus, setLifeStatus] = useState('');
   // Phones dismiss Places after a flight. Keep tour progress across those visits.
   const [stop, setStop] = useState<number | null>(null);
   const {tour} = borough;
 
-  function findLife(kind:Life) {
-    const found = onFindLife(kind);
-    if (found && kind === 'train') trigger.current?.focus({preventScroll:true});
-    setLifeStatus(found ? '' : {
-      train:'The train view needs the 3D map. It’s unavailable right now.',
-      cycle:'No cyclist is loaded nearby yet. Zoom into the streets and try again.',
-      fox:'No fox habitat is loaded nearby. Explore closer to a park and try again.',
-      emergency:'No emergency miniature is loaded nearby. Explore another neighbourhood and try again.',
-    }[kind]);
-  }
   function visit(index:number) {
     setStop(index);
     const point = tour[index];
@@ -46,7 +35,12 @@ export function MapPlaces({selected, onLocate, onFindLife, open, onOpenChange}: 
         if (!open && event.detail === 0) requestAnimationFrame(() =>
           document.querySelector<HTMLInputElement>('#places-panel input')?.focus({preventScroll:true}));
       }}><Icon name="pin" size={16}/>Places</button>
-    {open && <BoroughDiscovery selected={selected} onLocate={onLocate} onClose={close}>
+    {open && <BoroughDiscovery selected={selected} onLocate={onLocate} onClose={close}
+      onFindLife={(kind,label)=>{
+        if (!onFindLife(kind,label)) return false;
+        trigger.current?.focus({preventScroll:true});
+        return true;
+      }}>
       <div className="places-tour">
         {stop === null ? <button onClick={() => visit(0)}>
           <span><strong>Tennis tour</strong><small>Start the {tour.length}-stop tour <Icon name="arrow" size={16}/></small></span>
@@ -66,15 +60,6 @@ export function MapPlaces({selected, onLocate, onFindLife, open, onOpenChange}: 
           <button onClick={() => setStop(null)}>End tour</button>
         </>}
       </div>
-      <details className="places-note">
-        <summary>Street life <Icon name="plus" size={16}/></summary>
-        <p>Look for walkers and birds by day, foxes after dark and trains on the surface tracks.</p>
-        <button onClick={() => findLife('train')}>See a train near Canonbury <Icon name="arrow" size={16}/></button>
-        <button onClick={() => findLife('cycle')}>Find cyclists by day <Icon name="arrow" size={16}/></button>
-        <button onClick={() => findLife('fox')}>Find a fox after dark <Icon name="arrow" size={16}/></button>
-        <button onClick={() => findLife('emergency')}>Find an emergency miniature <Icon name="arrow" size={16}/></button>
-        {lifeStatus && <p role="status">{lifeStatus}</p>}
-      </details>
     </BoroughDiscovery>}
   </div>;
 }

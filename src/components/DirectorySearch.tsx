@@ -45,12 +45,12 @@ export function DirectorySearch({id, label, value, onChange, onSearch, jump, cla
 }
 
 // These map lists use native buttons, so Tab and activation still work normally.
-export function mapResultKeys(event: KeyboardEvent<HTMLElement>) {
+export function mapResultKeys(event: KeyboardEvent<HTMLElement>, selector = 'li button') {
   if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
   const {target,key,currentTarget} = event;
   const searching = target instanceof HTMLInputElement;
   if (key !== 'ArrowDown' && key !== 'ArrowUp' && !(searching && key === 'Enter')) return;
-  const rows = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>('li button'));
+  const rows = Array.from(currentTarget.querySelectorAll<HTMLButtonElement>(selector));
   const index = rows.findIndex(row => row === target);
   if (!rows.length || (!searching && index < 0)) return;
   event.preventDefault();

@@ -181,7 +181,7 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // the elbows fold across the chest. Keep the initial contact speed.
   const lob=!serving && stroke==='lob'
   const drop=punch && stroke==='drop'
-  const duration=serving?.4:drop?.28:punch?.26:stroke==='topspin'?.515:lob?.44:stroke==='drive'?.43:stroke==='slice'?.415:.39
+  const duration=serving?.42:drop?.28:punch?.26:stroke==='topspin'?.515:lob?.44:stroke==='drive'?.43:stroke==='slice'?.415:.39
   const finish=MathUtils.clamp((swing-.35)/duration,0,1)
   // Blend out long finishes before the recovery stride carries the hand
   // across the chest, especially on a one-handed backhand slice.
@@ -189,7 +189,8 @@ export function strokeTiming(swing:number,stroke:string|undefined,serving:boolea
   // more time to return to the upright carry as the feet change direction.
   // A kick still travels out to the hitting side while the flatter
   // serves have already started folding across the body.
-  const serveRecovery=stroke==='topspin'?.72:.5
+  // Start releasing about 140 ms after contact on the kick, 100 ms otherwise.
+  const serveRecovery=stroke==='topspin'?.67:.48
   // Bring the frame off the far shoulder at the same time after
   // impact on a long topspin loop as on a flat drive.
   const driveRecovery=stroke==='topspin'?.39:stroke==='drive'?.47:.72
@@ -308,9 +309,12 @@ export function wideBackhand(wing:number,stroke:string|undefined,x:number) {
 const bevel=new Vector3(),handle=new Vector3()
 // The serving forearm lines up with the shaft at full extension. Keep
 // the hand on the same bevel through the turn and release on recovery.
-export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number) {
+export function serveGrip(wrist:Vector3,frame:Quaternion,extension:number,swingWeight=0) {
   bevel.set(0,-Math.SQRT1_2,-Math.SQRT1_2)
-  return wrist.lerp(bevel.applyQuaternion(frame),smoothstep(extension,.32,.95))
+  // The swing already eases out. Applying the toss ramp again compresses
+  // most of the wrist turn into the last few frames of the follow-through.
+  const hold=swingWeight ? Math.sqrt(swingWeight) : smoothstep(extension,.32,.95)
+  return wrist.lerp(bevel.applyQuaternion(frame),hold)
 }
 
 // Hold the same bevel through contact and the first part of the finish.

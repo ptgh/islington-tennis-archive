@@ -10,6 +10,8 @@ import { createTownLife } from './createTownLife.ts'
 import type { TownWorld, MapVenue } from './types.ts'
 import { projectPoint } from './courtGeometry.ts'
 import roadRoutes from '../data/borough-transport.json' with {type:'json'}
+import type { LifeTarget, MovingLife } from './createBoroughLife.ts'
+import { picnicSites } from './parkPicnics.ts'
 import { createTrafficSpace } from './trafficSpace.ts'
 
 const project=(lat:number,lng:number)=>{const [x,z]=projectPoint(lng,lat);return new THREE.Vector3(x,0,z)}
@@ -26,7 +28,17 @@ const BUILD_MS_WITH_3D=6,BUILD_MS_FLAT=14,BUILD_MS_NO_FRAMES=60
 /** Browsers build cells across frames; tests and tools have no frames to wait for. */
 const buildInSlices=typeof window!=='undefined'
 export type BusRideStatus={id:string;progress:number;destinationId:string;walkMetres:number}
-export type IslingtonWorld=TownWorld & { ready:Promise<void>; updateView:(camera:THREE.OrthographicCamera,zoom:number,target:THREE.Vector3,cssWidth?:number,playingId?:number)=>void; setTrains:(value:boolean)=>void; setDestination:(point:THREE.Vector3|null,park?:boolean)=>void; prepareFlight:(camera:THREE.OrthographicCamera,target:THREE.Vector3,cssWidth:number,hold:boolean)=>void; endFlight:()=>void; lifeLocation:(kind:'cycle'|'fox'|'emergency',near:THREE.Vector3)=>THREE.Vector3|null; busPosition:(id:string,target:THREE.Vector3)=>boolean; startBusRide:(id:string)=>boolean; busRideStatus:()=>BusRideStatus|null; retry:()=>void; status:{loading:number;failed:number;loaded:number} }
+export type StreetLife=MovingLife|'picnic'
+// At overview zoom no actors are drawn. Frame a checked starting point on
+// an existing route, or use its current pose if the cell was retained.
+export const streetLifeStarts:Record<MovingLife,{cell:string;x:number;z:number}>={
+ jogger:{cell:'2_-1',x:93.01,z:-24.79},
+ cycle:{cell:'1_-1',x:43.23,z:-2.78},
+ emergency:{cell:'4_4',x:161.81,z:164.73},
+ fox:{cell:'-2_0',x:-58.31,z:23.08},
+ boat:{cell:'3_4',x:116.25,z:183.96},
+}
+export type IslingtonWorld=TownWorld & { ready:Promise<void>; updateView:(camera:THREE.OrthographicCamera,zoom:number,target:THREE.Vector3,cssWidth?:number,playingId?:number)=>void; setTrains:(value:boolean)=>void; setDestination:(point:THREE.Vector3|null,park?:boolean)=>void; prepareFlight:(camera:THREE.OrthographicCamera,target:THREE.Vector3,cssWidth:number,hold:boolean)=>void; endFlight:()=>void; lifeLocation:(kind:StreetLife,near:THREE.Vector3)=>THREE.Vector3|null; lifeMarker:()=>THREE.Vector3|null; busPosition:(id:string,target:THREE.Vector3)=>boolean; startBusRide:(id:string)=>boolean; busRideStatus:()=>BusRideStatus|null; retry:()=>void; status:{loading:number;failed:number;loaded:number} }
 
 /** One continuous source map. Stream/cull local detail in shared world coordinates;
  * the borough-wide overview remains present during loading and across cell seams. */
@@ -103,6 +115,7 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  const gear=createGear((lat,lng)=>project(lat,lng).multiplyScalar(10),[],true,traffic);gear.root.scale.setScalar(.1);gear.van.scale.setScalar(.7);root.add(gear.root)
  const vanPosition=new THREE.Vector3();gear.root.updateMatrixWorld(true);gear.van.getWorldPosition(vanPosition)
  const loaded=new Map<string,{tile:Tile;used:number;rise:number;target:number}>(),building=new Map<string,{cell:Cell;steps:ReturnType<typeof buildBoroughTile>}>(),loading=new Map<string,AbortController>(),failed=new Set<string>(),queue:Cell[]=[]
+ let tracking:{cell:string;kind:MovingLife;origin:THREE.Vector3;actor:LifeTarget|null}|null=null
  const status={loading:0,failed:0,loaded:0};root.userData.streaming=status;root.userData.source={checked:boroughGeography.checked,counts:boroughGeography.counts,cells:boroughGeography.cells.length}
  let retainedCells=20,shownCells=new Set<string>(),fineDetail=false,lastBuildStep=0,buildWatch:ReturnType<typeof setTimeout>|undefined,flight:{cells:Cell[];hold:boolean}|null=null,disposed=false,revision=0,lastKey='',desired=new Set<string>(),night=false,detailLife=true,trainsVisible=true
  let readyResolve:()=>void=()=>{};const ready=new Promise<void>(resolve=>{readyResolve=resolve})
@@ -198,7 +211,38 @@ export function createIslington(venues:MapVenue[],invalidate:()=>void=()=>{}):Is
  },busRideStatus(){const ride=transport.rideProgress();return ride?{...ride,destinationId}:null},retry(){failed.clear();if(overviewFailed&&texture){new THREE.TextureLoader().load(sourceUrl(overviewPath),loaded=>{if(disposed){loaded.dispose();return}texture.image=loaded.image;texture.needsUpdate=true;loaded.dispose();showOverview()},undefined,()=>notify())}lastKey='';notify()},
  prepareFlight(camera,target,cssWidth,hold){camera.updateMatrixWorld();matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(matrix);flight={cells:detailCellsInView(sourceCells.filter(({box})=>frustum.intersectsBox(box)).map(({cell})=>cell),target,detailCellLimit(cssWidth)).slice(0,FLIGHT_CELLS),hold};lastKey='';invalidate()},endFlight(){if(!flight)return;flight=null;lastKey='';invalidate()},
  setDestination(point,park=false){if(highlightTimer)clearTimeout(highlightTimer);destination=point;destinationPark=park;highlightId='';highlightMaterial.opacity=.10;refreshHighlight();invalidate();if(point)highlightTimer=setTimeout(()=>{highlightMaterial.opacity=0;invalidate()},2500)},
- lifeLocation(kind,near){const points=[...loaded.values()].filter(item=>item.tile.root.visible&&item.tile.life.root.visible).flatMap(item=>{const point=item.tile.life.lifeLocation(kind);return point?[point]:[]});return points.sort((a,b)=>a.distanceToSquared(near)-b.distanceToSquared(near))[0]??null},
+ lifeLocation(kind,near){
+  tracking=null
+  if(kind==='picnic'){
+   const groups=Object.values(picnicSites).flat().map(([x,z])=>new THREE.Vector3(x,0,z))
+   return groups.sort((a,b)=>a.distanceToSquared(near)-b.distanceToSquared(near))[0]??null
+  }
+  let best=Infinity
+  for(const [cell,{tile}] of loaded){
+   if(!tile.root.visible||!tile.life.root.visible)continue
+   const actor=tile.life.lifeTarget(kind,near)
+   if(!actor)continue
+   const distance=actor.point.distanceToSquared(near)
+   if(distance<best){
+    tracking={cell,kind,origin:actor.point.clone(),actor}
+    best=distance
+   }
+  }
+  if(tracking)return tracking.origin
+  const {cell,x,z}=streetLifeStarts[kind]
+  if(failed.has(cell))return null
+  const actor=loaded.get(cell)?.tile.life.lifeTarget(kind,near)??null
+  tracking={cell,kind,origin:actor?.point.clone()??new THREE.Vector3(x,0,z),actor}
+  return tracking.origin
+ },
+ lifeMarker(){
+  if(!tracking)return null
+  const tile=loaded.get(tracking.cell)?.tile
+  if(!tile?.root.visible||!tile.life.root.visible)return null
+  // Overview arrivals bind once the destination cell has streamed in.
+  tracking.actor??=tile.life.lifeTarget(tracking.kind,tracking.origin)
+  return tracking.actor?tile.life.readTarget(tracking.actor):null
+ },
  setWind(strength){windStrength=strength},setRain:materials.finishes.setRain,setTransit(){},setActivity(value){courts.setActivity(value);transport.setActivity(value)},setBuses:transport.setBuses,setTrains(value){trainsVisible=value;loaded.forEach(item=>item.tile.life.setTrains(value));invalidate()},setBusRoute:transport.setBusRoute,
  setNight(value){if(value===night)return;night=value;boundary.setNight(value);materials.setNight(value);courts.setNight(value);transport.setNight(value);gear.setNight(value);loaded.forEach(item=>item.tile.setNight(value))},
  animate(seconds,runTrain,activity,buses){const delta=Math.min(.08,Math.max(0,seconds-previous));previous=seconds;if(building.size){stepBuilds();invalidate()}if(buildingsRise)for(const item of loaded.values())if(item.tile.root.visible&&item.rise!==item.target){item.rise=item.target>item.rise?Math.min(1,item.rise+delta/RISE_SECONDS):Math.max(0,item.rise-delta/SINK_SECONDS);item.tile.root.scale.y=Math.max(RISE_FROM,item.rise*item.rise*(3-2*item.rise));if(!item.rise&&!item.target)item.tile.root.visible=false;invalidate()}if(activity&&buildingsRise)boundary.animate(delta);if(activity)windTime+=delta;materials.finishes.setWind(windTime,windStrength*.1);materials.animateSurfaces(windTime,windStrength);for(const item of loaded.values())if(item.tile.root.visible&&item.tile.life.root.visible)item.tile.life.animate(delta,activity,runTrain);gear.animate(delta,activity);gear.root.updateMatrixWorld(true);gear.van.getWorldPosition(vanPosition);courts.animate(delta,activity,false);transport.animate(delta,activity,buses)},

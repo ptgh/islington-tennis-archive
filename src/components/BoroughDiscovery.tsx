@@ -2,9 +2,10 @@ import {useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {boroughAmenities} from '../data/boroughAmenities';
 import {stationArrival} from '../data/stationEntrances';
 import {tubeConnections} from '../data/transit';
+import {mapResultKeys} from './DirectorySearch';
 import {CloseButton} from './CloseButton';
 import {Icon} from './Icon';
-import {searchPlaces, type PlaceGroup} from './placeSearch';
+import {searchPlaces, searchStreetLife, streetScenes, type SceneKind, type PlaceGroup} from './placeSearch';
 import './BoroughDiscovery.css';
 
 const groups = {
@@ -15,15 +16,18 @@ const groups = {
 } as const;
 const pageSize = 30;
 export type LocatedPlace = {name:string; lat:number; lng:number};
+type Page = PlaceGroup | 'life';
 type Props = {
   selected:LocatedPlace | null;
   onLocate:(lat:number, lng:number, zoom:number, name:string) => void;
   onClose:() => void;
   children:ReactNode;
+  onFindLife:(kind:SceneKind, label:string) => boolean;
 };
 
-export function BoroughDiscovery({selected, onLocate, onClose, children}: Props) {
-  const [group, setGroup] = useState<PlaceGroup>();
+export function BoroughDiscovery({selected, onLocate, onClose, children, onFindLife}: Props) {
+  const [lifeError, setLifeError] = useState(false);
+  const [group, setGroup] = useState<Page>();
   const [query, setQuery] = useState('');
   const [featured, setFeatured] = useState(true);
   const [limit, setLimit] = useState(pageSize);
@@ -31,17 +35,20 @@ export function BoroughDiscovery({selected, onLocate, onClose, children}: Props)
   const list = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const searching = !!query.trim();
-  const results = searchPlaces(query, group, !searching && featured);
-  const title = group ? groups[group].label : 'Explore Islington';
+  const results = group === 'life' ? [] : searchPlaces(query, group, !searching && featured);
+  const scenes = group === 'life' ? streetScenes : !group && searching ? searchStreetLife(query) : [];
+  const count = results.length + scenes.length;
+  const title = group === 'life' ? 'Street life' : group ? groups[group].label : 'Explore Islington';
 
   function resetList() {
+    setLifeError(false);
     setLimit(pageSize);
     if (list.current) {
       list.current.scrollTop = 0;
       list.current.parentElement?.scrollTo({top:0});
     }
   }
-  function browse(next?: PlaceGroup) {
+  function browse(next?: Page) {
     setGroup(next);
     setQuery('');
     resetList();
@@ -62,8 +69,21 @@ export function BoroughDiscovery({selected, onLocate, onClose, children}: Props)
     resetList();
   }
 
+  const sceneRows = <>
+    {lifeError && <p role="status">This scene needs the 3D map. Try again when it has loaded.</p>}
+    {scenes.map(([kind,label,detail,icon]) => <button key={kind} className="places-group places-scene"
+      data-scene={kind} onClick={() => { if (!onFindLife(kind,label)) { resetList(); setLifeError(true); } }}>
+      <span><Icon name={icon} size={19}/></span>
+      {label}<small>{group ? detail : 'Street life'}</small><Icon name="arrow" size={17}/>
+    </button>)}
+  </>;
+
   return <section id="places-panel" className="places-panel" aria-labelledby="places-title" onKeyDown={event => {
-    if (event.key !== 'Escape' || (!query && !group)) return;
+    if (event.key !== 'Escape') {
+      if (searching || event.key !== 'Enter') mapResultKeys(event,'.places-group, .places-result > button, .places-more');
+      return;
+    }
+    if (!query && !group) return;
     event.preventDefault();
     event.stopPropagation();
     if (query) { search(''); input.current?.focus(); }
@@ -74,19 +94,26 @@ export function BoroughDiscovery({selected, onLocate, onClose, children}: Props)
       <h2 id="places-title" ref={heading} tabIndex={-1}>{title}</h2>
       <CloseButton label="Close places" onClick={onClose}/>
     </div>
-    <div className="places-search">
+    {group !== 'life' && <div className="places-search">
       <Icon name="search" size={18}/>
       <input ref={input} type="search" aria-label={group ? 'Search ' + title : 'Search all places'}
         placeholder={group ? 'Search ' + title.toLowerCase() : 'Search all places'}
         value={query} onChange={e => search(e.target.value)}/>
       {query && <button aria-label="Clear search" onClick={() => { search(''); input.current?.focus(); }}><Icon name="close" size={17}/></button>}
-    </div>
+    </div>}
     <div className="places-content" ref={list}>
-      {!group && !searching ? <>
+      {group === 'life' ? <>
+        <p>Follow the miniatures through Islington. Choosing foxes switches the map to night.</p>
+        {sceneRows}
+      </> : !group && !searching ? <>
         {(Object.keys(groups) as PlaceGroup[]).map(id => <button className="places-group" key={id} data-group={id} onClick={() => browse(id)}>
           <span><Icon name={groups[id].icon} size={19}/></span>
           {groups[id].label}<small>{searchPlaces('', id).length}</small><Icon name="arrow" size={17}/>
         </button>)}
+        <button className="places-group" data-group="life" onClick={()=>browse('life')}>
+          <span><Icon name="people" size={19}/></span>
+          Street life<small>{streetScenes.length} scenes</small><Icon name="arrow" size={17}/>
+        </button>
         {children}
         <details className="places-note">
           <summary>About the map <Icon name="plus" size={16}/></summary>
@@ -106,7 +133,7 @@ export function BoroughDiscovery({selected, onLocate, onClose, children}: Props)
         </details>}
         {group === 'parks' && <p>Points are approximate. Entrances and hours vary. <a href="https://www.islington.gov.uk/physical-activity-parks-and-trees/parks-and-green-space/your-local-parks" target="_blank" rel="noreferrer">Council park information ↗</a></p>}
         {group === 'stops' && <p>Recorded stops. For live travel, use the <a href="https://tfl.gov.uk/maps/bus" target="_blank" rel="noreferrer">TfL bus map ↗</a></p>}
-        <p role="status">{results.length ? results.length + (results.length === 1 ? ' place' : ' places') : 'No matches. Try a shorter name or another street.'}</p>
+        <p role="status">{count ? count + (count === 1 ? ' result' : ' results') : 'No matches. Try a shorter name or another street.'}</p>
         {results.slice(0, limit).map(item => {
           const id = [item.group, item.lat, item.lng, item.name].join('/');
           // A station pin can be at its entrance. Repeated stop names still need coordinates.
@@ -123,6 +150,7 @@ export function BoroughDiscovery({selected, onLocate, onClose, children}: Props)
               aria-label={source + ' for ' + item.name}><Icon name="external" size={15}/></a>}
           </div>;
         })}
+        {sceneRows}
         {limit < results.length && <button className="places-more" onClick={() => {
           setLimit(limit + pageSize);
           requestAnimationFrame(() => list.current?.querySelectorAll<HTMLButtonElement>('.places-result button')[limit]?.focus());

@@ -6,7 +6,10 @@ import { canalSites } from '../scene/canalDetails.ts'
 import { createCanalDetails } from '../scene/mapFurniture.ts'
 import fs from 'node:fs'
 import {sampleRoadRun} from '../scene/connectedRoadRuns.ts'
-import { createBoroughLife,createBoroughLifeAssets } from '../scene/createBoroughLife.ts'
+import { createBoroughLife,createBoroughLifeAssets,type MovingLife } from '../scene/createBoroughLife.ts'
+import { createIslington,streetLifeStarts } from '../scene/createIslington.ts'
+import { picnicSites } from '../scene/parkPicnics.ts'
+import { venues } from './venues.ts'
 import { inPolygon,lifePaths,lifePose,roadLifePose } from '../scene/boroughLifePaths.ts'
 import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
 import { boroughGeography,boroughCourts,type BoroughCell } from '../scene/boroughGeometry.ts'
@@ -14,6 +17,54 @@ import { createBoroughMaterials,createBoroughTile } from '../scene/createBorough
 import { canonburyRail } from '../scene/stationRail.ts'
 import { createTrafficSpace } from '../scene/trafficSpace.ts'
 const source=(id:string):BoroughCell=>JSON.parse(fs.readFileSync('public/'+boroughGeography.cells.find(c=>c.id===id)!.url,'utf8'))
+
+test('Street life can frame actual miniature starting positions before detail streams in',()=>{
+ const world=createIslington(venues),assets=createBoroughLifeAssets()
+ try{
+  for(const kind of Object.keys(streetLifeStarts) as MovingLife[]){
+   const point=world.lifeLocation(kind,new THREE.Vector3())
+   assert.ok(point,kind)
+   const life=createBoroughLife(source(streetLifeStarts[kind].cell),assets)
+   try{
+    const actor=life.lifeTarget(kind,point)
+    const pose=actor?.point.clone()
+    assert.ok(actor&&pose&&Math.hypot(point.x-pose.x,point.z-pose.z)<.05,kind)
+    life.animate(.5,false,false)
+    assert.deepEqual(life.readTarget(actor),pose)
+    if(kind==='jogger'||kind==='boat'){
+     // The boat accelerates slowly from the end of its canal segment.
+     for(let i=0;i<(kind==='boat'?200:10);i++)life.animate(.05,true,false)
+     const moved=life.readTarget(actor)
+     assert.ok(moved&&moved.distanceTo(pose)>.01,kind)
+    }
+   }finally{life.dispose()}
+  }
+  for(const [x,z] of Object.values(picnicSites).flat()){
+   const point=new THREE.Vector3(x,0,z)
+   assert.deepEqual(world.lifeLocation('picnic',point),point)
+  }
+ }finally{world.dispose();assets.dispose()}
+})
+
+test('Street life picks the closest jogger even when walkers share the batch',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('2_-1'),assets)
+ try{
+  const people=life.root.getObjectByName('Borough person') as THREE.InstancedMesh
+  const pose=new THREE.Matrix4()
+  let moving=0
+  for(let i=0;i<people.count;i++){
+   people.getMatrixAt(i,pose)
+   const point=new THREE.Vector3().setFromMatrixPosition(pose)
+   if(pose.elements[5]<.997){
+    moving++
+    assert.deepEqual(life.lifeTarget('jogger',point)?.point,point)
+   }
+  }
+  assert.ok(moving>1)
+  life.clearTraffic()
+  assert.equal(life.lifeTarget('cycle',new THREE.Vector3()),null)
+ }finally{life.dispose();assets.dispose()}
+})
 
 test('local actors use bounded source paths and keep off buildings and courts',()=>{
  for(const id of ['2_-1','1_-1','3_4']){
@@ -389,10 +440,61 @@ test('cyclists use independent checked road runs instead of being trapped under 
 
 test('street-life shortcuts locate a rendered rider and release duplicate-cell ownership on disposal',()=>{
  const data=source('1_-1'),assets=createBoroughLifeAssets(),space=createTrafficSpace(),first=createBoroughLife(data,assets,space),second=createBoroughLife(data,assets,space);
- try{const cyclist=first.lifeLocation('cycle');assert.ok(cyclist&&cyclist.toArray().every(Number.isFinite));assert.equal(second.lifeLocation('cycle'),null);
- first.dispose();second.animate(.05,true,false);assert.ok(second.lifeLocation('cycle'));const fox=second.lifeLocation('fox');assert.ok(fox&&fox.toArray().every(Number.isFinite));
+ try{const cyclist=first.lifeTarget('cycle')?.point;assert.ok(cyclist&&cyclist.toArray().every(Number.isFinite));assert.equal(second.lifeTarget('cycle'),null);
+ first.dispose();second.animate(.05,true,false);assert.ok(second.lifeTarget('cycle'));const fox=second.lifeTarget('fox')?.point;assert.ok(fox&&fox.toArray().every(Number.isFinite));
  }finally{first.dispose();second.dispose();assets.dispose()}
 });
+test('local cars keep their paint and roll both axles only as far as traffic permits',()=>{
+ const assets=createBoroughLifeAssets(),space=createTrafficSpace()
+ let blocked=false
+ const life=createBoroughLife(source('2_-1'),assets,{...space,move:(id,p)=>!blocked&&space.move(id,p)})
+ try{
+  const cars=life.root.getObjectByName('Borough car') as THREE.InstancedMesh
+  const axles=life.root.getObjectByName('Borough axle') as THREE.InstancedMesh
+  assert.equal(axles?.count,cars.count*2)
+  // Check both wheels through the whole revolution against the reserved footprint.
+  const vertex=new THREE.Vector3()
+  for(const mesh of [cars,axles]){
+   const points=mesh.geometry.getAttribute('position')
+   for(let i=0;i<points.count;i++){
+    vertex.fromBufferAttribute(points,i)
+    assert.ok(Math.abs(vertex.x)<=.103)
+    if(mesh===cars)assert.ok(Math.abs(vertex.z)<=.200001)
+    else assert.ok(Math.hypot(vertex.y,vertex.z)<=.037501)
+   }
+  }
+  const paint=new Set<number>(),colour=new THREE.Color(),upload=cars.instanceColor!.version
+  for(let i=0;i<cars.count;i++){cars.getColorAt(i,colour);paint.add(colour.getHex())}
+  assert.ok(paint.size>3)
+  const pose=new THREE.Matrix4(),wheel=new THREE.Matrix4(),local=new THREE.Matrix4()
+  const previous=new THREE.Vector3(),now=new THREE.Vector3()
+  cars.getMatrixAt(0,pose);previous.setFromMatrixPosition(pose)
+  let phase=0,stops=0
+  for(let frame=0;frame<380;frame++){
+   life.animate(.05,true,false)
+   cars.getMatrixAt(0,pose);now.setFromMatrixPosition(pose)
+   const delta=previous.distanceTo(now)
+   if(!delta)stops++
+   phase+=delta/.0375;previous.copy(now)
+   for(let i=0;i<2;i++){
+    axles.getMatrixAt(i,wheel)
+    local.copy(pose).invert().multiply(wheel)
+    const [x,y,z]=local.elements.slice(12)
+    assert.ok(Math.hypot(x,y-.0375,z-(i===0?-.12:.12))<1e-5)
+    assert.ok(Math.abs(local.elements[5]-Math.cos(phase))<.002&&Math.abs(local.elements[6]-Math.sin(phase))<.002)
+   }
+  }
+  assert.ok(stops>0&&phase>50)
+  const waiting=axles.instanceMatrix.array.slice()
+  blocked=true;life.animate(.25,true,false)
+  assert.deepEqual(axles.instanceMatrix.array,waiting)
+  blocked=false;life.animate(2,false,true)
+  assert.deepEqual(axles.instanceMatrix.array,waiting)
+  assert.equal(cars.instanceColor!.version,upload)
+  life.clearTraffic();assert.ok(axles.instanceMatrix.array.every(v=>v===0))
+ }finally{life.dispose();assets.dispose()}
+})
+
 test('cyclist pedals and spokes follow movement and freeze while only trains animate',()=>{
  const assets=createBoroughLifeAssets(),life=createBoroughLife(source('1_-1'),assets)
  try{const legs=life.root.getObjectByName('Borough cycleleg') as THREE.InstancedMesh,spokes=life.root.getObjectByName('Borough spoke') as THREE.InstancedMesh;assert.ok(legs&&spokes);const before=Array.from(spokes.instanceMatrix.array);for(let i=0;i<60;i++)life.animate(.05,true,false);assert.notDeepEqual(Array.from(spokes.instanceMatrix.array),before);const paused=[Array.from(legs.instanceMatrix.array),Array.from(spokes.instanceMatrix.array)];life.animate(2,false,true);assert.deepEqual(Array.from(legs.instanceMatrix.array),paused[0]);assert.deepEqual(Array.from(spokes.instanceMatrix.array),paused[1]);life.clearTraffic();assert.ok(Array.from(legs.instanceMatrix.array).every(v=>v===0));assert.ok(Array.from(spokes.instanceMatrix.array).every(v=>v===0));}finally{life.dispose();assets.dispose()}

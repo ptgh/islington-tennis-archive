@@ -8,8 +8,12 @@ import { lifePaths, lifePose, roadFootprint, roadLifePose, inPolygon, type LifeR
 import type { BoroughCell } from './boroughGeometry.ts'
 import { createTrafficSpace,type TrafficSpace } from './trafficSpace.ts'
 
-type Model = ResponderKind|'car'|'cycle'|'motorbike'|'streetlight'|'streetBulb'|'person'|'leg'|'arm'|'fox'|'bird'|'wing'|'boat'|'train'|'signal'|'lamp'|'roadmark'|'cycleleg'|'spoke'|'taxi'|'officer'
+export type LifeTarget={point:THREE.Vector3;batch:string;index:number}
+export type MovingLife='cycle'|'fox'|'emergency'|'jogger'|'boat'
+type Model = ResponderKind|'car'|'axle'|'cycle'|'motorbike'|'streetlight'|'streetBulb'|'person'|'leg'|'arm'|'fox'|'bird'|'wing'|'boat'|'train'|'signal'|'lamp'|'roadmark'|'cycleleg'|'spoke'|'taxi'|'officer'
 const coats=['#ea8964','#85a5cb','#c79cbb','#efbf63','#91bcb1','#e3dfcf','#bb6556','#728ca0']
+const carPaint=['#e8e6da','#8aabca','#c96555','#72998a','#e4b360','#6c86a0','#c2c7c6','#93bbc1','#ac5753','#7e9a9d']
+const tyreRadius=.0375
 /** Small, shared coloured meshes: cells own only instance buffers, not finishes. */
 export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial) {
  const geometry={} as Record<Model,THREE.BufferGeometry>
@@ -19,7 +23,7 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
    // Cylindrical tyres and simpler tiny bulbs and heads leave room for
    // additional pedestrians within the same triangle budget.
    const g:THREE.BufferGeometry=!round?new THREE.BoxGeometry(1,1,1)
-    :name==='car'?new THREE.CylinderGeometry(1,1,2,10).rotateZ(Math.PI/2)
+    :name==='axle'?new THREE.CylinderGeometry(1,1,2,10).rotateZ(Math.PI/2)
     :new THREE.IcosahedronGeometry(1,name==='lamp'||name==='person'?0:1)
    g.scale(w,h,d);g.rotateX(angle);g.translate(x,y,z)
    const flat=g.index?g.toNonIndexed():g;if(flat!==g)g.dispose()
@@ -30,10 +34,23 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
   geometry[name]=mergeGeometries(pieces)!;pieces.forEach(g=>g.dispose())
  }
  model('car',p=>{
-  p('#e1b76f',0,.085,0,.17,.09,.39);p('#46656a',0,.15,-.025,.14,.07,.22)
-  p('#e1b76f',0,.19,-.025,.15,.025,.22)
-  for(const x of [-.085,.085])for(const z of [-.12,.12])p('#303d39',x,.045,z,.0175,.06,.06,true)
-  for(const x of [-.055,.055]){p('#fff0c5',x,.09,.199,.04,.022,.008);p('#a44332',x,.09,-.199,.035,.022,.008)}
+  // Raked windscreens, a centre pillar and a short roof above the side glass.
+  p('#ffffff',0,.083,0,.17,.09,.39)
+  p('#435a61',0,.15,-.019,.146,.054,.14)
+  for(const side of [-1,1])p('#668790',0,.15,-.019+side*.104,.145,.013,.086,false,side*.76)
+  p('#ffffff',0,.18,-.019,.153,.014,.152)
+  p('#ffffff',0,.15,-.022,.15,.052,.009)
+  for(const x of [-.055,.055]){p('#fff7e1',x,.09,.197,.04,.022,.006);p('#c4372d',x,.09,-.197,.035,.022,.006)}
+  p('#edc974',0,.079,-.197,.055,.016,.006)
+  for(const z of [-.194,.194])p('#434c4a',0,.05,z,.168,.016,.011)
+ })
+ // One rigid pair per axle keeps tyres and bright hub spokes together.
+ model('axle',p=>{
+  for(const side of [-1,1]){
+   p('#293534',side*.087,0,0,.012,tyreRadius,tyreRadius,true)
+   p('#b8bdb5',side*.1,0,0,.005,.044,.009)
+   p('#cbd1c7',side*.1,0,0,.005,.009,.044)
+  }
  })
  model('taxi',p=>{
   // A black cab stays within the existing car's checked .206 x .40 envelope.
@@ -161,6 +178,12 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  const responseKinds=routes.cars.map((r,i)=>responderKind(r.seed,i)),responseMeshes=new Map<ResponderKind,THREE.InstancedMesh>(),responsePose=new THREE.Matrix4()
  for(const kind of new Set(responseKinds))if(kind){const mesh=batch(kind,routes.cars.length);if(mesh)responseMeshes.set(kind,mesh)}
  const taxiKinds=routes.cars.map((r,i)=>!responseKinds[i]&&r.seed%4===0),taxis=batch('taxi',taxiKinds.some(Boolean)?routes.cars.length:0)
+ const axles=batch('axle',routes.cars.length*2)
+ routes.cars.forEach((r,i)=>{
+  const response=responseKinds[i]
+  const paint=response==='responseFire'?'#c54f3f':response?'#edf1eb':taxiKinds[i]?'#344340':carPaint[(r.seed>>>8)%carPaint.length]
+  cars?.setColorAt(i,color.set(paint))
+ })
  const officerCount=pedestrians.filter(p=>p.officer).length,officers=batch('officer',officerCount?routes.walkers.length:0)
  const carLamps=batch('lamp',routes.cars.length*4)
  if(carLamps)carLamps.name='Borough vehicle lights'
@@ -223,18 +246,21 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   routes.cars.forEach((r,i)=>{
    const key='car'+i,before=wheelDistance.get(key)??0
    vehicle(cars,r,i,key,.50,.103,.20)
-   // Read the accepted body transform: a blocked car's lights must not travel
-   // ahead along its planned route, and released cells must leave no ghosts.
+   // A blocked car keeps its last accepted position and wheel travel.
    cars?.getMatrixAt(i,transform.matrix)
    if(carLamps&&transform.matrix.elements[15]===1){
     const body=transform.matrix.elements,x=body[12],y=body[13],z=body[14],dx=body[8],dz=body[10]
-    if(roadDelta>0)braking.set(key,(wheelDistance.get(key)??0)===before)
+    const distance=wheelDistance.get(key)??0,yaw=Math.atan2(dx,dz)
+    for(let axle=0;axle<2;axle++){
+     const offset=axle===0?-.12:.12
+     put(axles,i*2+axle,x+dx*offset,y+tyreRadius,z+dz*offset,yaw,1,0,distance/tyreRadius)
+    }
+    if(roadDelta>0)braking.set(key,distance===before)
     const stopped=braking.get(key)??false
-    for(const end of [-1,1])for(const side of [-1,1]){const index=i*4+(end===1?2:0)+(side===1?1:0);put(carLamps,index,x+dz*side*.055+dx*end*.204,y+.09,z-dx*side*.055+dz*end*.204,Math.atan2(dx,dz)+(end<0?Math.PI:0),end<0?.65:.7);carLamps.setColorAt(index,color.set(end>0?'#fff0c5':stopped?'#ed543c':'#8e3026'))}
+    for(const end of [-1,1])for(const side of [-1,1]){const index=i*4+(end===1?2:0)+(side===1?1:0);put(carLamps,index,x+dz*side*.055+dx*end*.204,y+.09,z-dx*side*.055+dz*end*.204,yaw+(end<0?Math.PI:0),end<0?.65:.7);carLamps.setColorAt(index,color.set(end>0?'#fff0c5':stopped?'#ed543c':'#8e3026'))}
    }
    if(taxiKinds[i]){cars?.getMatrixAt(i,responsePose);taxis?.setMatrixAt(i,responsePose)}
    const response=responseKinds[i];if(response){cars?.getMatrixAt(i,responsePose);responseMeshes.get(response)?.setMatrixAt(i,responsePose)}
-   cars?.setColorAt(i,color.set(response==='responseFire'?'#ef8b74':response?'#edf1eb':['#e3b872','#c7d0bf','#9fb8ba'][r.seed%3]))
   })
   cycleRoutes.forEach((r,i)=>{
    const key='cycle'+i;vehicle(cycles,r,i,key,.24,.045,.12);if(!clocks.has(key))return;cycles?.getMatrixAt(i,transform.matrix);if(transform.matrix.elements[15]!==1)return
@@ -297,9 +323,41 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   if(bulbs)bulbs.visible=night;if(pools)pools.visible=night
   foxes&&(foxes.visible=night)
   birds&&(birds.visible=!night);wings&&(wings.visible=!night)
-  for(const mesh of movingMeshes){mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor&&mesh!==people&&mesh!==arms)mesh.instanceColor.needsUpdate=true}
+  for(const mesh of movingMeshes){
+   mesh.instanceMatrix.needsUpdate=true
+   if(mesh.instanceColor&&(mesh===carLamps||mesh===lamps))mesh.instanceColor.needsUpdate=true
+  }
  }
  draw(1)
  root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,joggers:pedestrians.filter(p=>p.jog).length,foxes:routes.foxes.length,birds:routes.birds.length,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
- return {root,routes,lifeLocation(kind:'cycle'|'fox'|'emergency'){if(kind==='emergency'){for(const mesh of responseMeshes.values())for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,responsePose);if(responsePose.elements[15]===1)return new THREE.Vector3().setFromMatrixPosition(responsePose)}return null}const mesh=kind==='cycle'?cycles:foxes;if(!mesh)return null;for(let i=0;i<mesh.count;i++){mesh.getMatrixAt(i,transform.matrix);if(transform.matrix.elements[15]===1)return new THREE.Vector3().setFromMatrixPosition(transform.matrix)}return null},clearTraffic(){traffic.release(scope);for(const mesh of [cars,taxis,carLamps,...responseMeshes.values(),cycles,motors,cycleLegs,spokes])if(mesh){mesh.instanceMatrix.array.fill(0);mesh.instanceMatrix.needsUpdate=true}},setTrains(value:boolean){if(trains)trains.visible=value},setNight(value:boolean){night=value;if(carLamps)carLamps.visible=night;foxes&&(foxes.visible=night);birds&&(birds.visible=!night);wings&&(wings.visible=!night);bulbs&&(bulbs.visible=night);pools&&(pools.visible=night)},animate(delta:number,activity:boolean,runTrain:boolean){if(activity)time+=delta;if(runTrain)railTime+=delta;if(activity||runTrain)draw(delta,activity)},dispose(){traffic.release(scope);meshes.forEach(m=>m.dispose());root.clear()}}
+ // Only called on demand by Places. A zero matrix belongs to a hidden
+ // or unclaimed road user, so never treat it as a stop at the map origin.
+ function lifeTarget(kind:MovingLife,near?:THREE.Vector3){
+  const mesh=kind==='cycle'?cycles:kind==='jogger'?people:kind==='boat'?boats:foxes
+  const targets=kind==='emergency'?responseMeshes.values():[mesh]
+  let closest:LifeTarget|null=null
+  const point=new THREE.Vector3()
+  for(const target of targets){
+   if(!target)continue
+   for(let i=0;i<target.count;i++){
+    if(kind==='jogger'&&!pedestrians[i].jog)continue
+    target.getMatrixAt(i,responsePose)
+    if(responsePose.elements[15]!==1)continue
+    point.setFromMatrixPosition(responsePose)
+    if(!near||!closest||point.distanceToSquared(near)<closest.point.distanceToSquared(near)){
+     closest={point:point.clone(),batch:target.name,index:i}
+     if(!near)break
+    }
+   }
+  }
+  return closest
+ }
+ // Store only the instance address outside the cell so eviction can release its meshes.
+ function readTarget(target:LifeTarget){
+  const mesh=root.getObjectByName(target.batch) as THREE.InstancedMesh|undefined
+  if(!mesh||target.index>=mesh.count)return null
+  mesh.getMatrixAt(target.index,responsePose)
+  return responsePose.elements[15]===1?target.point.setFromMatrixPosition(responsePose):null
+ }
+ return {root,routes,lifeTarget,readTarget,clearTraffic(){traffic.release(scope);for(const mesh of [cars,taxis,axles,carLamps,...responseMeshes.values(),cycles,motors,cycleLegs,spokes])if(mesh){mesh.instanceMatrix.array.fill(0);mesh.instanceMatrix.needsUpdate=true}},setTrains(value:boolean){if(trains)trains.visible=value},setNight(value:boolean){night=value;if(carLamps)carLamps.visible=night;foxes&&(foxes.visible=night);birds&&(birds.visible=!night);wings&&(wings.visible=!night);bulbs&&(bulbs.visible=night);pools&&(pools.visible=night)},animate(delta:number,activity:boolean,runTrain:boolean){if(activity)time+=delta;if(runTrain)railTime+=delta;if(activity||runTrain)draw(delta,activity)},dispose(){traffic.release(scope);meshes.forEach(m=>m.dispose());root.clear()}}
 }

@@ -11,6 +11,9 @@ import { clubCourtSurface, type ClubCourtSurface } from './clubSurfaces.ts'
 import { createWaterFinish } from './waterFinish.ts'
 import { flowerBorderSites } from './boroughFurniture.ts'
 
+// Horizontal scales of the show-court shade around a bistro table and its clearance in metres.
+export const TERRACE_SHADE = { width:1.26, depth:1.1, radius:2.45 } as const
+
 type Point = number[]
 type Feature = { id: number; tags: Record<string, string>; points: Point[]; outlines?: Point[][] }
 type Venue = 'wimbledon' | 'queens'
@@ -26,6 +29,7 @@ export type VenuePrimitives = {
   rooflight: (x:number,y:number,z:number,scale:number)=>void
   dormer: (x:number,y:number,z:number,angle:number,detailed:boolean)=>void
   border: (x:number,z:number,angle:number)=>void
+  terraceTable: (x:number,y:number,z:number,angle:number)=>void
   sash: (y:number,width:number,height:number,hood?:boolean)=>void
   doorway: (colour:string)=>void
   balcony: (x:number,side:number)=>void
@@ -491,16 +495,34 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
     plant(p,size,i)
     if(trees.length>=650)break
   }
-  const borderBlocked=(x:number,z:number,r:number)=>{
+  const furnitureBlocked=(x:number,z:number,r:number)=>{
     const p=[x,z]
     return trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<r+2.65)||
       carriageways.some(s=>distance(p,s.a,s.b)<s.width/2+1.8+r)||!gardenClear(p,r+.15)
   }
-  const borders=flowerBorderSites(avenue.filter(s=>s.path),outlines.map(points=>({id:venue.id,points})),1,32,borderBlocked)
+  const borders=flowerBorderSites(avenue.filter(s=>s.path),outlines.map(points=>({id:venue.id,points})),1,32,furnitureBlocked)
   const parkBorders=flowerBorderSites(roadSegments.filter(s=>s.path),green,1,64-borders.length,
-    (x,z,r)=>borders.some(b=>Math.hypot(b.x-x,b.z-z)<2*r)||borderBlocked(x,z,r))
+    (x,z,r)=>borders.some(b=>Math.hypot(b.x-x,b.z-z)<2*r)||furnitureBlocked(x,z,r))
   borders.push(...parkBorders)
   for(const {x,z,angle} of borders)api.border(x,z,angle)
+  // Illustrative refreshment terraces, in metres from each principal court.
+  // Recheck the whole parasol and its two planters as the survey changes.
+  const main=courtById.get(id==='wimbledon'?1370859960:225547287)
+  if(main){
+    const c=Math.cos(main.angle),s=Math.sin(main.angle)
+    const rows:[x:number,z:number,count:number,across?:boolean][]=id==='wimbledon'
+      ?[[-45,-82,5],[117,100,4],[18,110,2,true],[39,201,3,true]]
+      :[[31,0,5],[38,0,3],[25,-44,4],[33,-44,3],[43,30,4,true]]
+    for(const [u,v,count,across] of rows)for(let i=0;i<count;i++){
+      const offset=(i-(count-1)/2)*5.8
+      const x=u+(across?offset:0),z=v+(across?0:offset)
+      const p=[main.x+c*x+s*z,main.z-s*x+c*z]
+      const r=TERRACE_SHADE.radius
+      if(!withinVenue(p)||outlines.some(ring=>near(p,ring,r))||furnitureBlocked(p[0],p[1],r)||
+         borders.some(b=>Math.hypot(p[0]-b.x,p[1]-b.z)<2*r))continue
+      api.terraceTable(p[0],green.some(f=>inside(p,f.points))?-.12:-.14,p[1],main.angle+(across?Math.PI/2:0))
+    }
+  }
   const lampSites: {x:number;z:number;heading:number}[]=[]
   // Benches, street lamps and parked cars give the mapped streets a lived-in scale.
   for(const [index,s] of roadSegments.entries()) {

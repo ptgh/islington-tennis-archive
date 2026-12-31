@@ -18,6 +18,28 @@ export function normalisePlace(text: string) {
   return text.toLowerCase().replace(/[’']/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
+// Keep illustrated scenes separate from the index of real destinations.
+export const streetScenes = [
+  ['jogger', 'Joggers', 'Footpaths', 'person', 'runners running'],
+  ['picnic', 'Picnic blankets', 'Open lawns', 'tree', 'picnics'],
+  ['cycle', 'Cyclists', 'Local streets', 'cycle', 'bikes bicycles cycling'],
+  ['boat', 'Narrowboats', 'On the water', 'boat', 'canal narrow boats'],
+  ['emergency', 'Emergency vehicles', 'Miniature fleet', 'van', 'ambulance fire engine police'],
+  ['fox', 'Foxes', 'After dark', 'moon', 'night'],
+  ['train', 'Overground', 'Near Canonbury', 'train', 'trains'],
+] as const;
+export type SceneKind = typeof streetScenes[number][0];
+
+export function searchStreetLife(query:string) {
+  const text = normalisePlace(query);
+  if (text.length < 3) return [];
+  const words = text.split(' ');
+  return streetScenes.filter(([kind,label,,,aliases]) => {
+    const terms = normalisePlace([kind,label,aliases,'street life'].join(' '));
+    return words.every(word => terms.includes(word));
+  });
+}
+
 function indexPlace({name, label = name, lat, lng, detail, group, zoom, url}: Destination) {
   const title = normalisePlace(name);
   return {name, label, lat, lng, detail, group, zoom, url, title, terms: title + ' ' + normalisePlace(detail)};

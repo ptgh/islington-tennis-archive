@@ -73,6 +73,12 @@
 .places-group[data-group=parks] span { color: #335c38; background: #dfe9d2; }
 .places-group[data-group=stations] span { color: #324f68; background: #dfe7e9; }
 .places-group[data-group=stops] span { color: #903d32; background: #f2e1d7; }
+.places-group[data-group=life] span, .places-scene span { color: #20584c; background: #d8e9dd; }
+.places-scene[data-scene=fox] span { background: #374861; color: #fff0bb; }
+.places-scene[data-scene=boat] span { background: #dce9ed; color: #345e73; }
+.places-scene[data-scene=emergency] span { background: #f2e1d7; color: #903d32; }
+.places-scene[data-scene=train] span { background: #fae5ca; color: #864826; }
+.places-scene small { text-align: right; }
 .places-group small { margin-left: auto; font-weight: 450; font-variant-numeric: tabular-nums; }
 .places-result { gap: 0; }
 .places-result button { flex: 1; min-width: 0; padding: 10px 8px; overflow-wrap: anywhere; border-radius: 10px; }

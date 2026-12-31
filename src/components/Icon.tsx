@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react';
 
-export type IconName = 'tree' | 'landmark' | 'ball' | 'court' | 'search' | 'arrow' | 'external' | 'back' | 'close' | 'sun' | 'moon' | 'plus' | 'minus' | 'reset' | 'rotate' | 'train' | 'pin' | 'layers' | 'pause' | 'play' | 'check' | 'info' | 'bus' | 'van' | 'move' | 'bag' | 'people' | 'person' | 'camera' | 'atlas' | 'chat' | 'clock' | 'calendar' | 'cloud' | 'bookmark' | 'phone';
+export type IconName = 'cycle' | 'boat' | 'tree' | 'landmark' | 'ball' | 'court' | 'search' | 'arrow' | 'external' | 'back' | 'close' | 'sun' | 'moon' | 'plus' | 'minus' | 'reset' | 'rotate' | 'train' | 'pin' | 'layers' | 'pause' | 'play' | 'check' | 'info' | 'bus' | 'van' | 'move' | 'bag' | 'people' | 'person' | 'camera' | 'atlas' | 'chat' | 'clock' | 'calendar' | 'cloud' | 'bookmark' | 'phone';
 const paths: Record<IconName, React.ReactNode> = {
+  cycle: <><circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4-8h7l-5 8H5m6 0L8 5H6m13 11L15 4h3"/></>,
+  boat: <><path d="M2 13h20l-3 5H6l-4-5Zm4 0V8h11v5M9 8V5h3v3m-2 3h1m3 0h.5M2 21q2-2 5 0 2 1 5 0 2-2 5 0 2 1 5 0"/></>,
   van: <><path d="M4 17H2V6a1 1 0 0 1 1-1h11v12H8m6-9h4l4 5v4h-2m-6 0h2m-2-4h8"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></>,
   move: <path d="M12 3v18M3 12h18M9 6l3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/>,
   phone: <path d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a16 16 0 0 1-7-7l2-2-2-5Z"/>,

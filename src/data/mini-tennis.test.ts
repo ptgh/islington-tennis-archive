@@ -1331,6 +1331,25 @@ test('the serving hand holds one bevel as the forearm passes through the racquet
   }
 });
 
+test('the serving hand unwinds progressively as the racquet returns to ready',()=>{
+  const frame=new Object3D();
+  // A quarter turn from the contact bevel back to the relaxed wrist.
+  const contact=new Vector3(0,-Math.SQRT1_2,-Math.SQRT1_2);
+  const ready=new Vector3(0,-Math.SQRT1_2,Math.SQRT1_2);
+  for(const style of ['drive','slice','topspin'])for(const fps of [30,60,120]){
+    let previous=contact;
+    for(let i=0;i<=Math.ceil(.325*fps);i++){
+      const {weight}=strokeTiming(.35+2*i/fps,style,true);
+      const hand=serveGrip(ready.clone(),frame.quaternion,0,weight);
+      assert.ok(hand.angleTo(ready)<=previous.angleTo(ready)+1e-7);
+      assert.ok(hand.angleTo(previous)*fps<16,'avoid a sudden turn late in the release');
+      if(i/fps<=.09)assert.ok(hand.distanceTo(contact)<1e-7);
+      previous=hand;
+    }
+    assert.ok(previous.distanceTo(ready)<1e-7);
+  }
+});
+
 test('the smash grip follows the racquet through contact as the forearm crosses the shaft',()=>{
   for(const fps of [30,60,120]){
     const frame=new Object3D(),hand=new Object3D();

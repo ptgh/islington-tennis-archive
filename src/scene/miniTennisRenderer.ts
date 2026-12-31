@@ -1160,7 +1160,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // Keep the heel of the hand on its bevel as the serve folds down.
         if(both && (side===1 || secondGrip.visible))backhandGrip(direction,racket.quaternion,side,both*settled,'drive')
         else if(side===1 && shoulderCarry)singleGrip(direction,racket.quaternion,'volley',.76*shoulderCarry*settled)
-        else if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss+Math.sqrt(swing))
+        else if(side===1 && person.serving)serveGrip(direction,racket.quaternion,toss,swing)
         else if(side===1 && smash)serveGrip(direction,racket.quaternion,Math.max(prepare,swing))
         else if(support && (side===1 ? !cut : secondGrip.visible))backhandGrip(direction,racket.quaternion,side,support,stroke)
         else if(side===1 && !overhead && (cut || wing>0)){

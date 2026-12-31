@@ -31,7 +31,7 @@ import { createViewShadowFitter } from '../scene/viewShadows'
 import { freeLabel, type NextFree } from '../data/freeCourts'
 import { cameraAvailability, type TrafficCamera } from '../data/trafficCameras'
 import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, fitBoroughHaze, SCENE_TONE_MAPPING, createOcclusionExclusionTracker } from '../scene/renderQuality'
-import { createIslington, type IslingtonWorld, type BusRideStatus } from '../scene/createIslington'
+import { createIslington, type StreetLife, type IslingtonWorld, type BusRideStatus } from '../scene/createIslington'
 import { boroughBounds, westernLimit, boroughCourts, boroughGeography, courtPicker, courtsNearVenue, highburyNorthCourts, otherCourtPins } from '../scene/boroughGeometry'
 import { BOROUGH_NEIGHBOURS, NEIGHBOUR_LABEL_MAX_ZOOM } from '../scene/createBoroughBoundary'
 import '../scene/TownMap.css'
@@ -47,7 +47,7 @@ export interface TownMapHandle {
   visitHighburyNorth: () => void
   visitCourt: (id: string) => void
   locate: (lat: number, lng: number, zoom?: number) => void
-  lifeLocation: (kind:'cycle'|'fox'|'emergency') => {lat:number;lng:number}|null
+  lifeLocation: (kind:StreetLife) => {lat:number;lng:number}|null
   visitVan: () => void
   visitTrain: () => void
   followRoute: (id: string) => boolean
@@ -227,8 +227,13 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       engine.travel(center,zoom,false,new THREE.Vector3(620,395,60))
     },
     locate(lat,lng,zoom=18) {
-      const entry=stationEntrances.find(e=>Math.abs(e.lat-lat)<1e-7&&Math.abs(e.lng-lng)<1e-7)
       const centre=geoPosition(lat,lng)
+      // Look over the front row of roofs and trees at street-level miniatures.
+      if(runtimeRef.current.locatedPlace?.wildlife){
+        engineRef.current?.travel(centre,zoom,false,new THREE.Vector3(160,680,295))
+        return
+      }
+      const entry=stationEntrances.find(e=>Math.abs(e.lat-lat)<1e-7&&Math.abs(e.lng-lng)<1e-7)
       const place=places.find(p=>p.lat===lat&&p.lng===lng)?.id
       const landmark=place&&landmarkViews.get(place)
       const shop=mappedServices.find(s=>s.lat===lat&&s.lng===lng)?.id
@@ -397,7 +402,7 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
     let lastDraw = 0
     let destroyed = false
     let onScreen = true
-    const projection = new THREE.Vector3()
+    const projection = new THREE.Vector3(), marker = new THREE.Vector3()
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
     const fitShadows=createViewShadowFitter()
@@ -868,7 +873,12 @@ export const TownMap = forwardRef<TownMapHandle, TownMapProps>(function TownMap(
       pinSpace.length=0
       overviewCentres.length=0
       const showSiteNames=camera.zoom>=1.4
-      if(runtime.locatedPlace)project(geoPosition(runtime.locatedPlace.lat,runtime.locatedPlace.lng).setY(destinationLabelHeight(runtime.locatedPlace)),placeRef.current,true,8)
+      if(runtime.locatedPlace){
+        const place=runtime.locatedPlace
+        const moving=place.wildlife&&world.lifeMarker()
+        const point=moving?marker.copy(moving):geoPosition(place.lat,place.lng)
+        project(point.setY(destinationLabelHeight(place)),placeRef.current,true,8)
+      }
       const labelBottom=width<=760&&height>=540&&height<=660?134:LABEL_CLEAR_BOTTOM
       const inset=host.parentElement?.classList.contains('panel-open')?directoryRight:0
       for (const place of BOROUGH_NEIGHBOURS) {

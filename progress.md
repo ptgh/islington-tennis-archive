@@ -498,3 +498,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Added 2,282 illustrative trees along open streets in 224 cells. The full suite caught a triangle overrun in the Highbury pilot. Capping the new trees there at four gave 689,594 triangles and 70 draws, within the original limits.
 - Rebuilt the desktop and phone overviews with clearer streets, footpaths, water, parks, brick and slate. All new tree centres line up and the original overview court pixels are unchanged. Wimbledon and Queen’s have planted walks and larger skylights within existing tree and border budgets. Added mapped lawns and made the clay courts by the lake easier to distinguish.
 - All 621 tests and the production build passed. Checked the desktop and phone overviews in daylight and at night, and verified that the desktop WebP matches the master pixel for pixel. Phone checks used emulation.
+
+### Street life, club terraces and serve recovery
+
+- Places now opens seven Street life scenes. Added a borough overview destination for each moving miniature and checked the first phone arrivals. A roof and tree obscured two subjects, so Street life now looks down more steeply.
+- Smoothed both servers’ grip release and follow-through. Compared 24 serves over 1,872 frames in Chromium. Targets, ball movement, player positions and score matched the previous build. The standalone game client reached a rally.
+- Added rolling axles and paint variations to traffic, plus illustrated outdoor tables at Wimbledon and Queen’s. Checked pause and resume and kept both clubs’ furniture clear of mapped paths.
+- Street life now follows the selected instance by cell and batch, without holding on to evicted geometry. Scene searches also recognise terms such as “bikes” and “narrow boat”. Checked all seven arrivals in desktop Chromium and emulated WebKit, including a moving jogger label and a stationary picnic label. Checked keyboard focus, search, short landscape and all five hub tabs.
+- All 635 tests and the production build passed. All nine ordered play scenarios passed with a fixed morning start. A run starting in the afternoon had crossed into the in-game evening before the daytime squirrel check.
