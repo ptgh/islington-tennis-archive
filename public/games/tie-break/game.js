@@ -1,5 +1,5 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, shotRange, dragTarget, moveDrag, canQueueReturn, volleyContact,
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, shotRange, serveRange, dragTarget, moveDrag, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim, padAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, scoreColumns, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, forehandSide, recoveryPace, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
@@ -1091,13 +1091,13 @@ function drawLocator(target,range) {
   place('sight',sight);
   const strip = document.getElementById('shot-range');
   if (sight && range && (!G.queuedHit || aimDrag)) {
-    strip.setAttribute('x',-range.width*5);
+    strip.setAttribute('x',Math.sign(sight.y)*(range.offset ?? 0)*-10-range.width*5);
     strip.setAttribute('y',(sight.x<0 ? range.deep : -range.short)*10);
     strip.setAttribute('width',range.width*10);
     strip.setAttribute('height',(range.short-range.deep)*10);
     strip.style.display = '';
   } else strip.style.display = 'none';
-  place('service-box',target?.serve && G.phase==='serve-wait' && {x:3*Math.sign(target.x),y:2.3*Math.sign(target.y)});
+  place('service-box',target?.serve && !range && G.phase==='serve-wait' && {x:3*Math.sign(target.x),y:2.3*Math.sign(target.y)});
   place('bounce',G.phase==='rally' && !G.ball.landed && !G.ball.volley && G.ball.land);
 }
 let drawnBall;
@@ -1110,8 +1110,11 @@ function draw() {
   if (courtRenderer) {
     const clip = replay.active ? replay.sample() : null;
     const target = G.drill || clip ? null : aim();
-    const range = G.match && target && !target.serve &&
-      shotRange(G.queuedHit ? target.style : G.who[G.twoPlayer ? 1-G.ball.by : 0].shot);
+    // Show the full service box at rest, then the reachable strip while
+    // placing the serve. Both cameras use the same limits as pointerTarget.
+    const range = G.match && target && (target.serve
+      ? aimDrag?.target.serve && G.phase==='serve-wait' && serveRange
+      : shotRange(G.queuedHit ? target.style : G.who[G.twoPlayer ? 1-G.ball.by : 0].shot));
     projection.focus = clip ? clip.focus : G.match && closeUp ? 0 : null;
     projection.replay = !!clip;
     if (clip) replayBar.style.transform = 'scaleX('+clip.progress+')';

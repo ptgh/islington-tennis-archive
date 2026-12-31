@@ -19,6 +19,35 @@ const tyreRadius=.0375
 // A road crossing and two close tree trunks on the mapped park walks.
 // Leave these stretches to their original single walkers.
 const soloWalks=new Set([2322876359,1747407448,2507463697])
+// These park footways have room for a 1.7 m turn, including neighbouring
+// cells' path furniture, trees and other walkers. At most one per cell.
+const pramWalks=new Set([
+ 56584746,1638845643,1205290432,4042685225,4159253948,4101191395,
+ 2593457752,2699188448,1843044057,1655719388,3463546462,2751897749,
+ 782882185,3750482759,51493410,2035093816,755799290,1292983248,
+ 3048464192,3418552393,234054133,952767684,694293746,1648555044,
+ 702486514,2087673950,
+])
+function pramParts(seed:number){
+ const fabric=['#bf5b46','#448982','#cf9041','#6685b3'][seed%4],trim='#fae3ba',frame='#434e51'
+ const parts:{tint:string;matrix:THREE.Matrix4}[]=[]
+ function box(tint:string,x:number,y:number,z:number,w:number,h:number,d:number,pitch=0){
+  const matrix=new THREE.Matrix4().makeRotationX(pitch).scale(new THREE.Vector3(w,h,d)).setPosition(x,y,z)
+  parts.push({tint,matrix})
+ }
+ // Handle, crossing struts, carrycot and a folding bonnet.
+ box(frame,0,.109,.054,.081,.008,.008)
+ for(const x of [-.026,.026]){
+  box(frame,x,.063,.097,.006,.127,.006,-.74)
+  box(frame,x,.042,.105,.006,.076,.006,.84)
+ }
+ box(fabric,0,.066,.11,.062,.032,.08)
+ box(trim,0,.083,.11,.064,.005,.082)
+ box(fabric,0,.099,.144,.064,.032,.012,-.28)
+ box(fabric,0,.115,.126,.065,.009,.035,.12)
+ box(trim,0,.117,.109,.066,.01,.005)
+ return parts
+}
 // The seed identifies an individual source path segment, even when one
 // way crosses cells. Only these walks have a checked turning circle for two.
 const dogWalks=new Set([
@@ -161,6 +190,14 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
   if(motor){
    p('#59776b',0,.065,0,.025,.025,.11)
    for(const z of [-.045,.045])p('#a9ae9f',0,.065,z,.012,.07,.012,false,z<0?-.65:.65)
+   // A rear rack and reflective top case sit inside the wheelbase outline.
+   // Keep them on the bike mesh so they turn with the rider.
+   p('#38433f',0,.097,-.067,.041,.008,.075)
+   p('#374651',0,.119,-.085,.061,.037,.046)
+   p('#cc613e',0,.14,-.085,.064,.009,.05)
+   p('#ffe6ad',0,.124,-.1085,.051,.008,0,'decal')
+   p('#304651',0,.205,.012,.038,.013,.014)
+   for(const x of [-.027,.027])p('#353a38',x,.06,.012,.02,.014,.034)
   }else{
    // Join the wheel hubs to the saddle, crank and handlebars.
    const tube=(ay:number,az:number,by:number,bz:number)=>p('#c19354',0,(ay+by)/2,(az+bz)/2,.008,Math.hypot(by-ay,bz-az),.008,false,Math.atan2(bz-az,by-ay))
@@ -175,7 +212,7 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
    if(motor){p('#3d514d',x,.091,-.005,.018,.065,.022,false,-.4);p('#d5ab85',x,.14,.035,.014,.07,.014,false,.8)}
    else p('#d5ab85',x,.136,.019,.014,.084,.014,false,-.84)
   }
-  if(motor){p('#547361',0,.09,.035,.065,.045,.065,true);p('#eee5b6',0,.105,.095,.025,.025,.01)}
+  if(motor){p('#547361',0,.09,.035,.058,.045,.065,true);p('#eee5b6',0,.105,.095,.025,.025,.01)}
  })
  model('cycleleg',p=>p('#ffffff',0,0,0,1,1,1))
  model('spoke',p=>{p('#bbc3b3',0,0,0,.009,.062,.005);p('#bbc3b3',0,0,0,.009,.005,.062)})
@@ -258,7 +295,12 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  const responseKinds=routes.cars.map((r,i)=>responderKind(r.seed,i)),responseMeshes=new Map<ResponderKind,THREE.InstancedMesh>(),responsePose=new THREE.Matrix4()
  for(const kind of new Set(responseKinds))if(kind){const mesh=batch(kind,routes.cars.length);if(mesh)responseMeshes.set(kind,mesh)}
  const taxiKinds=routes.cars.map((r,i)=>!responseKinds[i]&&r.seed%4===0),taxis=batch('taxi',taxiKinds.lastIndexOf(true)+1)
- const axles=batch('axle',routes.cars.length*2)
+ const pusher=routes.cycles.length?pedestrians.findIndex(({path,jog,dog,pair,officer})=>
+  !jog&&dog<0&&!pair&&!officer&&pramWalks.has(path.seed)):-1
+ const pram=pusher<0?[]:pramParts(pedestrians[pusher].path.seed)
+ const carAxles=routes.cars.length*2
+ const axles=batch('axle',carAxles+(pram.length?2:0))
+ let lastAlong=0,wheelAngle=0
  routes.cars.forEach((r,i)=>{
   const response=responseKinds[i]
   const paint=response==='responseFire'?'#c54f3f':response?'#edf1eb':taxiKinds[i]?'#344340':carPaint[(r.seed>>>8)%carPaint.length]
@@ -277,7 +319,9 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  // Four pieces per leg (thigh, shin, shoe, crank) and at most one
  // courier's insulated bag in the same draw, all on checked cycle runs.
  const courier=cycleRoutes.findIndex(r=>r.seed%3===1),pack=cycleRoutes.length*8
- const cycleLegs=batch('cycleleg',pack+(courier<0?0:3)),spokes=batch('spoke',cycleRoutes.length*2)
+ const bikeParts=pack+(courier<0?0:3)
+ const cycleLegs=batch('cycleleg',bikeParts+pram.length),spokes=batch('spoke',cycleRoutes.length*2)
+ pram.forEach(({tint},i)=>cycleLegs?.setColorAt(bikeParts+i,color.set(tint)))
  for(let i=0;i<pack;i++)cycleLegs?.setColorAt(i,color.set(['#344859','#506378','#f6e5cd','#bcc4ba'][i%4]))
  if(courier>=0){
   const tint=['#2eb5a1','#ec7140','#ce5161'][(cycleRoutes[courier].seed>>>8)%3]
@@ -403,7 +447,9 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
     p.z=path.a[1]+dz*along/path.length
     if(p.stopped)p.heading=Math.atan2(dx,dz)+(pair===1?Math.PI:0)
    }
-   const yaw=heading('person'+i,p.heading,roadDelta)
+   // Turn the pram while stationary, before the return walk.
+   const pushing=i===pusher
+   const yaw=heading('person'+i,p.heading+(pushing&&p.stopped?Math.PI:0),roadDelta)
    // Distance drives the gait, so feet slow down with the body at turns.
    const step=Math.sin(along*Math.PI/(jog?.096:.064)+i)*moving
    const stride=step*(jog?.65:.42),y=.006+Math.abs(step)*(jog?.006:.003)
@@ -414,8 +460,20 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    for(const side of [-1,1]){
     const index=i*2+(side===1?1:0),dx=cos*side,dz=-sin*side
     put(legs,index,p.x+dx*.017+sin*hip,y+.08*rise,p.z+dz*.017+cos*hip,yaw,1,0,stride*side)
-    const swing=dog>=0&&side===1?0:-stride*side*.8-(jog?.3*moving:0)
+    const swing=pushing?-.84:dog>=0&&side===1?0:-stride*side*.8-(jog?.3*moving:0)
     put(arms,index,p.x+dx*.037+sin*shoulder,y+.1325*rise,p.z+dz*.037+cos*shoulder,yaw,1,0,swing)
+   }
+   if(pushing){
+    // The walker bobs slightly. Keep the pram level on the paving.
+    transform.matrix.makeRotationY(yaw).setPosition(p.x,0,p.z)
+    pram.forEach(({matrix},j)=>cycleLegs?.setMatrixAt(bikeParts+j,responsePose.multiplyMatrices(transform.matrix,matrix)))
+    const scale=.3,radius=tyreRadius*scale
+    wheelAngle+=Math.abs(along-lastAlong)/radius
+    lastAlong=along
+    for(let j=0;j<2;j++){
+     const offset=j?.139:.077
+     put(axles,carAxles+j,p.x+sin*offset,.005+radius,p.z+cos*offset,yaw,scale,0,wheelAngle)
+    }
    }
    if(dog>=0){
     // Keep the collar and lead in the owner's frame through both turns.
@@ -490,7 +548,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   }
  }
  draw(1)
- root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,couriers:courier<0?0:1,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:birdCount,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
+ root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,couriers:courier<0?0:1,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,prams:pram.length?1:0,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:birdCount,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
  // Only called on demand by Places. A zero matrix belongs to a hidden
  // or unclaimed road user, so never treat it as a stop at the map origin.
  function lifeTarget(kind:MovingLife,near?:THREE.Vector3){
@@ -521,5 +579,13 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   mesh.getMatrixAt(target.index,responsePose)
   return responsePose.elements[15]===1?target.point.setFromMatrixPosition(responsePose):null
  }
- return {root,routes,lifeTarget,readTarget,clearTraffic(){traffic.release(scope);for(const mesh of [cars,taxis,axles,carLamps,...responseMeshes.values(),cycles,motors,cycleLegs,spokes])if(mesh){mesh.instanceMatrix.array.fill(0);mesh.instanceMatrix.needsUpdate=true}},setTrains(value:boolean){if(trains)trains.visible=value},setNight(value:boolean){night=value;if(carLamps)carLamps.visible=night;foxes&&(foxes.visible=night);birds&&(birds.visible=!night);wings&&(wings.visible=!night);bulbs&&(bulbs.visible=night);pools&&(pools.visible=night)},animate(delta:number,activity:boolean,runTrain:boolean){if(activity)time+=delta;if(runTrain)railTime+=delta;if(activity||runTrain)draw(delta,activity)},dispose(){traffic.release(scope);meshes.forEach(m=>m.dispose());root.clear()}}
+ return {root,routes,lifeTarget,readTarget,clearTraffic(){
+  traffic.release(scope)
+  for(const mesh of [cars,taxis,axles,carLamps,...responseMeshes.values(),cycles,motors,cycleLegs,spokes])if(mesh){
+   // The pram shares both batches but belongs to a pedestrian.
+   const count=mesh===axles?carAxles:mesh===cycleLegs?bikeParts:mesh.count
+   mesh.instanceMatrix.array.fill(0,0,count*16)
+   mesh.instanceMatrix.needsUpdate=true
+  }
+ },setTrains(value:boolean){if(trains)trains.visible=value},setNight(value:boolean){night=value;if(carLamps)carLamps.visible=night;foxes&&(foxes.visible=night);birds&&(birds.visible=!night);wings&&(wings.visible=!night);bulbs&&(bulbs.visible=night);pools&&(pools.visible=night)},animate(delta:number,activity:boolean,runTrain:boolean){if(activity)time+=delta;if(runTrain)railTime+=delta;if(activity||runTrain)draw(delta,activity)},dispose(){traffic.release(scope);meshes.forEach(m=>m.dispose());root.clear()}}
 }

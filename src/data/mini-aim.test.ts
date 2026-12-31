@@ -1,7 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-const {moveAim,moveDrag,padAim,pointerTarget}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href)
+const {moveAim,moveDrag,padAim,pointerTarget,serveRange}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href)
+
+test('the held serve highlight fits all four reachable corners on both sides',()=>{
+ for(const side of [-1,1])for(const x of [-11,0])for(const y of [-5,5]){
+  const spot=pointerTarget({x,y},true,side,'lob')
+  assert.equal(spot.x,x<0?serveRange.deep:serveRange.short)
+  const edge=-side*serveRange.offset+Math.sign(y)*serveRange.width/2
+  assert.ok(Math.abs(spot.y-edge)<1e-6)
+  assert.equal(Math.sign(spot.y),-side)
+ }
+})
 
 test('sideways and clipped key nudges keep the original placement behind a drop or lob preview',()=>{
  for(const [style,previewDepth,blocked] of [['drop',-8.6,'ArrowUp'],['lob',-3.2,'ArrowDown']] as const){

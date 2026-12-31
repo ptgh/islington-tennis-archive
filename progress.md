@@ -537,3 +537,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Checked the two end boards and pin placement on each of the five Atlas show courts at Wimbledon and Queen’s.
 - Softened both players’ follow-through and extended the lead foot plant on low slices and drops. Compared 92 returns over 11,748 frames with 2df83dc. Player positions, shot targets, ball paths and scores matched. Tested sideways touch drags across drop and lob previews on the court and Close-up inset. Both restore the original depth on switching back.
 - Checked a standalone serve and nine 3D gameplay scenarios locally. Tested mobile menu fit and final-row taps in WebKit at widths from 320 to 844 CSS pixels.
+
+### Park walks, shopfronts and court navigation
+
+- Assembled all 300 cells. Counted 26 pram walks in 25 green spaces, 2,492 rooftop aerials, 127 produce displays and 24 hanging pub signs. These are illustrative details. Motorbikes carry rear cases inside the existing traffic clearance. Retriangulating the flat junction and tree discs kept the Highbury sample at 689,496 triangles and 70 draws.
+- Smoothed both receivers’ split steps and turns into the incoming shot. Compared 92 returns over 11,748 frames with 0daa272. Ball paths, player positions, targets and scores matched. Checked the held serve guide and sideways adjustments to lobs and drops in portrait and landscape.
+- Tested court stepping and the details sheet at Wimbledon and Queen’s. Checked all 22 station services against the search results and tested the 3D filter in mobile WebKit, including short keyboard-sized viewports.
+- All 664 tests, the production build, a standalone serve and nine 3D gameplay scenarios passed locally. Phone checks used browser emulation.

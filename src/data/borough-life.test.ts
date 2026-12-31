@@ -474,6 +474,10 @@ test('bicycles and motorbikes move, street lamps switch on at night, and hidden 
  try{
   const cycle=life.root.getObjectByName('Borough cycle') as THREE.InstancedMesh,motor=life.root.getObjectByName('Borough motorbike') as THREE.InstancedMesh
   assert.ok(cycle?.count&&motor?.count)
+  motor.geometry.computeBoundingBox()
+  const bounds=motor.geometry.boundingBox!
+  assert.ok(Math.max(-bounds.min.x,bounds.max.x)<=.05&&Math.max(-bounds.min.z,bounds.max.z)<=.12,
+   'rider and luggage fit the checked motorbike footprint')
   const before=[cycle,motor].map(m=>Array.from(m.instanceMatrix.array))
   for(let i=0;i<100;i++)life.animate(.05,true,false)
   for(const [i,m] of [cycle,motor].entries())assert.notDeepEqual(Array.from(m.instanceMatrix.array),before[i])
@@ -537,6 +541,50 @@ test('street-life shortcuts locate a rendered rider and release duplicate-cell o
  first.dispose();second.animate(.05,true,false);assert.ok(second.lifeTarget('cycle'));const fox=second.lifeTarget('fox')?.point;assert.ok(fox&&fox.toArray().every(Number.isFinite));
  }finally{first.dispose();second.dispose();assets.dispose()}
 });
+test('a pram stays in both hands through the turn, rolls on the paving and pauses independently of road traffic',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('-1_-5'),assets)
+ try{
+  const mesh=(name:string)=>life.root.getObjectByName('Borough '+name) as THREE.InstancedMesh
+  const parts=mesh('cycleleg'),axles=mesh('axle'),arms=mesh('arm'),people=mesh('person')
+  const owner=life.routes.walkers.findIndex(p=>p.seed===56584746)
+  const frame=new THREE.Matrix4(),wheel=new THREE.Matrix4(),arm=new THREE.Matrix4(),body=new THREE.Matrix4()
+  const hand=new THREE.Vector3(),vertex=new THREE.Vector3()
+  assert.equal(life.root.userData.counts.prams,1)
+  let turns=0,rolling=false,heading=0
+  for(let n=0;n<520;n++){
+   life.animate(.1,true,false)
+   people.getMatrixAt(owner,body)
+   if(heading*body.elements[10]<0)turns++
+   heading=body.elements[10]
+   body.invert()
+   parts.getMatrixAt(parts.count-10,frame)
+   for(let j=0;j<2;j++){
+    arms.getMatrixAt(owner*2+j,arm)
+    hand.set(0,-.0627,.0132).applyMatrix4(arm).applyMatrix4(frame.clone().invert())
+    assert.ok(Math.max(Math.abs(hand.x),Math.abs(hand.y),Math.abs(hand.z))<=.5)
+    axles.getMatrixAt(axles.count-2+j,wheel)
+    assert.ok(Math.abs(wheel.elements[13]-.01625)<.00001)
+    if(Math.abs(wheel.elements[5])<.05)rolling=true
+   }
+   for(const m of [parts,axles]){
+    const vertices=m.geometry.getAttribute('position')
+    for(let i=m.count-(m===parts?10:2);i<m.count;i++){
+     m.getMatrixAt(i,frame);frame.premultiply(body)
+     for(let j=0;j<vertices.count;j++){
+      vertex.fromBufferAttribute(vertices,j).applyMatrix4(frame)
+      assert.ok(Math.hypot(vertex.x,vertex.z)<.17)
+     }
+    }
+   }
+  }
+  assert.ok(rolling&&turns>=2)
+  const pose=()=>[parts.instanceMatrix.array.slice(-160),axles.instanceMatrix.array.slice(-32)]
+  const paused=pose()
+  life.animate(10,false,true);life.clearTraffic()
+  assert.deepEqual(pose(),paused)
+ }finally{life.dispose();assets.dispose()}
+})
+
 test('local cars keep their paint and roll both axles only as far as traffic permits',()=>{
  const assets=createBoroughLifeAssets(),space=createTrafficSpace()
  let blocked=false
@@ -544,7 +592,7 @@ test('local cars keep their paint and roll both axles only as far as traffic per
  try{
   const cars=life.root.getObjectByName('Borough car') as THREE.InstancedMesh
   const axles=life.root.getObjectByName('Borough axle') as THREE.InstancedMesh
-  assert.equal(axles?.count,cars.count*2)
+  assert.equal(axles?.count,cars.count*2+2)
   // Check both wheels through the whole revolution against the reserved footprint.
   const vertex=new THREE.Vector3()
   for(const mesh of [cars,axles]){
@@ -578,13 +626,14 @@ test('local cars keep their paint and roll both axles only as far as traffic per
    }
   }
   assert.ok(stops>0&&phase>50)
-  const waiting=axles.instanceMatrix.array.slice()
+  const wheels=()=>axles.instanceMatrix.array.slice(0,cars.count*2*16)
+  const waiting=wheels()
   blocked=true;life.animate(.25,true,false)
-  assert.deepEqual(axles.instanceMatrix.array,waiting)
+  assert.deepEqual(wheels(),waiting)
   blocked=false;life.animate(2,false,true)
-  assert.deepEqual(axles.instanceMatrix.array,waiting)
+  assert.deepEqual(wheels(),waiting)
   assert.equal(cars.instanceColor!.version,upload)
-  life.clearTraffic();assert.ok(axles.instanceMatrix.array.every(v=>v===0))
+  life.clearTraffic();assert.ok(wheels().every(v=>v===0))
  }finally{life.dispose();assets.dispose()}
 })
 

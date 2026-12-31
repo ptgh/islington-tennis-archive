@@ -622,6 +622,14 @@ export function createMappedVenue(id:Venue, api:VenuePrimitives) {
   return {paths,lampSites,accessLinkCount:access.links.length,animateWater:water?.animate}
 }
 
+/** From the overview, enter the court list at either end. A club change
+ * can also leave the previous stop absent from the new list. */
+export function adjacentCourtStop<T extends {id:string}>(stops:readonly T[], current:string|undefined, direction:-1|1) {
+  const index=stops.findIndex(stop=>stop.id===current)
+  if(index<0)return stops[direction===1?0:stops.length-1]
+  return stops[(index+direction+stops.length)%stops.length]
+}
+
 export function mappedCourtPosition(id:Venue,stop:string) {
   const ids:Record<Venue,Record<string,number>>={wimbledon:{centre:1370859960,'number-one':1370859959,'number-two':1370859962,'number-three':1370859961,outer:118182282},queens:{arena:225547287,'court-one':698577932,outer:698577930,practice:698577935}}
   const f=(geography[id].features as unknown as Feature[]).find(f=>f.id===ids[id][stop])

@@ -10,7 +10,7 @@ import { clubNameplate } from '../scene/clubRallyBoards.ts'
 import { Vector3 } from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, TERRACE_SHADE, venueGeography, visitorCircuit } from '../scene/mappedVenue.ts'
+import { adjacentCourtStop, courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, TERRACE_SHADE, venueGeography, visitorCircuit } from '../scene/mappedVenue.ts'
 
 // A court rotated in world space must keep its real dimensions and orientation.
 test('mapped court rectangles preserve metres, rotation and centre', () => {
@@ -44,8 +44,24 @@ test('club planting clears rotated court aprons and the larger illustrated stand
   }
 })
 
+const stops = { wimbledon:['centre','number-one','number-two','number-three','outer'], queens:['arena','court-one','outer','practice'] } as const
+
+test('court arrows enter at either end of the club menu and wrap in both directions', () => {
+  for (const ids of Object.values(stops)) {
+    const courts=ids.map(id=>({id}))
+    for (const direction of [-1,1] as const) {
+      const order=direction===1?ids:[...ids].reverse()
+      let current:string|undefined
+      for (const expected of [...order,order[0]]) {
+        current=adjacentCourtStop(courts,current,direction).id
+        assert.equal(current,expected)
+      }
+      assert.equal(adjacentCourtStop(courts,'another-club',direction).id,order[0])
+    }
+  }
+})
+
 test('every menu destination resolves to a mapped full-sized tennis court within its venue', () => {
-  const stops = { wimbledon:['centre','number-one','number-two','number-three','outer'], queens:['arena','court-one','outer','practice'] } as const
   for (const id of ['wimbledon','queens'] as const) {
     const data = venueGeography[id]
     const boundary = data.features.find(f=>f.id===(id==='wimbledon'?-4268203:55149713))!

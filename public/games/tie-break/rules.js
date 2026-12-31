@@ -11,6 +11,8 @@ export function targetIsIn(target, side, courtWidth = 4.6) {
 // The on-court highlight uses the same limits as placement.
 const dropRange = {deep:-4.6, short:-2.8, width:7.9};
 const lobRange = {deep:-9.8, short:-7.5, width:7.9};
+const centreLine = .8, wideLine = 3.8;
+export const serveRange = {deep:-5.2, short:-3.4, width:wideLine-centreLine, offset:(wideLine+centreLine)/2};
 export function shotRange(style) {
   return style === 'drop' ? dropRange : style === 'lob' ? lobRange : undefined;
 }
@@ -18,12 +20,12 @@ export function shotRange(style) {
 export function pointerTarget(point, serve, side, style) {
   const x = Number.isFinite(point.x) ? point.x : -7.2;
   const y = Number.isFinite(point.y) ? point.y : 0;
-  const range = shotRange(style);
-  const deep = serve ? -5.2 : range?.deep ?? -9.8;
-  const short = serve ? -3.4 : range?.short ?? -2.8;
+  const range = serve ? serveRange : shotRange(style);
+  const deep = range?.deep ?? -9.8;
+  const short = range?.short ?? -2.8;
   return {
     x: Math.max(deep, Math.min(short, x)),
-    y: serve ? -side * Math.max(.8, Math.min(3.8, -side * y)) : Math.max(-3.95, Math.min(3.95, y)),
+    y: serve ? -side * Math.max(centreLine, Math.min(wideLine, -side * y)) : Math.max(-3.95, Math.min(3.95, y)),
     serve,
   };
 }

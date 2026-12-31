@@ -36,7 +36,7 @@ import { createVenueLighting } from '../scene/createVenueLighting'
 import { updateSceneLight, weatherWind } from '../scene/sceneAtmosphere'
 import { createClubStreetlights, CLUB_UNITS_PER_MAP_UNIT } from '../scene/streetLighting'
 import { createWeather, weatherZoom, type WeatherSceneKind } from '../scene/createWeather'
-import { createMappedVenue, mappedCourtPosition, TERRACE_SHADE } from '../scene/mappedVenue'
+import { adjacentCourtStop, createMappedVenue, mappedCourtPosition, TERRACE_SHADE } from '../scene/mappedVenue'
 import { addSkyEnvironment, scenePixelRatio, createAdaptiveResolution, createLensFinish, resizeLensFinish, applyViewFocus, applySceneGrade, fitBoroughHaze, SCENE_TONE_MAPPING, collectOcclusionExclusions } from '../scene/renderQuality'
 import { courtFenceGeometry, createClubSurfaces, type ClubCourtSurface } from '../scene/clubSurfaces'
 import { createAntialiasedBeauty } from '../scene/antialiasedBeauty'
@@ -1072,10 +1072,23 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     setSelectedId(id)
     setLabelledCourt({ clubId, courtId: id })
     engine.current?.focus(id)
-    if(window.matchMedia('(max-width:760px), (max-height:560px)').matches){
+    if (!panelOpen) {
+      // Keep keyboard focus on the arrow for repeated steps. The next
+      // opening should show the new court, even after reading the links.
+      panel.current?.scrollTo({top:0})
+    } else if(window.matchMedia('(max-width:760px), (max-height:560px)').matches){
       setPanelOpen(false)
       detailsButton.current?.focus({preventScroll:true})
     }
+  }
+
+  function stepButton(direction:-1|1) {
+    if(panelOpen || failed)return null
+    const stop=adjacentCourtStop(courts,labelledCourt?.clubId===clubId?labelledCourt.courtId:undefined,direction)
+    const label=`${direction===1?'Next':'Previous'} court, ${stop.name}`
+    return <button className="atlas-court-step" aria-label={label} title={label} disabled={preparing} onClick={()=>{setCard(null);chooseCourt(stop.id)}}>
+      <Icon name={direction===1?'arrow':'back'} size={18}/>
+    </button>
   }
 
   return <section className={`atlas-court-view${night ? ' atlas-court-view--night' : ''}${panelOpen ? '' : ' atlas-court-view--panel-closed'}`} aria-label={`${club.name} illustrated court view`}>
@@ -1115,7 +1128,15 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       <p className="atlas-court-disclaimer">Heights, façades and planting are illustrated. Check access with the club.</p>
       {night && <p className="atlas-court-disclaimer">{clubId === 'wimbledon' ? 'Sports lighting is shown on Centre Court and No. 1 Court. Other courts rest after dark.' : 'The grass courts rest after dark; no tournament floodlighting is shown.'} An evening illustration, not live court use.</p>}
     </div>
-    <button ref={detailsButton} className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}><Icon name={panelOpen ? 'layers' : 'court'} size={16}/>{panelOpen ? 'Explore map' : 'Club details'}</button>
+    <div className="atlas-court-browse" role="group" aria-label="Browse courts">
+      {stepButton(-1)}
+      <button ref={detailsButton} className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}>
+        <Icon name={panelOpen ? 'layers' : 'court'} size={16}/>
+        {!panelOpen && labelledCourt?.clubId===clubId && <strong>{selected.name}</strong>}
+        {panelOpen ? 'Explore map' : 'Club details'}
+      </button>
+      {stepButton(1)}
+    </div>
     {!panelOpen&&playButton}
     {matchCourt&&createPortal(<MiniTennis clubCourt={matchCourt} weather={preview||weather} windMph={preview?undefined:windMph} onClose={()=>setMatchCourt(undefined)}/>,document.body)}
     <div className="atlas-court-switch" aria-label="Switch London venue"><button aria-pressed={clubId === 'wimbledon'} onClick={() => onSwitch('wimbledon')}>Wimbledon</button><button aria-pressed={clubId === 'queens'} onClick={() => onSwitch('queens')}>Queen’s</button></div>

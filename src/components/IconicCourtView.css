@@ -44,8 +44,11 @@
 .atlas-court-fallback p{max-width:280px;font-size:13px;line-height:1.5}
 .atlas-court-attribution{position:absolute;z-index:3;right:var(--edge);bottom:3px;padding:2px 6px;background:#faf9efdf;color:#365948;font-size:9px;border-radius:3px;text-decoration:none}
 .atlas-court-loading{padding:36px;color:#526d56;font-size:14px}
-.atlas-court-panel-toggle{position:absolute;z-index:4;left:max(50%,430px);bottom:var(--club-bottom);transform:translateX(-50%);white-space:nowrap}
-.atlas-court-panel-toggle:active{transform:translate(-50%,1px)}
+.atlas-court-browse{display:flex;gap:6px;width:max-content;position:absolute;z-index:4;left:max(50%,430px);bottom:var(--club-bottom);transform:translateX(-50%);white-space:nowrap}
+.atlas-court-step{display:grid;place-items:center;flex:0 0 44px;min-height:44px;width:44px;border-radius:9px;background:var(--paper);box-shadow:0 2px 12px #22392609}
+.atlas-court-step:hover{background:#e2ead9}
+.atlas-court-step:disabled{opacity:.55;cursor:wait}
+.atlas-court-panel-toggle strong{display:none}
 .atlas-court-view--panel-closed .atlas-court-panel{visibility:hidden;pointer-events:none}
 .atlas-court-preparing{position:absolute;z-index:3;top:116px;left:50%;transform:translateX(-50%);margin:0;padding:10px 14px;border-radius:8px;background:var(--paper);color:var(--ink);font-size:12px;white-space:nowrap;pointer-events:none}
 .atlas-court-destination{z-index:1}
@@ -93,8 +96,8 @@ html .tennis-atlas .atlas-court-tools :is(.quality-panel,.map-view-panel){
   .atlas-court-panel{top:auto;left:var(--edge);bottom:var(--club-bottom);width:calc(100% - 71px);height:var(--club-sheet-height);padding:14px 15px 26px;scroll-padding-bottom:26px}
   .atlas-court-panel h3{font-size:27px}
   .atlas-court-selected h4{font-size:21px}
-  .atlas-court-panel-toggle{left:calc(50% - 26px);bottom:calc(var(--club-sheet-height) + var(--club-bottom) + 8px);min-height:40px}
-  .atlas-court-view--panel-closed .atlas-court-panel-toggle{bottom:var(--club-bottom)}
+  .atlas-court-browse{left:calc(50% - 26px);bottom:calc(var(--club-sheet-height) + var(--club-bottom) + 8px);min-height:40px}
+  .atlas-court-view--panel-closed .atlas-court-browse{bottom:var(--club-bottom)}
   .atlas-court-preparing{top:108px;font-size:11px}
 }
 /* Leave the far stand visible on phones without dropping the control labels. */
@@ -114,6 +117,14 @@ html .tennis-atlas .atlas-court-tools :is(.quality-panel,.map-view-panel){
   .atlas-court-fallback .atlas-miniature{min-height:0;object-fit:contain}
   .atlas-court-fallback p{margin:4px 0 0}
 }
+/* In shallow views the pin can sit behind the top tools. Keep the
+   court name between the arrows without moving either tap target. */
+@container (max-height:480px) and (min-width:284px){
+  .atlas-court-view--panel-closed .atlas-court-panel-toggle{width:116px;padding:2px;line-height:1.15;font-size:11px}
+  .atlas-court-panel-toggle:has(strong){flex-direction:column;gap:2px}
+  .atlas-court-panel-toggle:has(strong) svg{display:none}
+  .atlas-court-panel-toggle strong{display:block;font-weight:650}
+}
 @container (max-height:385px){
   .atlas-court-tools{flex-direction:row;gap:4px;--tool:38px}
   .atlas-court-controls{flex-direction:row}
@@ -121,12 +132,11 @@ html .tennis-atlas .atlas-court-tools :is(.quality-panel,.map-view-panel){
   html .tennis-atlas .atlas-court-tools :is(.quality-panel,.map-view-panel){
     right:0;bottom:calc(100% + 6px);max-height:calc(100cqh - 78px);max-width:calc(100cqw - 20px);
   }
-  .atlas-court-panel-toggle{left:auto;right:230px;transform:none}
-  .atlas-court-panel-toggle:active{transform:translateY(1px)}
+  .atlas-court-browse{left:auto;right:230px;transform:none}
 }
 @container (max-width:735px) and (max-height:385px){
   .atlas-court-panel{width:calc(100% - 270px);height:calc(100% - 90px)}
-  .atlas-court-panel-toggle,.atlas-court-view--panel-closed .atlas-court-panel-toggle{left:9px;bottom:auto;top:9px;right:auto}
+  .atlas-court-browse,.atlas-court-view--panel-closed .atlas-court-browse{left:9px;bottom:auto;top:9px;right:auto}
 }
 
 @container (max-width:520px) and (max-height:385px){
@@ -136,11 +146,16 @@ html .tennis-atlas .atlas-court-tools :is(.quality-panel,.map-view-panel){
   .atlas-court-world{top:var(--edge)}
   .atlas-court-world>button,.atlas-court-world .lighting-control>button{width:37px;min-width:0;padding:0;gap:0;font-size:0}
   .atlas-court-world .lighting-control .lighting-popover{max-height:calc(100cqh - 76px)}
-  .app .atlas-court-panel-toggle,.app .atlas-court-view--panel-closed .atlas-court-panel-toggle{
+  .app .atlas-court-browse,.app .atlas-court-view--panel-closed .atlas-court-browse{
     top:auto;bottom:var(--club-bottom);width:calc(100% - 236px);min-width:44px;max-width:128px;
-    white-space:normal;line-height:1.15;padding:3px;font-size:11px;
   }
+  .app .atlas-court-view--panel-closed .atlas-court-browse{max-width:228px}
+  .app .atlas-court-panel-toggle{flex:1;white-space:normal;line-height:1.15;padding:3px;font-size:11px}
   .atlas-court-panel-toggle svg{display:none}
+}
+/* Keep the details button reachable beside the horizontal tool row. */
+@container ((max-width:451px) and (max-height:385px)) or (max-width:283px){
+  .atlas-court-step,.atlas-court-panel-toggle strong{display:none}
 }
 .atlas-court-view .atlas-match{
   display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;

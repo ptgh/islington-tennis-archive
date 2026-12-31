@@ -259,7 +259,11 @@ export function createBoroughMaterials() {
    diffuseColor.a *= .54 * shade * shade + .60 * exp(-18.0 * root) + base*.73;`)
  }
  treeShade.customProgramCacheKey=()=>'borough-tree-shade-v3'
- const box=new THREE.BoxGeometry(1,1,1),circle=new THREE.CircleGeometry(.5,12);circle.rotateX(-Math.PI/2)
+ const box=new THREE.BoxGeometry(1,1,1),circle=new THREE.CircleGeometry(.5,12)
+ // Junctions and tree shadows are flat. Fan from the rim to keep all twelve
+ // edges and the same UVs with two fewer triangles on every disc.
+ circle.setIndex(Array.from({length:10},(_,i)=>[1,i+2,i+3]).flat())
+ circle.rotateX(-Math.PI/2)
  // Road and paving undersides are buried. Keep all four exposed edges.
  const slab=box.clone()
  slab.clearGroups()
@@ -438,6 +442,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const nearbyCourts=cellBounds?boroughCourts.filter(c=>c.x>cellBounds[0]-5&&c.z>cellBounds[1]-5&&c.x<cellBounds[2]+5&&c.z<cellBounds[3]+5):boroughCourts
  const nearCourt=(x:number,z:number)=>nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
  const shopWall=shopWallSelector(data)
+ let aerials=0,pubSigns=0,marketStalls=0
  let windowBoxes=0,frontsChecked=0,roofGardens=0,plantedDoors=0
  const roofShrubs:{x:number;y:number;z:number;angle:number;seed:number}[]=[]
  let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0,shops=0
@@ -504,6 +509,18 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     }
    }
    for(const {x,z} of stacks)part(wall,x,ridge-.045,z,.1,.1,.1,bounds.angle,stacksByTint)
+   // Fit a TV aerial between the pots of an existing stack. The tapered
+   // crossbars follow the pitch direction, with the boom along the ridge.
+   if(stacks.length&&floors>=2&&aerials<12&&(seed>>>17)%10===0){
+    const {x,z}=stacks[0],a=bounds.angle,h=.17+.025*((seed>>>21)%4),top=ridge+.11+h
+    paintBox('#485359',x,top-h/2,z,.008,h,.008,a)
+    paintBox('#aebabb',x,top,z,.19,.007,.007,a)
+    for(let j=0;j<5;j++){
+     const u=(j-2)*.044
+     paintBox('#c5ceca',x+Math.cos(a)*u,top+.006,z-Math.sin(a)*u,.006,.005,.125-j*.014,a)
+    }
+    aerials++
+   }
   }else polygon(f,flatRoofs[1],height+.015,0,bounds,flatRoofTones[(seed>>>8)%flatRoofTones.length])
   if(pavilion&&addHighburyCounters(f,height,architecture)){detailedBuildings++;continue}
   const parapet=!pitched&&modern
@@ -564,6 +581,16 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     if(pub){
      paint(canvas,0,.223,.027,width,.006,.018)
      paint(finish,-side*.06,.069,.031,display+.02,.009,.022)
+     // Double-sided gilt sign hanging above the pavement, opposite the door.
+     if(pubSigns<4&&height>=.32){
+      const u=-side*(width/2-.055)
+      paint('#303b39',u,.308,.068,.009,.009,.136)
+      for(const v of [.064,.114])paint('#303b39',u,.294,v,.005,.021,.005)
+      paint('#c99d50',u,.253,.089,.014,.068,.086)
+      paint(finish,u,.253,.089,.016,.056,.074)
+      for(let j=-1;j<=1;j++)paint(canvas,u,.252,.089+.014*j,.018,j?.019:.031,.009)
+      pubSigns++
+     }
     }else{
      // A shallow striped blind falls away towards the pavement, clear of heads.
      const bands=2*Math.min(9,Math.ceil(width/.2))+1
@@ -572,6 +599,20 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
       paintBox(j%2?'#f1e6d0':canvas,x+nz*u+nx*.079,.244,z-nx*u+nz*.079,.112,.007,width/bands,outward-Math.PI/2,-.28)
      }
      paint(canvas,0,.218,.132,width,.024,.007)
+     // Occasional produce displays under the blind. Keep the full door
+     // approach free and stay inside the checked projection of the awning.
+     if(marketStalls<6&&(seed>>>12)%3===0){
+      const u=-side*.08,w=Math.min(.38,width-.196)
+      paint('#815637',u,.047,.068,w,.077,.076)
+      paint('#ce9962',u,.075,.108,w,.017,.008)
+      const produce=['#ba4932','#e6ab41','#799c49']
+      for(let j=0;j<3;j++){
+       const centre=u+(j-1)*w/3
+       paint('#bb8755',centre,.084,.068,w/3-.003,.018,.074)
+       paint(produce[((seed>>>19)+j)%3],centre,.098,.068,w/3-.013,.018,.063)
+      }
+      marketStalls++
+     }
     }
     shops++
    }
@@ -1215,7 +1256,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
- root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
+ root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,aerials,pubSigns,marketStalls,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
   courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,workVans,dryingLines,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)

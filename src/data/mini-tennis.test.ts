@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -2152,6 +2152,41 @@ test('the receiver loads before contact, then lands ready to push sideways',()=>
     const t=i/120;
     assert.deepEqual(splitStep(t,1),{lift:0,toe:0,bend:0},'no second hop over a sprint');
     assert.equal(splitStep(t,.5).lift,splitStep(t,0).lift*.5);
+  }
+});
+
+test('an early serve or late manual volley cannot teleport the receiver into a second hop',()=>{
+  function height(t:number){
+    const {toe,bend,lift}=splitStep(t,0);
+    return (soleHeight(.18*toe)-.04-bend)*1.565+lift;
+  }
+  for(const hz of [30,60,75,120])for(const start of [-.5,-.16,-.065,.085,.13,.26]){
+    let previous=start;
+    for(let frame=0;frame<=hz*.4;frame++){
+      const t=incomingSplit(frame/hz,previous,1/hz);
+      assert.ok(Math.abs(height(t)-height(previous))*hz<3.5,'bounded vertical speed');
+      if(start<-.22||start>.072)assert.equal(splitStep(t,0).lift,0,'stay grounded');
+      assert.equal(incomingSplit(frame/hz,t,0),t,'held frame');
+      previous=t;
+    }
+    assert.equal(height(previous),0);
+  }
+  assert.equal(incomingSplit(0,-1/60,1/60),0,'on-time contact');
+  assert.equal(incomingSplit(.06,undefined,0),.06,'first frame after replay rewind');
+});
+
+test('a receiver turns the ready grip towards either wing without interrupting a sprint',()=>{
+  const rest=racquetCarry(0,0,0);
+  assert.equal(receiveTurn(.16,0,0),0);
+  for(const side of [-1,1]){
+    const turn=receiveTurn(.16,0,side*3);
+    const set=racquetCarry(0,turn,0);
+    assert.ok((set.x-rest.x)*side>.04);
+    assert.equal(set.guide,1);
+    assert.equal(receiveTurn(.16,.5,side*3),turn*.5);
+    assert.equal(receiveTurn(.16,0,side*1.2),turn*.5);
+    for(const t of [0,.16,.4])assert.ok(receiveTurn(t,1,side*3)===0);
+    for(const t of [0,.4])assert.ok(receiveTurn(t,0,side*3)===0);
   }
 });
 

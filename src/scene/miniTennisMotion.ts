@@ -292,6 +292,22 @@ export function serveStep(height:number,t:number,tossTime=0) {
   return {lift,toe,land,counter,shift}
 }
 
+// A quick serve or a manual volley can beat the predicted strike. Finish
+// the step already under way without jumping to its apex or hopping twice.
+export function incomingSplit(t:number,previous:number|undefined,dt:number) {
+  if(previous===undefined)return t
+  if(!dt)return previous
+  if(previous<-.22 || previous>=.18)return Math.max(.18,t)
+  return MathUtils.clamp(t,previous+dt,previous+1.2*dt)
+}
+
+// Read the outgoing line as the feet land, then yield to the running
+// stride and the full stroke preparation.
+export function receiveTurn(t:number,running:number,offset:number) {
+  const read=smoothstep(t,.04,.16)*(1-smoothstep(t,.16,.38))
+  return .38*(1-running)*read*MathUtils.clamp(offset/2.4,-1,1)
+}
+
 // Briefly unweight both feet as the opponent strikes. The receiver
 // pushes off the forefeet, then lands flexed for the first lateral step.
 export function splitStep(t:number,running:number) {

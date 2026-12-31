@@ -474,6 +474,37 @@ test('the full park planting fits its original clearance, including the back of 
  }finally{materials.dispose()}
 })
 
+test('hanging signs clear heads and produce trays stay under the blind away from either door',()=>{
+ const materials=createBoroughMaterials()
+ try{
+  for(const id of [2,4])for(const building of ['retail','pub']){
+   const shop={id,points:[[0,0],[.48,0],[.48,.7],[0,.7],[0,0]],tags:{building,height:'6'}}
+   const tile=createBoroughTile({buildings:[shop],roads:[{id:3,kind:'primary',points:[[-1,-.8],[2,-.8]]}],
+    water:[],parks:[],railways:[],trees:[]},materials)
+   try{
+    const furniture=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint&&o.visible) as THREE.InstancedMesh
+    const tint=new THREE.Color(),matrix=new THREE.Matrix4()
+    let count=0
+    for(let i=0;i<furniture.count;i++){
+     furniture.getColorAt(i,tint)
+     if(tint.getHex()!==(building==='pub'?0xc99d50:0x815637))continue
+     furniture.getMatrixAt(i,matrix)
+     const {x,y,z}=new THREE.Vector3().setFromMatrixPosition(matrix)
+     const scale=new THREE.Vector3().setFromMatrixScale(matrix)
+     assert.ok(z-scale.z/2>=-.14&&z+scale.z/2<0)
+     assert.ok(x-scale.x/2>0&&x+scale.x/2<.48)
+     const door=id===2?.114:.366
+     assert.ok(Math.abs(x-door)>scale.x/2+.05)
+     if(building==='pub')assert.ok(y-scale.y/2>.21)
+     else assert.ok(y+scale.y/2<.2)
+     count++
+    }
+    assert.equal(count,1)
+   }finally{tile.dispose()}
+  }
+ }finally{materials.dispose()}
+})
+
 test('rich cell walls retain source footprint vertices and pitched detail stays finite',()=>{
  const cell=boroughGeography.cells.find(c=>c.x>80&&c.x<120&&c.z<0&&c.z> -40)!
  const data=JSON.parse(fs.readFileSync(path.join(dir,cell.url),'utf8')) as BoroughCell
@@ -566,9 +597,21 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
   assert.ok(tints.size>=7,'mixed planting shares one draw')
   const rearPlots=plots.filter(p=>!p[3]).map(([id,edge,depth])=>terraceLawn(plotsByHouse.get(id)!,edge,depth)!)
   const furniture=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint&&o.visible) as THREE.InstancedMesh
-  let posts=0
+  const stacks=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.geometry===materials.pots.geometry) as THREE.InstancedMesh
+  const sites=Array.from({length:stacks.count},(_,i)=>{
+   stacks.getMatrixAt(i,panel)
+   return new THREE.Vector3().setFromMatrixPosition(panel)
+  })
+  let posts=0,aerials=0
   for(let i=0;i<furniture.count;i++){
    furniture.getColorAt(i,tint)
+   if(tint.getHex()===0x485359){
+    furniture.getMatrixAt(i,panel)
+    const {x,y,z}=new THREE.Vector3().setFromMatrixPosition(panel)
+    const foot=y-new THREE.Vector3().setFromMatrixScale(panel).y/2
+    assert.ok(sites.some(p=>Math.hypot(p.x-x,p.z-z,p.y+.155-foot)<.00002),'mast sits between the chimney pots')
+    aerials++
+   }
    if(tint.getHex()!==0x886c48)continue
    furniture.getMatrixAt(i,panel)
    const {x,z}=new THREE.Vector3().setFromMatrixPosition(panel)
@@ -579,6 +622,8 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
    posts++
   }
   assert.ok(posts>0&&posts<=6)
+  assert.ok(aerials>0&&aerials<=12)
+  assert.equal(aerials,tile.root.userData.coverage.aerials)
   assert.equal(posts,tile.root.userData.coverage.dryingLines*2)
   for(let i=0;i<borderPlanting+frontPlanting;i++){
    shrubs[0].getMatrixAt(i,panel)
@@ -597,6 +642,15 @@ test('rich cell walls retain source footprint vertices and pitched detail stays 
    }
   }
   assert.equal(shade.length,1,'share one shade batch per planted cell')
+  const disc=materials.circle,vertices=disc.getAttribute('position')
+  let area=0
+  for(let i=0;i<disc.index!.count;i+=3){
+   const [a,b,c]=[0,1,2].map(j=>new THREE.Vector3().fromBufferAttribute(vertices,disc.index!.getX(i+j)))
+   const up=b.sub(a).cross(c.sub(a)).y
+   assert.ok(up>0)
+   area+=up/2
+  }
+  assert.ok(Math.abs(area-.75)<1e-6,'flat caps retain the area of the original twelve-sided disc')
   assert.equal(shade[0].count,trees+decorativePlanting+avenuePlanting+gardenPlanting+borderPlanting)
   assert.equal(materials.treeShade.depthWrite,false)
   const matrix=new THREE.Matrix4()

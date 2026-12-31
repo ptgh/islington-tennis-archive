@@ -8,13 +8,13 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, pivotShoe, racquetArc, racquetCarry, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, walkingRacquet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, walkingRacquet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchLight, matchWeather } from './matchConditions.ts'
 import { createMatchCrew, createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
 
 type Point = { x:number; y:number; z:number }
-type AimPoint = Pick<Point,'x'|'y'> & {range?:{deep:number;short:number;width:number}}
+type AimPoint = Pick<Point,'x'|'y'> & {range?:{deep:number;short:number;width:number;offset?:number}}
 type Player = { hand:'left'|'right'; x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string; shot?:string }
 type Meeting = Point & {at:number; volley?:boolean}
 type State = StadiumState & {
@@ -620,6 +620,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const steps=createSteps()
     let contact:Point|undefined, impact=new V(), previous=-1, crouch=0, sideways=0, forward=0, guiding=1
     let sideOfBall:number|undefined, lastReach:Meeting|undefined, reachTime=0, turnStart=0
+    let reaction:number|undefined
     let headTurn=0,headNod=0
     const reachPoint=new V()
     return (state:State,p:Projection)=>{
@@ -794,9 +795,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       }
       // A small split step on the opponent's strike, then absorb the
       // landing through the knees before pushing off towards the ball.
-      const reaction=state.phase==='toss'&&!service?b.t-strikeAt:
-        state.phase==='rally'?(incoming?b.t:b.t-(b.meet?.at??b.tc??Infinity)):1
+      reaction=incoming ? incomingSplit(b.t,reset?undefined:reaction,dt)
+        : state.phase==='toss'&&!service ? b.t-strikeAt
+        : state.phase==='rally' ? b.t-(b.meet?.at??b.tc??Infinity) : 1
       const split=splitStep(reaction,running)
+      const read=incoming && b.land ? receiveTurn(b.t,running,lateral*(b.land.y-person.y)) : 0
+      const readyTurn=turn+read
       const heel=.61*(serve?.toe??0)+.18*split.toe
       const hop=split.lift/size
       const ready=service?0:(1-running)*(1-prepare)*(1-swing)
@@ -822,9 +826,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         : wing*(.86*wind+.18*meet-(compact?.29:sliceServe?.54:lob?.62:.96)*finish)
       torso.rotation.set(.092+1.03*bend+.76*resting+.12*fixing+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
         (smash?.16*meet:stroke==='volley'?.11*meet:0)+.13*counter,
-        .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step)-.39*wide,
+        .39*stance+unwind+.32*steer+travel*(.58*readyTurn+.135*step)-.39*wide,
         -.17*sideways-(service?.26:.12)*wing*wind+(overhead?.29*meet:0))
-      const transfer=(idle?.shift??0)+T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide-(serve?.shift??0)
+      const transfer=(idle?.shift??0)+T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide-(serve?.shift??0)+.075*travel*read
       torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish+.068*pivot)
         .sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
       // Sink into a wide plant rather than stretching a straight leg.
@@ -852,7 +856,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
 
       // Wind up on the incoming side. Let the string bed meet the ball,
       // then finish across the body, high on spin and short for a volley.
-      const rest=racquetCarry(running,turn,step)
+      const rest=racquetCarry(running,readyTurn,step)
       const dip=stroke==='topspin' && prepare ? topspinDip(drive,target.y)*prepare : 0
       // Carry the ready grip with the shoulders as the split step lands.
       const strings=new V(rest.x,rest.y+riseFromFeet-split.bend+.009*Math.sin(state.time*4+i),rest.z)
@@ -1426,11 +1430,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     if(aim.visible && target) {
       aim.position.set(target.x*projection.x,.012,target.y*projection.y)
       aim.scale.setScalar(markerScale(aim)*(locked || preview ? .8 : 1))
-      // Reuse the service highlight for the playable strip of a drop or lob.
+      // The serve strip follows the active box. Drops and lobs span both wings.
       if(box.visible){
         const range=target.range
         box.scale.set(range ? range.short-range.deep : 5.9,range?.width ?? 4.5,1)
-        box.position.set((range ? -(range.short+range.deep)/2 : 3)*Math.sign(target.x),.006,range ? 0 : 2.3*Math.sign(target.y))
+        const offset=range ? range.offset ?? 0 : 2.3
+        box.position.set((range ? -(range.short+range.deep)/2 : 3)*Math.sign(target.x),.006,offset*Math.sign(target.y))
       }
       if(guide.visible){
         const from=serving ? b : b.meet??b.preview??state.who[1-b.by]
