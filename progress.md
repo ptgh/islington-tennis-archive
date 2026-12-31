@@ -544,3 +544,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Smoothed both receivers’ split steps and turns into the incoming shot. Compared 92 returns over 11,748 frames with 0daa272. Ball paths, player positions, targets and scores matched. Checked the held serve guide and sideways adjustments to lobs and drops in portrait and landscape.
 - Tested court stepping and the details sheet at Wimbledon and Queen’s. Checked all 22 station services against the search results and tested the 3D filter in mobile WebKit, including short keyboard-sized viewports.
 - All 664 tests, the production build, a standalone serve and nine 3D gameplay scenarios passed locally. Phone checks used browser emulation.
+
+### Planted streets, park rides and volley footwork
+
+- Built all 300 cells and counted 179 illustrative kerbside seats in existing parking bays, 199 rooftop pergolas and 58 scooter riders alongside adults. The Highbury sample measured 689,180 triangles in 70 draws. Tested the Scooters and Pram walks pins and the last row of Places in mobile WebKit.
+- Both players now keep the front shoe down through a volley and transfer weight for longer on low pickups. Compared 92 returns across 11,748 frames with 617c3cf. Positions, targets, ball flight and scores matched. Checked the held serve and shot placement cues in portrait and landscape.
+- Stepped through 82 tournaments with the new diary navigation and checked filtered and saved lists. Short landscape checks included 275 CSS pixels of height.
+- All 667 tests, the production build, a standalone serve and nine 3D scenarios passed locally. Phone checks used browser emulation.

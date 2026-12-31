@@ -1,5 +1,5 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, shotRange, serveRange, dragTarget, moveDrag, canQueueReturn, volleyContact,
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, shotRange, serveRange, placementLabel, dragTarget, moveDrag, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim, padAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, scoreColumns, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, forehandSide, recoveryPace, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
@@ -1604,6 +1604,8 @@ document.addEventListener('pointerdown',()=>{ usingPad = false; });
 document.addEventListener('keydown',()=>{ usingPad = false; });
 function renderControls() {
   let hint = G.status;
+  const placing = aimDrag && aimDrag.ball === G.ball && !G.paused && !replay.active &&
+    (G.showAim || G.level === 'social' || closeUp);
   if (G.paused && G.twoPlayer && !hasBoth()) hint = 'Paused · Reconnect ' + playerNames().filter((_,i)=>pads[i]===null).join(' and ') + ' to play';
   else if (G.paused && G.conditions === 'delay') hint = usingPad || G.twoPlayer ? 'Rain delay · Press Start for dry play' : 'Rain delay · Resume for dry play';
   else if (G.paused) hint = usingPad || G.twoPlayer ? 'Paused · Press Start to resume' : 'Paused · Select Resume to continue';
@@ -1636,8 +1638,10 @@ function renderControls() {
       (G.faults ? 'Second serve · ' : '') + (usingPad ? 'A / ✕ to serve' : aimDrag ? 'Release to serve' :
         coarsePointer.matches ? 'Tap or drag to serve' : 'Click, drag or press Space to serve');
     const sameServer = G.twoPlayer && situation.endsWith(' · ' + playerNames()[G.server]);
+    const lane = placing && !situation && !G.faults && !usingPad && choosingServe()
+      ? placementLabel(selectedTarget(true)) + ' · ' : '';
     hint = sameServer ? situation + (G.faults ? ' · Second serve' : '') + ' · A / ✕ to serve' :
-      situation ? situation + ' · ' + action : action;
+      situation ? situation + ' · ' + action : lane + action;
   } else if (G.match && G.phase === 'toss') {
     hint = G.twoPlayer ? playerNames()[G.server] + ' · Hit again for power' : G.server ? 'Aim now · Hit after the serve' : 'Hit again at the top for power';
   } else if (G.match && G.phase === 'rally') {
@@ -1663,6 +1667,12 @@ function renderControls() {
     if (G.ball.hit) hint = 'Watching the bounce';
     else if (!G.twoPlayer && G.queuedHit && G.shotTarget.style !== currentShot(0)) {
       hint = shotLabel(G.shotTarget.style) + ' queued · ' + shotLabel(currentShot(0)) + ' next';
+    } else if (placing && !G.manual && !G.rush) {
+      if (aimDrag.preview && canAimAhead()) {
+        hint = shotLabel(currentShot(0)) + ' · ' + placementLabel(selectedTarget(),projection.baseline);
+      } else if (G.queuedHit) {
+        hint += ' · ' + placementLabel(G.shotTarget,projection.baseline);
+      }
     }
   }
   if (G.match && !G.paused && G.conditions === 'breeze' && hint.length < 33 &&

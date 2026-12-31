@@ -2293,6 +2293,34 @@ test('a volley holds the last foothold through impact and releases it on recover
   }
 })
 
+test('the lead foot bears the volley through the punch and stays down longer on a low pickup',()=>{
+  for(const hz of [30,60,75,120])for(const wing of [-1,1]){
+    function release(height:number){
+      const update=createSteps();
+      let mark=0;
+      for(let frame=-Math.ceil(hz*.5);frame<=Math.ceil(hz*.35);frame++){
+        const t=frame/hz;
+        const {weight,through}=strokeTiming(t<0?-1:.35+2*t,'volley',false);
+        const prepare=t<0?returnPreparation(-t,.15,0):0;
+        const meet=t<0?prepare*MathUtils.smoothstep(returnDrive(-t,.096,true),0,1):weight*(1-through);
+        const {advance}=volleySet(height,prepare,meet,weight*through);
+        const {feet}=update(1+t,0,0,wing*advance,meet>.12||prepare>.55,advance,t>-.105&&t<.036);
+        const lead=feet.find(foot=>foot.side===-wing)!;
+        if(frame<0)continue;
+        if(frame===0){
+          mark=lead.z;
+          assert.ok(mark>.15,'step towards the net before contact');
+        }
+        if(lead.lift>1e-6)return t;
+        assert.equal(lead.z,mark,'hold the actual court mark through the punch');
+      }
+      assert.fail('the lead shoe must recover');
+    }
+    const high=release(.8), low=release(.24);
+    assert.ok(high>=.13 && low>high && low<.24);
+  }
+});
+
 test('the block eases back to ready without a sudden last wrist turn',()=>{
   const weight=(t:number)=>strokeTiming(.35+t*2,'volley',false).weight
   assert.equal(weight(.075),1)
@@ -2325,6 +2353,9 @@ test('a low volley loads before contact and finishes below a waist-high block',(
   const early=volleySet(.33,1,0,0), at=volleySet(.33,0,1,0), finish=volleySet(.33,0,0,1)
   assert.ok(early.bend>.6 && at.bend>early.bend && finish.bend>.5 && finish.bend<at.bend)
   assert.ok(early.start<.6 && finish.end>.33 && finish.end<.46)
+  assert.equal(at.press,0,'leave the impact pose unchanged')
+  assert.ok(finish.press>volleySet(.8,0,0,1).press,'carry more weight forward on a low block')
+  assert.equal(volleySet(.33,0,0,0).press,0,'release the rear heel on recovery')
   assert.equal(volleySet(.8,1,0,0).bend,0)
   assert.equal(volleySet(.33,0,0,0).bend,0)
 })

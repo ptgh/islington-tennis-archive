@@ -1,10 +1,12 @@
 import type { CSSProperties } from 'react';
 
-export type IconName = 'paw' | 'resize' | 'cycle' | 'boat' | 'tree' | 'landmark' | 'ball' | 'court' | 'search' | 'arrow' | 'external' | 'back' | 'close' | 'sun' | 'moon' | 'plus' | 'minus' | 'reset' | 'rotate' | 'train' | 'pin' | 'layers' | 'pause' | 'play' | 'check' | 'info' | 'bus' | 'van' | 'move' | 'bag' | 'people' | 'person' | 'camera' | 'atlas' | 'chat' | 'clock' | 'calendar' | 'cloud' | 'bookmark' | 'phone';
+export type IconName = 'paw' | 'resize' | 'cycle' | 'scooter' | 'pram' | 'boat' | 'tree' | 'landmark' | 'ball' | 'court' | 'search' | 'arrow' | 'external' | 'back' | 'close' | 'sun' | 'moon' | 'plus' | 'minus' | 'reset' | 'rotate' | 'train' | 'pin' | 'layers' | 'pause' | 'play' | 'check' | 'info' | 'bus' | 'van' | 'move' | 'bag' | 'people' | 'person' | 'camera' | 'atlas' | 'chat' | 'clock' | 'calendar' | 'cloud' | 'bookmark' | 'phone';
 const paths: Record<IconName, React.ReactNode> = {
   paw: <><ellipse cx="4.5" cy="10" rx="1.7" ry="2.3"/><ellipse cx="9.3" cy="5.9" rx="1.7" ry="2.5"/><ellipse cx="14.7" cy="5.9" rx="1.7" ry="2.5"/><ellipse cx="19.5" cy="10" rx="1.7" ry="2.3"/><path d="M12 11c-2.7 0-6.5 5-6.5 7a2.7 2.7 0 0 0 3.6 2.5Q12 19.4 15 20.5a2.7 2.7 0 0 0 3.5-2.5c0-2-3.8-7-6.5-7Z"/></>,
   resize: <path d="m6 13 6-6 6 6M6 18h12"/>,
   cycle: <><circle cx="5" cy="16" r="4"/><circle cx="19" cy="16" r="4"/><path d="m5 16 4-8h7l-5 8H5m6 0L8 5H6m13 11L15 4h3"/></>,
+  scooter: <><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M2 14.5Q7 12 9 18h4l5-6m1 6L16 4h-4"/></>,
+  pram: <><circle cx="8" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M2 5h3l2 10h8a6 6 0 0 0 6-6H6m15 0a7 7 0 0 0-7-7v7"/></>,
   boat: <><path d="M2 13h20l-3 5H6l-4-5Zm4 0V8h11v5M9 8V5h3v3m-2 3h1m3 0h.5M2 21q2-2 5 0 2 1 5 0 2-2 5 0 2 1 5 0"/></>,
   van: <><path d="M4 17H2V6a1 1 0 0 1 1-1h11v12H8m6-9h4l4 5v4h-2m-6 0h2m-2-4h8"/><circle cx="6" cy="17" r="2"/><circle cx="18" cy="17" r="2"/></>,
   move: <path d="M12 3v18M3 12h18M9 6l3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/>,

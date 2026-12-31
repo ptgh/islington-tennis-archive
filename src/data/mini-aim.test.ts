@@ -1,7 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-const {moveAim,moveDrag,padAim,pointerTarget,serveRange}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href)
+const {moveAim,moveDrag,padAim,pointerTarget,serveRange,placementLabel,serveTargets}=await import(new URL('../../public/games/tie-break/rules.js',import.meta.url).href)
+
+test('held placement matches the six practice serves and the visible shot after clipping',()=>{
+ for(const target of serveTargets){
+  const spot=pointerTarget(target,true,-Math.sign(target.y))
+  assert.equal(placementLabel(spot),target.label)
+ }
+ for(const side of [-1,1]){
+  const wing=side>0?'left':'right'
+  const drop=pointerTarget({x:-9,y:side*4},false,side,'drop')
+  const lob=pointerTarget({x:-3,y:side*4},false,side,'lob')
+  assert.equal(placementLabel(drop,true),'Short '+wing)
+  assert.equal(placementLabel(lob,true),'Deep '+wing)
+  assert.equal(placementLabel(lob,false),'Deep')
+ }
+ assert.equal(placementLabel(pointerTarget({x:-6,y:0},false,1,'drive'),true),'Mid-court centre')
+})
 
 test('the held serve highlight fits all four reachable corners on both sides',()=>{
  for(const side of [-1,1])for(const x of [-11,0])for(const y of [-5,5]){

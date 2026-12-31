@@ -31,7 +31,7 @@ test('Street life can frame actual miniature starting positions before detail st
     assert.ok(actor&&pose&&Math.hypot(point.x-pose.x,point.z-pose.z)<.05,kind)
     life.animate(.5,false,false)
     assert.deepEqual(life.readTarget(actor),pose)
-    if(kind==='jogger'||kind==='dog'||kind==='boat'||kind==='courier'){
+    if(kind==='jogger'||kind==='dog'||kind==='boat'||kind==='courier'||kind==='pram'||kind==='scooter'){
      // The boat accelerates slowly from the end of its canal segment.
      for(let i=0;i<(kind==='boat'?200:10);i++)life.animate(.05,true,false)
      const moved=life.readTarget(actor)
@@ -582,6 +582,49 @@ test('a pram stays in both hands through the turn, rolls on the paving and pause
   const paused=pose()
   life.animate(10,false,true);life.clearTraffic()
   assert.deepEqual(pose(),paused)
+ }finally{life.dispose();assets.dispose()}
+})
+
+test('a child kicks then glides with an adult, keeping both hands on the bar and one foot planted on the scooter',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('2_0'),assets)
+ try{
+  const mesh=(name:string)=>life.root.getObjectByName('Borough '+name) as THREE.InstancedMesh
+  const parts=mesh('cycleleg'),axles=mesh('axle'),people=mesh('person'),legs=mesh('leg'),arms=mesh('arm')
+  const adult=life.routes.walkers.findIndex(p=>p.seed===321902963)
+  const child=life.routes.walkers.length+life.routes.pavements.length
+  const pose=new THREE.Matrix4(),bar=new THREE.Matrix4(),point=new THREE.Vector3(),centre=new THREE.Vector3()
+  assert.equal(life.root.userData.counts.scooters,1)
+  let turns=0,kicks=0,gliding=false,heading=0
+  for(let n=0;n<760;n++){
+   life.animate(.1,true,false)
+   people.getMatrixAt(child,pose);centre.setFromMatrixPosition(pose)
+   if(heading*pose.elements[10]<0)turns++
+   heading=pose.elements[10]
+   people.getMatrixAt(adult,pose)
+   const gap=centre.distanceTo(point.setFromMatrixPosition(pose))
+   assert.ok(gap>.1199&&gap<.161)
+   parts.getMatrixAt(parts.count-3,bar);bar.invert()
+   for(let side=0;side<2;side++){
+    arms.getMatrixAt(child*2+side,pose)
+    point.set(0,-.0627,.0132).applyMatrix4(pose).applyMatrix4(bar)
+    assert.ok(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))<=.5)
+    axles.getMatrixAt(axles.count-2+side,pose)
+    assert.ok(Math.abs(pose.elements[13]-.01025)<.00001)
+    legs.getMatrixAt(child*2+side,pose)
+    const sole=Math.min(...[-.012,.024].map(z=>point.set(0,-.08,z).applyMatrix4(pose).y))
+    if(!side)assert.ok(Math.abs(sole-.014)<.00001)
+    else{
+     assert.ok(sole>=.00499)
+     if(sole>.011)gliding=true
+     if(gliding&&sole<.0055){gliding=false;kicks++}
+    }
+   }
+  }
+  assert.ok(turns>=2&&kicks>=10)
+  const snapshot=()=>[parts.instanceMatrix.array.slice(-80),axles.instanceMatrix.array.slice(-32),legs.instanceMatrix.array.slice()]
+  const paused=snapshot()
+  life.animate(10,false,true);life.clearTraffic()
+  assert.deepEqual(snapshot(),paused)
  }finally{life.dispose();assets.dispose()}
 })
 

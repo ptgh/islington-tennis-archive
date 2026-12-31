@@ -12,27 +12,35 @@ import transport from './borough-transport.json' with {type:'json'}
 import { boroughAmenities } from './boroughAmenities.ts'
 import { projectPoint } from '../scene/courtGeometry.ts'
 
-test('trades vans and roof ladders stay inside the original parked car clearance',()=>{
+test('parklets, trades vans and roof ladders stay inside the original parked car clearance',()=>{
  const materials=createBoroughMaterials(),id='2_-1'
  const tile=createBoroughTile({buildings:[],roads:[],parks:[],railways:[],trees:[],water:[]},materials,undefined,id)
  try{
-  const vans=tile.root.userData.coverage.workVans
+  const {workVans:vans,parklets,illustrativeParkedCars}=tile.root.userData.coverage
   assert.ok(vans>0&&vans<=3)
+  assert.equal(parklets,1)
+  assert.equal(parklets+illustrativeParkedCars,parking[id].length)
   const batch=tile.root.children.find(o=>o instanceof InstancedMesh&&o.material===materials.paint) as InstancedMesh
   const colour=new Color(),world=new Matrix4(),box=new Box3()
   const unit=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5))
   const local=parking[id].map(([x,z,yaw])=>new Matrix4().makeRotationY(yaw).setPosition(x,0,z).invert())
-  let rails=0
+  let rails=0,backs=0
   for(let i=0;i<batch.count;i++){
    batch.getColorAt(i,colour)
    if(colour.getHexString()==='b0babc')rails++
    batch.getMatrixAt(i,world)
    assert.ok(local.some(frame=>{
     box.copy(unit).applyMatrix4(new Matrix4().multiplyMatrices(frame,world))
-    return box.min.x>=-.216&&box.max.x<=.216&&box.min.z>=-.091&&box.max.z<=.091
+    if(box.min.x<-.216||box.max.x>.216||box.min.z<-.091||box.max.z>.091)return false
+    if(colour.getHexString()==='ddbc84'){
+     assert.ok(box.min.z>.06,'seat back faces the traffic')
+     backs++
+    }
+    return true
    }))
   }
   assert.equal(rails,2*vans)
+  assert.equal(backs,parklets)
  }finally{tile.dispose();materials.dispose()}
 })
 

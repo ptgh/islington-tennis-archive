@@ -56,7 +56,7 @@ test('canvas falls towards the pavement and solar rows stay on the cleared roof,
  }finally{tile.dispose();materials.dispose()}
 })
 
-test('rooftop beds stay inside cleared discs on a rotated block and skip an occupied nest site',()=>{
+test('rooftop beds and pergolas stay inside cleared discs on a rotated block and skip an occupied nest site',()=>{
  const materials=createBoroughMaterials()
  try{
   for(const id of [3,22]){
@@ -68,18 +68,22 @@ test('rooftop beds stay inside cleared discs on a rotated block and skip an occu
     assert.equal(tile.root.userData.coverage.roofGardens,sites.length)
     const mesh=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint) as THREE.InstancedMesh
     const matrix=new THREE.Matrix4(),colour=new THREE.Color()
-    let beds=0
+    let beds=0,rafters=0
     for(let i=0;i<mesh.count;i++){
      mesh.getColorAt(i,colour)
-     if(colour.getHexString()!=='976549')continue
+     const rafter=colour.getHexString()==='dbb782'
+     if(!rafter&&colour.getHexString()!=='976549')continue
      mesh.getMatrixAt(i,matrix)
      for(const x of [-.5,.5])for(const z of [-.5,.5]){
       const corner=new THREE.Vector3(x,-.5,z).applyMatrix4(matrix)
-      assert.ok(corner.y>1.015&&sites.some(p=>Math.hypot(p.x-corner.x,p.z-corner.z)<.43))
+      assert.ok(corner.y>(rafter?1.25:1.015)&&sites.some(p=>Math.hypot(p.x-corner.x,p.z-corner.z)<.43))
      }
-     beds++
+     if(rafter)rafters++
+     else beds++
     }
     assert.equal(beds,sites.length*2)
+    assert.equal(rafters,sites.length*5)
+    assert.equal(tile.root.userData.coverage.roofPergolas,sites.length)
    }finally{tile.dispose()}
   }
  }finally{materials.dispose()}

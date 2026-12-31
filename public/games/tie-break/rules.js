@@ -16,6 +16,17 @@ export const serveRange = {deep:-5.2, short:-3.4, width:wideLine-centreLine, off
 export function shotRange(style) {
   return style === 'drop' ? dropRange : style === 'lob' ? lobRange : undefined;
 }
+// Describe the spot under the marker, even when a thumb hides it.
+// Serve lanes mirror at deuce/ad. Only name a wing from behind the player.
+export function placementLabel({x,y,serve}, baseline) {
+  if (serve) {
+    const lane = Math.abs(y) - serveRange.offset;
+    return lane < -serveRange.width/6 ? 'Down the T' : lane > serveRange.width/6 ? 'Wide' : 'Body';
+  }
+  const depth = x <= lobRange.short ? 'Deep' : x >= dropRange.deep ? 'Short' : 'Mid-court';
+  if (!baseline) return depth;
+  return depth + (Math.abs(y) <= dropRange.width/6 ? ' centre' : y > 0 ? ' left' : ' right');
+}
 // A little margin keeps mouse and touch placement forgiving at the lines.
 export function pointerTarget(point, serve, side, style) {
   const x = Number.isFinite(point.x) ? point.x : -7.2;

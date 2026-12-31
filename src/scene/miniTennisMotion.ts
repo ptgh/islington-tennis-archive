@@ -122,6 +122,10 @@ export function recoverLob(strings:Vector3,backhand:number,swing:number) {
 export function volleySet(height:number,prepare:number,meet:number,finish:number) {
   const low=1-smoothstep(height,.19,.68)
   return {
+    // Keep the lead shoe under the punch as the back heel rises. Let
+    // the knee straighten before taking the foot back on a low pickup.
+    advance:.095*Math.max(prepare,meet+(.6+.17*low)*finish),
+    press:(.7+.3*low)*finish*finish,
     bend:low*Math.max(.82*prepare,meet+.68*finish),
     start:MathUtils.clamp(height+.14,.74-.21*low,1.18),
     end:MathUtils.clamp(height-.05,.62-.24*low,1.06)

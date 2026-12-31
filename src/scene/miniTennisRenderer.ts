@@ -753,11 +753,11 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const softStep=soft ? touchStep(stroke==='drop',prepare,meet,finish,target.y) : null
       const approach=ground || lob ? driveStep(prepare,meet,finish) : softStep
       const lowFinish=softStep?.support??0
-      const stepIn=net ? .095*Math.max(prepare,swing*(1-smoothstep(finishTime,.45,1))) : approach?.advance??0
+      const block=stroke==='volley'?volleySet(target.y,prepare,meet,finish):null
+      const stepIn=smash ? .095*Math.max(prepare,swing*(1-smoothstep(finishTime,.45,1))) : block?.advance??approach?.advance??0
       const lift=serve ? serve.lift/size : smash ? smash.lift*smashWeight/size : meet*T.MathUtils.clamp((target.y-1.52)*.54,0,.205)
       // Get down to low groundstrokes during the turn. Waiting until the
       // strings reach the ball leaves no time for the knees to extend.
-      const block=stroke==='volley'?volleySet(target.y,prepare,meet,finish):null
       const low=block?.bend??((meet+(overhead?0:.68*wind))*(1-smoothstep(target.y,.19,.68))+lowFinish)
       // Stagger the server's feet. The receiver waits with knees flexed
       // and a hand on the throat until committing to a side.
@@ -829,7 +829,10 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         .39*stance+unwind+.32*steer+travel*(.58*readyTurn+.135*step)-.39*wide,
         -.17*sideways-(service?.26:.12)*wing*wind+(overhead?.29*meet:0))
       const transfer=(idle?.shift??0)+T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide-(serve?.shift??0)+.075*travel*read
-      torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish+.068*pivot)
+      // Carry the hips over the front shoe while the strings extend.
+      // A running volley already has that momentum from the stride.
+      const press=(block?.press??0)*(1-running)
+      torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish+.068*pivot+.046*press)
         .sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
       // Sink into a wide plant rather than stretching a straight leg.
       // Ease out as the trailing shoe catches up under the hips.
@@ -1022,7 +1025,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         const trail=side===1 ? serveDrive+.72*finish*(person.serving?1:0)+.5*toe+.58*counter : 0
         // A running stride already lifts the heel. Keep the free shoe low
         // through contact so the next step can take the player's weight.
-        const push=heel+(overhead ? .29*toe : (1-running)*(.32*meet+.18*finish)*Math.max(0,side*wing))
+        const push=heel+(overhead ? .29*toe : ((1-running)*(.32*meet+.18*finish)+.1*press)*Math.max(0,side*wing))
         let pitch=shoe.pitch+.52*trail+push
         // The first recovery stride can start in the air. Don't stack
         // its lift on top of the jump and bounce twice before landing.

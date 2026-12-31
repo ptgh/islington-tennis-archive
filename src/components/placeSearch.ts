@@ -22,6 +22,8 @@ export function normalisePlace(text: string) {
 export const streetScenes = [
   ['jogger', 'Joggers', 'Footpaths', 'person', 'runners running'],
   ['dog', 'Dog walkers', 'Park paths', 'paw', 'dogs walking puppy puppies'],
+  ['pram', 'Pram walks', 'Park paths', 'pram', 'prams buggies pushchairs strollers'],
+  ['scooter', 'Scooters', 'On footpaths', 'scooter', 'kick scooter children kids'],
   ['picnic', 'Picnic blankets', 'Open lawns', 'tree', 'picnics'],
   ['reader', 'Readers', 'On benches', 'bookmark', 'reading books benches'],
   ['cycle', 'Cyclists', 'Local streets', 'cycle', 'bikes bicycles cycling'],

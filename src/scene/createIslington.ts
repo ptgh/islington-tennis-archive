@@ -34,6 +34,8 @@ export type StreetLife=MovingLife|'picnic'|'reader'
 export const streetLifeStarts:Record<MovingLife,{cell:string;x:number;z:number}>={
  dog:{cell:'-3_-4',x:-99.81912,z:-142.52393},
  jogger:{cell:'2_-1',x:93.01,z:-24.79},
+ pram:{cell:'1_-3',x:58.401,z:-115.608},
+ scooter:{cell:'1_0',x:44.002,z:10.460},
  cycle:{cell:'1_-1',x:43.23,z:-2.78},
  courier:{cell:'1_-1',x:70.577,z:-13.155},
  emergency:{cell:'4_4',x:161.81,z:164.73},

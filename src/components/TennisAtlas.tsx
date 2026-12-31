@@ -317,7 +317,7 @@ function PracticePlan({now,originId,surface,onPlan,onCompare,onHub}:{
   </>;
 }
 
-function EventDetails({event,events,tourQuery,onMap,onPlayer,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,onSaveStops,saveError}:{tourQuery:string;onMap:()=>void;onPlayer:(player:string)=>void;onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:string[];onSave:()=>void;onSaveStops:(ids:string[])=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void}) {
+function EventDetails({event,events,tourQuery,onMap,onPlayer,onSelect,now,onClub,onIndoor,comparison,onChange,onHub,onCompare,onPlan,saved,onSave,onSaveStops,saveError}:{tourQuery:string;onMap:()=>void;onPlayer:(player:string)=>void;onPlan:PlanPractice;comparison:BookingComparison;onChange:(c:BookingComparison)=>void;onHub:LocalActions['onHub'];saved:string[];onSave:()=>void;onSaveStops:(ids:string[])=>void;saveError:boolean;event:Tournament;events:Tournament[];onSelect:(event:Tournament,step?:HTMLButtonElement)=>void;now:number;onClub:(id:IconicClubId)=>void;onIndoor:()=>void;onCompare:(choice:BookingChoice,proposal?:BookingProposal)=>void}) {
   const player=matchedEntry(event,tourQuery);
   const stops=player?searchTournaments(events,player):[];
   const allSaved=stops.every(t=>saved.includes(t.id));
@@ -337,24 +337,38 @@ function EventDetails({event,events,tourQuery,onMap,onPlayer,onSelect,now,onClub
   const parallel=event.teams?events.find(t=>t.teams&&t.id!==event.id):event.start&&event.end?events.find(t=>t.id!==event.id&&t.start===event.start&&t.end===event.end&&t.surface===event.surface&&tourStop(t)!==tourStop(event)):undefined;
   const directions = 'https://www.google.com/maps/dir/?api=1&travelmode=transit&destination='+
     encodeURIComponent([event.venue,event.city,event.country].join(', '));
+  // Follow the visible diary, including month, player and Saved selections.
+  const index=events.indexOf(event);
+  function diaryStep(direction:-1|1){
+    if(events.length<2)return null;
+    const stop=events[(index+direction+events.length)%events.length];
+    const label=`${direction<0?'Previous':'Next'} tournament, ${stop.name}`;
+    return <button className="atlas-event-step" aria-label={label} title={label} onClick={e=>onSelect(stop,e.currentTarget)}>
+      <Icon name={direction<0?'back':'arrow'} size={16}/>
+    </button>;
+  }
   return <article className="atlas-event-detail" aria-label="Selected tournament">
-    {nearby.length>1&&<div className="atlas-filters atlas-stop-options" role="group" aria-label={tourStop(event)+' tournaments'}>
-      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Kitzbühel'||t.city==='Båstad'?t.city+' · '+t.category:t.city==='Paris'?t.name:['Doha','Dubai','Beijing','Tokyo','Hong Kong'].includes(t.city)?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
-    </div>}
-    <div className="atlas-event-tools"><span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.category==='Grass season'?'British grass season':`${event.indoor?'Indoor '+event.surface.toLowerCase():surface==='green-clay'?'Green clay':event.surface} · ${event.category}`}</span>
-      <button className="atlas-find-event" aria-label={`Show ${event.name} in the event diary`} onClick={e=>{
-        const row=e.currentTarget.closest('dialog')?.querySelector<HTMLButtonElement>('.atlas-event-list button[aria-pressed=true]');
-        row?.focus({preventScroll:true});
-        row?.scrollIntoView({block:'center'});
-      }}><Icon name="back" size={15}/> Diary</button>
+    <div className="atlas-event-tools">
+      <div className="atlas-event-browse" role="group" aria-label="Browse tournament diary">
+        {diaryStep(-1)}
+        <button className="atlas-find-event" aria-label={`Show ${event.name} in the event diary`} onClick={e=>{
+          const row=e.currentTarget.closest('dialog')?.querySelector<HTMLButtonElement>('.atlas-event-list button[aria-pressed=true]');
+          row?.focus({preventScroll:true});
+          row?.scrollIntoView({block:'center'});
+        }}>Diary {events.length>1&&<span>{index+1} / {events.length}</span>}</button>
+        {diaryStep(1)}
+      </div>
       <button className="atlas-star" aria-pressed={isSaved} aria-label={`Save ${event.name} to my diary`} onClick={onSave}>
         <Icon name="bookmark" size={16}/>{isSaved?'Saved':'Save'}
       </button>
     </div>
+    {nearby.length>1&&<div className="atlas-filters atlas-stop-options" role="group" aria-label={tourStop(event)+' tournaments'}>
+      {nearby.map(t=><button key={t.id} aria-pressed={t.id===event.id} onClick={()=>onSelect(t)}>{t.city==='Kitzbühel'||t.city==='Båstad'?t.city+' · '+t.category:t.city==='Paris'?t.name:['Doha','Dubai','Beijing','Tokyo','Hong Kong'].includes(t.city)?t.category:t.clubId==='wimbledon'?'Wimbledon':t.clubId==='queens'?'Queen’s':tourNames[t.city]??t.city}</button>)}
+    </div>}
     {saveError&&<small role="status">Saved choices will only last until you close the atlas.</small>}
-    <h3 tabIndex={-1}>{event.name}</h3>
+    <h3 tabIndex={-1} aria-live="polite">{event.name}</h3>
     <p className="atlas-event-venue">
-      <span>{event.venue}<br/>{event.city}, {event.country}</span>
+      <span><span className={`atlas-surface ${event.surface.toLowerCase()}`}><span/>{event.category==='Grass season'?'British grass season':`${event.indoor?'Indoor '+event.surface.toLowerCase():surface==='green-clay'?'Green clay':event.surface} · ${event.category}`}</span><br/>{event.venue}<br/>{event.city}, {event.country}</span>
       <button className="atlas-to-map" onClick={onMap}><Icon name="pin" size={16}/> Tour map</button>
     </p>
     <div className="atlas-tour-clock" aria-label="Current local times">
@@ -661,7 +675,7 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
       marker.scrollIntoView({block:'nearest'});
     });
   }
-  function chooseEvent(event:Tournament){
+  function chooseEvent(event:Tournament,step?:HTMLButtonElement){
     // A linked stop may be outside the current player, month or session list.
     const pair=tourPair(event);
     if(!listed.includes(event)&&pair){
@@ -671,9 +685,9 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     }
     // Reopening the same diary entry from Whole world should reveal its city too.
     setWorld(false);
-    revealEvent(event.id);
+    revealEvent(event.id,step);
   }
-  function revealEvent(id:string){
+  function revealEvent(id:string,step?:HTMLButtonElement){
     setEventId(id);
     // On phones the new details start below the map. Measure after the region changes.
     requestAnimationFrame(()=>{
@@ -681,11 +695,13 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
       const detail=content?.querySelector<HTMLElement>('.atlas-event-detail');
       const heading=detail?.querySelector('h3');
       if(!content||!detail||!heading)return;
-      heading.focus({preventScroll:true});
+      // Preserve the arrow for repeated keyboard steps. Other entries still focus the title.
+      (step?.isConnected?step:heading).focus({preventScroll:true});
       // A group of stops can wrap over several lines. Keep as many as
       // possible above the title without clipping the focused heading.
       const bounds=content.getBoundingClientRect();
-      const top=Math.max(detail.getBoundingClientRect().top-bounds.top,heading.getBoundingClientRect().bottom+8-bounds.bottom);
+      const clearance=bounds.height<=230?2:8;
+      const top=Math.max(detail.getBoundingClientRect().top-bounds.top,heading.getBoundingClientRect().bottom+clearance-bounds.bottom);
       content.scrollBy({top,
         behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
     });

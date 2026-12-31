@@ -366,7 +366,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // The bake clears the whole car against adjacent cells and moving routes.
  // Local +X points down the street. Trades vans use the estate's footprint.
  const parked=cellId?(parkingSites as Record<string,number[][]>)[cellId]??[]:[]
- let workVans=0
+ let workVans=0,parklets=0
  for(const [x,z,angle] of parked){
   const c=Math.cos(angle),s=Math.sin(angle),seed=houseSeed(Math.round(x*1000)^Math.round(z*1000))
   const van=workVans<3&&(seed>>>12)%6===0
@@ -374,6 +374,24 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
   const length=estate?.42:.37,roof=estate?.19:.134
   const car=(tint:string,u:number,y:number,v:number,w:number,h:number,d:number,pitch=0)=>
    paintBox(tint,x+c*u+s*v,y,z-s*u+c*v,w,h,d,angle,pitch)
+  // Occasionally give a residential bay over to a little planted seat.
+  // The parking bake puts the kerb at local -Z. Leave that side open.
+  if(!van&&!parklets&&(seed>>>18)%7===0){
+   const frame=seed&1?'#336157':'#485a79'
+   car('#ad8059',0,.021,0,.42,.023,.18)
+   car(frame,0,.065,.076,.415,.083,.024)
+   car('#ddbc84',0,.108,.076,.42,.009,.026)
+   for(const side of [-1,1]){
+    car(frame,side*.165,.066,0,.088,.076,.174)
+    car('#4d753c',side*.165,.116,0,.082,.038,.169)
+    for(const row of [-1,0,1])
+     car(row===0?'#8ca550':seed&2?'#e9a049':'#bc88b8',side*.165,.14+.012*row,row*.052,.05,.038,.041)
+    car(frame,side*.087,.053,.035,.018,.044,.054)
+    car('#daa46b',0,.078,.034+side*.015,.233,.009,.026)
+   }
+   parklets++
+   continue
+  }
   for(const side of [-1,1]){
    car('#28302e',side*length*.32,.042,0,.065,.061,.18)
    car('#f5e7bf',length/2,.082,side*.055,.009,.023,.041)
@@ -443,7 +461,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const nearCourt=(x:number,z:number)=>nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
  const shopWall=shopWallSelector(data)
  let aerials=0,pubSigns=0,marketStalls=0
- let windowBoxes=0,frontsChecked=0,roofGardens=0,plantedDoors=0
+ let windowBoxes=0,frontsChecked=0,roofGardens=0,roofPergolas=0,plantedDoors=0
  const roofShrubs:{x:number;y:number;z:number;angle:number;seed:number}[]=[]
  let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0,shops=0
  for(const f of data.buildings){
@@ -724,6 +742,18 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
      onRoof('#587248',x,.06,0,.187,.025,.525)
      for(const z of [-.17,.17])roofShrubs.push({x:site.x+c*x+s*z,y:y+.07,z:site.z-s*x+c*z,angle:site.angle,seed:houseSeed(mix+side*(z<0?1:2))})
      for(const offset of [-1,0,1])onRoof(offset===0?'#ffe4ad':mix&8?'#da795e':'#c29ac9',x+offset*.052,.087,offset===0?.035:-.03,.039,.036,.054)
+    }
+    // An open timber pergola straddles the middle of the path, with
+    // posts inside the beds and clear of the shrubs at either end.
+    if(roofPergolas<2&&(mix&1)){
+     for(const side of [-1,1]){
+      for(const end of [-1,1])onRoof('#805b41',side*.095,.15,end*.094,.014,.21,.014)
+      onRoof('#ae7d54',side*.095,.255,0,.02,.02,.264)
+     }
+     for(let j=-2;j<=2;j++)onRoof('#dbb782',0,.271,j*.055,.266,.017,.016)
+     onRoof('#557c42',-.098,.283,-.047,.068,.03,.166)
+     onRoof('#81a151',-.06,.288,-.087,.088,.025,.073)
+     roofPergolas++
     }
     roofDetails++;roofGardens++
     continue
@@ -1225,6 +1255,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  yield
  const shapes=new Map<THREE.Material,THREE.BufferGeometry>([
   [road,materials.slab],[parkPath,materials.slab],[paving,materials.slab],
+  [finishes.grass,materials.slab],[materials.railBallast,materials.slab],
   [materials.extractor.material,materials.extractor.geometry],
   [materials.rooflight.material,materials.rooflight.geometry],[materials.iron.material,materials.iron.geometry],
   [kerb.material,kerb.geometry],[materials.stationFront.material,materials.stationFront.geometry],
@@ -1257,7 +1288,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,aerials,pubSigns,marketStalls,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,workVans,dryingLines,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
+  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,roofPergolas,workVans,parklets,dryingLines,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length-parklets,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)
   if(painted)painted.count=value?dayCount-daylightParts:dayCount
