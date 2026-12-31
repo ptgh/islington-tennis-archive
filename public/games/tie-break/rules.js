@@ -8,12 +8,19 @@ export function matchWinner([you, rival]) {
 export function targetIsIn(target, side, courtWidth = 4.6) {
   return Math.abs(target.y) <= courtWidth && (!target.serve || Math.sign(target.y) === -side);
 }
+// The on-court highlight uses the same limits as placement.
+const dropRange = {deep:-4.6, short:-2.8, width:7.9};
+const lobRange = {deep:-9.8, short:-7.5, width:7.9};
+export function shotRange(style) {
+  return style === 'drop' ? dropRange : style === 'lob' ? lobRange : undefined;
+}
 // A little margin keeps mouse and touch placement forgiving at the lines.
 export function pointerTarget(point, serve, side, style) {
   const x = Number.isFinite(point.x) ? point.x : -7.2;
   const y = Number.isFinite(point.y) ? point.y : 0;
-  const deep = serve ? -5.2 : style === 'drop' ? -4.6 : -9.8;
-  const short = serve ? -3.4 : style === 'lob' ? -7.5 : -2.8;
+  const range = shotRange(style);
+  const deep = serve ? -5.2 : range?.deep ?? -9.8;
+  const short = serve ? -3.4 : range?.short ?? -2.8;
   return {
     x: Math.max(deep, Math.min(short, x)),
     y: serve ? -side * Math.max(.8, Math.min(3.8, -side * y)) : Math.max(-3.95, Math.min(3.95, y)),
@@ -128,9 +135,12 @@ export function moveDrag(drag, point, side, pointer, baseline = false, previewDe
   // On the angled court a sideways drag can push against a depth limit.
   // Commit the new depth only when the preview actually moves in depth.
   // Keep the visible spot as the drag origin for immediate reversals.
-  if (relative && spot.x === target.x && Number.isFinite(previewDepth) &&
-      (target.style === 'drop' || target.style === 'lob')) return {...spot,x:previewDepth};
-  return spot;
+  return relative ? keepPreviewDepth(spot,target,previewDepth,1) : spot;
+}
+function keepPreviewDepth(spot,target,depth,end) {
+  // Controller targets are in world coordinates. Saved depth is relative to the hitter.
+  return spot.x === target.x*end && Number.isFinite(depth) && shotRange(target.style)
+    ? {...spot,x:depth} : spot;
 }
 // A click anywhere during the incoming flight readies exactly one return.
 export function canQueueReturn(phase, ball) {
@@ -247,7 +257,8 @@ export function moveAim(point, key, side, fine = false, diagonal) {
   const x = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
   const y = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
   const [dx,dy] = diagonal ? diagonalStep(x,y,step,diagonal) : [y*step,-x*step];
-  return pointerTarget({ x: point.x + dx, y: point.y + dy }, point.serve, side, point.style);
+  const spot = pointerTarget({ x: point.x + dx, y: point.y + dy }, point.serve, side, point.style);
+  return keepPreviewDepth(spot,point,point.previewDepth,1);
 }
 
 // Undo the diagonal camera's elevation and the mapped court's stretch.
@@ -263,5 +274,6 @@ export function padAim(point, x, y, dt, side, end, diagonal) {
   let dx = y * (point.serve ? 4 : 9), dy = -x * 10;
   if (diagonal) [dx,dy] = diagonalStep(x,y,point.serve ? 6 : 9.5,diagonal);
   // Aim is stored in the receiver's half-relative coordinates at either end.
-  return pointerTarget({x:(point.x + dx*dt)*end, y:point.y + dy*dt}, point.serve, side, point.style);
+  const spot = pointerTarget({x:(point.x + dx*dt)*end, y:point.y + dy*dt}, point.serve, side, point.style);
+  return keepPreviewDepth(spot,point,point.previewDepth,end);
 }

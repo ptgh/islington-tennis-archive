@@ -415,7 +415,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const nearbyCourts=cellBounds?boroughCourts.filter(c=>c.x>cellBounds[0]-5&&c.z>cellBounds[1]-5&&c.x<cellBounds[2]+5&&c.z<cellBounds[3]+5):boroughCourts
  const nearCourt=(x:number,z:number)=>nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
  const shopWall=shopWallSelector(data)
- let windowBoxes=0,frontsChecked=0
+ let windowBoxes=0,frontsChecked=0,roofGardens=0
+ const roofShrubs:{x:number;y:number;z:number;angle:number;seed:number}[]=[]
  let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0,shops=0
  for(const f of data.buildings){
   if(++done%14===0)yield
@@ -633,16 +634,31 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    // Do not put equipment on the lower roof of an overlapping mapped building.
    if(data.buildings.some(other=>other!==f&&buildingHeight(other.tags,other.points)>height+.05&&containsPoint(site.x,site.z,other.points)&&!other.holes?.some(h=>containsPoint(site.x,site.z,h))))continue
    const c=Math.cos(site.angle),s=Math.sin(site.angle),y=height+.02
+   const onRoof=(colour:string,x:number,h:number,z:number,w:number,tall:number,d:number,tilt=0)=>
+    paintBox(colour,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle,tilt)
+   // A pair of planted timber beds either side of a narrow gravel walk.
+   // Stay within the equipment clearance disc and leave nests and solar arrays intact.
+   if(modern&&height>=.5&&!site.nest&&(seed&3)===1&&['apartments','residential','office','commercial','yes'].includes(f.tags?.building??'')){
+    onRoof('#c5b99c',0,.004,0,.58,.018,.57)
+    const mix=houseSeed(id+Math.round(site.x*100))
+    for(const side of [-1,1]){
+     const x=side*.18
+     onRoof('#976549',x,.034,0,.21,.044,.55)
+     onRoof('#587248',x,.06,0,.187,.025,.525)
+     for(const z of [-.17,.17])roofShrubs.push({x:site.x+c*x+s*z,y:y+.07,z:site.z-s*x+c*z,angle:site.angle,seed:houseSeed(mix+side*(z<0?1:2))})
+     for(const offset of [-1,0,1])onRoof(offset===0?'#ffe4ad':mix&8?'#da795e':'#c29ac9',x+offset*.052,.087,offset===0?.035:-.03,.039,.036,.054)
+    }
+    roofDetails++;roofGardens++
+    continue
+   }
    // Some broad estate roofs carry illustrative solar panels in place of
    // another extractor pair. The whole array fits the same 4.3 m clear disc.
    if(modern&&height>=.5&&!site.nest&&!(seed&1)&&['apartments','residential','office','warehouse','industrial','yes'].includes(f.tags?.building??'')){
-    const panel=(colour:string,x:number,h:number,z:number,w:number,tall:number,d:number,tilt=0)=>
-     paintBox(colour,site.x+c*x+s*z,y+h,site.z-s*x+c*z,w,tall,d,site.angle,tilt)
     for(const x of [-.18,0,.18]){
-     panel('#5e6766',x,.011,0,.085,.032,.505)
-     panel('#b2bcb5',x,.032,0,.16,.012,.56,-.17)
+     onRoof('#5e6766',x,.011,0,.085,.032,.505)
+     onRoof('#b2bcb5',x,.032,0,.16,.012,.56,-.17)
      for(const z of [-.207,-.069,.069,.207])
-      panel('#37566b',x+.002,.042,z,.149,.007,.13,-.17)
+      onRoof('#37566b',x+.002,.042,z,.149,.007,.13,-.17)
     }
     roofDetails++
     continue
@@ -1131,6 +1147,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const leaves=batch(finishes.foliageGeometry,finishes.foliage,crowns)
  crownTints.forEach((tint,i)=>leaves?.setColorAt(i,tint))
  if(leaves?.boundingSphere)leaves.boundingSphere.radius+=.05
+ for(const p of roofShrubs)plantShrub(p.x,p.y,p.z,.082,p.angle,p.seed)
  const shrubs=batch(finishes.shrubGeometry,finishes.foliage,gardenLeaves)
  if(shrubs){
   shrubTints.forEach((tint,i)=>shrubs.setColorAt(i,tint))
@@ -1141,7 +1158,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,windowBoxes,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
+  courtyards:yards.length,courtyardPlanting,windowBoxes,roofGardens,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)
   if(painted)painted.count=value?dayCount-picnicParts:dayCount

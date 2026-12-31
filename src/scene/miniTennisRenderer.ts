@@ -14,6 +14,7 @@ import { indoorHall, matchLight, matchWeather } from './matchConditions.ts'
 import { createMatchCrew, createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
 
 type Point = { x:number; y:number; z:number }
+type AimPoint = Pick<Point,'x'|'y'> & {range?:{deep:number;short:number;width:number}}
 type Player = { hand:'left'|'right'; x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string; shot?:string }
 type Meeting = Point & {at:number; volley?:boolean}
 type State = StadiumState & {
@@ -22,7 +23,7 @@ type State = StadiumState & {
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Meeting; preview?:Meeting; strikeAt:number; aimAhead?:boolean }
 }
 type Projection = { light?:ReturnType<typeof matchLight>; park?:ReturnType<ReturnType<typeof matchPark>>; details?:Details; width:number; height:number; ox:number; oy:number; scale:number; x:number; y:number; elevation:number; ballRadius:number; baseline:boolean; immersive:boolean; focus:0|1|null; replay:boolean; pick?:(x:number,y:number)=>{x:number;y:number}; redraw:()=>void }
-type Draw = (state:State, aim:Point|null, classic:boolean, adjusting?:boolean)=>void
+type Draw = (state:State, aim:AimPoint|null, classic:boolean, adjusting?:boolean)=>void
 type Game = Window & { attachCourt?:(draw:Draw|null,elevation?:number,portrait?:number)=>Projection }
 const { smoothstep } = T.MathUtils
 const V = T.Vector3
@@ -1247,7 +1248,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     return dot
   })
   const guide=new T.Mesh(new T.ShapeGeometry(dots,8).rotateX(-Math.PI/2),guidePaint)
-  const box=new T.Mesh(new T.PlaneGeometry(5.9,4.5),guidePaint.clone())
+  const box=new T.Mesh(new T.PlaneGeometry(1,1),guidePaint.clone())
   box.material.opacity=.14
   box.rotation.x=-Math.PI/2
   ground.add(box)
@@ -1298,7 +1299,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
   let stadium:ReturnType<typeof createMatchStadium>|undefined
   let hall:ReturnType<typeof indoorHall>|undefined,acrylic:T.CanvasTexture|undefined
   let changing=false
-  function draw(state:State,target:Point|null,classic:boolean,adjusting=false){
+  function draw(state:State,target:AimPoint|null,classic:boolean,adjusting=false){
     if(canvas.hidden!==classic)canvas.hidden=classic
     const venue=state.match?state.venue:'local'
     if(current!==venue || immersive!==projection.immersive || paired!==!!state.twoPlayer || renderedElevation!==projection.elevation) {
@@ -1414,15 +1415,21 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const outgoing=!paired && state.phase==='rally' && b.by===0
     const preview=outgoing || (!paired && b.by===1 && (state.phase==='serve-wait'||state.phase==='toss'))
     aim.visible=!staffed && !details?.poses && focus==null && !!target && (!outgoing || !!b.aimAhead)
-    box.visible=aim.visible && !preview && state.phase==='serve-wait'
     const locked=state.queuedHit && !adjusting
+    const serving=!preview && state.phase==='serve-wait'
+    box.visible=aim.visible && (serving || (!!target?.range && !locked))
     guide.visible=aim.visible && !preview && state.phase!=='toss' && !locked
     if(aim.visible && target) {
       aim.position.set(target.x*projection.x,.012,target.y*projection.y)
       aim.scale.setScalar(markerScale(aim)*(locked || preview ? .8 : 1))
-      if(box.visible)box.position.set(3*Math.sign(target.x),.006,2.3*Math.sign(target.y))
+      // Reuse the service highlight for the playable strip of a drop or lob.
+      if(box.visible){
+        const range=target.range
+        box.scale.set(range ? range.short-range.deep : 5.9,range?.width ?? 4.5,1)
+        box.position.set((range ? -(range.short+range.deep)/2 : 3)*Math.sign(target.x),.006,range ? 0 : 2.3*Math.sign(target.y))
+      }
       if(guide.visible){
-        const from=box.visible ? b : b.meet??b.preview??state.who[1-b.by]
+        const from=serving ? b : b.meet??b.preview??state.who[1-b.by]
         const dx=(from.x-target.x)*projection.x, dz=(from.y-target.y)*projection.y
         guide.position.copy(aim.position)
         guide.rotation.y=-Math.atan2(dz,dx)

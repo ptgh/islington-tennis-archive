@@ -73,6 +73,12 @@ export function returnPreparation(until:number,age:number,missed:number) {
   return entry*(1-smoothstep(until,.17,.46))*(1-smoothstep(-until,.06,.26))*(1-smoothstep(missed,0,.21))
 }
 
+// Ease the frame down with the wrist, starting and ending at rest.
+function dipArc(drive:number) {
+  const arc=4*drive*(1-drive)
+  return arc*arc
+}
+
 // Set the strings relative to the incoming ball in the player's frame.
 // A drop is caught with a short swing, a slice starts above the ball,
 // and a topspin drive loops down before brushing up through contact.
@@ -81,7 +87,7 @@ export function groundSet(stroke:string|undefined,height:number,prepare:number,d
   if(stroke==='slice')return MathUtils.clamp(height+.36,.64,1.26)
   const spin=stroke==='topspin'||stroke==='lob'
   const set=MathUtils.clamp(height-(spin?.19:.12),.39,.94)
-  return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*Math.sin(Math.PI*drive)
+  return set+(spin?.39:.29)*Math.sin(Math.PI*prepare)-(spin?.14:.065)*dipArc(drive)
 }
 
 // Step towards a soft ball with the opposite foot. Stay flexed through
@@ -122,8 +128,7 @@ export function volleySet(height:number,prepare:number,meet:number,finish:number
 // Drop the head below the hands into the forward swing. Keep the dip
 // small on low pickups, returning to the contact angle at full speed.
 export function topspinDip(drive:number,height:number) {
-  const arc=4*drive*(1-drive)
-  return .2*arc*arc*smoothstep(height,.2,.58)
+  return .2*dipArc(drive)*smoothstep(height,.2,.58)
 }
 
 // Open the upper hand away from the shaft before withdrawing across the
@@ -169,7 +174,10 @@ export function returnDrive(until:number,duration:number,committed:boolean) {
 // A running player can pass through the path of the ball during the unit
 // turn. Lead the choice of side a little and pass through the ready pose.
 export function turnSide(previous:number|undefined,offset:number,lateral:number,until:number,dt:number) {
-  const side=offset-lateral*MathUtils.clamp(until,0,.12)>.09 ? 1 : -1
+  // Give the chosen wing a few centimetres of leeway on a body shot.
+  // Tiny last steps would otherwise keep reversing the shoulder turn.
+  const threshold=.09-.035*(previous??0)
+  const side=offset-lateral*MathUtils.clamp(until,0,.12)>threshold ? 1 : -1
   return previous===undefined ? side : previous+MathUtils.clamp(side-previous,-dt*14,dt*14)
 }
 
@@ -500,8 +508,8 @@ export function createSteps(){
           // A recovery step can already be in the air as the run starts.
           // Keep its momentum instead of pushing off the court a second time.
           if(foot.fromLift && u<.5)lag*=1-smoothstep(foot.fromLift,0,.035)*(1-smoothstep(u,0,.5))
-          // On a retreat the next stride can pull a descending shoe
-          // backwards even at constant speed. Set its mark before landing.
+          // On a rush forward or retreat the next stride can drag a
+          // descending shoe along the court. Set its mark before landing.
           const braking=smoothstep(pace-run,0,.18)
           // The foot that stepped into a wide volley has further to travel
           // back under the hips. Brake it earlier even on a shallow diagonal,
@@ -509,7 +517,7 @@ export function createSteps(){
           const extended=smoothstep(Math.hypot(foot.fromX,foot.fromZ),.21,.28)
           const returning=plant && foot.side*stance>0 ? smoothstep(-forward,0,.45)
             : smoothstep(-forward+.19*extended,.33,.55)*smoothstep(run-pace,.025,.125)
-          const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(-forward,0,.45))
+          const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(Math.abs(forward),0,.45))
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support
           // the instant the stride crosses the release distance.

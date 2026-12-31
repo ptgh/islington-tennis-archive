@@ -69,6 +69,13 @@ html[data-map-short] :is(.map-courts__local,.map-courts__booking){padding:0}
 .map-courts__scope button{line-height:1.22;min-height:44px;padding:5px 6px;border-radius:9px;font-size:12px;font-weight:500}
 .map-courts__scope button:hover{background:#d5dfc9}
 .map-courts__scope button[aria-pressed=true]{color:#fffdf5;background:var(--ink)}
+.map-courts__areas{grid-template-columns:.8fr 1.1fr 1.1fr}
+.map-courts__areas button{padding-inline:3px}
+.map-courts__areas span{margin-left:2px;font-size:11px;font-variant-numeric:tabular-nums}
+@media(min-height:650px){
+ html:not([data-map-short]) .map-courts__areas{position:sticky;top:4px;z-index:1;box-shadow:0 0 0 8px var(--paper)}
+ html:not([data-map-short]) .map-courts__results:has(.map-courts__areas){scroll-padding-top:70px}
+}
 .map-courts__venue{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;margin-bottom:8px}
 .map-courts__venue select{min-width:0;margin:0;font-weight:500}
 .map-courts__venue select:only-child{grid-column:1/-1}

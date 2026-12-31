@@ -5,6 +5,8 @@ import {
   createQueensGallery, createUmpireChair, createWallIvy, createWimbledonRoof, SASH_GLASS_DEPTH,
 } from '../scene/mapFurniture.ts'
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows.ts'
+import { createClubPennants } from '../scene/clubPennants.ts'
+import { Vector3 } from 'three'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { courtPlantingClearance, footprint, inside, roofDetailFits, mappedCourtPosition, TERRACE_SHADE, venueGeography, visitorCircuit } from '../scene/mappedVenue.ts'
@@ -163,6 +165,35 @@ test('straight stairs line up across the stands and the west ends clear the Quee
         assert.ok(neighbours.every(f=>!inside(point,f.points)))
       }
     }
+  }
+})
+
+test('club pennants hold the hoist and cloth length through gusts and freeze on pause',()=>{
+  const poles=[new Vector3(-29,25,40),new Vector3(61,9,-20)]
+  for(const club of ['wimbledon','queens'] as const){
+    const flags=createClubPennants(club,poles)
+    const {geometry,material}=flags.mesh
+    try {
+      const points=geometry.getAttribute('position')
+      const point=(i:number)=>new Vector3().fromBufferAttribute(points,i)
+      const calm=points.array.slice()
+      flags.animate(2,.34)
+      assert.notDeepEqual(points.array,calm)
+      const gust=points.array.slice()
+      flags.animate(2,.012)
+      assert.deepEqual(points.array,gust)
+      for(const [i,pole] of poles.entries()){
+        const start=i*points.count/poles.length
+        assert.ok(point(start).equals(pole))
+        let length=0
+        for(let j=start+6;j<start+points.count/poles.length;j+=6){
+          length+=point(j).distanceTo(point(j-6))
+          assert.ok(point(j+5).y>pole.y-3.5)
+        }
+        assert.ok(Math.abs(length-3.45)<.00001)
+      }
+      assert.ok(geometry.index!.count/3<=50*poles.length)
+    } finally {geometry.dispose();material.dispose()}
   }
 })
 

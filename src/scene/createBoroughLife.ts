@@ -15,6 +15,9 @@ const coats=['#ea8964','#85a5cb','#c79cbb','#efbf63','#91bcb1','#e3dfcf','#bb655
 const dogCoats=['#ffffff','#dbad87','#9c887d']
 const carPaint=['#e8e6da','#8aabca','#c96555','#72998a','#e4b360','#6c86a0','#c2c7c6','#93bbc1','#ac5753','#7e9a9d']
 const tyreRadius=.0375
+// A road crossing and two close tree trunks on the mapped park walks.
+// Leave these stretches to their original single walkers.
+const soloWalks=new Set([2322876359,1747407448,2507463697])
 // The seed identifies an individual source path segment, even when one
 // way crosses cells. Only these walks have a checked turning circle for two.
 const dogWalks=new Set([
@@ -215,8 +218,18 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   // Distribute the starting poses over the whole out-and-back journey.
   const start=((path.seed>>>8)%1024)/1024*2*(path.length/speed+pause)
   const dog=!officer&&!jog&&path.width===.18&&dogWalks.has(path.seed)?dogCount++:-1
-  return {path,jog,speed,pause,start,officer,dog}
+  return {path,jog,speed,pause,start,officer,dog,pair:0}
  })
+ // One pair per park-path and pavement batch at most. Keep the original
+ // indices for the officer overlays and for following joggers and dogs.
+ const routeCount=pedestrians.length
+ const parkWalk=pedestrians.find(({path,officer,jog,dog})=>!officer&&!jog&&dog<0&&path.width===.18&&path.length>=2&&!soloWalks.has(path.seed)&&
+  data.parks.some(f=>inPolygon(path.a[0],path.a[1],f)&&inPolygon(path.b[0],path.b[1],f)))
+ const streetWalk=pedestrians[routes.walkers.length]
+ for(const walker of [parkWalk,streetWalk])if(walker){
+  walker.pair=-1
+  pedestrians.push({...walker,pair:1})
+ }
  const dogs=batch('dog',dogCount),paws=batch('paw',dogCount*4)
  const cars=batch('car',routes.cars.length),people=batch('person',pedestrians.length),foxes=batch('fox',routes.foxes.length),birds=batch('bird',routes.birds.length),wings=batch('wing',routes.birds.length*2),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?1:0)
  const responseKinds=routes.cars.map((r,i)=>responderKind(r.seed,i)),responseMeshes=new Map<ResponderKind,THREE.InstancedMesh>(),responsePose=new THREE.Matrix4()
@@ -232,9 +245,9 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  const carLamps=batch('lamp',routes.cars.length*4)
  if(carLamps)carLamps.name='Borough vehicle lights'
  const legs=batch('leg',pedestrians.length*2),arms=batch('arm',pedestrians.length*2)
- pedestrians.forEach(({path,officer,dog},i)=>{
+ pedestrians.forEach(({path,officer,dog,pair},i)=>{
   if(dog>=0)dogs?.setColorAt(dog,color.set(dogCoats[path.seed%dogCoats.length]))
-  color.set(officer?'#54707c':coats[path.seed%coats.length])
+  color.set(officer?'#54707c':coats[(path.seed+(pair===1?3:0))%coats.length])
   people?.setColorAt(i,color);arms?.setColorAt(i*2,color);arms?.setColorAt(i*2+1,color)
  })
  const cycleRoutes=routes.cycles,motorRoutes=routes.motors
@@ -313,10 +326,22 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    for(const side of [-1,1]){const index=i*2+(side===1?1:0);put(cycleLegs,index,p.x+dz*side*.025-dx*.025,.137,p.z-dx*side*.025-dz*.025,p.heading,1,0,.15+Math.sin(phase*.65+(side<0?Math.PI:0))*.5);put(spokes,index,p.x+dx*side*.075,.052,p.z+dz*side*.075,p.heading,1,0,phase)}
   })
   motorRoutes.forEach((r,i)=>vehicle(motors,r,i,'motor'+i,.40,.05,.12))
-  pedestrians.forEach(({path,jog,start,speed,pause,officer,dog},i)=>{
-   const p=lifePose(path,time+start,speed,pause),yaw=heading('person'+i,p.heading,roadDelta)
-   const along=Math.hypot(p.x-path.a[0],p.z-path.a[1])
+  pedestrians.forEach(({path,jog,start,speed,pause,officer,dog,pair},i)=>{
+   const p=lifePose(path,time+start,speed,pause)
+   let along=Math.hypot(p.x-path.a[0],p.z-path.a[1])
    const moving=p.stopped?0:Math.min(1,along/.12,(path.length-along)/.12)
+   if(pair){
+    // Both stay on the checked centreline. A 1.2–1.6 metre gap breathes
+    // with distance. At each stop they turn towards each other, then
+    // swap the lead without walking through each other.
+    const gap=.14+.02*Math.sin(along*4)
+    along+=gap*((pair===1?1:0)-along/path.length)
+    const dx=path.b[0]-path.a[0],dz=path.b[1]-path.a[1]
+    p.x=path.a[0]+dx*along/path.length
+    p.z=path.a[1]+dz*along/path.length
+    if(p.stopped)p.heading=Math.atan2(dx,dz)+(pair===1?Math.PI:0)
+   }
+   const yaw=heading('person'+i,p.heading,roadDelta)
    // Distance drives the gait, so feet slow down with the body at turns.
    const step=Math.sin(along*Math.PI/(jog?.096:.064)+i)*moving
    const stride=step*(jog?.65:.42),y=.006+Math.abs(step)*(jog?.006:.003)
@@ -385,7 +410,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   }
  }
  draw(1)
- root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:routes.birds.length,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
+ root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:routes.birds.length,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
  // Only called on demand by Places. A zero matrix belongs to a hidden
  // or unclaimed road user, so never treat it as a stop at the map origin.
  function lifeTarget(kind:MovingLife,near?:THREE.Vector3){

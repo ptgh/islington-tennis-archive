@@ -105,12 +105,48 @@ test('extra pavement walks are centred on the paving and stop clear of junctions
  }
 })
 
+test('park and pavement companions keep their gap, turn to chat and exchange the lead without crossing',()=>{
+ const assets=createBoroughLifeAssets(),life=createBoroughLife(source('2_-1'),assets)
+ try{
+  const people=life.root.getObjectByName('Borough person') as THREE.InstancedMesh
+  const paths=[...life.routes.walkers,...life.routes.pavements]
+  assert.equal(life.root.userData.counts.walkingPairs,2)
+  for(const [i,seed] of [2793046329,1492711546].entries()){
+   const index=paths.findIndex(p=>p.seed===seed),partner=paths.length+i
+   const {a,b,length}=paths[index],dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length
+   const pose=new THREE.Matrix4()
+   function sample(person:number){
+    people.getMatrixAt(person,pose)
+    const m=pose.elements,x=m[12]-a[0],z=m[14]-a[1],along=x*dx+z*dz
+    assert.ok(Math.abs(x*dz-z*dx)<.00002&&along>=-.00002&&along<=length+.00002)
+    return {along,facing:m[8]*dx+m[10]*dz}
+   }
+   let start=false,end=false,forward=false,back=false
+   for(let frame=0;frame<2500;frame++){
+    life.animate(.1,true,false)
+    const first=sample(index),second=sample(partner),gap=second.along-first.along
+    assert.ok(gap>.1199&&gap<.1601)
+    if(first.facing>.99&&second.facing<-.99){
+     if(first.along<.00002)start=true
+     if(second.along>length-.00002)end=true
+    }
+    if(first.facing>.99&&second.facing>.99)forward=true
+    if(first.facing<-.99&&second.facing<-.99)back=true
+   }
+   assert.ok(start&&end&&forward&&back)
+  }
+  const paused=people.instanceMatrix.array.slice()
+  life.animate(5,false,true)
+  assert.deepEqual(people.instanceMatrix.array,paused)
+ }finally{life.dispose();assets.dispose()}
+})
+
 test('joggers and walkers share the existing batches and keep their clothing on pause',()=>{
  const assets=createBoroughLifeAssets(),life=createBoroughLife(source('2_-1'),assets)
  try{
   const people=life.root.getObjectByName('Borough person') as THREE.InstancedMesh
   const arms=life.root.getObjectByName('Borough arm') as THREE.InstancedMesh
-  assert.equal(people.count,life.routes.walkers.length+life.routes.pavements.length)
+  assert.equal(people.count,life.routes.walkers.length+life.routes.pavements.length+2)
   assert.ok(life.root.userData.counts.joggers>0&&life.root.userData.counts.joggers<people.count)
   const coats=new Set<number>(),tint=new THREE.Color()
   for(let i=0;i<people.count;i++){

@@ -1955,6 +1955,29 @@ test('a manual sprint across the ball changes sides through the ready pose',()=>
   }
 });
 
+test('small adjustments to a body shot hold the chosen wing until the ball moves clear',()=>{
+  for(const hz of [30,60,120])for(const side of [-1,1]){
+    let wing=turnSide(undefined,.09+side*.15,0,.3,0);
+    const dt=1/hz;
+    for(let i=0;i<hz/10;i++){
+      const stride=side*(i%2?.2:-.2);
+      wing=turnSide(wing,.09,stride,.24-i*dt,dt);
+      assert.equal(wing,side,'avoid alternating the shoulders and staggered feet');
+    }
+    for(let i=0;i<hz*.15;i++)wing=turnSide(wing,.09-side*.12,0,.15-i*dt,dt);
+    assert.equal(wing,-side,'a real change of side still completes the turn');
+  }
+});
+
+test('the frame eases out of the take-back before dipping under the ball',()=>{
+  for(const shot of ['drive','topspin','lob']){
+    const height=(t:number)=>groundSet(shot,.84,1,t);
+    assert.ok((height(0)-height(.001))/.001<.01,'start the dip from rest');
+    assert.ok(height(.5)<height(.25) && height(.25)<height(0));
+    assert.equal(height(0),height(1));
+  }
+});
+
 test('serve extension meets the timed toss and mirrored strokes wrap or block before recovery',()=>{
   for(const at of [.22,.515,.55,.62]){
     assert.equal(serveRise(0,at),0);
@@ -2475,6 +2498,34 @@ test('the last few millimetres of a recovery stride settle vertically even at fu
     assert.ok(count>0)
   }
 })
+
+test('the descending foot brakes before landing on a diagonal run to the net',()=>{
+  for(const hz of [30,60,75,120])for(const side of [-1,1]){
+    let samples=0,totalSpeed=0;
+    for(const angle of [.4,.8,1.2])for(const speed of [2.6,3.3,4.2,5.5]){
+      const step=createSteps(),feet=step(0,0,0,0,false).feet;
+      let x=0,z=0,tick=0;
+      for(let frame=1;frame<hz*2;frame++){
+        const old=feet.map(f=>({x:x+f.x,z:z+f.z,air:f.air}));
+        const elapsed=(Math.floor(frame*150/hz)-tick)/150;
+        for(;tick<Math.floor(frame*150/hz);tick++){
+          const d=speed*Math.min(1,tick/24)/150;
+          x+=side*d*Math.sin(angle);
+          z+=d*Math.cos(angle);
+        }
+        step(tick/150,x,z,0,false);
+        feet.forEach((f,i)=>{
+          const mark=old[i];
+          if(mark.air>.86 && f.air){
+            totalSpeed+=Math.hypot(x+f.x-mark.x,z+f.z-mark.z)/elapsed;
+            samples++;
+          }
+        });
+      }
+    }
+    assert.ok(samples>15 && totalSpeed/samples<2.5,'ease onto the next mark while the sole is still clear');
+  }
+});
 
 test('a retreat into a short ball leaves the outside foot behind the hips as it lands',()=>{
   for(const hz of [60,75,90,120])for(const side of [-1,1]){

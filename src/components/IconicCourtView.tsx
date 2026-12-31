@@ -9,6 +9,7 @@ import {
 } from '../scene/mapFurniture'
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows'
 import { createStandSpectators, spectatorRow } from '../scene/standSpectators'
+import { createClubPennants } from '../scene/clubPennants'
 import { MapViewControl } from './MapViewControl'
 import { MiniTennis } from './MiniTennis'
 import { createPortal } from 'react-dom'
@@ -395,6 +396,16 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     matches.push({ center: new THREE.Vector3(cx, 0, cz).applyMatrix4(placement), rotation, scale: 1.25 * scale, halfLength: baseline / 1.25, singles: singles / 1.25, groundY: .23, courtside, crew })
   }
   const roofFabric = '#dce1d9'
+  // Decorative pennants on the fixed roofs and rear gallery. Match mast
+  // heights in world metres, keeping them clear of the retractable packs.
+  const hoists: THREE.Vector3[] = []
+  const mast = (x:number, y:number, z:number) => {
+    const m = 1 / new THREE.Vector3().setFromMatrixScale(placement).x
+    box(x,y+.14*m,z,.6*m,.28*m,.6*m,'#52665b')
+    box(x,y+2.7*m,z,.14*m,5.4*m,.14*m,'#b8c5bd')
+    box(x,y+5.4*m,z,.24*m,.2*m,.24*m,'#ded6c4',false)
+    hoists.push(new THREE.Vector3(x,y+5.18*m,z).applyMatrix4(placement))
+  }
   const roof=id==='wimbledon'?createWimbledonRoof():null
   const roofPack=(cx:number,cz:number,side:number,kind:keyof typeof parkedRoofs)=>{
     if(!roof)return
@@ -474,6 +485,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     // Open roof aperture: radial ribs and folded northern/southern roof packs.
     for (let s = 0; s < 32; s++) {
       const a = s * Math.PI / 16, sx = Math.sin(a), sz = Math.cos(a)
+      if (s % 8 === 4) mast(cx + sx * edgeX, 13.6, cz + sz * edgeZ)
       beam(new THREE.Vector3(cx + sx * 23.5, 13.7, cz + sz * 30.5), new THREE.Vector3(cx + sx * (edgeX + 3), 13.7, cz + sz * (edgeZ + 3)), .22, '#faf9ef')
       if (s % 2 === 0) beam(new THREE.Vector3(cx + sx * edgeX, 4, cz + sz * edgeZ), new THREE.Vector3(cx + sx * edgeX, 13, cz + sz * edgeZ), .28, '#52665b')
     }
@@ -536,6 +548,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
         })
       }
       box(cx + side * 29.5, 13.2, cz, 15, .65, 86, roofFabric)
+      for (const z of [-30,-10,10,30]) mast(cx + side * 34.5, 13.525, cz + z)
       box(cx, 13.2, cz + side * 35.5, 44, .65, 13, roofFabric)
       // Guide rails flank the opening and meet the folded roof at both ends.
       const track=cx+side*parkedRoofs.centre.halfSpan
@@ -580,6 +593,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     }
     // Land both decks on the last riser, behind the seat backs.
     for(const z of [-37,37])box(2.825,5.025,z,54.65,.35,2.4,'#e5dcc7')
+    for(const z of [-37.48,37.48])for(const x of [-15,2.8,20.6])mast(x,5.2,z)
     const {frame,guard}=createQueensGallery()
     queensGalleryBays((x,z,angle,width,deck,under)=>{
       transform.rotation.set(0,angle,0)
@@ -593,6 +607,8 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     })
   }
   const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, parkBenchPair, windowBox, extractor, rooflight, dormer, border, terraceTable, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
+  const pennants = createClubPennants(id, hoists)
+  scene.add(pennants.mesh)
   const spectatorKit=createSpectatorKit()
   const stands=Array.from(occupied,([match,seats])=>{
     const crowd=createStandSpectators(seats,spectatorKit,paintKit)
@@ -659,6 +675,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       if (running) { windTime += delta; clock = new Date() }
       const wind = weatherWind(weather,windMph)
       finishes.setWind(windTime, wind)
+      pennants.animate(windTime, wind)
       mapped.animateWater?.(windTime, wind)
       finishes.setRain(weather==='rain')
       updateSceneLight(sun, ambient, lightTarget, 850, lightingTime === null ? clock : new Date(lightingTime), night, weather, naturalTime || lightingTime !== null)

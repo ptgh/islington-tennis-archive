@@ -1,5 +1,5 @@
 // Adapted from Pixel Plays by Amir Mushich (MIT). See LICENSE.txt and README.md.
-import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, dragTarget, moveDrag, canQueueReturn, volleyContact,
+import { MAP_EDGE, serverForPoint, matchWinner, targetIsIn, pointerTarget, shotRange, dragTarget, moveDrag, canQueueReturn, volleyContact,
   drillTargets, practiceFocus, retryRing, retryGuide, targetRadius, hitsTarget, targetCorrection, moveAim, padAim } from './rules.js';
 import { newMatch, server, award, pointCall, pointLabels, scoreColumns, inTieBreak, pressure, opponents, shots, collectionPlan, matchConditions, shotWeather, hitsMatchNet } from './match.js';
 import { movePlayer, inReach, contactDepth, forehandSide, recoveryPace, receivingStance, assistedReturn, prepareReturn } from './footwork.js';
@@ -544,10 +544,11 @@ function aim() {
 }
 function adjustableTarget(i, adjustReturn) {
   if (aimDrag) return;
-  if (receivingServe()) return selectedTarget();
-  if (G.phase === 'toss' && !returning()) return;
+  if (G.phase === 'toss' && !returning() && !receivingServe()) return;
   if (G.queuedHit && !(adjustReturn && G.match && G.phase === 'rally' && G.ball.by !== i)) return;
-  return aim();
+  const target = receivingServe() ? selectedTarget() : aim();
+  if (!G.match || !target || target.serve || G.queuedHit) return target;
+  return {...target,style:G.who[i].shot,previewDepth:G.who[i].aimPoint?.x ?? -SHOT_X};
 }
 // Each strike clears the preview by creating a new ball. A stroke choice
 // previews its depth without replacing the player's original placement.
@@ -1112,7 +1113,10 @@ function draw() {
       renderHud();
     }
     const display = previousScore ? {...G,match:previousScore} : G;
-    courtRenderer(clip ? {...display,...clip.frame,collection:null,clap:0,timer:0} : display, target, !!G.classic, !!aimDrag);
+    const range = G.match && target && !target.serve &&
+      shotRange(G.queuedHit ? target.style : G.who[G.twoPlayer ? 1-G.ball.by : 0].shot);
+    courtRenderer(clip ? {...display,...clip.frame,collection:null,clap:0,timer:0} : display,
+      range ? {...target,range} : target, !!G.classic, !!aimDrag);
     if (!clip && models && G.match) parkSound(projection.park?.cue);
   }
   if (models && !G.drill) {

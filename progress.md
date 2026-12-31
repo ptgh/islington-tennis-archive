@@ -514,3 +514,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Smoothed the extended foot on the first diagonal step back. Compared 92 returns over 11,748 frames with d565d9a. Ball motion, targets, player coordinates and score matched. The standalone game client reached a rally with a keyboard serve.
 - Built all 300 map cells locally. Found 3,229 window boxes across 224 cells and 27 dogs in 19 parks. The Highbury pilot used 687,916 triangles and 70 draws. Chromium and WebKit checks covered expanding and restoring the directory, filters, court details and rotation.
 - All 640 automated tests, the production build and nine ordered 3D tennis scenarios passed. Phone checks used browser emulation.
+
+### Walking companions, rooftop planting and shot placement
+
+- Built all 300 map cells. Counted 274 walking pairs in 224 cells and 526 illustrative rooftop gardens in 165 cells. Highbury used 688,220 triangles and 70 draws. Wind moves the 12 Wimbledon and six Queen’s pennants on the club clock.
+- Smoothed forward landings, body-shot shoulder turns and the start of both players’ racquet dips. Across 92 returns and 11,748 frames, player coordinates, shots, targets, ball flight and score matched c452d07.
+- Sideways key and stick adjustments preserve depth behind a drop or lob preview. The placement guide shows the available depth in Social and two-player games. Club and Expert retain their clear court. Checked touch and keyboard aim, a queued slice landing and a standalone serve.
+- Added area filters to Rallies. Checked all 25 destinations in the list, six in Islington and 19 beyond, with search, Booking and Local at five emulated WebKit phone sizes. All 648 tests, the production build and nine 3D gameplay scenarios passed.
