@@ -2,7 +2,51 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createFootprintRoof, createFootprintGables } from '../scene/footprintRoof.ts'
 import { roofBounds, containsPoint } from '../scene/boroughGeometry.ts'
-import { ridgeStackSites, rooflightSite } from '../scene/boroughRoofDetails.ts'
+import { pitchedSolarSite, ridgeStackSites, rooflightSite } from '../scene/boroughRoofDetails.ts'
+
+test('solar frames face south and all four corners meet the rotated slate slope in either winding',()=>{
+ for(const angle of [-.61,.73]){
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const ring=[[-.5,-1],[.5,-1],[.5,1],[-.5,1],[-.5,-1]].map(([x,z])=>[3+x*c+z*s,5-x*s+z*c])
+  for(const points of [ring,[...ring].reverse()]){
+   const bounds=roofBounds(points),rise=.3
+   const site=pitchedSolarSite({id:1,points},bounds,rise,[])
+   assert.ok(site&&site.z>5,'the south side has positive map Z')
+   assert.equal(site.lift,rise/2)
+   const cos=Math.cos(bounds.angle),sin=Math.sin(bounds.angle)
+   for(const u of [-.11,.11])for(const v of [-.175,.175]){
+    const dx=u*Math.cos(site.tilt),x=site.x+dx*cos+v*sin,z=site.z-dx*sin+v*cos
+    const across=(x-3)*c-(z-5)*s
+    assert.ok(containsPoint(x,z,points)&&across*s<0)
+    assert.ok(Math.abs(site.lift+u*Math.sin(site.tilt)-rise*(1-Math.abs(across)/.5))<1e-8)
+   }
+  }
+ }
+})
+
+test('solar frames move along the ridge to clear chimney caps and skip a fully occupied slope',()=>{
+ const points=[[-.5,-1],[.5,-1],[.5,1],[-.5,1],[-.5,-1]]
+ const bounds=roofBounds(points),f={id:1,points},stacks:{x:number;z:number}[]=[]
+ for(const offset of [0,.44,.44]){
+  const site=pitchedSolarSite(f,bounds,.3,stacks)
+  assert.ok(site&&Math.abs(Math.abs(site.z)-offset)<1e-8)
+  assert.ok(stacks.every(p=>Math.hypot(site.x-p.x,site.z-p.z)>=.31))
+  stacks.push({x:0,z:site.z})
+ }
+ assert.equal(pitchedSolarSite(f,bounds,.3,stacks),undefined)
+})
+
+test('solar frames avoid courtyard roofs and cutouts that clip only the edge of the frame',()=>{
+ const points=[[-.5,-1],[.5,-1],[.5,1],[-.5,1],[-.5,-1]]
+ const hole=[[-.4,-.9],[-.2,-.9],[-.2,-.7],[-.4,-.7],[-.4,-.9]]
+ assert.equal(pitchedSolarSite({id:1,points,holes:[hole]},roofBounds(points),.3,[]),undefined)
+ const notch=[[-1,-.5],[1,-.5],[1,.5],[.04,.5],[.04,.32],[-.04,.32],[-.04,.5],[-1,.5],[-1,-.5]]
+ assert.ok(containsPoint(0,.25,notch)&&!containsPoint(0,.34,notch),'only the outer frame crosses the notch')
+ const bounds=roofBounds(notch),f={id:2,points:notch}
+ const site=pitchedSolarSite(f,bounds,.3,[])
+ assert.ok(site&&Math.abs(site.x)>.4)
+ assert.equal(pitchedSolarSite(f,bounds,.3,[{x:-.44,z:0},{x:.44,z:0}]),undefined)
+})
 
 test('rooflights sit flush on either rotated slope and clear stacks, cutouts and courtyard holes',()=>{
  const angle=.63,c=Math.cos(angle),s=Math.sin(angle)

@@ -80,6 +80,20 @@ img.atlas-miniature{height:auto;filter:drop-shadow(0 5px 4px #30472d35)}
 .atlas-next-event>span{font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:5px}
 .atlas-next-event strong{font-size:14px;font-weight:550}
 .atlas-club-detail .atlas-access{font-size:13px;padding-left:12px;border-left:2px solid #bcc9a7}
+.atlas-club-intro,.atlas-travel-tools{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.atlas-club-intro{margin-block:-10px}
+.atlas-travel-tools{padding:8px 0}
+.atlas-travel-tools>div{display:flex;gap:2px;border-radius:12px;background:#e8ecdf;padding:3px}
+.atlas-club-intro button,.atlas-travel-tools button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 8px;border-radius:9px;font-size:12px;font-weight:500}
+.atlas-club-intro button{background:#e8ecdf}
+.atlas-club-intro button:hover,.atlas-travel-tools button:hover{background:#dde6d5}
+.atlas-travel-tools button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.atlas-travel-tools button[aria-pressed=true]:focus-visible{outline:2px solid #e4d68a;outline-offset:-3px}
+@container atlas-body (max-height:310px){
+  .atlas-club-detail{padding-top:16px}
+  .atlas-club-detail h3{margin:8px 0}
+  .atlas-travel-tools{padding:4px 0}
+}
 .tennis-atlas .primary-button{font-size:13px;line-height:1.5;gap:12px;min-height:47px}
 .tennis-atlas .primary-button svg{flex-shrink:0}
 .atlas-source{display:flex;gap:5px;align-items:center;color:#657860;font-size:12px;margin-top:15px;text-underline-offset:3px;min-height:30px}

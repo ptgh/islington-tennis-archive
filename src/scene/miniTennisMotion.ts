@@ -109,6 +109,19 @@ export function driveStep(prepare:number,meet:number,finish:number) {
   return {advance:.043*Math.max(prepare,meet+.55*finish),bend:.036*meet}
 }
 
+// The feet and shoulders are still turning as the hands start back.
+// Carry the pivot through that overlap, leaving impact and ready untouched.
+export function driveFollow(wing:number,spin:boolean,weight:number,through:number) {
+  const turn=4*weight*(1-weight)*through
+  // A two-handed finish needs less roll to clear the far shoulder.
+  const fore=Math.max(0,wing), back=Math.max(0,-wing)
+  return {
+    turn,
+    pivot:(spin?.19:.15)*turn,
+    roll:spin ? .28*fore*weight*through+(.105*back-.31*fore)*turn : 0
+  }
+}
+
 // Lower the two-handed lob beside the shoulder before returning to ready.
 // A straight path takes the strings across the player's eyes on the run.
 export function recoverLob(strings:Vector3,backhand:number,swing:number) {

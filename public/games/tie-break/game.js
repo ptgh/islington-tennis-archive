@@ -1089,6 +1089,15 @@ function drawLocator(target,range) {
   const outgoing = !G.twoPlayer && G.phase === 'rally' && G.ball.by === 0;
   const sight = outgoing && !G.ball.aimAhead ? null : target;
   place('sight',sight);
+  // Keep the direction readable behind a thumb, ending just outside
+  // the aim ring. Stop drawing as soon as a strike replaces the ball.
+  const line = document.getElementById('aim-line');
+  if (sight && aimDrag && aimDrag.ball === G.ball && !G.paused) {
+    const player = G.who[0], dx = sight.x-player.x, dy = sight.y-player.y;
+    const gap = 1.3/Math.hypot(dx,dy);
+    line.setAttribute('d',`M${-player.y*10} ${player.x*10} L${(dy*gap-sight.y)*10} ${(sight.x-dx*gap)*10}`);
+    line.style.display = '';
+  } else line.style.display = 'none';
   const strip = document.getElementById('shot-range');
   if (sight && range && (!G.queuedHit || aimDrag)) {
     strip.setAttribute('x',Math.sign(sight.y)*(range.offset ?? 0)*-10-range.width*5);
@@ -1406,10 +1415,8 @@ document.addEventListener('keydown', e => {
     const target = adjustableTarget(0,true);
     if (target) {
       e.preventDefault();
-      // A normal tap covers a third of the drop shot's depth range. Allow
-      // fine placement before committing, keeping full travel on key repeat.
-      const style = currentShot(0);
-      const fine = G.match && !e.repeat && (target.serve || G.queuedHit || style === 'lob' || style === 'drop');
+      // Keep the same fine step before and after a swing is queued.
+      const fine = G.match && !e.repeat;
       setAim(0,moveAim(target,e.key,G.side,fine,courtRenderer && G.match && !G.baseline && projection));
       draw();
     }

@@ -116,6 +116,7 @@ test('park and pavement companions keep their gap, turn to chat and exchange the
  try{
   const people=life.root.getObjectByName('Borough person') as THREE.InstancedMesh
   const paths=[...life.routes.walkers,...life.routes.pavements]
+  const arms=life.root.getObjectByName('Borough arm') as THREE.InstancedMesh
   assert.equal(life.root.userData.counts.walkingPairs,2)
   for(const [i,seed] of [2793046329,1492711546].entries()){
    const index=paths.findIndex(p=>p.seed===seed),partner=paths.length+i
@@ -128,10 +129,20 @@ test('park and pavement companions keep their gap, turn to chat and exchange the
     return {along,facing:m[8]*dx+m[10]*dz}
    }
    let start=false,end=false,forward=false,back=false
+   const gestures=new Set<number>()
    for(let frame=0;frame<2500;frame++){
     life.animate(.1,true,false)
     const first=sample(index),second=sample(partner),gap=second.along-first.along
     assert.ok(gap>.1199&&gap<.1601)
+    const speaking=[index,partner].filter((person,side)=>{
+     arms.getMatrixAt(person*2+side,pose)
+     return pose.elements[5]<.7
+    })
+    if(speaking.length){
+     assert.equal(speaking.length,1)
+     assert.ok(first.along<.00002||second.along>length-.00002)
+     gestures.add(speaking[0])
+    }
     if(first.facing>.99&&second.facing<-.99){
      if(first.along<.00002)start=true
      if(second.along>length-.00002)end=true
@@ -140,10 +151,13 @@ test('park and pavement companions keep their gap, turn to chat and exchange the
     if(first.facing<-.99&&second.facing<-.99)back=true
    }
    assert.ok(start&&end&&forward&&back)
+   assert.equal(gestures.size,2)
   }
   const paused=people.instanceMatrix.array.slice()
+  const hands=arms.instanceMatrix.array.slice()
   life.animate(5,false,true)
   assert.deepEqual(people.instanceMatrix.array,paused)
+  assert.deepEqual(arms.instanceMatrix.array,hands)
  }finally{life.dispose();assets.dispose()}
 })
 
@@ -329,6 +343,54 @@ test('canal models share geometry across cell visits and follow night and pause 
  assert.equal(releases,1)
 })
 
+test('small flocks bank and glide in succession on the original flight circles',()=>{
+ const assets=createBoroughLifeAssets(),pose=new THREE.Matrix4(),wing=new THREE.Matrix4()
+ try{
+  for(const [id,size] of [['1_-1',2],['2_-1',3],['1_-3',3],['1_-4',3]] as const){
+   const life=createBoroughLife(source(id),assets)
+   try{
+    const birds=life.root.getObjectByName('Borough bird') as THREE.InstancedMesh
+    const wings=life.root.getObjectByName('Borough wing') as THREE.InstancedMesh
+    const flying=life.root.userData.counts.flyingBirds
+    assert.equal(flying,life.routes.birds.length+size-1)
+    const centres=Array.from({length:flying},()=>new THREE.Vector3())
+    const glides=new Set<number>(),strokes=new Set<number>()
+    let staggered=false
+    for(let frame=0;frame<440;frame++){
+     life.animate(.05,true,false)
+     let leadGliding=false
+     for(let i=0;i<flying;i++){
+      const path=life.routes.birds[i<size?0:1]
+      birds.getMatrixAt(i,pose)
+      const centre=centres[i].setFromMatrixPosition(pose)
+      assert.ok(Math.abs(Math.hypot(centre.x-path.x,centre.z-path.z)-path.radius)<.00002)
+      if(i<size&&id==='1_-3')assert.ok(centre.y>1.99)
+      if(i<size&&id==='1_-4')assert.ok(centre.y<1.89)
+      for(let j=0;j<i;j++)assert.ok(centre.distanceTo(centres[j])>.109)
+      // Subtract the bank to read the wing angle relative to the body.
+      const bank=Math.atan2(pose.elements[1],pose.elements[5])
+      assert.ok(bank>.11&&bank<.37)
+      wings.getMatrixAt(2*i+1,wing)
+      assert.deepEqual(wing.elements.slice(12,15),pose.elements.slice(12,15))
+      const flap=Math.atan2(wing.elements[1],wing.elements[5])-bank
+      if(Math.abs(flap-.08)<.000001)glides.add(i)
+      if(Math.abs(flap)>.6)strokes.add(i)
+      if(i===0)leadGliding=Math.abs(flap-.08)<.000001
+      if(i===1&&leadGliding&&Math.abs(flap)>.45)staggered=true
+     }
+    }
+    assert.equal(glides.size,flying);assert.equal(strokes.size,flying)
+    assert.ok(staggered)
+    const paused=[birds,wings].map(m=>m.instanceMatrix.array.slice())
+    life.setNight(true);life.animate(1,false,true)
+    for(const [i,m] of [birds,wings].entries()){
+     assert.ok(!m.visible);assert.deepEqual(m.instanceMatrix.array,paused[i])
+    }
+   }finally{life.dispose()}
+  }
+ }finally{assets.dispose()}
+})
+
 test('picnic pigeons hop and peck on the grass, sharing the airborne flock’s batches and pause clock',()=>{
  const assets=createBoroughLifeAssets(),pose=new THREE.Matrix4(),point=new THREE.Vector3()
  let groups=0
@@ -341,7 +403,7 @@ test('picnic pigeons hop and peck on the grass, sharing the airborne flock’s b
    try{
     const birds=life.root.getObjectByName('Borough bird') as THREE.InstancedMesh
     const wings=life.root.getObjectByName('Borough wing') as THREE.InstancedMesh
-    const flying=life.routes.birds.length
+    const flying=life.root.userData.counts.flyingBirds
     assert.ok(flying>0)
     assert.equal(birds.count,flying+lawns.length*2)
     assert.equal(wings.count,birds.count*2)

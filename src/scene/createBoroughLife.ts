@@ -298,7 +298,11 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
  // Let just one blanket per green attract a pair. They share the existing
  // daylight flock's batches and disappear with the picnic at dusk.
  const lawns=data.parks.flatMap(park=>picnicSites[park.id]?.slice(0,1)??[])
- const birdCount=routes.birds.length+lawns.length*2
+ // Only the first flight over each park cell gains company. Leave
+ // small circles to a single bird and keep the picnic group separate.
+ const radius=routes.birds[0]?.radius??0
+ const followers=radius>=1.1?2:radius>=.6?1:0
+ const flying=routes.birds.length+followers,birdCount=flying+lawns.length*2
  const birds=batch('bird',birdCount),wings=batch('wing',birdCount*2)
  const cars=batch('car',routes.cars.length),people=batch('person',pedestrians.length),foxes=batch('fox',routes.foxes.length),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?1:0)
  const responseKinds=routes.cars.map((r,i)=>responderKind(r.seed,i)),responseMeshes=new Map<ResponderKind,THREE.InstancedMesh>(),responsePose=new THREE.Matrix4()
@@ -473,6 +477,14 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    const stride=step*(jog?.65:.42),y=riding?.014:.006+Math.abs(step)*(jog?.006:.003)
    const lean=jog?.105*moving:0,sin=Math.sin(yaw),cos=Math.cos(yaw)
    const rise=Math.cos(lean),hip=.08*Math.sin(lean),shoulder=.1325*Math.sin(lean)
+   // Companions take turns gesturing after they face each other.
+   // Keep the first and last tenth of the stop clear for turning.
+   let gesture=0
+   if(pair&&p.stopped&&i!==owner){
+    const first=(pair===1)===p.forward
+    const t=(p.stopProgress-(first?.1:.5))/.4
+    if(t>0&&t<1)gesture=Math.sin(t*Math.PI)**2
+   }
    put(people,i,p.x,y,p.z,yaw,size,0,lean)
    if(officer)officers?.setMatrixAt(i,transform.matrix)
    for(const side of [-1,1]){
@@ -489,7 +501,8 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
     }
     put(legs,index,p.x+dx*.017*size+sin*hip,y+.08*rise*size,p.z+dz*.017*size+cos*hip,yaw,reach,0,pitch)
     const swing=i===owner?-.84:dog>=0&&side===1?0:-stride*side*.8-(jog?.3*moving:0)
-    put(arms,index,p.x+dx*.037*size+sin*shoulder,y+.1325*rise*size,p.z+dz*.037*size+cos*shoulder,yaw,size,0,swing)
+    const lift=side===pair?gesture:0
+    put(arms,index,p.x+dx*.037*size+sin*shoulder,y+.1325*rise*size,p.z+dz*.037*size+cos*shoulder,yaw,size,side*.25*lift,swing-1.04*lift)
    }
    if(i===owner){
     // The walker bobs slightly. Keep the wheels level on the paving.
@@ -522,15 +535,31 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    put(boats,i,p.x,.006+Math.sin(time*.8)*.003,p.z,Math.atan2(r.b[0]-r.a[0],r.b[1]-r.a[1]),1,Math.sin(time*.55)*.008)
   })
   routes.birds.forEach((b,i)=>{
-   const angle=time*.24+i*2+b.seed%20,x=b.x+Math.cos(angle)*b.radius,z=b.z+Math.sin(angle)*b.radius,y=1.8+Math.sin(time*.7+i)*.12,yaw=-angle
-   put(birds,i,x,y,z,yaw)
-   for(const side of [-1,1])put(wings,i*2+(side===1?1:0),x,y,z,yaw+(side<0?Math.PI:0),1,Math.sin(time*8+i)*.65)
+   // Stagger the flight along the same checked circle. Use a higher
+   // flight for the second circle, and for the one first circle in
+   // 1_-3 that crosses another cell's flight (1_-4).
+   const height=i||b.seed===74681994?2.08:1.8
+   const phase=b.seed%20+i*2,orbit=time*Math.min(.75,.45/b.radius)+phase
+   for(let j=0;j<=(i===0?followers:0);j++){
+    const index=i===0?j:i+followers,beat=time*1.35+phase-j*.74
+    const angle=orbit-j*(.24+.028*Math.sin(beat*.5))/b.radius
+    const x=b.x+Math.cos(angle)*b.radius,z=b.z+Math.sin(angle)*b.radius
+    const y=height+.085*Math.sin(beat*.5),size=j?.9:1
+    // The inside wing dips into the turn. Flapping eases into a glide
+    // in succession, with each bird catching the next upstroke in turn.
+    const bank=.24+.12*Math.cos(beat)
+    const effort=THREE.MathUtils.smoothstep(Math.cos(beat),-.6,.2)
+    const flap=.08+.71*effort*Math.sin(time*16+phase-j*2)
+    put(birds,index,x,y,z,-angle,size,bank)
+    for(const side of [-1,1])put(wings,2*index+(side===1?1:0),x,y,z,
+     -angle+(side<0?Math.PI:0),size,flap+side*bank)
+   }
   })
   lawns.forEach(([cx,cz],i)=>{
    for(let j=0;j<2;j++){
     // Two pecks, then a short hop. Stagger the steps and keep both birds
     // on the grass beyond the rug, inside the checked path clearance.
-    const index=routes.birds.length+i*2+j,seed=Math.abs(cx+cz*2)
+    const index=flying+i*2+j,seed=Math.abs(cx+cz*2)
     const clock=time*.8+seed+j*.42,step=Math.floor(clock),t=clock-step
     const hop=Math.max(0,(t-.8)*5),lift=4*hop*(1-hop)
     const angle=seed+j*.8+(step+hop)*.24
@@ -576,7 +605,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   }
  }
  draw(1)
- root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,couriers:courier<0?0:1,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,prams:pusher>=0?1:0,scooters:rider>=0?1:0,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:birdCount,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
+ root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,couriers:courier<0?0:1,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,prams:pusher>=0?1:0,scooters:rider>=0?1:0,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:birdCount,flyingBirds:flying,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
  // Only called on demand by Places. A zero matrix belongs to a hidden
  // or unclaimed road user, so never treat it as a stop at the map origin.
  function lifeTarget(kind:MovingLife,near?:THREE.Vector3){

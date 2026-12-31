@@ -193,7 +193,8 @@ export function lifePaths(data:BoroughCell) {
 export function lifePose(path:LifeRoute,time:number,speed:number,stop=0) {
  const travel=path.length/speed,half=travel+stop,cycle=((time+path.seed%100/20)%(half*2)+half*2)%(half*2)
  const forward=cycle<half,leg=cycle%half,t=Math.min(1,leg/travel),ease=t*t*(3-2*t),u=forward?ease:1-ease
- return {x:path.a[0]+(path.b[0]-path.a[0])*u,z:path.a[1]+(path.b[1]-path.a[1])*u,heading:Math.atan2(path.b[0]-path.a[0],path.b[1]-path.a[1])+(forward?0:Math.PI),stopped:t===1,amber:t>.88&&t<1,forward}
+ return {x:path.a[0]+(path.b[0]-path.a[0])*u,z:path.a[1]+(path.b[1]-path.a[1])*u,heading:Math.atan2(path.b[0]-path.a[0],path.b[1]-path.a[1])+(forward?0:Math.PI),stopped:t===1,amber:t>.88&&t<1,forward,
+  stopProgress:stop&&leg>travel?(leg-travel)/stop:0}
 }
 
 /** Left-hand lanes join through bounded endpoint arcs. Heading follows the arc

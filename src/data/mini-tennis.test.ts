@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveFollow, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';
@@ -1796,6 +1796,34 @@ test('both drive stances plant before impact and keep the grip set during the tu
       last=weight;
     }
     assert.equal(last,0);
+  }
+});
+
+test('the outside toe turns with the shoulders before the lead foot recovers on both drives',()=>{
+  for(const hz of [30,60,75,120])for(const wing of [-1,1]){
+    function finish(spin:boolean){
+      const shot=spin?'topspin':'drive', step=createSteps();
+      let farthest=-Infinity, pivotPeak=0, at=0, released=0;
+      for(let frame=-Math.ceil(.5*hz);frame<=Math.ceil(.35*hz);frame++){
+        const t=frame/hz, prepare=t<0?returnPreparation(-t,.15,0):0;
+        const {weight,through}=strokeTiming(t<0?-1:.35+2*t,shot,false);
+        const meet=t<0?prepare*MathUtils.smoothstep(returnDrive(-t,spin?.19:.155,true),0,1):weight*(1-through);
+        const {turn,pivot,roll}=driveFollow(wing,spin,weight,through);
+        const {advance}=driveStep(prepare,meet,weight*through);
+        const {feet}=step(t+1,0,0,wing*.095*Math.max(prepare,meet+.45*turn),meet>.12||prepare>.55,advance);
+        if(t<0)continue;
+        const swivel=.33*meet+.52*weight*through+pivot;
+        if(swivel>pivotPeak){pivotPeak=swivel;at=t;}
+        if(!released && feet.find(f=>f.side===-wing)!.lift>1e-6)released=t;
+        const square=racquetArc(wing,-.3,shot,false,through);
+        const angle=MathUtils.lerp(1.4,square,weight)-roll;
+        farthest=Math.max(farthest,wing*(angle-Math.PI/2));
+        if(!frame||!weight)assert.ok(!turn&&!pivot&&!roll,'unchanged contact and ready poses');
+      }
+      assert.ok(at>=.16 && at<=.2 && released>at && released<.28,'hold the lead shoe through the turn');
+      return farthest;
+    }
+    assert.ok(finish(true)>finish(false)+.08,'topspin wraps further than a flat drive');
   }
 });
 

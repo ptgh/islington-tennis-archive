@@ -26,6 +26,24 @@ type AtlasView = 'london' | 'season' | 'court' | 'local';
 const position=(x:number,y:number):CSSProperties=>({left:`${x}%`,top:`${y}%`});
 const project=(lng:number,lat:number)=>[(lng+180)*2,(90-lat)*2];
 
+function showClubDetails(){
+  const heading=document.getElementById('atlas-london-club');
+  heading?.focus({preventScroll:true});
+  heading?.closest('.atlas-club-detail')?.scrollIntoView({block:'start'});
+}
+
+function scrollClubTravel(tools:Element){
+  const detail=tools.closest('.atlas-club-detail');
+  const content=tools.closest('.atlas-content');
+  if(!detail||!content)return;
+  // Keep the full map beside the visitor links when both fit. On a
+  // stacked or shallow view, start with the club choices and station.
+  const bounds=detail.getBoundingClientRect();
+  if(bounds.left>content.getBoundingClientRect().left && bounds.bottom-tools.getBoundingClientRect().top<=content.clientHeight){
+    detail.scrollIntoView({block:'end'});
+  }else tools.scrollIntoView({block:'start'});
+}
+
 function LondonMap({clubId,onClub,onExplore,onHome}:{clubId:IconicClubId;onClub:(id:IconicClubId)=>void;onExplore:(id:IconicClubId)=>void;onHome:()=>void}) {
   return <div className="atlas-london" aria-label="London tennis destinations, separate from the local court directory">
     <svg className="atlas-london-ground" viewBox="0 0 660 440" preserveAspectRatio="none" aria-hidden="true">
@@ -44,11 +62,7 @@ function LondonMap({clubId,onClub,onExplore,onHome}:{clubId:IconicClubId;onClub:
       <AtlasMiniature place={club.id}/><strong>{club.name}</strong><span>{club.id==='queens'?'West Kensington':'SW19'}</span>
     </button>)}
     <div className="atlas-map-tools">
-      <button onClick={e=>{
-        const detail=e.currentTarget.closest('dialog')?.querySelector('.atlas-club-detail');
-        detail?.querySelector('h3')?.focus({preventScroll:true});
-        detail?.scrollIntoView({block:'start'});
-      }}>Club details <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
+      <button onClick={showClubDetails}>Club details <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
     </div>
     <p className="atlas-map-caption">London, a little further afield.<span>Illustrated positions · not a travel route</span></p>
   </div>;
@@ -486,11 +500,14 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
       if(width===content.offsetWidth)return;
       width=content.offsetWidth;
       if(!visible||visible!==document.activeElement||(window.visualViewport?.scale??1)!==1)return;
+      const travel=visible.closest('.atlas-travel-tools');
       if(visible.closest('.atlas-calendar-heading')){
         // Keep the search and both filter rows together after rotation.
         // If the keyboard leaves less room, favour the focused control.
         calendar.current?.scrollIntoView({block:'start'});
         visible.scrollIntoView({block:'nearest'});
+      }else if(travel){
+        scrollClubTravel(travel);
       }else if(visible.matches('.atlas-event-detail h3,.atlas-club-detail h3')){
         visible.closest('.atlas-event-detail,.atlas-club-detail')?.scrollIntoView({block:'start'});
         visible.scrollIntoView({block:'nearest'});
@@ -651,6 +668,17 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
     const detail=content?.querySelector('.atlas-club-detail');
     if(content&&detail&&detail.getBoundingClientRect().top<content.getBoundingClientRect().top)content.scrollTop=0;
   }
+  function showClubTravel(id:IconicClubId){
+    setClubId(id);
+    // The two tournament summaries have different heights. Wait for the
+    // new club to render before lining up its station and access links.
+    requestAnimationFrame(()=>{
+      const tools=contentRef.current?.querySelector('.atlas-travel-tools');
+      if(!tools)return;
+      tools.querySelector<HTMLButtonElement>('button[aria-pressed=true]')?.focus({preventScroll:true});
+      scrollClubTravel(tools);
+    });
+  }
   function showClub(id:IconicClubId){setClubId(id);switchView('court');}
   function showEvent(id:string){
     const event=upcoming.find(t=>t.id===id);
@@ -732,11 +760,21 @@ export function TennisAtlas({plan,forecast,initialVenueId,initialComparison,onPr
           :<AtlasLocal proposal={proposal} times={times} forecast={forecast} night={night} plan={plan} now={now} onHub={onHub} onBooking={onBooking}/>}
       </>:view==='london'?<>
         <div className="atlas-feature"><LondonMap clubId={clubId} onClub={selectLondonClub} onExplore={id=>{setClubId(id);switchView('court');}} onHome={onHome}/><article className="atlas-club-detail" key={clubId}>
-          <span className="atlas-eyebrow">LONDON ICON / {club.id==='wimbledon'?'01':'02'}</span><h3 tabIndex={-1}>{club.name}</h3><p className="atlas-event-venue">{club.area}</p>
+          <div className="atlas-club-intro">
+            <span className="atlas-eyebrow">LONDON ICON / {club.id==='wimbledon'?'01':'02'}</span>
+            <button onClick={()=>showClubTravel(clubId)} aria-controls="atlas-club-travel">Travel &amp; access <Icon name="arrow" size={15} style={{rotate:'90deg'}}/></button>
+          </div>
+          <h3 id="atlas-london-club" tabIndex={-1}>{club.name}</h3><p className="atlas-event-venue">{club.area}</p>
           <button className="atlas-explore-courts" onClick={()=>switchView('court')}><Icon name="court" size={18}/> Explore courts in 3D <Icon name="arrow" size={17}/></button>
           <p>{club.description}</p>
           {clubEvent&&<button className="atlas-next-event" onClick={()=>showEvent(clubEvent.id)}><span>Next on the calendar</span><strong>{tournamentDates(clubEvent)}</strong><span>{clubEvent.status==='provisional'?'Provisional dates':'The Championships'} <Icon name="arrow" size={16}/></span></button>}
           {clubDiary}
+          <div className="atlas-travel-tools" id="atlas-club-travel">
+            <div role="group" aria-label="Travel and access by club">
+              {iconicClubs.map(c=><button key={c.id} aria-pressed={clubId===c.id} onClick={()=>showClubTravel(c.id)}>{c.id==='queens'?'Queen’s':c.name}</button>)}
+            </div>
+            <button onClick={showClubDetails} aria-controls="atlas-london-club">Details <Icon name="arrow" size={15} style={{rotate:'-90deg'}}/></button>
+          </div>
           <a className="atlas-court-station" href={club.station.source} target="_blank" rel="noreferrer"><Icon name="train" size={19}/><span><strong>{club.station.name}</strong><small>{club.station.lines} · {club.station.walk}</small><small>{club.station.note}</small></span><Icon name="external" size={13}/></a>
           <p className="atlas-access">{club.access}</p>
           <a className="primary-button" href={club.url} target="_blank" rel="noreferrer">{club.linkLabel} <Icon name="external" size={16}/></a>

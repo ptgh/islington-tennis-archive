@@ -25,7 +25,7 @@ import { addLondonArchitecture } from './londonArchitecture.ts'
 import { addLondonStreetDetails, createStreetSignMaterials } from './londonStreetDetails.ts'
 import {addStationEntrance,addStationCanopy,createStationSignMaterials} from './stationEntrances.ts'
 import {addHighburyCounters,addTennisCentre} from './tennisBuildings.ts'
-import {dormerSites,ridgeStackSites,roofDetailSites,rooflightSite} from './boroughRoofDetails.ts'
+import {dormerSites,pitchedSolarSite,ridgeStackSites,roofDetailSites,rooflightSite} from './boroughRoofDetails.ts'
 import {shopWallSelector} from './boroughShopfront.ts'
 import { addBarbicanArchitecture } from './barbicanArchitecture.ts'
 import { addArtsLandmark } from './artsLandmarks.ts'
@@ -118,9 +118,21 @@ function boroughAsphalt(base:THREE.MeshStandardMaterial){
    float polish=1.-smoothstep(.075,.43,tyre);
    float wear=strip*detail;
    diffuseColor.rgb*=1.+detail*.20*aggregate-wear*(.11*polish+(.22+.16*groundVariation)*gutter);
-   roughnessFactor=max(.28,roughnessFactor-wear*(.14*polish+.09*gutter*groundWetAmount));`)
+   // Recessed ironwork on the carriageway, away from the centre dashes.
+   // Stagger the gullies on opposite kerbs. Fade slots before they alias.
+   float pixel=max(.001,length(fwidth(carriageway.xy))*.5);
+   float drainX=mod(carriageway.x+sign(carriageway.y)*4.25+8.5,17.)-8.5;
+   float drainEdge=max(abs(drainX)-.34,abs(halfWidth-across-.32)-.19);
+   float gully=1.-smoothstep(-pixel,pixel,drainEdge);
+   float slots=(.5+.5*cos(drainX*62.83))*(1.-smoothstep(.025,.105,pixel));
+   float cover=length(vec2(mod(carriageway.x+13.,29.)-14.5,carriageway.y+.84));
+   float lid=1.-smoothstep(.34-pixel,.34+pixel,cover);
+   float rim=1.-smoothstep(.02,.055+pixel,abs(cover-.275));
+   float iron=wear*(1.-smoothstep(.14,.36,pixel));
+   diffuseColor.rgb*=1.-iron*(gully*(.49+.29*slots)+lid*(.31+.36*rim));
+   roughnessFactor=max(.28,roughnessFactor-wear*(.14*polish+.09*gutter*groundWetAmount)-iron*.23*(gully+lid));`)
  }
- road.customProgramCacheKey=()=>key+'-street-wear-v1'
+ road.customProgramCacheKey=()=>key+'-street-wear-v2'
  return road
 }
 
@@ -460,8 +472,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const nearbyCourts=cellBounds?boroughCourts.filter(c=>c.x>cellBounds[0]-5&&c.z>cellBounds[1]-5&&c.x<cellBounds[2]+5&&c.z<cellBounds[3]+5):boroughCourts
  const nearCourt=(x:number,z:number)=>nearbyCourts.some(c=>(x-c.x)**2+(z-c.z)**2<25)
  const shopWall=shopWallSelector(data)
- let aerials=0,pubSigns=0,marketStalls=0
- let windowBoxes=0,frontsChecked=0,roofGardens=0,roofPergolas=0,plantedDoors=0
+ let aerials=0,pubSigns=0,marketStalls=0,flowerStands=0
+ let windowBoxes=0,frontsChecked=0,roofGardens=0,roofPergolas=0,plantedDoors=0,pitchedArrays=0
  const roofShrubs:{x:number;y:number;z:number;angle:number;seed:number}[]=[]
  let detailedBuildings=0,recessedBuildings=0,entrances=0,roofDetails=0,nests=0,extraStacks=64,rooflights=0,guards=0,shops=0
  for(const f of data.buildings){
@@ -524,6 +536,21 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     if(candidates.length<dormerLimit)for(const site of dormerSites(f,bounds,rise,stacks,seed>>>19)){
      candidates.push(new THREE.Matrix4().makeRotationY(site.angle).scale(metre).setPosition(site.x,eaves+site.lift,site.z))
      if(candidates.length===dormerLimit)break
+    }
+   }
+   // Reserve the remaining roof group for occasional residential arrays.
+   // Project panel centres along the slope so the whole frame sits flush.
+   if(pitchedArrays<5&&floors>=2&&(seed>>>13)%3===2&&(seed>>>20)%4===0&&
+      ['house','terrace','residential','apartments'].includes(f.tags?.building??'')){
+    const site=pitchedSolarSite(f,bounds,rise,stacks)
+    if(site){
+     const {x,z,tilt}=site,y=eaves+site.lift,a=bounds.angle,c=Math.cos(a),s=Math.sin(a)
+     paintBox('#92a0a1',x,y+.007,z,.22,.012,.35,a,tilt)
+     for(const u of [-.054,.054])for(const v of [-.086,.086]){
+      const dx=u*Math.cos(tilt)
+      paintBox('#304963',x+c*dx+s*v,y+.016+u*Math.sin(tilt),z-s*dx+c*v,.103,.006,.167,a,tilt)
+     }
+     pitchedArrays++
     }
    }
    for(const {x,z} of stacks)part(wall,x,ridge-.045,z,.1,.1,.1,bounds.angle,stacksByTint)
@@ -630,6 +657,18 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
        paint(produce[((seed>>>19)+j)%3],centre,.098,.068,w/3-.013,.018,.063)
       }
       marketStalls++
+     }else if(flowerStands<2&&(seed>>>12)%3===1){
+      // Painted crates and three bunches, inside the same clear frontage.
+      const u=-side*.08,w=Math.min(.34,width-.196)
+      paint('#315551',u,.037,.071,w,.054,.071)
+      paint('#be995b',u,.058,.108,w,.008,.006)
+      for(let j=-1;j<=1;j++){
+       const centre=u+j*w/3,h=j===0?.044:.027
+       paint('#8b9a98',centre,.083,.071,.053,.038,.05)
+       paint('#537442',centre,.1+h/2,.071,.062,h,.058)
+       paint(['#f2be51','#f1dfbc','#d76579'][1+side*j],centre,.103+h,.071,.065,.022,.059)
+      }
+      flowerStands++
      }
     }
     shops++
@@ -1287,8 +1326,8 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  yield
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
- root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,aerials,pubSigns,marketStalls,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,roofPergolas,workVans,parklets,dryingLines,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length-parklets,gardenTables:tables.length,recordedBusStops:stops.length}
+ root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,aerials,pubSigns,marketStalls,flowerStands,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
+  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,roofPergolas,pitchedArrays,workVans,parklets,dryingLines,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length-parklets,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)
   if(painted)painted.count=value?dayCount-daylightParts:dayCount

@@ -551,3 +551,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Both players now keep the front shoe down through a volley and transfer weight for longer on low pickups. Compared 92 returns across 11,748 frames with 617c3cf. Positions, targets, ball flight and scores matched. Checked the held serve and shot placement cues in portrait and landscape.
 - Stepped through 82 tournaments with the new diary navigation and checked filtered and saved lists. Short landscape checks included 275 CSS pixels of height.
 - All 667 tests, the production build, a standalone serve and nine 3D scenarios passed locally. Phone checks used browser emulation.
+
+### Shop displays, park flocks and groundstroke follow-through
+
+- Built all 300 cells. Counted 86 illustrative flower stands, 342 pitched solar arrays and 256 additional birds. Inspected the street ironwork and rotated views of the shopfronts. Highbury measured 689,464 triangles in 70 draws. Companions gesture in turn at stops. The scooter check caught a hand leaving the handlebar, so riders and pram pushers keep both hands in place.
+- Compared 92 returns over 11,748 frames against 01bf9a2. Both players turn through the finish on drives and topspin. Contacts, ball flight and scores matched. Checked the Close-up aiming line on serves, drops and lobs, including release, plus single-key adjustments before queuing a return.
+- Checked the saved Rallies filter through search, booking and rotation. Tested Travel & access for both London clubs, including keyboard focus and 275-pixel-high landscape. Phone checks used browser emulation.
+- All 673 tests, the production build, a standalone serve and nine 3D scenarios passed locally.

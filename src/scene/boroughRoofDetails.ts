@@ -40,6 +40,19 @@ export function rooflightSite(f:GeoFeature,bounds:ReturnType<typeof roofBounds>,
  return {x,z,lift:rise*.5,tilt:-side*Math.atan2(rise,bounds.width*.5)}
 }
 
+/** Four panels on the more southerly slope. The 2.1 m disc includes
+ * all four corners of the 2.2 x 3.5 m frame, even on a shallow pitch. */
+export function pitchedSolarSite(f:GeoFeature,bounds:ReturnType<typeof roofBounds>,rise:number,stacks:{x:number;z:number}[]){
+ if(bounds.width<.64||bounds.depth<.88||f.holes?.length)return
+ const c=Math.cos(bounds.angle),s=Math.sin(bounds.angle),side=s>0?-1:1
+ const across=side*bounds.width*.25
+ for(const along of [0,-.22*bounds.depth,.22*bounds.depth]){
+  const x=bounds.x+across*c+along*s,z=bounds.z-across*s+along*c
+  if(roofClearance(f,x,z,.21)&&stacks.every(p=>Math.hypot(p.x-x,p.z-z)>=.31))
+   return {x,z,lift:rise*.5,tilt:-side*Math.atan2(rise,bounds.width*.5)}
+ }
+}
+
 /** Dormers face down one slope. The 1.1 m disc covers the projecting sill
  * and verge, including where a terrace has a notch on the garden side. */
 export function dormerSites(f:GeoFeature,bounds:ReturnType<typeof roofBounds>,rise:number,stacks:{x:number;z:number}[],seed:number){

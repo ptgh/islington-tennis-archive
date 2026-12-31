@@ -23,6 +23,33 @@ test('shopfronts use a single street-facing edge, clear of shared walls and road
  assert.equal(select(shop,1),0)
 })
 
+test('flower stands stay under the blind and clear the door on either side',()=>{
+ const materials=createBoroughMaterials()
+ try{
+  for(const id of [1,6]){
+   const tile=createBoroughTile(cell({...shop,id},[street]),materials)
+   try{
+    assert.equal(tile.root.userData.coverage.flowerStands,1)
+    assert.equal(tile.root.userData.coverage.marketStalls,0)
+    const mesh=tile.root.children.find(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint) as THREE.InstancedMesh
+    const matrix=new THREE.Matrix4(),colour=new THREE.Color()
+    let checked=0
+    for(let i=0;i<mesh.count;i++){
+     mesh.getColorAt(i,colour)
+     if(!['315551','f2be51','f1dfbc','d76579'].includes(colour.getHexString()))continue
+     mesh.getMatrixAt(i,matrix)
+     for(const x of [-.5,.5])for(const z of [-.5,.5]){
+      const p=new THREE.Vector3(x,.5,z).applyMatrix4(matrix)
+      assert.ok(p.y<.20&&p.z>-.13&&p.z<-.03&&p.x>.20&&p.x<.80)
+     }
+     checked++
+    }
+    assert.equal(checked,4)
+   }finally{tile.dispose()}
+  }
+ }finally{materials.dispose()}
+})
+
 test('canvas falls towards the pavement and solar rows stay on the cleared roof, sharing the painted batch',()=>{
  const materials=createBoroughMaterials()
  const block={id:7,points:[[2,2],[6,5],[3,9],[-1,6],[2,2]],tags:{building:'apartments',height:'10'}}

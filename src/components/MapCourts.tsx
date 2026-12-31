@@ -33,14 +33,14 @@ const shortcuts={
 } as const;
 
 /** Rallies and booking guides share a search field and a single keyboard path. */
-export function MapCourts({ open, onOpenChange, groups, availability, courtPlan, activeVenueId, forecast, onListed, onWatch, onPlan, onHub, onCompare, onListing }: {
-  courtPlan:CourtPlan; activeVenueId?:string;
+export function MapCourts({ open, onOpenChange, groups, favourites, availability, courtPlan, activeVenueId, forecast, onListed, onWatch, onPlan, onHub, onCompare, onListing }: {
+  courtPlan:CourtPlan; activeVenueId?:string; favourites:string[];
   onListing:(section:ListingSection,id:string,venueId?:string)=>void; onHub:LocalActions['onHub']; open: boolean; onOpenChange: (open: boolean) => void; groups: { islington: WatchableCourt[]; nearby: WatchableCourt[] }; availability:CourtAvailability; forecast?:CourtForecast; onListed:(id:string,slot:CourtStart)=>void; onWatch: (id: string) => void; onPlan: (id: string) => void; onCompare:(choice:BookingChoice,venueId?:string,draft?:ListingSection)=>void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState('');
   const [mode,setMode]=useState<'watch'|'booking'|'local'>('watch');
-  const [area,setArea]=useState<'all'|'islington'|'nearby'>('all');
+  const [area,setArea]=useState<'all'|'islington'|'nearby'|'saved'>('all');
   const [section,setSection]=useState<ListingSection>('play');
   const booking=mode==='booking',directory=mode==='local';
   const [venueId,setVenueId]=useState('');
@@ -103,6 +103,8 @@ export function MapCourts({ open, onOpenChange, groups, availability, courtPlan,
   const local = directory?[]:matches(groups.islington), nearby = directory?[]:matches(groups.nearby);
   // Keep search borough-wide and leave the booking and directory filters independent.
   const browseArea=mode==='watch'&&!query.trim()&&local.length>0&&nearby.length>0;
+  const saved=browseArea&&favourites.length?[...local,...nearby].filter(court=>favourites.includes(court.id)):[];
+  const visibleArea=!browseArea||(area==='saved'&&!saved.length)?'all':area;
   const byRelease=releasesOnly?[...local,...nearby].sort((a,b)=>
     openings.get(a.id)!.instant-openings.get(b.id)!.instant||a.name.localeCompare(b.name)):[];
   const close = () => { onOpenChange(false); trigger.current?.focus({ preventScroll: true }); };
@@ -121,7 +123,7 @@ export function MapCourts({ open, onOpenChange, groups, availability, courtPlan,
     onListed(id,start);
   };
   const list = (label: string, courts: WatchableCourt[]) => courts.length > 0 && <section aria-label={label}>
-    {(!browseArea||area==='all')&&<h3>{label} <span>{courts.length}</span></h3>}
+    {visibleArea==='all'&&<h3>{label} <span>{courts.length}</span></h3>}
     <ul>{courts.map(court => {
       const park = parkGuide(court.id);
       const venue = bookableVenues.find(v=>v.id===court.id);
@@ -177,11 +179,15 @@ export function MapCourts({ open, onOpenChange, groups, availability, courtPlan,
           value={query} onChange={value => { setQuery(value); listRef.current?.scrollTo(0,0); }}/>
       </div>
       <div ref={listRef} className="map-courts__results">
-        {browseArea&&<div className="map-courts__scope map-courts__areas" role="group" aria-label="Rallies by area">
+        {browseArea&&<div className="map-courts__scope map-courts__areas" role="group" aria-label="Filter rallies">
           {([['all','All',local.length+nearby.length],['islington','Islington',local.length],['nearby','Beyond',nearby.length]] as const).map(([key,label,count])=>
-            <button key={key} aria-pressed={area===key} onClick={()=>{setArea(key);listRef.current?.scrollTo(0,0);}}>
+            <button key={key} aria-pressed={visibleArea===key} onClick={()=>{setArea(key);listRef.current?.scrollTo(0,0);}}>
               {label} <span>{count}</span>
             </button>)}
+          {saved.length>0&&<button className="map-courts__saved" aria-label={`Saved courts (${saved.length})`} title="Saved courts"
+            aria-pressed={visibleArea==='saved'} onClick={()=>{setArea('saved');listRef.current?.scrollTo(0,0);}}>
+            <Icon name="bookmark" size={15}/><span>{saved.length}</span>
+          </button>}
         </div>}
         {directory&&<>
           <div className="map-courts__scope" role="group" aria-label="Local tennis">
@@ -250,9 +256,9 @@ export function MapCourts({ open, onOpenChange, groups, availability, courtPlan,
             </li>;
           })}</ul>
         </section>}
-        {releasesOnly?list('Next releases · London',byRelease):(!browseArea||area!=='nearby')&&list('In Islington', local)}
+        {visibleArea==='saved'?list('Saved courts',saved):releasesOnly?list('Next releases · London',byRelease):visibleArea!=='nearby'&&list('In Islington', local)}
         {booking && local.some(c=>availability.next[c.id])&&<p className="map-courts__source">Better open data (CC BY 4.0). Confirm with Better. {local.some(c=>forecastAtStart(forecast,availability.next[c.id]?.start,availability.now))&&<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Area forecast by Open-Meteo</a>}</p>}
-        {!releasesOnly&&(!browseArea||area!=='islington')&&list('Beyond Islington', nearby)}
+        {!releasesOnly&&visibleArea!=='saved'&&visibleArea!=='islington'&&list('Beyond Islington', nearby)}
         {releasesOnly&&byRelease.length>0&&<p className="map-courts__source">These are scheduled opening times. Check availability with the park.</p>}
         {!local.length && !nearby.length && !found.length && <p role="status">{directory?'No local listings match. Try another court or clear the search.':booking?'No booking links found. Clear the search or turn off Booking.':'No venues match your search.'}</p>}
       </div>

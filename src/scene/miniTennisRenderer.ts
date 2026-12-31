@@ -8,7 +8,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, walkingRacquet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveFollow, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, walkingRacquet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchLight, matchWeather } from './matchConditions.ts'
 import { createMatchCrew, createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -750,6 +750,8 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const finish=swing*through
       const soft=slice||stroke==='drop'
       const ground=!overhead && (stroke==='drive'||stroke==='topspin')
+      const finishTurn=ground && hit ? driveFollow(wing,stroke==='topspin',swing,through) : null
+      const turning=finishTurn?.turn??0
       const softStep=soft ? touchStep(stroke==='drop',prepare,meet,finish,target.y) : null
       const approach=ground || lob ? driveStep(prepare,meet,finish) : softStep
       const lowFinish=softStep?.support??0
@@ -770,7 +772,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       // Walking between points uses a separate gait. Never pass a
       // walking shoe or a rotated position back to the rally solver.
       const stride=steps(state.time,lateral*state.who[i].y*p.y/size,s*state.who[i].x*p.x/size,
-        person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet+lowFinish)),plant,stepIn,brace)
+        person.serving?.085:wing*(net?stepIn:.095*Math.max(prepare,meet+lowFinish+.45*turning)),plant,stepIn,brace)
       const {turn,pace:running,step}=pose?{turn:0,pace:0,step:0}:stride
       const feet=pose?stride.feet.map(shoe=>({...shoe})):stride.feet
       // The site projects the two court axes at different scales. Count
@@ -816,14 +818,14 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         lateral*(b.land.y-contact.y)*p.y/Math.max(1,Math.abs(b.land.x-contact.x)*p.x),-.55,.55) : 0
       const steer=line*turnWeight
       const compact=stroke==='volley'||stroke==='drop'
-      const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish)
+      const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish+(finishTurn?.pivot??0))
       const coil=service?.121*wind*(1-(serve?.toe??0)):(lob?.112:.082)*wind
       const load=.203*sit+.234*bend+.115*resting-(idle?.breath??0)+coil+(approach?.bend??0)+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend
       // Keep the hitting shoulder in front through a backhand cut. A
       // forehand slice opens towards the net with a shorter follow-through.
       const unwind=slice ? wing*(.86*wind+(.18+.39*backhand)*meet+(.63*backhand-.31)*finish)
-        : wing*(.86*wind+.18*meet-(compact?.29:sliceServe?.54:lob?.62:.96)*finish)
+        : wing*(.86*wind+.18*meet-(compact?.29:sliceServe?.54:lob?.62:.96)*finish-.12*turning)
       torso.rotation.set(.092+1.03*bend+.76*resting+.12*fixing+.09*ready+.15*forward-.23*(toss+release)+(overhead?.32:.16)*finish+.3*low+
         (smash?.16*meet:stroke==='volley'?.11*meet:0)+.13*counter,
         .39*stance+unwind+.32*steer+travel*(.58*readyTurn+.135*step)-.39*wide,
@@ -935,7 +937,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         slice?.61+.23*backhand:open||compact?.61-pickup:.47-.69*drive+(ground?.48*wind:0)
       const setAngle=Math.PI/2+wing*(set-Math.PI/2)
       const active=service?1:hit?swing:prepare
-      const roll=stroke==='topspin'?.28*wrap:0
+      const roll=finishTurn?.roll??0
       // Turn the frame up before the final extension of the serving arm.
       const squareUp=service?rise+.55*rise*(1-rise):hit?1:meet
       const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,squareUp),active)-roll-wing*dip
@@ -1025,7 +1027,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         const trail=side===1 ? serveDrive+.72*finish*(person.serving?1:0)+.5*toe+.58*counter : 0
         // A running stride already lifts the heel. Keep the free shoe low
         // through contact so the next step can take the player's weight.
-        const push=heel+(overhead ? .29*toe : ((1-running)*(.32*meet+.18*finish)+.1*press)*Math.max(0,side*wing))
+        const push=heel+(overhead ? .29*toe : ((1-running)*(.32*meet+.18*finish+.2*turning)+.1*press)*Math.max(0,side*wing))
         let pitch=shoe.pitch+.52*trail+push
         // The first recovery stride can start in the air. Don't stack
         // its lift on top of the jump and bounce twice before landing.
