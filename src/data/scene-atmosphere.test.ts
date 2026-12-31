@@ -279,10 +279,12 @@ test('ball crews clear the nets and backboards and follow their rally on each sh
     const frame = new THREE.Matrix4().makeRotationY(court.angle).setPosition(court.x,.18,court.z)
     const doubles = court.width/2, fenceZ = court.depth/.88/2 + 4.8
     const nightPlayable = stop === 'centre' || stop === 'number-one'
+    let rally=0
     const life = createTownLife([{
       center, rotation:court.angle, scale:1.25, groundY:.23, halfLength:court.depth/2/1.25, singles:doubles*.75/1.25,
-      nightPlayable, crew:{club,frame,doubles,fenceZ},
+      nightPlayable, crew:{club,frame,doubles,fenceZ,showRally:shots=>{rally=shots}},
     }], [], () => new THREE.Vector3(), [], false)
+    assert.equal(rally,1)
     const meshes = new Map<string,THREE.InstancedMesh>()
     life.root.traverse(n => { if (n instanceof THREE.InstancedMesh) meshes.set(n.geometry.name,n) })
     const local = (name:string, i:number) => {
@@ -317,11 +319,15 @@ test('ball crews clear the nets and backboards and follow their rally on each sh
     assert.ok(start.x > 0 && gaze().x > 0 && start.z*gaze().z < 0)
     assert.deepEqual(local('Kneeling net crew',0),stance)
     const held = local('Ball crew heads',0)
+    assert.equal(rally,2)
     life.animate(2,false,false)
     assert.deepEqual(local('Ball crew heads',0),held)
+    assert.equal(rally,2)
     life.setNight(true)
+    assert.equal(rally,nightPlayable?2:0)
     for (let i=0;i<6;i++) assert.equal(local('Ball crew heads',i).determinant() > 0,nightPlayable)
     life.setNight(false)
+    assert.equal(rally,2)
     assert.deepEqual(local('Ball crew heads',0),held)
     let ball:THREE.InstancedMesh
     life.root.traverse(n=>{if(n instanceof THREE.InstancedMesh && n.count===1 && n.geometry.type==='IcosahedronGeometry')ball=n})
@@ -337,6 +343,7 @@ test('ball crews clear the nets and backboards and follow their rally on each sh
     for(const i of [0,1]){
       const net=7.2+i*11.9
       go(net+1.2)
+      assert.equal(rally,5)
       assert.ok(local('Runner polo',i).determinant()>0)
       assert.equal(local('Runner polo',1-i).determinant(),0)
       assert.equal(local('Kneeling net crew',i).determinant(),0)
@@ -359,6 +366,7 @@ test('ball crews clear the nets and backboards and follow their rally on each sh
       life.setNight(false)
       assert.deepEqual(currentBall(),collected)
       go(net+4.72)
+      assert.equal(rally,1)
       assert.equal(local('Runner polo',i).determinant(),0)
       assert.deepEqual(local('Kneeling net crew',0),stance)
       assert.ok(Math.abs(currentBall().z)>court.depth/2)

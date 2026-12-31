@@ -323,6 +323,57 @@ test('canal models share geometry across cell visits and follow night and pause 
  assert.equal(releases,1)
 })
 
+test('picnic pigeons hop and peck on the grass, sharing the airborne flock’s batches and pause clock',()=>{
+ const assets=createBoroughLifeAssets(),pose=new THREE.Matrix4(),point=new THREE.Vector3()
+ let groups=0
+ try{
+  for(const {id} of boroughGeography.cells){
+   const data=source(id),lawns=data.parks.flatMap(p=>picnicSites[p.id]?.slice(0,1)??[])
+   if(!lawns.length)continue
+   groups+=lawns.length
+   const life=createBoroughLife(data,assets)
+   try{
+    const birds=life.root.getObjectByName('Borough bird') as THREE.InstancedMesh
+    const wings=life.root.getObjectByName('Borough wing') as THREE.InstancedMesh
+    const flying=life.routes.birds.length
+    assert.ok(flying>0)
+    assert.equal(birds.count,flying+lawns.length*2)
+    assert.equal(wings.count,birds.count*2)
+    // Sweep a full peck / hop cycle at each site, including wing tips.
+    let hopped=false,pecked=false
+    for(let frame=0;frame<51;frame++){
+     life.animate(.025,true,false)
+     for(const mesh of [birds,wings]){
+      const vertices=mesh.geometry.getAttribute('position'),perBird=mesh===birds?1:2
+      for(let n=flying*perBird;n<mesh.count;n++){
+       mesh.getMatrixAt(n,pose)
+       const [x,z]=lawns[Math.floor((n/perBird-flying)/2)]
+       if(mesh===birds){
+        if(pose.elements[13]>.027)hopped=true
+        if(pose.elements[9]<-.54)pecked=true
+       }
+       for(let v=0;v<vertices.count;v++){
+        point.fromBufferAttribute(vertices,v).applyMatrix4(pose)
+        const r=Math.hypot(point.x-x,point.z-z)
+        assert.ok(r>.2&&r<.3&&point.y>=-.004,id)
+       }
+      }
+     }
+    }
+    assert.ok(hopped&&pecked)
+    const paused=[birds,wings].map(mesh=>mesh.instanceMatrix.array.slice())
+    life.animate(5,false,true)
+    for(const [i,mesh] of [birds,wings].entries())assert.deepEqual(mesh.instanceMatrix.array,paused[i])
+    life.setNight(true)
+    assert.ok(!birds.visible&&!wings.visible)
+    life.setNight(false)
+    assert.ok(birds.visible&&wings.visible)
+   }finally{life.dispose()}
+  }
+  assert.equal(groups,Object.keys(picnicSites).length)
+ }finally{assets.dispose()}
+})
+
 test('life animation freezes on pause and night swaps flying birds for foxes',()=>{
  const assets=createBoroughLifeAssets(),life=createBoroughLife(source('1_-1'),assets)
  try{

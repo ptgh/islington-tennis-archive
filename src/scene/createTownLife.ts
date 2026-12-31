@@ -21,7 +21,7 @@ type Figure = {
 }
 type Player = Figure & { head: THREE.Group; grip: THREE.Object3D; feet: THREE.Object3D[]; hittingArm: number }
 type Courtside = { seat: THREE.Matrix4; role: 'park' | 'wimbledon' | 'queens' }
-type BallCrew = { club: 'wimbledon' | 'queens'; frame: THREE.Matrix4; doubles: number; fenceZ: number }
+type BallCrew = { club: 'wimbledon' | 'queens'; frame: THREE.Matrix4; doubles: number; fenceZ: number; showRally?: (shots:number)=>void }
 export type RallyCourt = {
   center: THREE.Vector3; rotation: number; scale: number; groundY?: number
   // Net centre to painted baseline and singles sideline, in player-local units.
@@ -214,7 +214,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
   // positions in the metre frame of the posts and pads, like the chair.
   type CrewPart = keyof ReturnType<typeof createBallCrewKit>
   const crews = new Map<BallCrew['club'], Record<CrewPart, Part[]>>()
-  function ballCrew({club,frame,doubles,fenceZ}: BallCrew, index: number) {
+  function ballCrew({club,frame,doubles,fenceZ,showRally}: BallCrew, index: number) {
     const pieces = crews.get(club) ?? {
       back: [], backSkin: [], arms: [], spare: [], net: [], netSkin: [], face: [], cap: [], hair: [], tail: [],
       shirt: [], shorts: [], sleeve: [], shoes: [],
@@ -255,7 +255,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       member(side*(doubles+1.22), side*.59, true, side > 0)
       for (const end of [-1,1]) member(side*(doubles-.38), end*(fenceZ-1.55), false, side === end, side > 0)
     }
-    return { base, scale: base.scale.x, heads }
+    return { base, scale: base.scale.x, heads, showRally }
   }
 
   const forehand = new THREE.Vector3(), backhand = new THREE.Vector3()
@@ -365,6 +365,7 @@ export function createTownLife(courts: RallyCourt[], walks: THREE.Vector3[][], p
       const { flight, stanceZ, hitX, stanceX } = match
       const local = time + match.phase
       const point = match.crew && showCourtPoint(local,flight)
+      if (match.crew && point) match.crew.showRally?.(match.crew.base.scale.x ? point.rally : 0)
       const strokes = point?.strokes ?? local / flight
       const shot = Math.floor(strokes)
       const u = strokes - shot

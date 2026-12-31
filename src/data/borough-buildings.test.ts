@@ -85,7 +85,7 @@ test('rooftop beds stay inside cleared discs on a rotated block and skip an occu
  }finally{materials.dispose()}
 })
 
-test('window boxes face the street on either winding and sit outside first-floor sashes',()=>{
+test('window boxes and paired bay trees face the street on either winding and clear the door',()=>{
  const materials=createBoroughMaterials()
  try{
   for(const reversed of [false,true]){
@@ -94,12 +94,20 @@ test('window boxes face the street on either winding and sit outside first-floor
    const tile=createBoroughTile(data,materials)
    try{
     assert.equal(tile.root.userData.coverage.windowBoxes,1)
+    assert.equal(tile.root.userData.coverage.plantedDoors,1)
     const painted=tile.root.children.filter(o=>o instanceof THREE.InstancedMesh&&o.material===materials.paint&&o.visible) as THREE.InstancedMesh[]
     assert.equal(painted.length,1)
     const matrix=new THREE.Matrix4(),colour=new THREE.Color()
-    let blooms=0
+    let blooms=0,pots=0
     for(let i=0;i<painted[0].count;i++){
      painted[0].getColorAt(i,colour)
+     if(colour.getHexString()==='d28a63'){
+      painted[0].getMatrixAt(i,matrix)
+      const {x,z}=new THREE.Vector3().setFromMatrixPosition(matrix)
+      const door=reversed?5/6:1/6
+      assert.ok(Math.abs(Math.abs(x-door)-.106)<.001 && z<0 && z>-.11)
+      pots++
+     }
      if(!['e25440','f1ab9b','fff1cb','a38acb'].includes(colour.getHexString()))continue
      painted[0].getMatrixAt(i,matrix)
      const {x,y,z}=new THREE.Vector3().setFromMatrixPosition(matrix)
@@ -107,6 +115,7 @@ test('window boxes face the street on either winding and sit outside first-floor
      blooms++
     }
     assert.equal(blooms,3)
+    assert.equal(pots,2)
    }finally{tile.dispose()}
    data.buildings.push({...house,id:9,points:house.points.map(([x,z])=>[x,z-.7])})
    assert.equal(shopWallSelector(data)(house,reversed?-1:1,'planter'),0)

@@ -280,7 +280,10 @@ export function serveStep(height:number,t:number,tossTime=0) {
   // The rear leg counterbalances the reach, then swings back under
   // the hips as the front knee takes the landing.
   const counter=high*smoothstep(t,-.12,.07)*(1-smoothstep(t,.15,.295))
-  return {lift,toe,land,counter}
+  // Bring the hips over the lead foot in flight, then centre the
+  // weight as the rear foot comes back underneath the player.
+  const shift=.076*high*smoothstep(t,.025,.189)*(1-smoothstep(t,.2,.305))
+  return {lift,toe,land,counter,shift}
 }
 
 // Briefly unweight both feet as the opponent strikes. The receiver
@@ -508,8 +511,6 @@ export function createSteps(){
           // A recovery step can already be in the air as the run starts.
           // Keep its momentum instead of pushing off the court a second time.
           if(foot.fromLift && u<.5)lag*=1-smoothstep(foot.fromLift,0,.035)*(1-smoothstep(u,0,.5))
-          // On a rush forward or retreat the next stride can drag a
-          // descending shoe along the court. Set its mark before landing.
           const braking=smoothstep(pace-run,0,.18)
           // The foot that stepped into a wide volley has further to travel
           // back under the hips. Brake it earlier even on a shallow diagonal,
@@ -517,7 +518,11 @@ export function createSteps(){
           const extended=smoothstep(Math.hypot(foot.fromX,foot.fromZ),.21,.28)
           const returning=plant && foot.side*stance>0 ? smoothstep(-forward,0,.45)
             : smoothstep(-forward+.19*extended,.33,.55)*smoothstep(run-pace,.025,.125)
-          const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)*Math.max(braking,smoothstep(Math.abs(forward),0,.45))
+          // Set the leading shoe before a lateral landing. The trailing
+          // leg and full sprints need the rest of the stride for reach.
+          const leading=smoothstep(foot.side*turn,1,1.16)*(1-smoothstep(speed,4.2,5.7))
+          const land=smoothstep(foot.air,.76-.2*returning,plant?.995-.12*braking:.995)
+            *Math.max(braking,leading,smoothstep(Math.abs(forward),0,.45))
           // A diagonal retreat can start the swing early. Ease the toe
           // off its mark as the leg extends instead of dropping all support
           // the instant the stride crosses the release distance.

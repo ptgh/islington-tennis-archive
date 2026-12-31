@@ -11,7 +11,7 @@ export function showCourtPoint(time: number, flight: number) {
   const elapsed = time - duration * point
   const dead = elapsed - 4.5 * flight
   const strokes = 5 * point + Math.min(elapsed / flight, 4.5) + .5 * smoothstep(dead, 4, turnaround)
-  return { strokes, dead, side: point % 2 ? 1 : -1 }
+  return { strokes, dead, side: point % 2 ? 1 : -1, rally: Math.min(5, 1 + Math.floor(elapsed / flight)) }
 }
 
 type Piece = 'shirt' | 'sleeve' | 'shorts' | 'shoes' | 'skin'

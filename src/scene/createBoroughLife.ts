@@ -3,6 +3,7 @@ import {createMapStreetlight,createMapTrain,createNarrowboat} from './mapFurnitu
 import {responderKind,type ResponderKind} from './boroughResponders.ts'
 import * as THREE from 'three'
 import {sampleRoadRun} from './connectedRoadRuns.ts'
+import {picnicSites} from './parkPicnics.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { lifePaths, lifePose, roadFootprint, roadLifePose, inPolygon, type LifeRoute } from './boroughLifePaths.ts'
 import type { BoroughCell } from './boroughGeometry.ts'
@@ -178,7 +179,13 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
   for(const x of [-.018,.018])for(const z of [-.03,.03])p('#40382e',x,.023,z,.012,.045,.014)
   p('#b76b36',0,.055,-.085,.027,.027,.09,true,-.25);p('#e0c8a8',0,.043,-.13,.023,.023,.035,true)
  })
- model('bird',p=>{p('#5c6563',0,0,0,.018,.014,.05,true);p('#e3ded0',0,.01,.018,.014,.012,.017,true)})
+ model('bird',p=>{
+  p('#91a3ac',0,0,0,.019,.016,.032,true)
+  p('#426965',0,.016,.02,.014,.015,.014,true)
+  p('#e6b469',0,.014,.035,.008,.008,.014)
+  p('#454e5a',0,.002,-.035,.025,.007,.025)
+  for(const side of [-1,1])p('#be795d',side*.006,-.018,0,.004,.012,.006)
+ })
  model('wing',p=>p('#596661',.025,0,0,.055,.005,.027))
  // Blender metres to borough units. Keep the existing swept hull and motion.
  geometry.boat=createNarrowboat('Borough narrowboat','#43706b','#e3d5b2','#ad5139').scale(.1,.1,.1)
@@ -231,7 +238,12 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   pedestrians.push({...walker,pair:1})
  }
  const dogs=batch('dog',dogCount),paws=batch('paw',dogCount*4)
- const cars=batch('car',routes.cars.length),people=batch('person',pedestrians.length),foxes=batch('fox',routes.foxes.length),birds=batch('bird',routes.birds.length),wings=batch('wing',routes.birds.length*2),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?1:0)
+ // Let just one blanket per green attract a pair. They share the existing
+ // daylight flock's batches and disappear with the picnic at dusk.
+ const lawns=data.parks.flatMap(park=>picnicSites[park.id]?.slice(0,1)??[])
+ const birdCount=routes.birds.length+lawns.length*2
+ const birds=batch('bird',birdCount),wings=batch('wing',birdCount*2)
+ const cars=batch('car',routes.cars.length),people=batch('person',pedestrians.length),foxes=batch('fox',routes.foxes.length),boats=batch('boat',routes.boats.length),trains=batch('train',routes.train?1:0)
  const responseKinds=routes.cars.map((r,i)=>responderKind(r.seed,i)),responseMeshes=new Map<ResponderKind,THREE.InstancedMesh>(),responsePose=new THREE.Matrix4()
  for(const kind of new Set(responseKinds))if(kind){const mesh=batch(kind,routes.cars.length);if(mesh)responseMeshes.set(kind,mesh)}
  const taxiKinds=routes.cars.map((r,i)=>!responseKinds[i]&&r.seed%4===0),taxis=batch('taxi',taxiKinds.lastIndexOf(true)+1)
@@ -378,6 +390,24 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    put(birds,i,x,y,z,yaw)
    for(const side of [-1,1])put(wings,i*2+(side===1?1:0),x,y,z,yaw+(side<0?Math.PI:0),1,Math.sin(time*8+i)*.65)
   })
+  lawns.forEach(([cx,cz],i)=>{
+   for(let j=0;j<2;j++){
+    // Two pecks, then a short hop. Stagger the steps and keep both birds
+    // on the grass beyond the rug, inside the checked path clearance.
+    const index=routes.birds.length+i*2+j,seed=Math.abs(cx+cz*2)
+    const clock=time*.8+seed+j*.42,step=Math.floor(clock),t=clock-step
+    const hop=Math.max(0,(t-.8)*5),lift=4*hop*(1-hop)
+    const angle=seed+j*.8+(step+hop)*.24
+    const peck=Math.sin(Math.PI*Math.min(2,t*3))**4
+    const x=cx+Math.cos(angle)*.245,z=cz+Math.sin(angle)*.245,y=.013+.017*lift+.002*peck
+    const yaw=-angle-.48*peck,pitch=.91*peck
+    put(birds,index,x,y,z,yaw,.7,0,pitch)
+    // Fold the wings down the back, spreading them briefly for balance.
+    for(const side of [-1,1])put(wings,index*2+(side===1?1:0),
+     x+Math.cos(yaw)*side*.009,y+.004,z-Math.sin(yaw)*side*.009,
+     yaw+Math.PI/2-side*lift*.82,.7,pitch+lift*.52)
+   }
+  })
   if(routes.train){
    const r=routes.train,trim=2.05,dx=(r.b[0]-r.a[0])/r.length,dz=(r.b[1]-r.a[1])/r.length
    const safe={...r,a:[r.a[0]+dx*trim,r.a[1]+dz*trim],b:[r.b[0]-dx*trim,r.b[1]-dz*trim],length:r.length-trim*2}
@@ -410,7 +440,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   }
  }
  draw(1)
- root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:routes.birds.length,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
+ root.userData.counts={blackCabs:taxiKinds.filter(Boolean).length,walkingOfficers:officerCount,cars:routes.cars.length,cycles:cycleRoutes.length,motorbikes:motorRoutes.length,streetlights:lampSites.length,people:pedestrians.length,walkingPairs:pedestrians.length-routeCount,joggers:pedestrians.filter(p=>p.jog).length,dogs:dogCount,foxes:routes.foxes.length,birds:birdCount,narrowboats:routes.boats.length,trains:routes.train?1:0,signals:signalRoutes.length*2,responseMiniatures:responseKinds.filter(Boolean).length}
  // Only called on demand by Places. A zero matrix belongs to a hidden
  // or unclaimed road user, so never treat it as a stop at the map origin.
  function lifeTarget(kind:MovingLife,near?:THREE.Vector3){

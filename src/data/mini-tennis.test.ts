@@ -2089,7 +2089,23 @@ test('a high serve drives off the toe and lands once before recovery',()=>{
     }
     assert.ok(landed);
   }
-  assert.deepEqual(serveStep(2.93,.31),{lift:0,toe:0,land:0,counter:0});
+  assert.deepEqual(serveStep(2.93,.31),{lift:0,toe:0,land:0,counter:0,shift:0});
+});
+
+test('the server moves over the front leg after impact and centres again by the end of the swing',()=>{
+  assert.equal(serveStep(2.93,0).shift,0);
+  assert.equal(serveStep(2.31,.19).shift,0,'keep a low tap grounded');
+  assert.ok(serveStep(2.93,.19).shift>.07,'take weight at touchdown');
+  for(const hz of [30,60,120]){
+    let previous=0;
+    for(let i=1;i<=Math.ceil(hz*.325);i++){
+      const {shift}=serveStep(2.93,i/hz);
+      assert.ok(Math.abs(shift-previous)*hz<1.1);
+      if(i/hz>.2)assert.ok(shift<=previous);
+      previous=shift;
+    }
+    assert.equal(previous,0);
+  }
 });
 
 test('the receiver loads before contact, then lands ready to push sideways',()=>{
@@ -2498,6 +2514,23 @@ test('the last few millimetres of a recovery stride settle vertically even at fu
     assert.ok(count>0)
   }
 })
+
+test('the lead shoe slows relative to the court before a lateral plant on either side',()=>{
+  for(const hz of [30,60,75,120])for(const side of [-1,1])for(const speed of [3.3,3.8,4.2]){
+    const step=createSteps(),foot=step(0,0,0,0,false).feet.find(f=>f.side===side)!;
+    let previous=foot.x,samples=0;
+    for(let i=1;i<hz*1.5;i++){
+      const x=side*speed*i/hz,descending=foot.air>.89;
+      step(i/hz,x,0,0,false);
+      if(i>hz*.2 && descending){
+        assert.ok(hz*Math.abs(x+foot.x-previous)<.8*speed,'brake the shoe while the hips keep moving');
+        samples++;
+      }
+      previous=x+foot.x;
+    }
+    assert.ok(samples>0);
+  }
+});
 
 test('the descending foot brakes before landing on a diagonal run to the net',()=>{
   for(const hz of [30,60,75,120])for(const side of [-1,1]){

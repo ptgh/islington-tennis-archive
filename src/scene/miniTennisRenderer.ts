@@ -18,7 +18,7 @@ type AimPoint = Pick<Point,'x'|'y'> & {range?:{deep:number;short:number;width:nu
 type Player = { hand:'left'|'right'; x:number; y:number; serving:boolean; moved:number; vx?:number; vy?:number; swing:number; contact?:Point; stroke?:string; shot?:string }
 type Meeting = Point & {at:number; volley?:boolean}
 type State = StadiumState & {
-  level?:string; who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string
+  level?:string; who:Player[]; manual:boolean; queuedHit:boolean; phase:string; conditions:string; showAim?:boolean
   lastBounce?:{x:number; y:number; time:number}|null
   ball:Point & { by:number; held:boolean; t:number; T:number; wS:number; tc:number; landed:boolean; land?:Point; volley?:boolean; meet?:Meeting; preview?:Meeting; strikeAt:number; aimAhead?:boolean }
 }
@@ -736,7 +736,9 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const contactX=hit?impact.x/size:target.x
       const wide=wideBackhand(wing,stroke,contactX)*meet
       const intercept=hit?contact:plan
-      const elapsed=(person.swing-.35)*(state.match?.5:.3)
+      // A drill plays the swing faster. Run the serve landing through
+      // the same fraction of the swing so it finishes before recovery.
+      const elapsed=(person.swing-.35)*(state.match || person.serving ? .5 : .3)
       const serve=service && !b.held ? serveStep(b.z,b.t-strikeAt,b.t)
         : person.serving && hit && contact ? serveStep(contact.z,elapsed) : null
       const counter=serve?.counter??0
@@ -820,7 +822,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         (smash?.16*meet:stroke==='volley'?.11*meet:0)+.13*counter,
         .39*stance+unwind+.32*steer+travel*(.58*turn+.135*step)-.39*wide,
         -.17*sideways-(service?.26:.12)*wing*wind+(overhead?.29*meet:0))
-      const transfer=(idle?.shift??0)+T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide
+      const transfer=(idle?.shift??0)+T.MathUtils.clamp(target.x*.22,-.14,.14)*meet-.045*wide-(serve?.shift??0)
       torso.position.set(.075*wing*wind+transfer-.07*wing*finish,hipHeight+lift-load,.093*meet+(overhead?.132:.076)*finish+.068*pivot)
         .sub(direction.set(0,.4*torso.scale.y,0).applyQuaternion(torso.quaternion))
       // Sink into a wide plant rather than stretching a straight leg.
@@ -1414,7 +1416,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
     const markerScale=(sprite:T.Sprite)=>size/pixelsPerUnit(sprite.position)
     const outgoing=!paired && state.phase==='rally' && b.by===0
     const preview=outgoing || (!paired && b.by===1 && (state.phase==='serve-wait'||state.phase==='toss'))
-    aim.visible=!staffed && !details?.poses && focus==null && !!target && (!outgoing || !!b.aimAhead)
+    aim.visible=(!staffed || !!state.showAim) && !details?.poses && focus==null && !!target && (!outgoing || !!b.aimAhead)
     const locked=state.queuedHit && !adjusting
     const serving=!preview && state.phase==='serve-wait'
     box.visible=aim.visible && (serving || (!!target?.range && !locked))

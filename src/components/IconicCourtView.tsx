@@ -10,6 +10,7 @@ import {
 import { curvedRow, ovalStands, parkedRoofs, queensEnd, queensGalleryBays, straightRow } from '../scene/standRows'
 import { createStandSpectators, spectatorRow } from '../scene/standSpectators'
 import { createClubPennants } from '../scene/clubPennants'
+import { createClubRallyBoards } from '../scene/clubRallyBoards'
 import { MapViewControl } from './MapViewControl'
 import { MiniTennis } from './MiniTennis'
 import { createPortal } from 'react-dom'
@@ -105,6 +106,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
     try { draw() } finally { placement = previous }
   }
   const matches: RallyCourt[] = []
+  const boardFrames: THREE.Matrix4[] = []
   const grassColours = new Set(['#a4bd8b', '#a9bd90', '#8eac70', '#95b579', '#668e4d', '#6d9653', '#739b57', '#2f6948', '#3b6e4b'])
   const pavingColours = new Set(['#d6d5bf', '#dcdac4', '#d8d4be', '#ddd7c4', '#ded9c6'])
   const material = (colour: string) => {
@@ -361,6 +363,11 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
           transform.scale.setScalar(.605)
           instance(paintKit,true,clockFace)
         })
+        // A matching cabinet opposite each clock counts the illustrated rally.
+        place(cx+side*(fenceX-2.35),cz+side*(fenceZ-.1),side>0?Math.PI:0,1,()=>{
+          prop(clockCase,0,.185,0)
+          boardFrames.push(placement.clone())
+        })
         for(const half of [-1,1]){
           padRun(cx+side*fenceX,cz+half*(fenceZ+1.1)/2,0,fenceZ-1.1)
           // The plinth sits on the grass outside the boards, clear of both entrances.
@@ -609,6 +616,12 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
   const mapped = createMappedVenue(id, { scene, finishes, box, pathJoin, place, tree, parkedCar, parkBenchPair, windowBox, extractor, rooflight, dormer, border, terraceTable, sash, doorway, balcony, clock:dial, court, bowl, centreStand, smallerStand, queensStand })
   const pennants = createClubPennants(id, hoists)
   scene.add(pennants.mesh)
+  const boards = createClubRallyBoards(id, boardFrames)
+  if (boards) {
+    scene.add(boards.mesh)
+    let court = 0
+    for (const {crew} of matches) if (crew) crew.showRally = boards.counters[court++]
+  }
   const spectatorKit=createSpectatorKit()
   const stands=Array.from(occupied,([match,seats])=>{
     const crowd=createStandSpectators(seats,spectatorKit,paintKit)
@@ -705,7 +718,7 @@ function buildScene(id: IconicClubId, invalidate: () => void) {
       })
       geometries.forEach(geometry => geometry.dispose())
       usedMaterials.forEach(mat => mat.dispose())
-      courtLighting.dispose(); surfaces.dispose(); finishes.dispose(); sun.shadow.map?.dispose()
+      boards?.dispose(); courtLighting.dispose(); surfaces.dispose(); finishes.dispose(); sun.shadow.map?.dispose()
     },
   }
 }

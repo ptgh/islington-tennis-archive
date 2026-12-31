@@ -521,3 +521,11 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Smoothed forward landings, body-shot shoulder turns and the start of both players’ racquet dips. Across 92 returns and 11,748 frames, player coordinates, shots, targets, ball flight and score matched c452d07.
 - Sideways key and stick adjustments preserve depth behind a drop or lob preview. The placement guide shows the available depth in Social and two-player games. Club and Expert retain their clear court. Checked touch and keyboard aim, a queued slice landing and a standalone serve.
 - Added area filters to Rallies. Checked all 25 destinations in the list, six in Islington and 19 beyond, with search, Booking and Local at five emulated WebKit phone sizes. All 648 tests, the production build and nine 3D gameplay scenarios passed.
+
+### Trades vans, doorstep planting and match controls
+
+- Built all 300 cells. Existing kerb spaces now include 429 ladder vans across 204 cells. Paired potted bays frame 1,476 street-facing entrances across 224 cells. Added 86 foraging pigeons beside 43 picnics. Highbury used 689,788 triangles and 70 draws.
+- Checked ten Atlas rally boards on five show courts across Wimbledon and Queen’s. Each pair stays in sync through play, pause and a change to night lighting.
+- Softened lateral foot plants for both players and completed the weight transfer on serve landings. In 92 controlled returns across 11,748 frames, player coordinates, targets, shots, ball paths and score matched 533bf29.
+- Added optional Show my aim for Club and Expert, plus drop and lob ranges in Close-up. Checked that applying the guide keeps the score. Tested phone Stats, pending settings and portrait to landscape changes in emulated WebKit, including 320 × 568, 390 × 844 and 844 × 390.
+- TypeScript, all 652 tests, the production build, a standalone serve and nine 3D gameplay scenarios passed locally.

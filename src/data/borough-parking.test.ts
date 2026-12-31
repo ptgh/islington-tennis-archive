@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { Line3, Vector3 } from 'three'
+import { Box3, Color, InstancedMesh, Line3, Matrix4, Vector3 } from 'three'
+import { createBoroughMaterials, createBoroughTile } from '../scene/createBoroughTile.ts'
 import { boroughBounds, boroughCourts, boroughGeography, containsPoint, westernLimit, type BoroughCell } from '../scene/boroughGeometry.ts'
 import { boroughRoadProfile } from '../scene/boroughStreetEdges.ts'
 import { isHighburyTerrace } from '../scene/highburyTerrace.ts'
@@ -10,6 +11,30 @@ import parking from '../scene/borough-parking.json' with {type:'json'}
 import transport from './borough-transport.json' with {type:'json'}
 import { boroughAmenities } from './boroughAmenities.ts'
 import { projectPoint } from '../scene/courtGeometry.ts'
+
+test('trades vans and roof ladders stay inside the original parked car clearance',()=>{
+ const materials=createBoroughMaterials(),id='2_-1'
+ const tile=createBoroughTile({buildings:[],roads:[],parks:[],railways:[],trees:[],water:[]},materials,undefined,id)
+ try{
+  const vans=tile.root.userData.coverage.workVans
+  assert.ok(vans>0&&vans<=3)
+  const batch=tile.root.children.find(o=>o instanceof InstancedMesh&&o.material===materials.paint) as InstancedMesh
+  const colour=new Color(),world=new Matrix4(),box=new Box3()
+  const unit=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5))
+  const local=parking[id].map(([x,z,yaw])=>new Matrix4().makeRotationY(yaw).setPosition(x,0,z).invert())
+  let rails=0
+  for(let i=0;i<batch.count;i++){
+   batch.getColorAt(i,colour)
+   if(colour.getHexString()==='b0babc')rails++
+   batch.getMatrixAt(i,world)
+   assert.ok(local.some(frame=>{
+    box.copy(unit).applyMatrix4(new Matrix4().multiplyMatrices(frame,world))
+    return box.min.x>=-.216&&box.max.x<=.216&&box.min.z>=-.091&&box.max.z<=.091
+   }))
+  }
+  assert.equal(rails,2*vans)
+ }finally{tile.dispose();materials.dispose()}
+})
 
 test('parked cars face along the left kerb and clear neighbouring streets and moving traffic',()=>{
  const cars=Object.entries(parking).flatMap(([id,sites])=>sites.map(([x,z,yaw])=>({id,p:new Vector3(x,0,z),yaw,hosts:0})))

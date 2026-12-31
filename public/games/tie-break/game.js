@@ -165,6 +165,7 @@ const embeddedCourt = withMatches && window.parent !== window;
 const venue = document.getElementById('venue');
 const conditions = document.getElementById('conditions');
 const camera = document.getElementById('camera'), replays = document.getElementById('replays');
+const aimGuide = document.getElementById('aim-guide');
 const locator = document.getElementById('locator'), replayBar = document.querySelector('#replay-bar i');
 const replay = pointReplay();
 let closeUp = false, autoReplay = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -179,7 +180,7 @@ if (home && [...venue.options].some(o => o.value === home && home !== 'local')) 
 document.documentElement.classList.toggle('with-matches', withMatches);
 let targets = drillTargets(challenge);
 const G = {
-  manual: false, twoPlayer: false, format: 'set', level: 'club', match: null, classic: !withMatches,
+  manual: false, twoPlayer: false, showAim: false, format: 'set', level: 'club', match: null, classic: !withMatches,
   venue: venue.value, collection: null, grass: new URLSearchParams(location.search).get('surface') === 'grass',
   conditions: matchConditions(venue.value,floodlit,query.get('conditions')),
   serve: 'drive', rush: false, attack: false,
@@ -1074,7 +1075,7 @@ window.attachCourt = (drawCourt, elevation = Math.PI/6, portrait = Math.PI/4) =>
   fitCourt();
   return projection;
 };
-function drawLocator(target) {
+function drawLocator(target,range) {
   function place(id,point) {
     const el = document.getElementById(id);
     el.style.display = point ? '' : 'none';
@@ -1086,7 +1087,16 @@ function drawLocator(target) {
   // As on the main court, show just the predicted bounce until the
   // player deliberately aims the next return during the outgoing shot.
   const outgoing = !G.twoPlayer && G.phase === 'rally' && G.ball.by === 0;
-  place('sight',outgoing && !G.ball.aimAhead ? null : target);
+  const sight = outgoing && !G.ball.aimAhead ? null : target;
+  place('sight',sight);
+  const strip = document.getElementById('shot-range');
+  if (sight && range && (!G.queuedHit || aimDrag)) {
+    strip.setAttribute('x',-range.width*5);
+    strip.setAttribute('y',(sight.x<0 ? range.deep : -range.short)*10);
+    strip.setAttribute('width',range.width*10);
+    strip.setAttribute('height',(range.short-range.deep)*10);
+    strip.style.display = '';
+  } else strip.style.display = 'none';
   place('service-box',target?.serve && G.phase==='serve-wait' && {x:3*Math.sign(target.x),y:2.3*Math.sign(target.y)});
   place('bounce',G.phase==='rally' && !G.ball.landed && !G.ball.volley && G.ball.land);
 }
@@ -1100,10 +1110,12 @@ function draw() {
   if (courtRenderer) {
     const clip = replay.active ? replay.sample() : null;
     const target = G.drill || clip ? null : aim();
+    const range = G.match && target && !target.serve &&
+      shotRange(G.queuedHit ? target.style : G.who[G.twoPlayer ? 1-G.ball.by : 0].shot);
     projection.focus = clip ? clip.focus : G.match && closeUp ? 0 : null;
     projection.replay = !!clip;
     if (clip) replayBar.style.transform = 'scaleX('+clip.progress+')';
-    else if (projection.focus !== null) drawLocator(target);
+    else if (projection.focus !== null) drawLocator(target,range);
     // Display the recorded motion with the awarded score. No second
     // physics update, crowd cue, ball collection or scoring event.
     const details = !clip && G.match ? life.sample(G,still.matches) : null;
@@ -1113,8 +1125,6 @@ function draw() {
       renderHud();
     }
     const display = previousScore ? {...G,match:previousScore} : G;
-    const range = G.match && target && !target.serve &&
-      shotRange(G.queuedHit ? target.style : G.who[G.twoPlayer ? 1-G.ball.by : 0].shot);
     courtRenderer(clip ? {...display,...clip.frame,collection:null,clap:0,timer:0} : display,
       range ? {...target,range} : target, !!G.classic, !!aimDrag);
     if (!clip && models && G.match) parkSound(projection.park?.cue);
@@ -1752,6 +1762,7 @@ function showPanel(id) {
     const apply = panel.returnValue === 'new';
     const keepScore = apply && settingsOnly();
     if (apply) {
+      if (!aimGuide.disabled) G.showAim = aimGuide.checked;
       G.conditions = format.value === 'classic' ? 'clear' : matchConditions(venue.value,floodlit,conditions.value);
       if (!camera.disabled) {
         closeUp = camera.value === 'close';
@@ -1804,7 +1815,8 @@ approach.addEventListener('click', () => {
   canvas.focus({preventScroll:true});
 });
 function settingsOnly() {
-  const viewChange = (camera.value === 'close') !== closeUp || (replays.value === 'slow') !== autoReplay;
+  const viewChange = (camera.value === 'close') !== closeUp || (replays.value === 'slow') !== autoReplay ||
+    (!aimGuide.disabled && aimGuide.checked !== G.showAim);
   return G.twoPlayer === pairing && !!G.match && format.value === G.format && opponent.value === G.level &&
     venue.value === G.venue && (viewChange || G.phase !== 'over' &&
       (conditions.value !== G.conditions || (!pairing && (movement.value === 'manual') !== G.manual)));
@@ -1820,6 +1832,8 @@ function showFormat() {
   venue.disabled = classic;
   camera.disabled = replays.disabled = classic || !courtRenderer;
   document.getElementById('views').hidden = camera.disabled;
+  aimGuide.disabled = camera.disabled || camera.value === 'close' || pairing || opponent.value === 'social';
+  aimGuide.closest('label').hidden = aimGuide.disabled;
   const indoor = venue.value === 'indoor';
   conditions.disabled = classic || indoor || !courtRenderer;
   conditions.closest('label').hidden = classic || !courtRenderer;
@@ -1849,7 +1863,7 @@ function showFormat() {
   start.disabled = pairing && !hasBoth();
   start.textContent = classic ? 'Play archive' : settingsOnly() ? 'Apply changes' : 'Start match';
 }
-for (const field of [format,venue,opponent,movement,conditions,camera,replays]) field.addEventListener('change',showFormat);
+for (const field of [format,venue,opponent,movement,conditions,camera,replays,aimGuide]) field.addEventListener('change',showFormat);
 function showScorecard(m, finished) {
   // Capture the match being played. Editing the form only previews the next setup.
   const names = playerNames();
@@ -1880,13 +1894,22 @@ function showScorecard(m, finished) {
   document.getElementById('longest').textContent = G.longest;
   document.querySelector('#match-location span').textContent = m ? venue.selectedOptions[0].textContent : 'Pixel archive';
 }
+const setup = document.getElementById('setup'), statsToggle = document.getElementById('stats-toggle');
+function showStats(open) {
+  setup.classList.toggle('stats-open',open);
+  statsToggle.textContent = open ? 'Setup' : 'Stats';
+  setup.scrollTop = 0;
+}
+statsToggle.addEventListener('click',()=>showStats(!setup.classList.contains('stats-open')));
 document.getElementById('options').addEventListener('click', () => {
+  showStats(false);
   document.getElementById('options').setAttribute('aria-expanded','true');
   pairing = G.twoPlayer;
   if (!G.twoPlayer) movement.value = G.manual ? 'manual' : 'assisted';
   venue.value = G.venue;
   conditions.value = G.conditions;
   camera.value = closeUp ? 'close' : 'court';
+  aimGuide.checked = G.showAim;
   replays.value = autoReplay ? 'slow' : 'off';
   format.value = G.format;
   opponent.value = G.level;
@@ -2021,7 +2044,7 @@ startPoint(); draw(); schedule();
 window.render_game_to_text = () => JSON.stringify({
   coordinates: 'Court centre is (0,0); x goes from far (-) to near (+), y is across court, z is height.',
   mode: G.drill ? challenge + '-drill' : G.match?.format ?? 'tie-break', phase: G.phase, queuedHit: G.queuedHit, paused: G.paused, muted, time: +G.time.toFixed(3),
-  camera: projection.focus == null ? 'court' : 'close', autoReplay:!!(courtRenderer && G.match && autoReplay),
+  camera: projection.focus == null ? 'court' : 'close', showAim:G.showAim, autoReplay:!!(courtRenderer && G.match && autoReplay),
   replay: replay.active ? {speed:.5,progress:replay.sample().progress,focus:projection.focus,ball:replay.sample().frame.ball} : null,
   manual:G.manual, twoPlayer:G.twoPlayer, pads, shots:[currentShot(0),currentShot(1)], immersive:!!projection.immersive, speed:+G.who[0].moved.toFixed(2),
   view: courtRenderer && !G.classic ? '3D' : embeddedCourt ? 'loading' : 'pixel', match: G.match, opponent: G.twoPlayer ? 'local' : G.level,
