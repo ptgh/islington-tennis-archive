@@ -26,6 +26,7 @@ export type Database = {
           updated_at: string
           venue_id: string
         }
+        ComputedFields: never
         Insert: {
           court_name: string
           end_at: string
@@ -58,6 +59,7 @@ export type Database = {
           last_success: string | null
           next_url: string | null
         }
+        ComputedFields: never
         Insert: {
           caught_up?: boolean
           id: string
@@ -86,6 +88,7 @@ export type Database = {
           utr_rating: number | null
           visible: boolean
         }
+        ComputedFields: never
         Insert: {
           contact?: string
           created_at?: string
