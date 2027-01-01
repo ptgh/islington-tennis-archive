@@ -103,6 +103,19 @@ export function touchStep(drop:boolean,prepare:number,meet:number,finish:number,
   }
 }
 
+// A drop uses a compact two-handed pickup on the backhand. Start the
+// hands closer to the ribs so they can move through the ball in one pass.
+// Settle onto the front knee before rolling the rear foot onto its toe.
+export function dropSet(wing:number,wind:number,meet:number) {
+  const back=Math.max(0,-wing)
+  return {
+    depth:.29-.08*back,
+    shaft:.18-.12*back,
+    bend:.043*wind,
+    heel:meet*meet
+  }
+}
+
 // Keep the slice travelling out beside the lead knee while the wrist
 // starts back. On a low ball the legs absorb more of the cut.
 export function sliceFollow(wing:number,height:number,weight:number,through:number) {

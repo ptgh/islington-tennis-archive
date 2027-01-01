@@ -16,6 +16,7 @@ const coats=['#ea8964','#85a5cb','#c79cbb','#efbf63','#91bcb1','#e3dfcf','#bb655
 const dogCoats=['#ffffff','#dbad87','#9c887d']
 const carPaint=['#e8e6da','#8aabca','#c96555','#72998a','#e4b360','#6c86a0','#c2c7c6','#93bbc1','#ac5753','#7e9a9d']
 const tyreRadius=.0375
+const crankAngle=(wheelAngle:number,seed:number)=>wheelAngle*.65+seed%6
 // A road crossing and two close tree trunks on the mapped park walks.
 // Leave these stretches to their original single walkers.
 const soloWalks=new Set([2322876359,1747407448,2507463697])
@@ -225,7 +226,8 @@ export function createBoroughLifeAssets(stationGlass?:THREE.MeshStandardMaterial
   }
   p('#3a4740',0,motor?.10:.108,-.025,.05,.012,.045);p(motor?'#536b70':'#c9d967',0,motor?.15:.145,-.025,.048,.06,.035,false,.35)
   p('#d5ab85',0,.198,-.005,.022,.024,.024,true);p(motor?'#dad8c4':'#d9de73',0,.214,-.005,.028,.017,.027,true)
-  p('#3c4a47',0,motor?.085:.108,motor?.07:.05,.08,.008,.012)
+  // Tuck the bar ends inside the reserved width even at full lean.
+  p('#3c4a47',0,motor?.085:.108,motor?.07:.05,motor?.08:.076,.008,.012)
   for(const x of [-.027,.027]){
    if(motor){p('#3d514d',x,.091,-.005,.018,.065,.022,false,-.4);p('#d5ab85',x,.14,.035,.014,.07,.014,false,.8)}
    else p('#d5ab85',x,.136,.019,.014,.084,.014,false,-.84)
@@ -270,7 +272,7 @@ export type BoroughLifeAssets=ReturnType<typeof createBoroughLifeAssets>
 export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traffic:TrafficSpace=createTrafficSpace(),parkLamps:number[][]=[]) {
  const root=new THREE.Group();root.name='Borough local life'
  const routes=lifePaths(data),transform=new THREE.Object3D(),color=new THREE.Color()
- const scope=traffic.scope(),clocks=new Map<string,number>(),wheelDistance=new Map<string,number>(),lastRoadPosition=new Map<string,{x:number;z:number}>()
+ const scope=traffic.scope(),clocks=new Map<string,number>(),wheelDistance=new Map<string,number>(),lastRoadPosition=new Map<string,{x:number;z:number;heading:number}>()
  const meshes:THREE.InstancedMesh[]=[]
  function batch(name:Model,count:number){
   if(!count)return null
@@ -366,6 +368,7 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   cycleLegs?.setColorAt(pack+2,color.set('#f5e6af'))
  }
  const cycles=batch('cycle',cycleRoutes.length),motors=batch('motorbike',motorRoutes.length)
+ const cycleLean=cycleRoutes.map(()=>0)
  // Keep posts on the pavement and turn the arm and pool back over the road.
  const lampSites=routes.cars.flatMap(r=>[.25,.75].map((t,i)=>{const {x,z,dx,dz}=sampleRoadRun(r,r.length*t),side=i?1:-1,offset=r.width/2+.08;return {x:x-dz*offset*side,z:z+dx*offset*side,heading:Math.atan2(dz*side,-dx*side)}})).filter(p=>![...data.buildings,...data.water].some(f=>inPolygon(p.x,p.z,f)))
  const streetlights=batch('streetlight',lampSites.length),bulbs=batch('streetBulb',lampSites.length)
@@ -412,7 +415,24 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
    const clock=(clocks.get(key)??0)+roadDelta,p=roadLifePose(r,clock,speed,key.startsWith('car')?5:2)
    // Position and heading advance atomically; blocked traffic keeps its last
    // complete pose, rather than winding up a separate steering interpolation.
-   if(traffic.move(scope+key,roadFootprint(r,p,halfWidth,halfLength))){clocks.set(key,clock);const previous=lastRoadPosition.get(key);if(previous)wheelDistance.set(key,(wheelDistance.get(key)??0)+Math.hypot(p.x-previous.x,p.z-previous.z));lastRoadPosition.set(key,p);put(mesh,i,p.x,.015,p.z,p.heading)}
+   if(!traffic.move(scope+key,roadFootprint(r,p,halfWidth,halfLength)))return
+   clocks.set(key,clock)
+   const previous=lastRoadPosition.get(key)
+   if(previous){
+    const step=Math.hypot(p.x-previous.x,p.z-previous.z),distance=(wheelDistance.get(key)??0)+step
+    wheelDistance.set(key,distance)
+    if(mesh===cycles&&roadDelta>0){
+     // Counterbalance each downstroke, then bank into the bend instead.
+     // Use accepted movement so a blocked rider holds the complete pose.
+     const turn=p.heading-previous.heading
+     const bend=THREE.MathUtils.clamp(Math.atan2(Math.sin(turn),Math.cos(turn))/(roadDelta*1.5),-1,1)
+     const pedal=.035*Math.sin(crankAngle(distance/.037,r.seed))
+     const lean=Math.min(1,step/(roadDelta*.16))*(pedal*(1-Math.abs(bend))-.056*bend)
+     cycleLean[i]=p.stopped?0:THREE.MathUtils.lerp(cycleLean[i],lean,1-Math.exp(-10*roadDelta))
+    }
+   }
+   lastRoadPosition.set(key,p)
+   put(mesh,i,p.x,.015,p.z,p.heading,1,mesh===cycles?cycleLean[i]:0)
   }
   routes.cars.forEach((r,i)=>{
    const key='car'+i,before=wheelDistance.get(key)??0
@@ -436,20 +456,20 @@ export function createBoroughLife(data:BoroughCell,assets:BoroughLifeAssets,traf
   cycleRoutes.forEach((r,i)=>{
    const key='cycle'+i
    vehicle(cycles,r,i,key,.24,.045,.12)
-   cycles?.getMatrixAt(i,transform.matrix)
-   const body=transform.matrix.elements
-   if(body[15]!==1)return
-   const x=body[12],y=body[13],z=body[14],dx=body[8],dz=body[10],yaw=Math.atan2(dx,dz)
-   const phase=(wheelDistance.get(key)??0)/.037,angle=phase*.65+r.seed%6
-   function piece(index:number,u:number,h:number,v:number,w:number,height:number,d:number,pitch=0){
-    transform.position.set(x+dz*u+dx*v,y+h,z-dx*u+dz*v)
-    transform.rotation.set(pitch,yaw,0,'YXZ')
+   cycles?.getMatrixAt(i,responsePose)
+   if(responsePose.elements[15]!==1)return
+   const phase=(wheelDistance.get(key)??0)/.037,angle=crankAngle(phase,r.seed)
+   // Pivot the entire assembly at the tyre contact line, including the
+   // courier's pack. Local joints and wheel hubs stay fixed to the frame.
+   function piece(index:number,u:number,h:number,v:number,w:number,height:number,d:number,pitch=0,batch=cycleLegs){
+    transform.position.set(u,h,v)
+    transform.rotation.set(pitch,0,0)
     transform.scale.set(w,height,d);transform.updateMatrix()
-    cycleLegs?.setMatrixAt(index,transform.matrix)
+    batch?.setMatrixAt(index,transform.matrix.premultiply(responsePose))
    }
    for(const side of [-1,1]){
     const index=i*2+(side===1?1:0)
-    put(spokes,index,x+dx*side*.075,y+.037,z+dz*side*.075,yaw,1,0,phase)
+    piece(index,0,.037,side*.075,1,1,1,phase,spokes)
     // Opposing pedals trace a circle. Solve the forward knee between the
     // seated hip and each pedal with two equal, fixed-length leg segments.
     const py=.017*Math.cos(angle)*side,pz=.017*Math.sin(angle)*side

@@ -5,7 +5,7 @@ import { Box3, MathUtils, Matrix4, Object3D, OrthographicCamera, PerspectiveCame
 import { ballRunner } from '../scene/ballRun.ts';
 import { createMatchNet, matchTape } from '../scene/courtNet.ts';
 import { createRallyHand, createRallyKit, orientRallyGrip } from '../scene/mapFurniture.ts';
-import { backhandGrip, createSteps, driveFollow, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, sliceFollow, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
+import { backhandGrip, createSteps, driveFollow, driveStep, dropSet, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, sliceFollow, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet } from '../scene/miniTennisMotion.ts';
 import { boroughCourtDimensions, boroughCourts, boroughGeography, buildingHeight, containsPoint, courtPicker, highburyNorthCourts, type BoroughCell } from '../scene/boroughGeometry.ts';
 import { chooseMiniCourt, matchBallRadius, fullCourtLens, miniCamera, miniCourtCorners, miniElevation, rallyCorners, rallyOffset } from '../scene/miniCourt.ts';
 import { venues } from './venues.ts';

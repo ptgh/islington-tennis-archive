@@ -8,7 +8,7 @@ import { townCourtSurface } from './clubSurfaces.ts'
 import { createFoliageGeometry } from './miniatureMaterials.ts'
 import { matchBallRadius, fullCourtLens } from './miniCourt.ts'
 import { createMatchNet, matchTape } from './courtNet.ts'
-import { backhandGrip, createSteps, driveFollow, driveStep, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, sliceFollow, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, walkingRacquet, wideBackhand } from './miniTennisMotion.ts'
+import { backhandGrip, createSteps, driveFollow, driveStep, dropSet, elbowBend, groundSet, guideRetraction, incomingSplit, pivotShoe, racquetArc, racquetCarry, receiveTurn, recoverGuide, recoverLob, releaseGuide, returnDrive, returnPreparation, rollOff, serveGrip, serveOffset, serveRise, serveStep, serveWrist, shoulderReach, singleGrip, sliceFollow, smashStep, soleContact, soleHeight, splitStep, strokeOffset, strokeTiming, topspinDip, touchStep, turnSide, volleySet, walkingRacquet, wideBackhand } from './miniTennisMotion.ts'
 import { SCENE_TONE_MAPPING } from './renderQuality.ts'
 import { indoorHall, matchLight, matchWeather } from './matchConditions.ts'
 import { createMatchCrew, createMatchStadium, disposeModels, scorePanel, type StadiumState } from './matchStadium.ts'
@@ -753,6 +753,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const finishTurn=ground && hit ? driveFollow(wing,stroke==='topspin',swing,through) : null
       const turning=finishTurn?.turn??0
       const cutFinish=slice && hit ? sliceFollow(wing,target.y,swing,through) : null
+      const cushion=stroke==='drop' && !hit ? dropSet(wing,wind,meet) : null
       const softStep=soft ? touchStep(stroke==='drop',prepare,meet,finish,target.y) : null
       const approach=ground || lob ? driveStep(prepare,meet,finish) : softStep
       const lowFinish=softStep?.support??0
@@ -820,7 +821,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const steer=line*turnWeight
       const compact=stroke==='volley'||stroke==='drop'
       const pivot=overhead||net?0:(1-running)*(compact?.4:stroke==='slice'?.68:1)*(.33*meet+.52*finish+(finishTurn?.pivot??0))
-      const coil=service?.121*wind*(1-(serve?.toe??0)):(lob?.112:.082)*wind
+      const coil=service?.121*wind*(1-(serve?.toe??0)):cushion?.bend??(lob?.112:.082)*wind
       const load=.203*sit+.234*bend+.115*resting-(idle?.breath??0)+coil+(approach?.bend??0)+(stroke==='volley'?.17:.104)*low+.023*running+.038*step*step+.03*ready+
         (smash?smash.bend*smashWeight/size:0)+.052*(serve?.land??0)+split.bend+(cutFinish?.bend??0)
       // Keep the hitting shoulder in front through a backhand cut. A
@@ -876,7 +877,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         // extend into a smash as the guiding arm folds away.
         const set=smash?new V(.48,1.295,-.31):
           block?new V(.47*wing-.13*backhand,block.start,.42-.15*backhand):
-          stroke==='drop'?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),.29):
+          cushion?new V(.53*wing,groundSet(stroke,target.y,prepare,drive),cushion.depth):
           new V(.72*wing,groundSet(stroke,target.y,prepare,drive),.04-.17*wing)
         // Carry the frame closer and more upright during the unit turn.
         // Unwind before impact so the strings still meet the recorded ball.
@@ -945,12 +946,12 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
       const angle=T.MathUtils.lerp(rest.angle,T.MathUtils.lerp(setAngle,square,squareUp),active)-roll-wing*dip
       // Let the head lag behind the hands on a backhand, especially
       // when stretching across the body for a running ball.
-      const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? .18-pickup*(2-drive) : smash?-.84:-.42
+      const depth=service ? .93-1.45*toss-1.02*drop : hit ? .18 : compact ? cushion?.shaft??.18 : smash?-.84:-.42
       // Lead a backhand block with the knuckles, keeping the head to
       // the side of the face rather than in line with the forearm.
       const hingeBack=backhand*(block?.55:soft?.28:0)
       const tiltZ=T.MathUtils.lerp(1.02-.24*running,depth,active)-hingeBack*prepare*(1-accelerating)
-      const lag=overhead||net?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
+      const lag=overhead||net||cushion?0:Math.max(0,-wing)*prepare*accelerating*(1-accelerating**3)
       const driveZ=T.MathUtils.lerp(tiltZ,(overhead?0:.08)-Math.sin(angle)*pitch,meet)-.29*wide
       // Fold the head back over the opposite shoulder on a forehand too.
       // This leaves the wrist at an angle to the grip as the elbow rises.
@@ -1029,7 +1030,7 @@ export function attachMiniCourt(frame:HTMLIFrameElement,surface='',onVenue?:(nam
         const trail=side===1 ? serveDrive+.72*finish*(person.serving?1:0)+.5*toe+.58*counter : 0
         // A running stride already lifts the heel. Keep the free shoe low
         // through contact so the next step can take the player's weight.
-        const heelRise=.32*meet+.18*finish+.2*turning+.115*(cutFinish?.reach??0)
+        const heelRise=.32*(cushion?.heel??meet)+.18*finish+.2*turning+.115*(cutFinish?.reach??0)
         const push=heel+(overhead ? .29*toe : ((1-running)*heelRise+.1*press)*Math.max(0,side*wing))
         let pitch=shoe.pitch+.52*trail+push
         // The first recovery stride can start in the air. Don't stack

@@ -834,6 +834,59 @@ test('the courier shortcut follows only a packed rider and clears with traffic',
  }finally{life.dispose();plain.dispose();assets.dispose()}
 })
 
+test('couriers sway with the pedals, bank into the turn and stay inside the original traffic footprint',()=>{
+ const assets=createBoroughLifeAssets(),space=createTrafficSpace()
+ let blocked=false
+ const life=createBoroughLife(source('2_-1'),assets,{...space,move:(id,p)=>!blocked&&space.move(id,p)})
+ try{
+  const mesh=(name:string)=>life.root.getObjectByName('Borough '+name) as THREE.InstancedMesh
+  const bikes=mesh('cycle'),kit=mesh('cycleleg'),spokes=mesh('spoke')
+  const frame=new THREE.Matrix4(),road=new THREE.Matrix4(),part=new THREE.Matrix4(),v=new THREE.Vector3()
+  const route=life.routes.cycles[0]
+  assert.equal(life.lifeTarget('courier')?.index,0)
+  const pack=bikes.count*8
+  const pieces=[[bikes,0,1],[kit,0,8],[kit,pack,3],[spokes,0,2]] as const
+  const snapshot=()=>pieces.map(([batch,start,count])=>batch.instanceMatrix.array.slice(16*start,16*(start+count)))
+  let left=false,right=false,stop=false,turn=false
+  for(let n=1;n<=600;n++){
+   life.animate(.05,true,false)
+   bikes.getMatrixAt(0,frame)
+   // The initial draw advances vehicle clocks by one second.
+   const expected=roadLifePose(route,1+n*.05,.24,2),roll=frame.elements[1]
+   if(expected.stopped){assert.equal(roll,0);stop=true}
+   else if(expected.turning){
+    if(roll>.05&&!turn){
+     const banked=snapshot()
+     blocked=true;life.animate(.5,true,false);blocked=false
+     assert.deepEqual(snapshot(),banked)
+     life.animate(1,false,true)
+     assert.deepEqual(snapshot(),banked)
+     turn=true
+    }
+   }else{left||=roll>.025;right||=roll<-.025}
+   // Remove the heading but keep the lean when measuring actual clearance.
+   road.makeRotationY(expected.heading).setPosition(expected.x,.015,expected.z).invert()
+   for(const [batch,start,count] of pieces){
+    const vertices=batch.geometry.getAttribute('position')
+    for(let i=start;i<start+count;i++){
+     batch.getMatrixAt(i,part);part.premultiply(road)
+     for(let j=0;j<vertices.count;j++){
+      v.fromBufferAttribute(vertices,j).applyMatrix4(part)
+      assert.ok(Math.abs(v.x)<=.045&&Math.abs(v.z)<=.12&&v.y>=-.00001)
+     }
+    }
+   }
+   frame.invert()
+   for(let wheel=0;wheel<2;wheel++){
+    spokes.getMatrixAt(wheel,part)
+    v.setFromMatrixPosition(part).applyMatrix4(frame)
+    assert.ok(Math.hypot(v.x,v.y-.037,v.z-(wheel?.075:-.075))<.00002)
+   }
+  }
+  assert.ok(left&&right&&stop&&turn)
+ }finally{life.dispose();assets.dispose()}
+})
+
 test('cyclist pedals and spokes follow movement and freeze while only trains animate',()=>{
  const assets=createBoroughLifeAssets(),life=createBoroughLife(source('1_-1'),assets)
  try{const legs=life.root.getObjectByName('Borough cycleleg') as THREE.InstancedMesh,spokes=life.root.getObjectByName('Borough spoke') as THREE.InstancedMesh;assert.ok(legs&&spokes);const before=Array.from(spokes.instanceMatrix.array);for(let i=0;i<60;i++)life.animate(.05,true,false);assert.notDeepEqual(Array.from(spokes.instanceMatrix.array),before);const paused=[Array.from(legs.instanceMatrix.array),Array.from(spokes.instanceMatrix.array)];life.animate(2,false,true);assert.deepEqual(Array.from(legs.instanceMatrix.array),paused[0]);assert.deepEqual(Array.from(spokes.instanceMatrix.array),paused[1]);life.clearTraffic();assert.ok(Array.from(legs.instanceMatrix.array).every(v=>v===0));assert.ok(Array.from(spokes.instanceMatrix.array).every(v=>v===0));}finally{life.dispose();assets.dispose()}

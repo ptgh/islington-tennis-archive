@@ -138,6 +138,12 @@ html .tennis-atlas .atlas-court-tools :is(.quality-panel,.map-view-panel){
   .atlas-court-panel{width:calc(100% - 270px);height:calc(100% - 90px)}
   .atlas-court-browse,.atlas-court-view--panel-closed .atlas-court-browse{left:9px;bottom:auto;top:9px;right:auto}
 }
+/* The court name already sits between the arrows. Keep just its location
+   dot on the map where the time controls would cover the pin text. */
+@container (min-width:521px) and (max-width:735px) and (max-height:385px){
+  .atlas-court-view--panel-closed .atlas-court-destination{--stem-height:0px}
+  .atlas-court-view--panel-closed .atlas-court-destination>span{clip-path:inset(50%)}
+}
 
 @container (max-width:520px) and (max-height:385px){
   .atlas-court-panel{width:calc(100% - 18px);bottom:74px;height:calc(100% - 138px)}

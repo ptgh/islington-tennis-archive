@@ -731,7 +731,8 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
   runtime.current = { viewSettings, active:active && !matchCourt, night, motionRunning, weather, windMph, naturalTime, lightingTime,
     ...(import.meta.env.DEV ? (window as { __townOverride?: object }).__townOverride : undefined),
     ...(preview ? {weather:preview,windMph:undefined} : {}) }
-  const [labelledCourt, setLabelledCourt] = useState<{ clubId: IconicClubId; courtId: string } | null>(null)
+  // Keep one stop per club for this Atlas visit. An unset stop is the grounds overview.
+  const [clubStops, setClubStops] = useState<Partial<Record<IconicClubId, string>>>({})
   const courtLabel=useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<SceneHandle | null>(null)
@@ -741,7 +742,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
   const detailsButton = useRef<HTMLButtonElement>(null)
   const [card, setCard] = useState<'time' | 'quality' | 'angle' | null>(null)
   const [preparing, setPreparing] = useState(true)
-  const [selectedId, setSelectedId] = useState(COURTS[clubId][0].id)
+  const selectedId = clubStops[clubId]
   const selectedCourt=useRef(selectedId);selectedCourt.current=selectedId
   const club = iconicClubs.find(item => item.id === clubId) ?? iconicClubs[0]
   const courts = COURTS[clubId]
@@ -878,7 +879,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       renderer.shadowMap.needsUpdate = true
       composer.render(); textureDirty = false
       const label = courtLabel.current
-      if (label) {
+      if (label && selectedCourt.current) {
         const point = mappedCourtPosition(activeId,selectedCourt.current)
         const projected = new THREE.Vector3(point.x,0,point.z).project(camera)
         const x = (projected.x + 1) * element.clientWidth / 2
@@ -909,7 +910,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       resolutionDirty = false
       quality.pause()
     }
-    const resize = () => {
+    const resize = (restoreCourt?: string) => {
       const width = Math.max(1, element.clientWidth), height = Math.max(1, element.clientHeight)
       if (!element.clientWidth || !element.clientHeight) return
       const compact = window.matchMedia('(max-width:760px)').matches
@@ -918,10 +919,19 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       viewSpan = Math.max(full ? 342 : 215, (compact ? (full ? 390 : 290) : full ? 550 : 380) * height / width)
       updateProjection()
       applyResolution()
-      frame()
+      // Reframe for the current viewport after a switch, including rotations
+      // at the other club. Skip the intermediate overview frame.
+      if (restoreCourt) focus(restoreCourt, true)
+      else frame()
     }
-    const reset = () => { setLabelledCourt(null); cancelJourney(); camera.position.copy(offset).add(overview); controls.target.copy(overview); camera.zoom = 1; updateProjection(); controls.update(); frame() }
-    const focus = (courtId: string) => {
+    const reset = () => {
+      const id = activeId
+      setClubStops(stops => ({ ...stops, [id]: undefined }))
+      cancelJourney()
+      camera.position.copy(offset).add(overview); controls.target.copy(overview); camera.zoom = 1
+      updateProjection(); controls.update(); frame()
+    }
+    const focus = (courtId: string, immediate = false) => {
       const stop = COURTS[activeId].find(item => item.id === courtId)
       if (!stop) return
       const position = mappedCourtPosition(activeId, courtId)
@@ -932,7 +942,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       const eye = (group ? offset : clubCourtEye).clone().add(target)
       const span = group ? 158 : 48
       const destinationZoom = THREE.MathUtils.clamp(viewSpan / span * Math.min(1,width/element.clientHeight), 1.35, controls.maxZoom)
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (immediate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         cancelJourney(); camera.position.copy(eye); controls.target.copy(target); camera.zoom = destinationZoom
         updateProjection(); controls.update(); frame()
       } else journey = { start: performance.now(), position: camera.position.clone(), target: controls.target.clone(), zoom: camera.zoom, destination: target, eye, destinationZoom }
@@ -956,7 +966,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
         renderer.domElement.setAttribute('aria-label', `Illustrated interactive courts at ${iconicClubs.find(item => item.id === id)?.name}.`)
         camera.position.copy(offset).add(overview); controls.target.copy(overview); camera.zoom = 1
         controls.update()
-        resize()
+        resize(selectedCourt.current)
       }
       textureDirty = true
       setPreparing(false)
@@ -974,7 +984,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     controls.addEventListener('start', cancelJourney)
     const detachOrbitGesture=attachMapOrbitGesture(renderer.domElement, orbit)
     renderer.domElement.addEventListener('dblclick', reset)
-    const observer = new ResizeObserver(resize)
+    const observer = new ResizeObserver(() => resize())
     observer.observe(element)
     const visibility = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting })
     visibility.observe(element)
@@ -1057,20 +1067,15 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     setCard(null)
     if (!active) return
     panel.current?.scrollTo({top:0})
-    if (labelledCourt?.clubId !== clubId) {
-      setLabelledCourt(null)
-      setSelectedId(COURTS[clubId][0].id)
-    }
     setPreparing(true)
     const timer = window.setTimeout(() => engine.current?.activate(clubId), 80)
     return () => window.clearTimeout(timer)
   }, [clubId, active])
 
-  useEffect(() => { engine.current?.frame() }, [viewSettings, active, selectedId, labelledCourt, panelOpen])
+  useEffect(() => { if (!preparing) engine.current?.frame() }, [viewSettings, active, selectedId, panelOpen, preparing])
 
   function chooseCourt(id: string) {
-    setSelectedId(id)
-    setLabelledCourt({ clubId, courtId: id })
+    setClubStops(stops => ({ ...stops, [clubId]: id }))
     engine.current?.focus(id)
     if (!panelOpen) {
       // Keep keyboard focus on the arrow for repeated steps. The next
@@ -1084,7 +1089,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
 
   function stepButton(direction:-1|1) {
     if(panelOpen || failed)return null
-    const stop=adjacentCourtStop(courts,labelledCourt?.clubId===clubId?labelledCourt.courtId:undefined,direction)
+    const stop=adjacentCourtStop(courts,selectedId,direction)
     const label=`${direction===1?'Next':'Previous'} court, ${stop.name}`
     return <button className="atlas-court-step" aria-label={label} title={label} disabled={preparing} onClick={()=>{setCard(null);chooseCourt(stop.id)}}>
       <Icon name={direction===1?'arrow':'back'} size={18}/>
@@ -1099,10 +1104,10 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     <div ref={panel} id="atlas-club-details" className="atlas-court-panel" inert={!panelOpen} aria-hidden={!panelOpen}>
       <span className="atlas-eyebrow">{club.area.toUpperCase()}</span>
       <h3>{club.name}</h3>
-      <div className="atlas-court-choices" role="group" aria-label="Explore courts">{courts.map(court => <button key={court.id} disabled={preparing || failed} aria-pressed={labelledCourt?.clubId===clubId && selected.id===court.id} onClick={() => chooseCourt(court.id)}>{court.name}</button>)}</div>
+      <div className="atlas-court-choices" role="group" aria-label="Explore courts">{courts.map(court => <button key={court.id} disabled={preparing || failed} aria-pressed={selectedId===court.id} onClick={() => chooseCourt(court.id)}>{court.name}</button>)}</div>
       {panelOpen&&playButton}
       <article className="atlas-court-selected" aria-live="polite">
-        {labelledCourt?.clubId===clubId ? <><h4>{selected.name}</h4><p>{selected.note}</p></> : <p>{club.description}</p>}
+        {selectedId ? <><h4>{selected.name}</h4><p>{selected.note}</p></> : <p>{club.description}</p>}
       </article>
       {!failed&&<label className="club-weather">
         <span><Icon name="cloud" size={16}/> Weather preview</span>
@@ -1132,7 +1137,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
       {stepButton(-1)}
       <button ref={detailsButton} className="pill atlas-court-panel-toggle" aria-controls="atlas-club-details" aria-expanded={panelOpen} onClick={() => setPanelOpen(open => !open)}>
         <Icon name={panelOpen ? 'layers' : 'court'} size={16}/>
-        {!panelOpen && labelledCourt?.clubId===clubId && <strong>{selected.name}</strong>}
+        {!panelOpen && selectedId && <strong>{selected.name}</strong>}
         {panelOpen ? 'Explore map' : 'Club details'}
       </button>
       {stepButton(1)}
@@ -1150,7 +1155,7 @@ export function IconicCourtView({ viewSettings, onViewSettings, active = true, c
     <MapViewControl open={card==='angle'} onOpenChange={open=>setCard(open?'angle':null)} onOrbit={(yaw,pitch)=>engine.current?.orbit(yaw,pitch)} onReset={()=>engine.current?.reset()}/>
     <button className="icon-button" onClick={() => engine.current?.reset()} aria-label="Reset court view"><Icon name="reset" size={18}/></button></div>
     {!preparing && <MapCredit key={clubId} className="atlas-court-attribution"/>}
-    {!preparing && labelledCourt?.clubId === clubId && labelledCourt.courtId === selectedId &&
+    {!preparing && selectedId &&
       <div ref={courtLabel} className="map-destination atlas-court-destination" style={{display:'none'}} role="status"><span><Icon name="court" size={13}/>{selected.name}</span></div>}
   </section>
 }
