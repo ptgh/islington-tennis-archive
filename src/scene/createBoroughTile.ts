@@ -378,7 +378,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  // The bake clears the whole car against adjacent cells and moving routes.
  // Local +X points down the street. Trades vans use the estate's footprint.
  const parked=cellId?(parkingSites as Record<string,number[][]>)[cellId]??[]:[]
- let workVans=0,parklets=0
+ let workVans=0,parklets=0,convertibles=0
  for(const [x,z,angle] of parked){
   const c=Math.cos(angle),s=Math.sin(angle),seed=houseSeed(Math.round(x*1000)^Math.round(z*1000))
   const van=workVans<3&&(seed>>>12)%6===0
@@ -426,6 +426,23 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
     car('#b0babc',-.041,.223,side*.032,.312,.015,.008)
    }
    for(let rung=-3;rung<=3;rung++)car('#f5ecd4',-.041+rung*.045,.224,0,.009,.009,.058)
+   continue
+  }
+  if(!estate&&convertibles<2&&(seed>>>22)%6===4){
+   // A folded hood, two leather seats and a raked screen. Retain the
+   // compact car's chassis, wheelbase and full parking clearance.
+   const leather=seed&1?'#bd7544':'#d8ba8e'
+   car('#2d3439',-.02,.115,0,.18,.008,.149)
+   car('#393c42',-.117,.124,0,.044,.021,.155)
+   car('#526f78',.066,.138,0,.069,.009,.15,-.98)
+   car('#cfcfc2',.047,.167,0,.008,.007,.154)
+   for(const side of [-1,1]){
+    car(colour,-.022,.121,side*.079,.16,.016,.012)
+    car(leather,-.025,.122,side*.036,.072,.011,.051)
+    car(leather,-.057,.137,side*.036,.015,.043,.052,.16)
+    car(leather,-.06,.16,side*.036,.015,.015,.026)
+   }
+   convertibles++
    continue
   }
   car('#395057',-.019,.135,0,roof,.049,.151)
@@ -1303,7 +1320,9 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
    const parts=source.get(material)
    if(parts){painted.set(material,parts);source.delete(material)}
   }
-  return tintedBatch(box,painted,false,materials.paint)
+  // Fine rails and pipes stay upright and cast no shadows. Their
+  // undersides face away from the overhead orthographic camera.
+  return tintedBatch(source===fine?materials.slab:box,painted,false,materials.paint)
  }
  // Put the daylight visitors last so dusk only shortens the existing draw.
  const permanent=paintTints.length
@@ -1347,7 +1366,7 @@ export function* buildBoroughTile(data:BoroughCell,materials:BoroughMaterials,tr
  const life=createBoroughLife(data,materials.lifeAssets,traffic,park.lamp);root.add(life.root)
  const decorativePlanting=planted+parkTrees+scrub.length+streetTrees.length
  root.userData.coverage={londonDetails,buildings:detailedBuildings,recessedBuildings,stationEntrances:entrances,illustrativeRoofDetails:roofDetails,illustrativeNests:nests,aerials,pubSigns,marketStalls,flowerStands,trees:trees.length,decorativePlanting,parkTrees,avenuePlanting:avenue.length,gardenPlanting:gardens.length,frontPlanting,borderPlanting,
-  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,roofPergolas,pitchedArrays,workVans,parklets,dryingLines,greenhouses,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length-parklets,gardenTables:tables.length,recordedBusStops:stops.length}
+  courtyards:yards.length,courtyardPlanting,windowBoxes,plantedDoors,roofGardens,roofPergolas,pitchedArrays,workVans,parklets,convertibles,dryingLines,greenhouses,readers:readerSeats.length,illustrativeBenches:benchMatrices.length,illustrativeParkedCars:parked.length-parklets,gardenTables:tables.length,recordedBusStops:stops.length}
  function setNight(value:boolean){
   life.setNight(value)
   if(painted)painted.count=value?dayCount-daylightParts:dayCount

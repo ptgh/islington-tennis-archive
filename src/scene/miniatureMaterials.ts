@@ -61,9 +61,15 @@ export function boroughSlate(base:THREE.MeshStandardMaterial){
       float seam=abs(fract(ridgeMetres.x/.46+.5)-.5);
       float joint=1.0-smoothstep(.025,.05+pixel.x,seam);
       float ridgeLight=mix(1.65,.68,smoothstep(.02,.17,across))-.38*joint*min(1.0,.12/pixel.x);
-      diffuseColor.rgb*=mix(1.0,ridgeLight,cap*min(1.0,.21/pixel.y));`)
+      // On warm-toned roofs, pick out individual clay ridge tiles. The
+      // vertex tint is constant in hue along both sides of the same roof.
+      float clay=step(vColor.b,vColor.r);
+      float tile=fract(floor(ridgeMetres.x/.46+.5)*.618);
+      vec3 fired=mix(vec3(1.32,.72,.52),vec3(1.69,.92,.63),tile);
+      vec3 finish=mix(vec3(1.),fired,clay);
+      diffuseColor.rgb*=mix(vec3(1.),ridgeLight*finish,cap*min(1.0,.21/pixel.y));`)
   }
-  material.customProgramCacheKey=()=>key+'-ridge-caps-v1'
+  material.customProgramCacheKey=()=>key+'-ridge-caps-v2'
   return material
 }
 

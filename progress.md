@@ -565,3 +565,10 @@ Request: remove instruction popups, long bars and game options; keep tie-break, 
 - Compared 156 returns over 19,318 frames against 44fa690. Both players keep their knees flexed and lift the rear heel as the frame extends after low slices. Contacts, ball flight and scores matched. Checked temporary keyboard and simulated gamepad placement guides, touch serves, drops and lobs.
 - Checked the four-stop Places tour through backtracking, restart and end. Checked the Atlas Week and People shortcuts and return to Court times with venue and period preserved. WebKit and Chromium checks included rotation and 275-pixel-high landscape. Phone checks used browser emulation.
 - All 675 tests, the production build, a standalone serve and nine 3D scenarios passed locally.
+
+### Cyclists, park benches and Mini tennis returns
+
+- Checked all 300 cells. The existing parking spaces now include 230 illustrative convertibles in 156 cells, and 139 dogs share park readers’ benches in 104 cells. Inspected the warm clay ridges, street scene and park. Fine upright rails and pipes omit hidden undersides. Highbury measured 686,396 triangles in 70 draws.
+- Cyclists lean into turns and shift with the pedals. Both players settle onto the front knee and use a shorter backhand pickup on drop shots. Compared 156 paired shots over 19,318 frames against 7b34f49. Contact positions, ball flight and scoring matched.
+- Checked return placement from the rival’s serve through a change from drop to lob, plus touch, keyboard and simulated controller aiming. Checked separate Atlas court choices and resets, station search and return, and short landscape controls. Phone checks used WebKit and Chromium emulation.
+- All 678 tests, the production build, standalone serve and nine 3D scenarios passed locally.

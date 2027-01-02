@@ -37,6 +37,14 @@ test('the Highbury pilot is limited to thirteen checked source footprints and le
   tile.root.traverse(o=>{if(o instanceof THREE.Mesh){
    triangles+=(o.geometry.index?.count??o.geometry.getAttribute('position').count)/3*(o instanceof THREE.InstancedMesh?o.count:1);draws++
    assert.ok(Array.from(o.geometry.getAttribute('position').array).every(Number.isFinite))
+   if(o instanceof THREE.InstancedMesh&&o.material===materials.paint&&o.geometry===materials.slab){
+    assert.equal(o.castShadow,false)
+    const a=o.instanceMatrix.array
+    for(let i=0;i<o.count*16;i+=16){
+     assert.equal(Math.abs(a[i+1])+Math.abs(a[i+9]),0,'an open underside must face straight down')
+     assert.ok(a[i+5]>0)
+    }
+   }
   }})
   assert.ok(triangles<690000,`pilot cell triangle budget: ${triangles}`)
   assert.ok(draws<=70,`pilot cell draw budget: ${draws}`)

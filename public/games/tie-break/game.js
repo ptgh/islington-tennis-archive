@@ -1663,12 +1663,16 @@ function renderControls() {
         placing ? 'Space to serve' :
         coarsePointer.matches ? 'Tap or drag to serve' : 'Click, drag or press Space to serve');
     const sameServer = G.twoPlayer && situation.endsWith(' · ' + playerNames()[G.server]);
-    const lane = placing && !situation && !G.faults && choosingServe()
-      ? placementLabel(selectedTarget(true)) + ' · ' : '';
+    const lane = placing && !situation && !G.faults && (choosingServe() || receivingServe())
+      ? placementLabel(selectedTarget(choosingServe()),projection.baseline) + ' · ' : '';
     hint = sameServer ? situation + (G.faults ? ' · Second serve' : '') + ' · A / ✕ to serve' :
       situation ? situation + ' · ' + action : lane + action;
   } else if (G.match && G.phase === 'toss') {
-    hint = G.twoPlayer ? playerNames()[G.server] + ' · Hit again for power' : G.server ? 'Aim now · Hit after the serve' : 'Hit again at the top for power';
+    if (G.twoPlayer) hint = playerNames()[G.server] + ' · Hit again for power';
+    else if (G.server) hint = placing && receivingServe()
+      ? placementLabel(selectedTarget(),projection.baseline) + ' · Wait for serve'
+      : 'Aim now · Hit after the serve';
+    else hint = 'Hit again at the top for power';
   } else if (G.match && G.phase === 'rally') {
     hint = G.ball.by === 0 ? (G.rush ? 'Moving to the net' : 'Choose your next shot') :
       G.queuedHit ? (G.ball.volley ? 'Volley ready' : shotLabel(G.shotTarget.style) + ' queued') :
@@ -1697,6 +1701,8 @@ function renderControls() {
         hint = shotLabel(currentShot(0)) + ' · ' + placementLabel(selectedTarget(),projection.baseline);
       } else if (G.queuedHit) {
         hint += ' · ' + placementLabel(G.shotTarget,projection.baseline);
+      } else if (G.ball.by === 1) {
+        hint = placementLabel(selectedTarget(),projection.baseline) + (usingPad ? ' · A / ✕' : ' · Space') + (G.ball.volley ? ' to volley' : ' to hit');
       }
     }
   }

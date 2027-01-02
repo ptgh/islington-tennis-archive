@@ -20,17 +20,22 @@ test('night hides only the picnic groups and readers in the shared Highbury stre
   for(const park of data.parks)addParkPicnics(park.id,()=>picnicParts++)
   const benches=benchSites(data)
   assert.ok(tile.readerSeats.length>0&&tile.readerSeats.length<=3)
-  let readerParts=0
+  let readerParts=0,collars=0
   for(const seat of tile.readerSeats){
    assert.ok(benches.some(b=>b.x===seat.x&&b.z===seat.z&&b.heading===seat.heading))
-   addBenchReader(seat,(_,x,y,z,w,h,d,angle,pitch=0)=>{
+   addBenchReader(seat,(colour,x,y,z,w,h,d,angle,pitch=0)=>{
     const u=(x-seat.x)*Math.cos(angle)-(z-seat.z)*Math.sin(angle)
     const v=(x-seat.x)*Math.sin(angle)+(z-seat.z)*Math.cos(angle)
     assert.ok(Math.abs(u)+(w*Math.abs(Math.cos(pitch))+h*Math.abs(Math.sin(pitch)))/2<=.045)
     assert.ok(Math.abs(v)+d/2<=.105&&y>0&&y<.15)
+    if(colour==='#bb4838'){
+     assert.ok(seat.park)
+     collars++
+    }
     readerParts++
    })
   }
+  assert.ok(collars>0&&collars<=tile.readerSeats.length)
   const count=mesh.count
   assert.ok(count>picnicParts+readerParts&&picnicParts>0&&readerParts>0)
   tile.setNight(true)

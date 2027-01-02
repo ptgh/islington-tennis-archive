@@ -52,7 +52,7 @@ const tops=['#e5b651','#587ca6','#408682','#cb6c56','#ece2cd']
 const faces=['#b67b53','#dfb186','#8d5c45','#edbf99']
 
 /** The bench faces local -X. Keep the shoes and book inside its checked footprint. */
-export function addBenchReader({x,z,heading}:{x:number;z:number;heading:number},paint:PaintBox){
+export function addBenchReader({x,z,heading,park}:{x:number;z:number;heading:number;park:boolean},paint:PaintBox){
  const angle=heading+Math.PI/2,c=Math.cos(angle),s=Math.sin(angle)
  const seed=Math.abs(Math.round(x*1231+z*1979)),offset=seed%2?.032:-.032
  const coat=tops[seed%tops.length],skin=faces[(seed>>>4)%faces.length]
@@ -70,6 +70,20 @@ export function addBenchReader({x,z,heading}:{x:number;z:number;heading:number},
  box(seed%3?'#49342d':'#bca088',-.004,.129,0,.024,.013,.024,.25)
  box('#ae5042',-.033,.08,0,.024,.005,.044,-.59)
  for(const side of [-1,1])box('#fcf4dc',-.031,.083,side*.01,.022,.003,.019,-.59)
+ if(park&&seed%3===1){
+  // A small dog sitting on the free side of the seat, facing the path.
+  const v=-offset*2.4,fur=seed&4?'#b77842':'#644837',cream='#f0dfba'
+  box(fur,.002,.059,v,.034,.023,.026)
+  box(fur,-.01,.071,v,.021,.036,.022,.22)
+  box('#bb4838',-.013,.083,v,.022,.006,.025)
+  box(fur,-.016,.095,v,.025,.022,.025)
+  box(cream,-.03,.091,v,.013,.01,.014)
+  box('#2a2827',-.037,.094,v,.005,.006,.007)
+  for(const side of [-1,1]){
+   box('#422f25',-.012,.095,v+side*.013,.014,.022,.006,-.18)
+   box(cream,-.019,.058,v+side*.008,.011,.023,.008)
+  }
+ }
 }
 
 /** Shared painted boxes, with no extra scene objects or animation clock. */

@@ -1847,6 +1847,34 @@ test('slices and drops plant the opposite foot and stay low through contact on e
   }
 });
 
+test('a two-handed drop shortens the racquet setup progressively as the player turns to the backhand',()=>{
+  const fore=dropSet(1,1,0),back=dropSet(-1,1,0);
+  assert.ok(back.depth>0 && back.depth<fore.depth-.06);
+  assert.ok(back.shaft>0 && back.shaft<fore.shaft/2);
+  const turning=dropSet(-.5,1,0);
+  assert.ok(back.depth<turning.depth && turning.depth<fore.depth);
+  assert.ok(back.shaft<turning.shaft && turning.shaft<fore.shaft);
+});
+
+test('a drop loads the front knee before the rear heel rolls up on either wing',()=>{
+  for(const wing of [-1,1]){
+    let load=0,heel=0;
+    for(let frame=0;frame<=15;frame++){
+      const until=(15-frame)/120;
+      const meet=MathUtils.smoothstep(returnDrive(until,.125,true),0,1);
+      const set=dropSet(wing,1-meet,meet);
+      const flex=set.bend+touchStep(true,1,meet,0).bend;
+      assert.ok(flex>load,'keep sinking into contact as the turn unwinds');
+      assert.ok(set.heel>=heel && set.heel<=meet);
+      if(frame===0)assert.ok(set.bend>0 && set.heel===0);
+      if(frame===7)assert.ok(set.heel>0 && set.heel<.3,'stay grounded through the first half');
+      if(frame===15)assert.ok(set.bend===0 && set.heel===1,'match the contact pose');
+      load=flex;
+      heel=set.heel;
+    }
+  }
+});
+
 test('a low touch shot keeps the front foot down until the strings start coming back',()=>{
   for(const drop of [false,true])for(const wing of [-1,1])for(const hz of [30,60,75,120]){
     const step=createSteps();
